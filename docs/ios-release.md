@@ -5,8 +5,8 @@ Nothing has been submitted anywhere. No Apple, Google or AdMob account was touch
 ## What is already in the repo
 
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
-  Two fields are placeholders on purpose, so nothing can be exported or signed by accident:
-  `application/app_store_team_id` is empty, and `application/bundle_identifier` is `com.changeme.crosscountrycourierz`.
+  The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` is left empty
+  on purpose, so nothing can be exported or signed by accident.
 - `assets/app/icon_1024.png` and `assets/app/splash.png`: placeholder icon and launch image, drawn by
   `tools/ios/make_icons.py`. Replace them with real art (same names, 1024 x 1024, no transparency in the icon).
 - `scripts/store.gd` (autoload `Store`): ads and the remove-ads purchase behind one switch, `CFG.store.mode` in
@@ -44,8 +44,11 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 1. Decided (Dec 13, 2026): the store name is Cross Country Courier: Z. It is the official title. Two checks remain,
    both yours and neither done yet: that the name is still free when you create the app record (App Store names are
    unique, and this one is 24 of the 30 characters allowed), and that nobody holds a trademark on it for games.
-2. (decision) The bundle identifier, for example `com.yourname.crosscountrycourierz`. It is permanent once the app
-   record exists.
+2. Decided (Dec 13, 2026, Billy left the pick to Claude): the bundle identifier is `com.wabbilly.crosscountrycourierz`,
+   already set in `export_presets.cfg`. Players never see it. It follows Apple's usual pattern (your handle, then the
+   game) and it spells out the title, so it will not clash with a later game of yours. It can still be changed up to
+   the moment you create the app record in App Store Connect; after that it is permanent. Use exactly this string
+   there and for the AdMob app.
 3. (decision) iPhone only (the preset's setting) or iPhone and iPad. iPad adds its own screenshots and layout checks.
 4. (decision) The price of Remove ads.
 5. (decision) Minimum iOS 17.0 is forced by the purchase plugin. Phones that cannot run iOS 17 (iPhone 8, iPhone X and
