@@ -3,7 +3,7 @@ extends Node
 # It plays the way a person would: presses the real buttons in the garage, picks the drop on the map,
 # drives each leg with a simple bot (dodge what is ahead, swerve when grabbed, boost in a race) and checks the result.
 # Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run,
-# the road (world data, scenery by region), cargo care and the save.
+# the road (world data, scenery by region, signs), cargo care and the save.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
 
 const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
@@ -585,7 +585,7 @@ func _check_run_end() -> String:
     print("TRIP run end: HUD follows the highway, losing focus pauses, and nothing is lost while the summary is up")
     return ""
 
-# ----- the road: the sign and scenery data in data/world.json and the look of each region along a trip
+# ----- the road: the sign and scenery data in data/world.json, the look of each region and the signs along a trip
 func _near(c: Color, hex: String) -> bool:
     var h := Color(hex)
     return absf(c.r - h.r) + absf(c.g - h.g) + absf(c.b - h.b) < 0.03
@@ -646,6 +646,32 @@ func _check_road() -> String:
     var L: Dictionary = Game.CFG.scenery.looks
     if run.scenery.look_now() != looks[0] or not _near(run.scenery.env.fog_light_color, L[looks[0]].fog) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
         return "the run does not start in the look of its region (%s): look %s, fog %s, ground %s" % [looks[0], run.scenery.look_now(), run.scenery.env.fog_light_color.to_html(), run.scenery.ground_under_car().to_html()]
+    var kinds := {}
+    for s in run.signs.queue + run.signs.built:
+        kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
+    for k in ["shield", "mileage", "marker", "exit", "welcome", "guide"]:
+        if not kinds.has(k):
+            return "no %s sign is planned on %s" % [k, road.hwy]
+    var every := int(Game.CFG.signs.marker_every)
+    for s in run.signs.queue:
+        if s.kind == "marker" and (int(s.miles) % every != 0 or absf(float(s.at) + float(s.miles) - float(t.miles)) > 0.01):
+            return "a mile marker does not count down to the next town"
+        if s.kind == "welcome" and (s.st != line.to or absf(float(s.at) - float(line.at)) > 3.0):
+            return "the welcome sign is not at the state line or names the wrong state"
+    # up to the state line: the welcome sign for the state being entered stands over the road
+    run.prog = maxf(0.0, float(line.at) - 2.0)
+    await _frames(10)
+    var welcome := false
+    for s in run.signs.built:
+        if s.kind == "welcome" and s.st == line.to:
+            welcome = true
+    var lettered := false
+    for g in run.signs.standing:
+        for c in g.get_children():
+            if c is Label3D and c.text == Game.state_name(line.to).to_upper():
+                lettered = true
+    if not welcome or not lettered:
+        return "no Welcome to %s sign stood at the state line" % Game.state_name(line.to)
     # past the line and the blend: the look of the new state
     run.prog = minf(float(t.miles) - 1.0, float(line.at) + float(t.blend))
     await _frames(10)
@@ -666,8 +692,8 @@ func _check_road() -> String:
     for r in Game.roads:
         counts[0] += r.get("lines", []).size()
         counts[1] += r.get("exits", []).size()
-    print("TRIP road: world data checks out (%d roads, %d state lines, %d exits); %s %s to %s reads the same backwards; %s until the %s line at mile %d, then %s; %d prop shapes drawn" % [
-        Game.roads.size(), counts[0], counts[1], road.hwy, Game.towns[a].name, Game.towns[b].name, looks[0], Game.state_name(line.to), int(line.at), looks[1], int(st.in_view)])
+    print("TRIP road: world data checks out (%d roads, %d state lines, %d exits); %s %s to %s reads the same backwards; %s until Welcome to %s at mile %d, then %s; signs planned %s; %d prop shapes drawn" % [
+        Game.roads.size(), counts[0], counts[1], road.hwy, Game.towns[a].name, Game.towns[b].name, looks[0], Game.state_name(line.to), int(line.at), looks[1], str(kinds), int(st.in_view)])
     return ""
 
 # ----- cargo care: the garage shows a worn load and patches it up for cash

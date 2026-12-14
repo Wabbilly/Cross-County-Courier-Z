@@ -61,6 +61,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   at that mile, mixed over a short stretch, and the sky, fog and sun change as the car drives through. Dead cars, leaning poles
   and faded billboards stand along every road. The ground is one MultiMesh of strips and each prop shape is one MultiMesh,
   all on one material with no shadows; the shapes are placeholders built from boxes, cones and blobs by `scripts/run_shapes.gd`.
+- Road signs (`scripts/run_signs.gd`, spacing, letter sizes and colours in `CFG.signs`): an original route shield with the road's
+  number and heading (a plain marker for the Florida Turnpike), a board of what is ahead with the miles, mile markers counting
+  down to the next town, exit signs for real towns between the map's towns, "Welcome to" signs over the road at state lines,
+  and an overhead sign before each town that calls out the depot and a change of highway. State lines and exits are in
+  `data/world.json` (see below); the positions are approximate.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
   `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
@@ -75,7 +80,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   city scenery around it. `godot --headless --path . -- --check-world` checks all of it (the trip test runs the same check).
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
 - `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`, `run_raiders.gd`: what happens on the road. `scripts/sfx.gd`: sound.
-- `scripts/run_scenery.gd`, `run_shapes.gd`: the roadside and the builder of its placeholder shapes.
+- `scripts/run_scenery.gd`, `run_signs.gd`, `run_shapes.gd`: the roadside, the signs, and the builder of their placeholder shapes.
 - Looking at a stretch of road: `godot --path . -- --screen=run --road=FLG:GAL --at=160 --calm` starts a run on that road (town
   codes from `data/world.json`), 160 miles in, with nothing spawning. Add `--shot=/tmp/run.png --stats` for a picture and the draw calls.
 - `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
@@ -84,5 +89,6 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
   until it can be timed on a real iPhone.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
-- Zombies, scenery, trailer, roadblock wrecks, pickups and signs are placeholder shapes.
+- Zombies, scenery, trailer, roadblock wrecks, pickups and signs are placeholder shapes. Exits are signs only: there is no ramp.
+- State-line and exit positions were written from memory of the real highways and scaled to the map's miles. They are approximate.
 - The sounds are generated and have not been listened to on real speakers yet; volumes are a first guess.

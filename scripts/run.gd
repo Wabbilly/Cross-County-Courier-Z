@@ -34,8 +34,7 @@ var lost := []
 var zs := []
 var track := {}                 # what the trip passes, mile by mile: towns, states, state lines, exits, scenery (Game.trip_track)
 var scenery: RunScenery
-var signs := []
-var sign_queue := []
+var signs: RunSigns
 var tracers := []
 var spawn_small := 1.5
 var spawn_big := 6.0
@@ -99,10 +98,9 @@ func _ready() -> void:
     cam.near = 0.08
     cam.far = 900
     add_child(cam)
-    var at := 0.0
-    for leg in run.legs:
-        at += float(leg.miles)
-        sign_queue.append({"at": at, "name": Game.towns[leg.to].name, "hwy": leg.hwy, "last": leg.to == run.to})
+    signs = RunSigns.new()
+    add_child(signs)
+    signs.setup(self)
     _build_hud()
     pickups = RunPickups.new()
     race = RunRace.new()
@@ -628,17 +626,9 @@ func _process(dt: float) -> void:
     race.tick(dt, v)
     roadblock.tick(dt, v)
     raiders.tick(dt, v)
-    # ----- scenery (scripts/run_scenery.gd follows the miles driven) and signs
+    # ----- scenery and signs (scripts/run_scenery.gd, scripts/run_signs.gd): both follow the miles driven
     scenery.tick(dt)
-    while not sign_queue.is_empty() and prog >= float(sign_queue[0].at) - 2.0 - 250.0 / float(C.world_speed) * mi_per_sec:
-        _sign(sign_queue.pop_front())
-    for s in signs:
-        s.position.z += v * dt
-    signs = signs.filter(func(s):
-        if s.position.z > 30.0:
-            s.queue_free()
-            return false
-        return true)
+    signs.tick(dt)
     # ----- how it ends
     if over == "":
         if float(Game.state.health) <= 0.0:
@@ -767,23 +757,6 @@ func _ai_drive() -> void:
     ai_lane = best
     car_tx = LANES[ai_lane]
 
-func _sign(s: Dictionary) -> void:
-    var g := Node3D.new()
-    g.position = Vector3(0, 0, -250.0)
-    add_child(g)
-    _box(g, Vector3(0.35, 7.0, 0.35), Vector3(-ROAD_HALF - 1.4, 3.5, 0), Color("55585c"))
-    _box(g, Vector3(0.35, 7.0, 0.35), Vector3(ROAD_HALF + 1.4, 3.5, 0), Color("55585c"))
-    _box(g, Vector3(ROAD_HALF * 2 + 3.2, 0.3, 0.3), Vector3(0, 6.9, 0), Color("55585c"))
-    _box(g, Vector3(9.0, 2.6, 0.15), Vector3(2.6, 6.0, 0.12), Color("9a4a16") if s.last else Color("1f6b3f"))
-    var l := Label3D.new()
-    l.text = "%s\n%s · %s" % [s.name, s.hwy, "DEPOT · NEXT EXIT" if s.last else "2 MILES"]
-    l.font_size = 110
-    l.pixel_size = 0.008
-    l.outline_size = 0
-    l.position = Vector3(2.6, 6.0, 0.25)
-    g.add_child(l)
-    signs.append(g)
-
 func _camera(k: float) -> void:
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
     cam_room = cam_room.lerp(raiders.camera() if raiders else Vector2.ZERO, minf(1.0, k * 0.5))      # make room to see a raider
@@ -809,9 +782,10 @@ func _camera(k: float) -> void:
 
 func _hud(dt: float) -> void:
     var next := ""
-    for s in sign_queue:
-        next = "next: %s, %d mi" % [s.name, int(maxf(0.0, float(s.at) - prog))]
-        break
+    for t in track.towns:      # the next town on the trip that is still ahead
+        if float(t.at) > prog:
+            next = "next: %s, %d mi" % [Game.towns[t.town].name, int(float(t.at) - prog)]
+            break
     hud.road.text = "%s to %s\n%s" % [_highway_now(), Game.towns[run.to].name, next]
     hud.left.text = "%d mi" % int(ceil(maxf(0.0, miles - prog)))
     var hf: float = float(Game.state.health) / Game.max_health()
@@ -916,6 +890,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             var where := a.trim_prefix("--at=")
             prog = clampf(float(where.trim_suffix("x")) * (miles if where.ends_with("x") else 1.0), 0.0, miles - 0.5)
             scenery.jump()
+            signs.jump()
         if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
             calm = true
             for z in zs: z.node.queue_free()

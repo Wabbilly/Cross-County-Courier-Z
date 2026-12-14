@@ -71,6 +71,6 @@ func _shot(path: String) -> void:
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
         if current.get("scenery") != null:      # the roadside's share: prop shapes drawn (one draw call each) and their triangles
-            print("STATS scenery look=%s %s" % [current.scenery.look_now(), str(current.scenery.stats())])
+            print("STATS scenery look=%s %s signs_standing=%d" % [current.scenery.look_now(), str(current.scenery.stats()), current.signs.standing.size()])
     get_viewport().get_texture().get_image().save_png(path)
     get_tree().quit()

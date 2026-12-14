@@ -377,6 +377,23 @@ var CFG := {
             "ruin_tower": [["box", [0, 30.0, 0], [14.0, 60.0, 14.0], "b0b0b0"], ["box", [0, 12.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 24.0, 0], [14.3, 1.2, 14.3], "6a6a6a"],
                 ["box", [0, 36.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 48.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [-3.0, 62.0, 2.0], [8.0, 8.0, 9.0], "a0a0a0", [0, 0, 6]]],
             "rubble": [["box", [0, 0.3, 0], [1.6, 0.6, 1.2], "ffffff", [8, 25, 5]], ["box", [0.9, 0.2, 0.5], [1.0, 0.4, 0.8], "dcdcdc", [0, -30, 12]], ["box", [-0.6, 0.5, -0.3], [0.5, 1.0, 0.4], "c8c8c8", [20, 10, 30]]]}},
+    # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
+    "signs": {
+        "see_ahead": 250.0,          # metres ahead of the car a sign appears
+        "first_after": 60.0,         # no sign stands closer to the start of a run than this, metres
+        "marker_every": 10,          # a mile marker every this many miles, counting down to the next town
+        "guide_before": 2.0,         # the overhead town sign stands this many miles before the town
+        "shield_after": 85.0,        # a route shield stands this many metres after the start and after each town
+        "mileage_after": 170.0,      # the board listing what is ahead stands this many metres after the start and after each town
+        "mileage_rows": 3,
+        "min_gap": 24.0,             # metres kept between two signs; when two would crowd, the lesser one moves on or is left out
+        "side_x": 9.8,               # how far from the centre line the roadside signs stand, metres (inner post)
+        "lean": 0.05,                # how far a roadside sign may lean, radians
+        "colors": {"post": "55585c", "guide": "154a2b", "depot": "8a4214", "exit": "154a2b", "exit_tab": "b0902e", "marker": "154a2b",
+            "welcome": "b4ad98", "welcome_band": "6a3420", "welcome_text": "22304a", "text": "f2efe6", "text_dark": "1c1d20",
+            "shield": "b8b3a4", "shield_band": "2b2d31", "shield_edge": "6a3420", "plain": "b8b3a4"},
+        "letters": {"town": 1.5, "line": 0.8, "welcome": 1.5, "welcome_small": 0.75, "marker": 1.35, "marker_small": 0.38,
+            "exit": 1.2, "exit_tab": 0.6, "shield": 1.3, "shield_band": 0.3, "banner": 0.55, "mileage": 0.95, "plain": 0.8}},     # letter heights, metres
     # the crew's animation (scripts/crew_rig.gd). Seconds unless noted; the Dev Tool's Animations tab has the same moves as clips.
     "crew": {"wheel_turn": 0.9,              # how far the steering wheel turns at full lock, radians
         "road_wheel_gain": 3.0,              # front wheels turn 1/13 of the rim, times this so it can be seen
