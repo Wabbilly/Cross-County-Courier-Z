@@ -14,7 +14,6 @@ var run := {}
 var miles := 100.0
 var mi_per_sec := 1.0
 var prog := 0.0
-var scroll := 0.0
 var speed := 0.5
 var car_x := 1.85
 var car_tx := 1.85
@@ -33,14 +32,14 @@ var over_t := 0.0
 var kills := 0
 var lost := []
 var zs := []
-var props := []
+var track := {}                 # what the trip passes, mile by mile: towns, states, state lines, exits, scenery (Game.trip_track)
+var scenery: RunScenery
 var signs := []
 var sign_queue := []
 var tracers := []
 var spawn_small := 1.5
 var spawn_big := 6.0
 var ai_lane := 2
-var dashes: Node3D
 var trailer: Node3D
 var gun_yaw: Node3D
 var carriage: Node3D
@@ -65,6 +64,7 @@ var boost_t := 0.0
 var boost_cool := 0.0
 var paused_layer: CanvasLayer
 var test_cam := PackedFloat64Array()
+var calm := false                # test switch: nothing spawns
 var cam_room := Vector2.ZERO    # x = sideways shift, y = pull back, eased toward what the raiders ask for
 var R: Dictionary = Game.CFG.run      # how the car handles: every number is in CFG.run
 
@@ -74,7 +74,10 @@ func _ready() -> void:
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     miles = float(run.miles)
     mi_per_sec = miles / Game.run_seconds(miles)
-    _build_world()
+    track = Game.trip_track(run)
+    scenery = RunScenery.new()
+    add_child(scenery)
+    scenery.setup(self)
     rig = CarRig.new()
     add_child(rig)
     gun_yaw = rig.part("Gun_Yaw")
@@ -134,82 +137,6 @@ func _box(parent: Node, size: Vector3, pos: Vector3, color: Color, glow := false
     mi.position = pos
     parent.add_child(mi)
     return mi
-
-func _build_world() -> void:
-    var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
-    var sm := ProceduralSkyMaterial.new()
-    sm.sky_top_color = Color("4a6c92")
-    sm.sky_horizon_color = Color("b9a888")
-    sm.ground_horizon_color = Color("c2a878")
-    sm.ground_bottom_color = Color("8a744e")
-    var sky := Sky.new()
-    sky.sky_material = sm
-    env.sky = sky
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_energy = 0.45
-    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.fog_enabled = true
-    env.fog_light_color = Color("b0a184")
-    env.fog_density = 0.0045
-    var we := WorldEnvironment.new()
-    we.environment = env
-    add_child(we)
-    var sun := DirectionalLight3D.new()
-    sun.rotation = Vector3(-0.95, 0.55, 0)
-    sun.light_energy = 0.95
-    sun.light_color = Color("fff0dc")
-    sun.shadow_enabled = true
-    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-    sun.directional_shadow_max_distance = 60.0
-    add_child(sun)
-    _box(self, Vector3(900, 0.1, 900), Vector3(0, -0.12, -300), Color("6f5a3c"))            # desert floor
-    _box(self, Vector3(ROAD_HALF * 2 + 3.0, 0.1, 900), Vector3(0, -0.08, -300), Color("504f4a"))   # shoulders
-    _box(self, Vector3(ROAD_HALF * 2, 0.1, 900), Vector3(0, -0.05, -300), Color("38393b"))        # asphalt
-    _box(self, Vector3(0.18, 0.02, 900), Vector3(-ROAD_HALF + 0.35, 0.01, -300), Color("d9b23c"))
-    _box(self, Vector3(0.18, 0.02, 900), Vector3(ROAD_HALF - 0.35, 0.01, -300), Color("e8e6df"))
-    dashes = Node3D.new()
-    add_child(dashes)
-    var mm := MultiMesh.new()
-    mm.transform_format = MultiMesh.TRANSFORM_3D
-    var dash := BoxMesh.new()
-    dash.size = Vector3(0.16, 0.02, 3.2)
-    mm.mesh = dash
-    mm.instance_count = 3 * 60
-    for i in range(60):
-        for l in range(3):
-            mm.set_instance_transform(i * 3 + l, Transform3D(Basis(), Vector3(-3.7 + 3.7 * l, 0.012, -620.0 + i * 12.0)))
-    var mmi := MultiMeshInstance3D.new()
-    mmi.multimesh = mm
-    mmi.material_override = _mat(Color("e8e6df"))
-    dashes.add_child(mmi)
-    for i in range(80):
-        var kind := randi() % 10
-        var p: MeshInstance3D
-        if kind < 5:        # sagebrush
-            p = MeshInstance3D.new()
-            var s := SphereMesh.new()
-            s.radius = randf_range(0.4, 0.9)
-            s.height = s.radius * 1.3
-            s.radial_segments = 8
-            s.rings = 4
-            p.mesh = s
-            p.material_override = _mat(Color("4f5740"))
-        elif kind < 8:      # rock
-            p = _box(self, Vector3(randf_range(0.8, 2.4), randf_range(0.5, 1.4), randf_range(0.8, 2.2)), Vector3.ZERO, Color("5c4d3a"))
-            p.rotation.y = randf() * TAU
-        else:               # mesa, far out
-            p = _box(self, Vector3(randf_range(14, 30), randf_range(6, 14), randf_range(14, 30)), Vector3.ZERO, Color("7a4830"))
-        if p.get_parent() == null:
-            add_child(p)
-        _place_prop(p, kind >= 8, randf_range(-620.0, 30.0))
-        props.append({"node": p, "far": kind >= 8})
-
-func _place_prop(p: MeshInstance3D, far: bool, z: float) -> void:
-    var side := -1.0 if randf() < 0.5 else 1.0
-    p.position = Vector3(side * (randf_range(70.0, 160.0) if far else randf_range(ROAD_HALF + 3.0, 55.0)), p.position.y if far else 0.2, z)
-    if far:
-        p.position.y = 3.0
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
@@ -485,8 +412,6 @@ func _process(dt: float) -> void:
     var v: float = float(C.world_speed) * speed
     var step_miles: float = mi_per_sec * speed * dt
     prog += step_miles
-    scroll += v * dt
-    dashes.position.z = fmod(scroll, 12.0)
     # ----- gas
     if over == "":
         Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles))
@@ -522,7 +447,7 @@ func _process(dt: float) -> void:
     if trailer:
         trailer.position.x = lerpf(trailer.position.x, car_x, minf(1.0, dt * 5.0))
     # ----- spawns
-    if over == "":
+    if over == "" and not calm:
         var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
         spawn_small -= dt * float(C.small_rate) * ramp
         if spawn_small <= 0.0:
@@ -703,10 +628,8 @@ func _process(dt: float) -> void:
     race.tick(dt, v)
     roadblock.tick(dt, v)
     raiders.tick(dt, v)
-    # ----- scenery and signs
-    for p in props:
-        p.node.position.z += v * dt * (0.6 if p.far else 1.0)
-        if p.node.position.z > 40.0: _place_prop(p.node, p.far, p.node.position.z - 650.0)
+    # ----- scenery (scripts/run_scenery.gd follows the miles driven) and signs
+    scenery.tick(dt)
     while not sign_queue.is_empty() and prog >= float(sign_queue[0].at) - 2.0 - 250.0 / float(C.world_speed) * mi_per_sec:
         _sign(sign_queue.pop_front())
     for s in signs:
@@ -987,8 +910,20 @@ func _summary() -> void:
     b.pressed.connect(func(): get_parent().go("garage"))
     v.add_child(b)
 
-func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --raider=kind --noammo --nogas --pickups
+func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --raider=kind --noammo --nogas --pickups --at=miles --calm
     for a in OS.get_cmdline_user_args():
+        if a.begins_with("--at="):       # --at=150  start this many miles into the trip (--at=0.5x = half way), to look at a stretch of road
+            var where := a.trim_prefix("--at=")
+            prog = clampf(float(where.trim_suffix("x")) * (miles if where.ends_with("x") else 1.0), 0.0, miles - 0.5)
+            scenery.jump()
+        if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
+            calm = true
+            for z in zs: z.node.queue_free()
+            zs.clear()
+            race.at_miles = -1.0
+            roadblock.at_miles = -1.0
+            raiders.plan.clear()
+            for kind in pickups.timers: pickups.timers[kind] = 1e9
         if a == "--gunner": _swap_seat()
         if a == "--finish": prog = miles - 0.2
         if a == "--race":

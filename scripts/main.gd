@@ -16,6 +16,21 @@ func _ready() -> void:
             f.close()
             get_tree().quit()
             return
+    for a in OS.get_cmdline_user_args():       # checks the sign and scenery data in data/world.json:  -- --check-world
+        if a == "--check-world":
+            var problems: Array = Game.world_problems()
+            for line in problems:
+                print("WORLD ", line)
+            print("WORLD CHECK %s: %d roads, %d towns" % ["PASS" if problems.is_empty() else "FAIL (%d problems)" % problems.size(), Game.roads.size(), Game.towns.size()])
+            get_tree().quit(0 if problems.is_empty() else 1)
+            return
+    for a in OS.get_cmdline_user_args():       # start a run on a chosen road or trip:  -- --screen=run --road=FLG:GAL   (town codes from data/world.json)
+        if a.begins_with("--road="):
+            var ends := a.trim_prefix("--road=").split(":")
+            if ends.size() == 2 and Game.towns.has(ends[0]) and Game.towns.has(ends[1]):
+                Game.state.at = ends[0]
+                Game.pending_run = Game.route(ends[0], ends[1])
+                Game.state.gas = Game.tank_gal()
     go(want)
     if OS.get_cmdline_user_args().has("--trip-test"):      # scripted full trip, see scripts/trip_test.gd
         add_child(load("res://scripts/trip_test.gd").new())
@@ -55,5 +70,7 @@ func _shot(path: String) -> void:
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
+        if current.get("scenery") != null:      # the roadside's share: prop shapes drawn (one draw call each) and their triangles
+            print("STATS scenery look=%s %s" % [current.scenery.look_now(), str(current.scenery.stats())])
     get_viewport().get_texture().get_image().save_png(path)
     get_tree().quit()

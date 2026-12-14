@@ -2,7 +2,8 @@ extends Node
 # Scripted full trip, for testing without a screen:  godot --headless --fixed-fps 30 --path . -- --trip-test [--seed=N]
 # It plays the way a person would: presses the real buttons in the garage, picks the drop on the map,
 # drives each leg with a simple bot (dodge what is ahead, swerve when grabbed, boost in a race) and checks the result.
-# Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run, cargo care and the save.
+# Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run,
+# the road (world data, scenery by region), cargo care and the save.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
 
 const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
@@ -72,6 +73,7 @@ func _go() -> void:
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_run_end()
+    if error == "": error = await _check_road()
     if error == "": error = await _check_cargo_care()
     if error == "": error = _check_save()
     if error != "":
@@ -581,6 +583,91 @@ func _check_run_end() -> String:
     main.go("garage")
     await _frames(3)
     print("TRIP run end: HUD follows the highway, losing focus pauses, and nothing is lost while the summary is up")
+    return ""
+
+# ----- the road: the sign and scenery data in data/world.json and the look of each region along a trip
+func _near(c: Color, hex: String) -> bool:
+    var h := Color(hex)
+    return absf(c.r - h.r) + absf(c.g - h.g) + absf(c.b - h.b) < 0.03
+
+func _check_road() -> String:
+    var problems: Array = Game.world_problems()
+    if not problems.is_empty():
+        return "data/world.json: %s (%d problems in all)" % [problems[0], problems.size()]
+    if Game.route_number("I-40") != 40 or Game.route_number("FL Turnpike") != 0:
+        return "route numbers are not read from the highway names"
+    Game.state.cash = 99999.0
+    Game.repair()
+    # a road between two depots that crosses one state line into a state with a different look, with nothing overruling the states
+    var road := {}
+    var there := {}
+    var t := {}
+    for r in Game.roads:
+        if not (Game.towns[r.a].depot and Game.towns[r.b].depot) or r.get("lines", []).size() != 1 or r.get("exits", []).is_empty() or r.has("biomes"):
+            continue
+        if Game.towns[r.a].has("metro") or Game.towns[r.b].has("metro"):
+            continue
+        there = Game.route(r.a, r.b)
+        if there.legs.size() != 1 or float(there.miles) > Game.full_range():
+            continue
+        t = Game.trip_track(there)
+        if t.looks.size() == 2:
+            road = r
+            break
+    if road.is_empty():
+        return "no road in data/world.json fits the scenery test (two depots, one state line, two looks)"
+    var a: String = road.a
+    var b: String = road.b
+    var line: Dictionary = t.lines[0]
+    # the same road driven the other way is read backwards
+    var back: Dictionary = Game.trip_track(Game.route(b, a))
+    var bl: Dictionary = back.lines[-1]
+    if absf(float(line.at) + float(bl.at) - float(t.miles)) > 0.01 or line.from != bl.to or line.to != bl.from:
+        return "a road driven the other way does not read its state line backwards"
+    if t.exits.size() != back.exits.size() or t.exits[0].name != back.exits[-1].name or absf(float(t.exits[0].at) + float(back.exits[-1].at) - float(t.miles)) > 0.01:
+        return "a road driven the other way does not read its exits backwards"
+    if t.states[0].st != Game.towns[a].st or t.states[-1].st != Game.towns[b].st or back.states[0].st != Game.towns[b].st or back.states[-1].st != Game.towns[a].st:
+        return "the states along a trip do not start and end with the states of its towns"
+    var looks := [Game.look_of_state(Game.towns[a].st), Game.look_of_state(Game.towns[b].st)]
+    if t.looks[0].look != looks[0] or t.looks[1].look != looks[1] or absf(float(t.looks[0].to) - float(line.at)) > 0.01:
+        return "the scenery along a trip does not follow its states"
+    # drive it
+    Game.state.at = a
+    Game.buy_gas(Game.gas_to_buy(there.miles), true)
+    there.gas_paid = 0.0
+    Game.pending_run = there
+    main.go("run")
+    await _frames(5)
+    var run: Node = main.current
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    run.calm = true
+    var L: Dictionary = Game.CFG.scenery.looks
+    if run.scenery.look_now() != looks[0] or not _near(run.scenery.env.fog_light_color, L[looks[0]].fog) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
+        return "the run does not start in the look of its region (%s): look %s, fog %s, ground %s" % [looks[0], run.scenery.look_now(), run.scenery.env.fog_light_color.to_html(), run.scenery.ground_under_car().to_html()]
+    # past the line and the blend: the look of the new state
+    run.prog = minf(float(t.miles) - 1.0, float(line.at) + float(t.blend))
+    await _frames(10)
+    if run.scenery.look_now() != looks[1] or not _near(run.scenery.env.fog_light_color, L[looks[1]].fog) or not _near(run.scenery.ground_under_car(), L[looks[1]].ground):
+        return "the look did not change to %s after the state line" % looks[1]
+    var st: Dictionary = run.scenery.stats()
+    if int(st.in_view) > 14:
+        return "%d prop shapes are being drawn at once; the scenery is meant to stay under 15 draw calls" % int(st.in_view)
+    run.prog = run.miles - 0.05
+    var guard := 0
+    while not run.hud.has("done") and guard < 600:
+        await get_tree().process_frame
+        guard += 1
+    if not run.hud.has("done") or not _press("Continue"):
+        return "the scenery test run did not end"
+    await _frames(5)
+    var counts := [0, 0]
+    for r in Game.roads:
+        counts[0] += r.get("lines", []).size()
+        counts[1] += r.get("exits", []).size()
+    print("TRIP road: world data checks out (%d roads, %d state lines, %d exits); %s %s to %s reads the same backwards; %s until the %s line at mile %d, then %s; %d prop shapes drawn" % [
+        Game.roads.size(), counts[0], counts[1], road.hwy, Game.towns[a].name, Game.towns[b].name, looks[0], Game.state_name(line.to), int(line.at), looks[1], int(st.in_view)])
     return ""
 
 # ----- cargo care: the garage shows a worn load and patches it up for cash

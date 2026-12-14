@@ -235,6 +235,148 @@ var CFG := {
         # Google's public TEST ad units. They always serve test ads. Swap in the real ones from the AdMob account before release.
         "ios": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
         "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
+    # ---- scenery by region (scripts/run_scenery.gd). Every colour, prop and density of the roadside is in this one table.
+    # A "look" is what a stretch of road looks like. Which look a state gets is in "states"; a road in data/world.json can
+    # overrule it for a stretch ("biomes"), and a town with "metro" miles gets the metro look around it.
+    "scenery": {
+        "states": {      # every state not listed here gets "fallback"
+            "desert": ["AZ", "NM", "NV", "UT", "ID"],
+            "coast": ["CA", "FL"],
+            "city": ["NJ", "CT", "RI", "DE", "MD", "DC", "MA"],
+            "forest": ["WA", "OR", "AR", "TN", "KY", "VA", "NC", "SC", "GA", "AL", "MS", "NY", "PA", "NH", "VT", "ME"],
+            "mountain": ["CO", "MT", "WV"],
+            "plains": ["TX", "OK", "KS", "NE", "SD", "ND", "WY"],
+            "swamp": ["LA"]},
+        "fallback": "farm", "metro_look": "city",
+        "blend_metres": 90.0,        # a change of look is spread over this much road, centred on the line (about 3 seconds at full speed)
+        "sky_steps": 12,             # the sky is repainted this many times during a change (ground, fog and sun change smoothly)
+        "see_ahead": 780.0,          # metres of ground and far things kept built ahead of the car (fog hides where it ends)
+        "see_ahead_near": 420.0,     # the same for the small things beside the road, which are lost in the haze sooner
+        "see_behind": 40.0,
+        "far_drift": 0.6,            # far things (mesas, skyline, peaks) slide past at this share of the road's speed
+        "row": 12.0,                 # the ground is laid in strips this long, each in the colour of its own spot on the trip
+        "ground_width": 900.0,
+        "road": {"asphalt": "38393b", "line_left": "d9b23c", "line_right": "e8e6df", "dashes": "e8e6df"},
+        "sun_angle": [-0.95, 0.55],  # radians: down from the horizon, and round from straight ahead
+        "tint_jitter": 0.08,         # each prop's colour is nudged lighter or darker by up to this share
+        # Things left along every road, whatever the look: dead cars on the shoulder, leaning poles, faded billboards.
+        # A prop: shape (from "shapes"), per_100m (how many per 100 m of road, both sides together), x (how far from the centre
+        # line, metres, nearest to farthest), size (scale, smallest to biggest), tint (colours it is multiplied by, picked at random).
+        # Optional: side (-1 = driver side only, 1 = gun side only), turn (degrees it may be turned either way; left out = any way),
+        # lean (radians it may lean), far (true = on the slow far layer), flat (true = size widens it but does not raise it).
+        "everywhere": [
+            {"shape": "dead_car", "per_100m": 0.7, "x": [10.8, 13.5], "size": [0.95, 1.1], "turn": 25, "tint": ["7a4a32", "5c5850", "8a7a5a", "4a5560", "6b3a2a"]},
+            {"shape": "pole", "per_100m": 1.6, "x": [12.5, 13.5], "size": [0.9, 1.1], "side": -1, "lean": 0.22, "tint": ["ffffff"]},
+            {"shape": "billboard", "per_100m": 0.22, "x": [17.0, 24.0], "size": [0.8, 1.1], "turn": 10, "lean": 0.06, "tint": ["ffffff", "d8d0c0"]}],
+        "looks": {
+            "desert": {"name": "Desert", "ground": "6f5a3c", "shoulder": "504f4a", "sky_top": "4a6c92", "sky_horizon": "b9a888",
+                "fog": "b0a184", "fog_density": 0.0045, "sun": "fff0dc", "sun_energy": 0.95, "ambient": 0.45,
+                "props": [
+                    {"shape": "bush", "per_100m": 14.0, "x": [11.0, 60.0], "size": [0.7, 1.5], "tint": ["4f5740", "5d6144"]},
+                    {"shape": "rock", "per_100m": 5.0, "x": [11.0, 60.0], "size": [0.8, 2.0], "tint": ["5c4d3a", "6a5540"]},
+                    {"shape": "saguaro", "per_100m": 3.5, "x": [12.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
+                    {"shape": "mesa", "per_100m": 1.0, "x": [90.0, 200.0], "size": [0.7, 1.5], "far": true, "tint": ["7a4830", "8a5234"]}]},
+            "coast": {"name": "Coast", "ground": "6a6048", "shoulder": "5a574c", "sky_top": "2b6496", "sky_horizon": "86b0c0",
+                "fog": "88a4ae", "fog_density": 0.0032, "sun": "fff6e0", "sun_energy": 1.0, "ambient": 0.5,
+                "water": {"color": "1b4658", "side": -1, "from": 52.0},      # open water on that side, starting this far from the centre line
+                "props": [
+                    {"shape": "palm", "per_100m": 7.0, "x": [11.0, 44.0], "size": [0.9, 1.3], "lean": 0.08, "tint": ["c8c8c8", "b4ac98"]},
+                    {"shape": "bush", "per_100m": 6.0, "x": [11.0, 46.0], "size": [0.6, 1.2], "tint": ["4a5634", "56603a"]},
+                    {"shape": "dune", "per_100m": 3.0, "x": [22.0, 46.0], "size": [0.7, 1.3], "tint": ["74684c", "6a5e44"]},
+                    {"shape": "rock", "per_100m": 1.5, "x": [11.0, 46.0], "size": [0.7, 1.5], "tint": ["8a8272"]}]},
+            "city": {"name": "City", "ground": "4c4a46", "shoulder": "44433f", "sky_top": "5a5f66", "sky_horizon": "9a9486",
+                "fog": "8e897c", "fog_density": 0.006, "sun": "e8dcc8", "sun_energy": 0.75, "ambient": 0.5,
+                "props": [
+                    {"shape": "block", "per_100m": 2.6, "x": [26.0, 72.0], "size": [0.7, 1.4], "turn": 6, "tint": ["5a5a58", "4c4a48", "66605a"]},
+                    {"shape": "ruin_tower", "per_100m": 2.2, "x": [80.0, 190.0], "size": [0.5, 1.3], "turn": 20, "far": true, "tint": ["4a4c50", "55524e", "3e4044"]},
+                    {"shape": "rubble", "per_100m": 5.0, "x": [11.0, 30.0], "size": [0.8, 1.8], "tint": ["6a6862", "5a5650"]},
+                    {"shape": "dead_car", "per_100m": 2.5, "x": [10.8, 22.0], "size": [0.95, 1.1], "turn": 60, "tint": ["7a4a32", "5c5850", "8a7a5a", "4a5560", "6b3a2a"]},
+                    {"shape": "pole", "per_100m": 2.0, "x": [12.5, 13.5], "size": [0.9, 1.1], "side": 1, "lean": 0.25, "tint": ["ffffff"]},
+                    {"shape": "billboard", "per_100m": 0.6, "x": [17.0, 24.0], "size": [0.8, 1.1], "turn": 10, "lean": 0.08, "tint": ["ffffff", "d8d0c0"]},
+                    {"shape": "deadtree", "per_100m": 1.0, "x": [11.0, 40.0], "size": [0.7, 1.1], "tint": ["ffffff"]}]},
+            "farm": {"name": "Farm country", "ground": "444b24", "shoulder": "4a4a3a", "sky_top": "36608f", "sky_horizon": "8a9ca6",
+                "fog": "8e9c9e", "fog_density": 0.0034, "sun": "fff4d6", "sun_energy": 0.95, "ambient": 0.5,
+                "props": [
+                    {"shape": "crops", "per_100m": 5.0, "x": [17.0, 70.0], "size": [1.0, 1.6], "turn": 4, "tint": ["4c5a1e", "6c6426", "3c5020"]},
+                    {"shape": "barn", "per_100m": 0.35, "x": [30.0, 70.0], "size": [0.9, 1.2], "tint": ["ffffff", "d9c8b8"]},
+                    {"shape": "silo", "per_100m": 0.4, "x": [28.0, 70.0], "size": [0.9, 1.3], "tint": ["ffffff"]},
+                    {"shape": "fence", "per_100m": 3.0, "x": [11.2, 11.8], "size": [1.0, 1.0], "turn": 2, "lean": 0.05, "tint": ["ffffff"]},
+                    {"shape": "bush", "per_100m": 3.0, "x": [14.0, 60.0], "size": [2.2, 3.8], "tint": ["2c4a22", "345228"]},
+                    {"shape": "water_tower", "per_100m": 0.12, "x": [30.0, 70.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
+                    {"shape": "hill", "per_100m": 0.8, "x": [120.0, 220.0], "size": [0.7, 1.3], "far": true, "tint": ["3a4a22", "424e26"]}]},
+            "forest": {"name": "Forest", "ground": "2a4228", "shoulder": "3e4638", "sky_top": "5b7488", "sky_horizon": "a9b8b4",
+                "fog": "9fb0a8", "fog_density": 0.0055, "sun": "e6efe0", "sun_energy": 0.8, "ambient": 0.5,
+                "props": [
+                    {"shape": "pine", "per_100m": 30.0, "x": [11.0, 70.0], "size": [0.8, 1.4], "lean": 0.03, "tint": ["c8c8c8", "b0b8a8", "a0aa98"]},
+                    {"shape": "bush", "per_100m": 6.0, "x": [11.0, 40.0], "size": [0.7, 1.4], "tint": ["2f5a2c", "3a6432"]},
+                    {"shape": "rock", "per_100m": 2.0, "x": [11.0, 40.0], "size": [0.8, 1.8], "tint": ["5a5c58"]},
+                    {"shape": "deadtree", "per_100m": 2.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
+                    {"shape": "hill", "per_100m": 1.0, "x": [110.0, 220.0], "size": [0.8, 1.5], "far": true, "tint": ["2c4a30", "34543a"]}]},
+            "mountain": {"name": "Mountains", "ground": "3b4036", "shoulder": "46484a", "sky_top": "244f8f", "sky_horizon": "8aa2c0",
+                "fog": "8496ac", "fog_density": 0.003, "sun": "ffffff", "sun_energy": 0.95, "ambient": 0.5,
+                "props": [
+                    {"shape": "peak", "per_100m": 0.9, "x": [130.0, 260.0], "size": [0.7, 1.4], "far": true, "tint": ["aab4c4", "9aa6b8"]},
+                    {"shape": "pine", "per_100m": 7.0, "x": [12.0, 60.0], "size": [0.7, 1.2], "tint": ["ffffff", "d4dcd0"]},
+                    {"shape": "rock", "per_100m": 8.0, "x": [12.5, 50.0], "size": [1.0, 3.0], "tint": ["4a4c4e", "56524e"]},
+                    {"shape": "bush", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.6, 1.2], "tint": ["55603f"]}]},
+            "plains": {"name": "Plains", "ground": "62542b", "shoulder": "56503c", "sky_top": "406b9a", "sky_horizon": "a0a392",
+                "fog": "a8a48e", "fog_density": 0.0032, "sun": "fff2cc", "sun_energy": 0.95, "ambient": 0.5,
+                "props": [
+                    {"shape": "grass", "per_100m": 16.0, "x": [10.6, 40.0], "size": [0.8, 1.6], "tint": ["6e5f30", "665828", "786a38"]},
+                    {"shape": "fence", "per_100m": 3.0, "x": [11.2, 11.8], "size": [1.0, 1.0], "turn": 2, "lean": 0.05, "tint": ["ffffff"]},
+                    {"shape": "windmill", "per_100m": 0.5, "x": [18.0, 60.0], "size": [0.9, 1.2], "lean": 0.04, "tint": ["ffffff"]},
+                    {"shape": "water_tower", "per_100m": 0.1, "x": [30.0, 70.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
+                    {"shape": "bush", "per_100m": 1.5, "x": [11.0, 50.0], "size": [0.7, 1.3], "tint": ["8a8a4a"]},
+                    {"shape": "hill", "per_100m": 0.7, "x": [130.0, 240.0], "size": [0.8, 1.4], "far": true, "tint": ["5a4e28", "544824"]}]},
+            "swamp": {"name": "Swamp", "ground": "3a4526", "shoulder": "3c4030", "sky_top": "5f7060", "sky_horizon": "a0aa88",
+                "fog": "8f9c78", "fog_density": 0.0065, "sun": "e9e6c0", "sun_energy": 0.8, "ambient": 0.5,
+                "props": [
+                    {"shape": "cypress", "per_100m": 12.0, "x": [11.0, 55.0], "size": [0.8, 1.3], "lean": 0.04, "tint": ["ffffff", "d8dcc8"]},
+                    {"shape": "pond", "per_100m": 5.0, "x": [22.0, 70.0], "size": [8.0, 22.0], "flat": true, "tint": ["2f4a46", "34504a"]},
+                    {"shape": "reeds", "per_100m": 14.0, "x": [10.6, 40.0], "size": [0.8, 1.5], "tint": ["7a8a48", "8a9450"]},
+                    {"shape": "deadtree", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]}]}},
+        # Placeholder shapes, built by scripts/run_shapes.gd (the part kinds are explained at the top of that file). Metres at size 1.
+        # A white part takes the prop's tint as its colour; a coloured part is multiplied by it.
+        "shapes": {
+            "bush": [["ball", [0, 0.45, 0], [0.9, 0.6, 0.9], "ffffff"]],
+            "rock": [["box", [0, 0.4, 0], [1.6, 1.0, 1.3], "ffffff", [0, 20, 8]], ["box", [0.9, 0.25, 0.3], [0.8, 0.6, 0.9], "dcdcdc", [6, -15, 0]]],
+            "mesa": [["cyl", [0, 5.5, 0], [16.0, 12.0, 11.0], "ffffff"], ["cyl", [0, 11.6, 0], [12.4, 11.8, 1.2], "d2d2d2"]],
+            "saguaro": [["cyl", [0, 2.75, 0], [0.32, 0.28, 5.5], "4f6a3a"],
+                ["box", [0.6, 2.6, 0], [1.1, 0.3, 0.3], "4f6a3a"], ["cyl", [1.1, 3.4, 0], [0.2, 0.18, 1.6], "557240"],
+                ["box", [-0.55, 3.4, 0], [1.0, 0.28, 0.28], "4f6a3a"], ["cyl", [-1.0, 4.05, 0], [0.19, 0.17, 1.3], "557240"]],
+            "palm": [["cyl", [0, 4.0, 0], [0.24, 0.16, 8.0], "8a7355"],
+                ["ring", 5, "y", [0, 7.7, 0], ["box", [1.5, 0, 0], [3.2, 0.08, 0.75], "4f7a3a", [0, 0, -24]]]],
+            "pine": [["cyl", [0, 1.2, 0], [0.25, 0.22, 2.4], "5a4632"], ["cyl", [0, 4.2, 0], [2.4, 0.0, 5.0], "2f4f34"],
+                ["cyl", [0, 6.8, 0], [1.8, 0.0, 4.0], "35593a"], ["cyl", [0, 9.0, 0], [1.1, 0.0, 3.0], "3b6340"]],
+            "deadtree": [["cyl", [0, 3.0, 0], [0.3, 0.12, 6.0], "6b6258"], ["box", [0.8, 4.2, 0], [2.2, 0.14, 0.14], "6b6258", [0, 0, 35]],
+                ["box", [-0.7, 5.0, 0.2], [1.8, 0.12, 0.12], "5f574e", [0, 0, -40]], ["box", [0.2, 5.6, -0.5], [1.2, 0.1, 0.1], "5f574e", [0, 70, 30]]],
+            "cypress": [["cyl", [0, 2.5, 0], [0.9, 0.3, 5.0], "5e5446"], ["ball", [0, 6.2, 0], [3.2, 1.6, 3.2], "3f5a34"],
+                ["ring", 3, "y", [0, 4.9, 0], ["box", [2.2, 0, 0], [0.15, 1.8, 0.5], "7d8a6a"]]],
+            "reeds": [["box", [0.2, 0.8, 0], [0.1, 1.6, 0.1], "ffffff", [0, 0, -8]], ["box", [-0.2, 0.7, 0.1], [0.1, 1.4, 0.1], "eeeeee", [6, 0, 9]]],
+            "grass": [["box", [0, 0.45, 0], [0.9, 0.9, 0.06], "ffffff"], ["box", [0, 0.45, 0], [0.06, 0.9, 0.9], "eeeeee"]],
+            "pond": [["box", [0, -0.02, 0], [1.0, 0.06, 1.0], "ffffff"]],
+            "dune": [["ball", [0, 0, 0], [9.0, 1.8, 7.0], "ffffff"]],
+            "hill": [["ball", [0, 0, 0], [60.0, 14.0, 45.0], "ffffff"]],
+            "peak": [["cyl", [0, 31.0, 0], [70.0, 0.0, 62.0], "5a5a5a"], ["cyl", [0, 51.5, 0], [24.5, 0.0, 21.5], "ffffff"]],
+            "crops": [["box", [-4, 0.35, 0], [0.5, 0.7, 14.0], "ffffff"], ["box", [-2, 0.35, 0], [0.5, 0.7, 14.0], "f0f0f0"], ["box", [0, 0.35, 0], [0.5, 0.7, 14.0], "ffffff"],
+                ["box", [2, 0.35, 0], [0.5, 0.7, 14.0], "f0f0f0"], ["box", [4, 0.35, 0], [0.5, 0.7, 14.0], "ffffff"]],
+            "barn": [["box", [0, 2.5, 0], [9.0, 5.0, 12.0], "5a2018"], ["roof", [0, 6.5, 0], [9.6, 3.0, 12.4], "34343a"], ["box", [0, 1.8, 6.05], [3.0, 3.6, 0.2], "3a1410"]],
+            "silo": [["cyl", [0, 4.5, 0], [1.8, 1.8, 9.0], "6e6c64"], ["cyl", [0, 9.8, 0], [1.9, 0.3, 1.6], "56544e"]],
+            "water_tower": [["cyl", [0, 14.0, 0], [2.6, 2.6, 3.0], "6e6a60"], ["cyl", [0, 16.1, 0], [2.7, 0.3, 1.2], "56524a"],
+                ["ring", 4, "y", [0, 6.25, 0], ["box", [2.0, 0, 0], [0.25, 12.5, 0.25], "6a665c", [0, 0, 4]]]],
+            "windmill": [["cyl", [0, 4.5, 0], [0.5, 0.15, 9.0], "6a665c"],
+                ["ring", 6, "z", [0, 9.3, 0.4], ["box", [0, 1.2, 0], [0.5, 2.0, 0.05], "9a968a"]], ["box", [0, 9.3, -0.9], [0.05, 0.7, 1.6], "8a867a"]],
+            "fence": [["box", [0, 0.65, -6.0], [0.14, 1.3, 0.14], "6d5d4a"], ["box", [0, 0.65, 0], [0.14, 1.3, 0.14], "6d5d4a"], ["box", [0, 0.65, 6.0], [0.14, 1.3, 0.14], "6d5d4a"],
+                ["box", [0, 1.1, 0], [0.06, 0.1, 16.0], "7a6a56"], ["box", [0, 0.6, 0], [0.06, 0.1, 16.0], "7a6a56"]],
+            "pole": [["cyl", [0, 4.5, 0], [0.18, 0.14, 9.0], "4f4438"], ["box", [0, 8.3, 0], [2.4, 0.14, 0.14], "4f4438"], ["box", [0, 7.6, 0], [1.8, 0.12, 0.12], "4f4438"]],
+            "billboard": [["cyl", [-3.0, 3.5, 0], [0.22, 0.2, 7.0], "55504a"], ["cyl", [3.0, 3.5, 0], [0.22, 0.2, 7.0], "55504a"],
+                ["box", [0, 8.2, 0], [10.0, 4.2, 0.3], "9a9484"], ["box", [-2.0, 8.4, 0.18], [4.0, 2.4, 0.05], "7a4a34"], ["box", [2.6, 7.6, 0.18], [2.6, 1.2, 0.05], "4a6068"]],
+            "dead_car": [["box", [0, 0.65, 0], [1.8, 0.7, 4.4], "ffffff"], ["box", [0, 1.3, 0.3], [1.6, 0.6, 2.1], "c8c8c8"], ["box", [0, 1.36, 0.3], [1.64, 0.34, 1.7], "30343a"],
+                ["box", [0, 0.32, -1.4], [1.95, 0.64, 0.7], "1c1c1c"], ["box", [0, 0.32, 1.4], [1.95, 0.64, 0.7], "1c1c1c"]],
+            "block": [["box", [0, 4.5, 0], [22.0, 9.0, 16.0], "b0b0b0"], ["box", [0, 6.0, 0], [22.2, 1.4, 16.2], "5e5e5e"], ["box", [5.0, 10.0, 0], [5.0, 2.0, 4.0], "8a8a8a"]],
+            "ruin_tower": [["box", [0, 30.0, 0], [14.0, 60.0, 14.0], "b0b0b0"], ["box", [0, 12.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 24.0, 0], [14.3, 1.2, 14.3], "6a6a6a"],
+                ["box", [0, 36.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 48.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [-3.0, 62.0, 2.0], [8.0, 8.0, 9.0], "a0a0a0", [0, 0, 6]]],
+            "rubble": [["box", [0, 0.3, 0], [1.6, 0.6, 1.2], "ffffff", [8, 25, 5]], ["box", [0.9, 0.2, 0.5], [1.0, 0.4, 0.8], "dcdcdc", [0, -30, 12]], ["box", [-0.6, 0.5, -0.3], [0.5, 1.0, 0.4], "c8c8c8", [20, 10, 30]]]}},
     # the crew's animation (scripts/crew_rig.gd). Seconds unless noted; the Dev Tool's Animations tab has the same moves as clips.
     "crew": {"wheel_turn": 0.9,              # how far the steering wheel turns at full lock, radians
         "road_wheel_gain": 3.0,              # front wheels turn 1/13 of the rim, times this so it can be seen
@@ -262,7 +404,8 @@ var CARGO := {
 var towns := {}
 var roads := []
 var map := {}
-var adj := {}            # town id -> [{to, miles, hwy}]
+var states := {}         # state code -> full name, for the welcome signs
+var adj := {}            # town id -> [{to, miles, hwy, road}]   road = index into roads
 var state := {}
 var pending_run := {}    # {to, miles, stops, hwy} set by the map, read by the run
 var last_summary := {}
@@ -273,11 +416,13 @@ func _ready() -> void:
     towns = world.towns
     roads = world.roads
     map = world.map
+    states = world.get("states", {})
     for id in towns:
         adj[id] = []
-    for r in roads:
-        adj[r.a].append({"to": r.b, "miles": float(r.miles), "hwy": r.hwy})
-        adj[r.b].append({"to": r.a, "miles": float(r.miles), "hwy": r.hwy})
+    for i in range(roads.size()):
+        var r: Dictionary = roads[i]
+        adj[r.a].append({"to": r.b, "miles": float(r.miles), "hwy": r.hwy, "road": i})
+        adj[r.b].append({"to": r.a, "miles": float(r.miles), "hwy": r.hwy, "road": i})
     start_town = String(world.start)
     if not load_game():
         new_game(start_town)
@@ -321,8 +466,190 @@ func region_of(town: String) -> String:
         if CFG.regions[r].has(towns[town].st):
             return r
     return "farm"
+
+# ---------- the road ahead: what a trip passes, in miles from where it starts
+# Which look a state's roads have (CFG.scenery.states). Not the paint regions above: those stay as they were.
+func look_of_state(st: String) -> String:
+    for look in CFG.scenery.states:
+        if CFG.scenery.states[look].has(st):
+            return look
+    return String(CFG.scenery.fallback)
+
+func state_name(st: String) -> String:
+    return String(states.get(st, st))
+
+# Which way a road runs when driven from one town to another: even interstates run east-west, odd ones north-south,
+# anything else by the longer side of the map distance.
+func heading(from: String, to: String, hwy: String) -> String:
+    var dx: float = float(towns[to].x) - float(towns[from].x)
+    var dy: float = float(towns[to].y) - float(towns[from].y)
+    var east_west: bool = absf(dx) >= absf(dy)
+    var num := route_number(hwy)
+    if num > 0:
+        east_west = num % 2 == 0
+    if east_west:
+        return "EAST" if dx >= 0.0 else "WEST"
+    return "SOUTH" if dy >= 0.0 else "NORTH"
+
+func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that is not a numbered interstate
+    var h := hwy.strip_edges().to_upper()
+    if h.begins_with("I-") and h.substr(2).is_valid_int():
+        return int(h.substr(2))
+    return 0
+
+# Everything the signs and the scenery need to know about a trip, measured in miles from its start:
+#   towns  [{at, town, hwy}]             each town the trip reaches, and the highway that leads to it
+#   states [{from, to, st}]              which state the road is in
+#   lines  [{at, from, to}]              state lines, with the state on each side in driving order
+#   exits  [{at, name}]                  real towns passed between the map's towns
+#   looks  [{from, to, look}]            which scenery look each stretch has (CFG.scenery.looks)
+#   blend                                how many miles a change of look is spread over on this trip
+# Roads store their data from their "a" end; a leg driven the other way is read backwards.
+func trip_track(run: Dictionary) -> Dictionary:
+    var out := {"miles": float(run.miles), "towns": [], "states": [], "lines": [], "exits": [], "looks": []}
+    out.blend = float(CFG.scenery.blend_metres) / metres_per_mile(float(run.miles))      # how many miles a change of look is spread over
+    var here: String = run.stops[0]
+    var at := 0.0
+    var looks := []
+    for leg in run.legs:
+        var road: Dictionary = roads[int(leg.road)]
+        var length := float(leg.miles)
+        var back: bool = String(road.a) != here
+        # state lines on this leg, in driving order
+        var cuts := []
+        for l in road.get("lines", []):
+            if back: cuts.push_front({"at": length - float(l.at), "from": String(l.to), "to": String(l.from)})
+            else: cuts.append({"at": float(l.at), "from": String(l.from), "to": String(l.to)})
+        var st: String = String(cuts[0].from) if not cuts.is_empty() else String(towns[here].st)
+        var from := 0.0
+        var spans := []      # this leg's scenery: the states first, then the road's own stretches over them
+        for c in cuts:
+            out.states.append({"from": at + from, "to": at + float(c.at), "st": st})
+            spans.append({"from": from, "to": float(c.at), "look": look_of_state(st)})
+            out.lines.append({"at": at + float(c.at), "from": st, "to": String(c.to)})
+            st = String(c.to)
+            from = float(c.at)
+        out.states.append({"from": at + from, "to": at + length, "st": st})
+        spans.append({"from": from, "to": length, "look": look_of_state(st)})
+        var over: Array = road.get("biomes", [])
+        for i in range(over.size()):
+            var look := String(over[i].look)
+            if not CFG.scenery.looks.has(look):
+                continue
+            var a := float(over[i].at)
+            var b := float(over[i + 1].at) if i + 1 < over.size() else length
+            spans = _lay(spans, length - b if back else a, length - a if back else b, look)
+        for s in spans:
+            looks.append({"from": at + float(s.from), "to": at + float(s.to), "look": s.look})
+        var exits := []
+        for e in road.get("exits", []):
+            var x := {"at": at + (length - float(e.at) if back else float(e.at)), "name": String(e.name)}
+            if back: exits.push_front(x)
+            else: exits.append(x)
+        out.exits.append_array(exits)
+        at += length
+        here = leg.to
+        out.towns.append({"at": at, "town": here, "hwy": String(leg.hwy)})
+    # city scenery around the big towns the trip starts at, passes and ends at
+    var mark := 0.0
+    for i in range(run.stops.size()):
+        var reach := float(towns[run.stops[i]].get("metro", 0.0))
+        if reach > 0.0:
+            looks = _lay(looks, maxf(0.0, mark - reach), minf(out.miles, mark + reach), String(CFG.scenery.metro_look))
+        if i < run.legs.size():
+            mark += float(run.legs[i].miles)
+    out.looks = _tidy(looks, float(out.blend))
+    return out
+
+# Lays one stretch over a list of back-to-back stretches, replacing whatever was there.
+func _lay(spans: Array, from: float, to: float, look: String) -> Array:
+    if to <= from:
+        return spans
+    var out := []
+    var placed := false
+    for s in spans:
+        if float(s.to) <= from or float(s.from) >= to:
+            out.append(s)
+            continue
+        if float(s.from) < from:
+            out.append({"from": s.from, "to": from, "look": s.look})
+        if not placed:
+            out.append({"from": from, "to": to, "look": look})
+            placed = true
+        if float(s.to) > to:
+            out.append({"from": to, "to": s.to, "look": s.look})
+    return out
+
+# Joins neighbours with the same look and folds any stretch too short to blend into the one before it.
+func _tidy(spans: Array, shortest: float) -> Array:
+    var out := []
+    for s in spans:
+        if float(s.to) <= float(s.from):
+            continue
+        if not out.is_empty() and (out[-1].look == s.look or float(s.to) - float(s.from) < shortest):
+            out[-1].to = s.to
+        else:
+            out.append({"from": s.from, "to": s.to, "look": s.look})
+    if out.size() > 1 and float(out[0].to) - float(out[0].from) < shortest:      # a short first stretch joins the second
+        out[1].from = out[0].from
+        out.remove_at(0)
+    var joined := []
+    for s in out:
+        if not joined.is_empty() and joined[-1].look == s.look: joined[-1].to = s.to
+        else: joined.append(s)
+    return joined
+
+# What is wrong with the sign and scenery data in data/world.json, as a list of plain sentences (empty = all good).
+# Checks: every position lies inside its road and in order; the states along a road start with the state of its "a"
+# town, follow on from one another and end with the state of its "b" town; names and looks exist.
+func world_problems() -> Array:
+    var out := []
+    for id in towns:
+        var t: Dictionary = towns[id]
+        if not states.has(t.st):
+            out.append("%s is in a state with no name in \"states\": %s" % [t.name, t.st])
+        if float(t.get("metro", 0.0)) < 0.0:
+            out.append("%s has a metro size below zero" % t.name)
+    for r in roads:
+        if not towns.has(r.a) or not towns.has(r.b):
+            out.append("a road points at a town that does not exist (%s to %s)" % [r.a, r.b])
+            continue
+        var label := "%s, %s to %s" % [r.hwy, towns[r.a].name, towns[r.b].name]
+        var miles := float(r.miles)
+        var st: String = towns[r.a].st
+        var last := 0.0
+        for l in r.get("lines", []):
+            if float(l.at) <= last or float(l.at) >= miles:
+                out.append("%s: the state line at mile %s is outside the road or out of order" % [label, str(l.at)])
+            if String(l.from) != st:
+                out.append("%s: the state line at mile %s leaves %s, but the road is in %s there" % [label, str(l.at), l.from, st])
+            for side in [l.from, l.to]:
+                if not states.has(side):
+                    out.append("%s: state %s has no name in \"states\"" % [label, side])
+            st = String(l.to)
+            last = float(l.at)
+        if st != String(towns[r.b].st):
+            out.append("%s: the states along the road end in %s, but %s is in %s" % [label, st, towns[r.b].name, towns[r.b].st])
+        last = 0.0
+        for e in r.get("exits", []):
+            if float(e.at) <= last or float(e.at) >= miles:
+                out.append("%s: the exit at mile %s is outside the road or out of order" % [label, str(e.at)])
+            if String(e.get("name", "")).strip_edges() == "":
+                out.append("%s: the exit at mile %s has no name" % [label, str(e.at)])
+            last = float(e.at)
+        last = -1.0
+        for b in r.get("biomes", []):
+            if float(b.at) <= last or float(b.at) >= miles:
+                out.append("%s: the scenery stretch at mile %s is outside the road or out of order" % [label, str(b.at)])
+            if not CFG.scenery.looks.has(String(b.get("look", ""))):
+                out.append("%s: there is no scenery look called \"%s\"" % [label, b.get("look", "")])
+            last = float(b.at)
+    return out
+
 func run_days(miles: float) -> float: return maxf(0.5, roundf(miles / float(CFG.miles_per_day) * 2.0) / 2.0)
 func run_seconds(miles: float) -> float: return clampf(miles * float(CFG.run_sec_per_mile), float(CFG.run_min_sec), float(CFG.run_max_sec))
+# How much road slides past per mile of a trip, metres: a run squeezes its miles into run_seconds at world_speed.
+func metres_per_mile(miles: float) -> float: return float(CFG.world_speed) * run_seconds(miles) / maxf(1.0, miles)
 
 # What the car looks like right now, for CarRig: which part is fitted in each slot and what is on board.
 func look() -> Dictionary:
@@ -474,7 +801,7 @@ func distances(from: String) -> Dictionary:
             var nd: float = dist[cur] + e.miles
             if not dist.has(e.to) or nd < dist[e.to]:
                 dist[e.to] = nd
-                prev[e.to] = {"from": cur, "hwy": e.hwy, "miles": e.miles}
+                prev[e.to] = {"from": cur, "hwy": e.hwy, "miles": e.miles, "road": e.road}
                 if not open.has(e.to):
                     open.append(e.to)
     return {"dist": dist, "prev": prev}
@@ -488,7 +815,7 @@ func route(from: String, to: String) -> Dictionary:
     var cur := to
     while cur != from:
         var p: Dictionary = d.prev[cur]
-        legs.push_front({"to": cur, "hwy": p.hwy, "miles": p.miles})
+        legs.push_front({"to": cur, "hwy": p.hwy, "miles": p.miles, "road": p.road})
         cur = p.from
         stops.push_front(cur)
     return {"to": to, "miles": float(d.dist[to]), "stops": stops, "legs": legs}

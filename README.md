@@ -54,6 +54,13 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   window or app loses focus, and nothing more is lost once a run has ended. The garage shows a worn load or a hurt
   passenger and patches it up for cash (`CFG.cargo_fix_per_point`). Settings has Start over. The run's handling numbers
   moved out of `scripts/run.gd` into `CFG.run`.
+- Scenery by region (`scripts/run_scenery.gd`, every colour, prop and density in `CFG.scenery`): a run looks like the country
+  it crosses. Eight looks: desert, coast, city, farm country, forest, mountains, plains, swamp. A state has a look
+  (`CFG.scenery.states`), a road can overrule it for a stretch (`biomes` in `data/world.json`), and big towns have city scenery
+  around them (`metro`, miles). Where a trip crosses from one look into another the ground and the roadside change on the road
+  at that mile, mixed over a short stretch, and the sky, fog and sun change as the car drives through. Dead cars, leaning poles
+  and faded billboards stand along every road. The ground is one MultiMesh of strips and each prop shape is one MultiMesh,
+  all on one material with no shadows; the shapes are placeholders built from boxes, cones and blobs by `scripts/run_shapes.gd`.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
   `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
@@ -61,9 +68,16 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 
 ## Where things live
 - `scripts/game.gd`: every tuning number (`CFG`), the parts catalogue (`CFG.slots`, `CFG.groups`), cargo types, jobs, routes, money, save data.
-- `data/world.json`: towns, which ones are depots, the roads between them, and the map outline.
+- `data/world.json`: towns, which ones are depots, the roads between them, the state names and the map outline.
+  A road may carry `lines` (state lines: `at`, `from`, `to`), `exits` (`at`, `name`) and `biomes` (scenery that overrules
+  the states: `at`, `look`, each running to the next one or the end of the road). Every `at` is in miles from the road's `a`
+  town; a trip that drives the road the other way reads them backwards (`Game.trip_track`). A town may carry `metro`: miles of
+  city scenery around it. `godot --headless --path . -- --check-world` checks all of it (the trip test runs the same check).
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
 - `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`, `run_raiders.gd`: what happens on the road. `scripts/sfx.gd`: sound.
+- `scripts/run_scenery.gd`, `run_shapes.gd`: the roadside and the builder of its placeholder shapes.
+- Looking at a stretch of road: `godot --path . -- --screen=run --road=FLG:GAL --at=160 --calm` starts a run on that road (town
+  codes from `data/world.json`), 160 miles in, with nothing spawning. Add `--shot=/tmp/run.png --stats` for a picture and the draw calls.
 - `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
 
 ## Known limits
