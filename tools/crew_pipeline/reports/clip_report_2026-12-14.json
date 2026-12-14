@@ -1,0 +1,5907 @@
+{
+ "fps": 15,
+ "voxel_mm": 2.5,
+ "clips": [
+  {
+   "id": "steer",
+   "group": "crew",
+   "name": "Driving: steering",
+   "seconds": 10.12,
+   "frames": 153,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 37.16517186829626,
+     "t": 9.333333333333334,
+     "n": 28,
+     "frames": 153
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.0,
+     "n": 27,
+     "frames": 153
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 306
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.923292192132454,
+     "t": 9.066666666666666,
+     "n": 29,
+     "frames": 153
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.4138126514911,
+     "t": 3.6,
+     "n": 28,
+     "frames": 153
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 27.5,
+     "t": 3.8,
+     "n": 47,
+     "frames": 153
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 153
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 58,
+     "frames": 153
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 14.577379737113253,
+     "t": 8.933333333333334,
+     "n": 118,
+     "frames": 143
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 14.361406616345072,
+     "t": 3.2666666666666666,
+     "n": 92,
+     "frames": 142
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.4666666666666667,
+     "n": 1,
+     "frames": 153
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 153
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2009218555540426,
+     "low": 0.7823854988733969,
+     "zmin": -0.6294878919834241,
+     "zmax": -0.1705933666387005
+    },
+    "driver head": {
+     "top": 1.3144000747378675,
+     "low": 1.0962438982550087,
+     "zmin": -0.5187422677944914,
+     "zmax": -0.28120041794662765
+    },
+    "driver left upper arm": {
+     "top": 1.125884219884196,
+     "low": 0.8375386292111804,
+     "zmin": -0.7177866062317806,
+     "zmax": -0.37699450571802795
+    },
+    "driver left forearm": {
+     "top": 1.185730183810513,
+     "low": 0.8379508550603623,
+     "zmin": -0.7175120309748557,
+     "zmax": -0.2571262319203575
+    },
+    "driver left hand": {
+     "top": 1.1882075905125882,
+     "low": 0.9571738322452267,
+     "zmin": -0.5921592490925579,
+     "zmax": -0.24129945270587705
+    },
+    "driver right upper arm": {
+     "top": 1.115697724498177,
+     "low": 0.8363243076892848,
+     "zmin": -0.42392223023596276,
+     "zmax": -0.08489751316451999
+    },
+    "driver right forearm": {
+     "top": 1.1832129300237544,
+     "low": 0.8365758206231444,
+     "zmin": -0.5408688026823857,
+     "zmax": -0.08420496674894776
+    },
+    "driver right hand": {
+     "top": 1.1876334309165881,
+     "low": 0.9571536761153802,
+     "zmin": -0.5570905840509488,
+     "zmax": -0.20784039874542687
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2008167316061624,
+     "low": 0.7880062422773747,
+     "zmin": 0.1790044957873389,
+     "zmax": 0.688282490125974
+    },
+    "gunner head": {
+     "top": 1.3249237459730008,
+     "low": 1.053442893955717,
+     "zmin": 0.21489165482408323,
+     "zmax": 0.5830931098986326
+    },
+    "gunner left upper arm": {
+     "top": 1.0861203145475993,
+     "low": 0.7056602449182676,
+     "zmin": 0.10206991079087341,
+     "zmax": 0.2900986513459636
+    },
+    "gunner left forearm": {
+     "top": 0.9650729805272633,
+     "low": 0.7032749444818845,
+     "zmin": 0.10352790151278524,
+     "zmax": 0.3128291225641044
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.0819461716279701,
+     "low": 0.7069640925770333,
+     "zmin": 0.5098257547667806,
+     "zmax": 0.6984253901455895
+    },
+    "gunner right forearm": {
+     "top": 0.9645004197548492,
+     "low": 0.7041056411051374,
+     "zmin": 0.487152366497168,
+     "zmax": 0.6975719594118466
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "idle",
+   "group": "crew",
+   "name": "Driving: idle",
+   "seconds": 14,
+   "frames": 211,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 39.528470752104745,
+     "t": 1.2666666666666666,
+     "n": 33,
+     "frames": 211
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 37.16517186829626,
+     "t": 2.533333333333333,
+     "n": 32,
+     "frames": 211
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 36.40054944640259,
+     "t": 2.533333333333333,
+     "n": 36,
+     "frames": 211
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 35.0,
+     "t": 1.1333333333333333,
+     "n": 30,
+     "frames": 211
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 422
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 211
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.7333333333333333,
+     "n": 128,
+     "frames": 211
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 25.0,
+     "t": 2.0,
+     "n": 23,
+     "frames": 211
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 14.361406616345072,
+     "t": 0.4666666666666667,
+     "n": 42,
+     "frames": 211
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 7.0,
+     "n": 1,
+     "frames": 211
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 211
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 211
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2025129056679587,
+     "low": 0.7926312230473691,
+     "zmin": -0.6156691679340973,
+     "zmax": -0.18209110597769929
+    },
+    "driver head": {
+     "top": 1.3189988229886997,
+     "low": 1.0999177915380525,
+     "zmin": -0.5164999553243648,
+     "zmax": -0.2726396340150329
+    },
+    "driver left upper arm": {
+     "top": 1.0966707862951701,
+     "low": 0.8800811134176568,
+     "zmin": -0.6426085822645384,
+     "zmax": -0.5165773125995002
+    },
+    "driver left forearm": {
+     "top": 1.115567293629885,
+     "low": 0.8803824462884043,
+     "zmin": -0.6433487330043173,
+     "zmax": -0.5017102892914668
+    },
+    "driver left hand": {
+     "top": 1.1310496557196719,
+     "low": 1.0017271442782647,
+     "zmin": -0.5831859040900373,
+     "zmax": -0.46575349631962315
+    },
+    "driver right upper arm": {
+     "top": 1.0982678333433507,
+     "low": 0.8765013207920377,
+     "zmin": -0.2786095065649937,
+     "zmax": -0.15760353453818135
+    },
+    "driver right forearm": {
+     "top": 1.1153290125008217,
+     "low": 0.8758319745386036,
+     "zmin": -0.2983049543916032,
+     "zmax": -0.157375346851962
+    },
+    "driver right hand": {
+     "top": 1.1354870596395417,
+     "low": 1.001608108801742,
+     "zmin": -0.3326110582871685,
+     "zmax": -0.1887890902149152
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2025363309347425,
+     "low": 0.788488015541053,
+     "zmin": 0.18347255400223222,
+     "zmax": 0.6897306544672004
+    },
+    "gunner head": {
+     "top": 1.328538039261225,
+     "low": 1.0508288730547732,
+     "zmin": 0.22227974541038473,
+     "zmax": 0.5790053708119297
+    },
+    "gunner left upper arm": {
+     "top": 1.0861063953906802,
+     "low": 0.7101048197490324,
+     "zmin": 0.10148039686145816,
+     "zmax": 0.29943842632252615
+    },
+    "gunner left forearm": {
+     "top": 0.9832416917150986,
+     "low": 0.7076476700459662,
+     "zmin": 0.10282170929113643,
+     "zmax": 0.3132938227550244
+    },
+    "gunner left hand": {
+     "top": 1.004629166514484,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.083872017605953,
+     "low": 0.7095051520937132,
+     "zmin": 0.5145154769390202,
+     "zmax": 0.6985916855685472
+    },
+    "gunner right forearm": {
+     "top": 0.9648371003075561,
+     "low": 0.7066099704965522,
+     "zmin": 0.48726798164884855,
+     "zmax": 0.6973384020826958
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "shift",
+   "group": "crew",
+   "name": "Driving: shift and boost",
+   "seconds": 6.36,
+   "frames": 97,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.26666666666666666,
+     "n": 27,
+     "frames": 97
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.13333333333333333,
+     "n": 28,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 33.354160160315836,
+     "t": 2.8,
+     "n": 40,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 194
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.923292192132454,
+     "t": 4.0,
+     "n": 31,
+     "frames": 97
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.4138126514911,
+     "t": 3.4,
+     "n": 28,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "right upper arm",
+     "into": "driver seat",
+     "mm": 30.0,
+     "t": 0.8666666666666667,
+     "n": 34,
+     "frames": 15
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "right forearm",
+     "into": "driver seat",
+     "mm": 27.5,
+     "t": 0.8666666666666667,
+     "n": 32,
+     "frames": 9
+    },
+    {
+     "who": "gunner",
+     "piece": "head",
+     "into": "gunner seat",
+     "mm": 26.92582403567252,
+     "t": 2.8,
+     "n": 36,
+     "frames": 19
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 22.5,
+     "t": 0.8666666666666667,
+     "n": 59,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "shifter",
+     "mm": 21.937410968480307,
+     "t": 0.8,
+     "n": 83,
+     "frames": 12
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 14.361406616345072,
+     "t": 5.6,
+     "n": 71,
+     "frames": 70
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 5.0,
+     "t": 2.533333333333333,
+     "n": 4,
+     "frames": 97
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 2.6666666666666665,
+     "n": 1,
+     "frames": 97
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 97
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2008648100165276,
+     "low": 0.7785012384237406,
+     "zmin": -0.615932436414198,
+     "zmax": -0.18222952085518712
+    },
+    "driver head": {
+     "top": 1.3176639867409876,
+     "low": 1.0812449699257085,
+     "zmin": -0.49457535724294727,
+     "zmax": -0.31214076082096276
+    },
+    "driver left upper arm": {
+     "top": 1.1030718824341466,
+     "low": 0.8457852879057328,
+     "zmin": -0.6567875452383197,
+     "zmax": -0.5187386467006476
+    },
+    "driver left forearm": {
+     "top": 1.1128379079461792,
+     "low": 0.8462121257698079,
+     "zmin": -0.6572044879030777,
+     "zmax": -0.5042274624503504
+    },
+    "driver left hand": {
+     "top": 1.1276434480921655,
+     "low": 0.9705412173369374,
+     "zmin": -0.5913358452337326,
+     "zmax": -0.4687335793545363
+    },
+    "driver right upper arm": {
+     "top": 1.0942172146545648,
+     "low": 0.7080819324723587,
+     "zmin": -0.286857651617449,
+     "zmax": -0.0683188670153998
+    },
+    "driver right forearm": {
+     "top": 1.109966644081109,
+     "low": 0.7070051515416714,
+     "zmin": -0.29443169307356787,
+     "zmax": -0.03956357766126014
+    },
+    "driver right hand": {
+     "top": 1.1271356270731365,
+     "low": 0.8651801670135506,
+     "zmin": -0.3279537473753256,
+     "zmax": -0.03693541594066879
+    },
+    "gunner legs": {
+     "top": 0.929630994796753,
+     "low": 0.6781280040740966,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2011276357176408,
+     "low": 0.7908039486150678,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3256744475294595,
+     "low": 1.0522139158950272,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0792965384072732,
+     "low": 0.714151018211747,
+     "zmin": 0.10249319986230909,
+     "zmax": 0.277535813169975
+    },
+    "gunner left forearm": {
+     "top": 0.9643002510748083,
+     "low": 0.7117060474130497,
+     "zmin": 0.10403726897562945,
+     "zmax": 0.31289243727371624
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.0792970093081857,
+     "low": 0.7144702975545665,
+     "zmin": 0.5224669278531675,
+     "zmax": 0.6974615239030781
+    },
+    "gunner right forearm": {
+     "top": 0.9642979499812848,
+     "low": 0.7115916938682287,
+     "zmin": 0.4871085973486157,
+     "zmax": 0.6961916641255703
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "dgun",
+   "group": "crew",
+   "name": "Driver: handgun",
+   "seconds": 7.535,
+   "frames": 115,
+   "hits": [
+    {
+     "who": "driver",
+     "piece": "left upper arm",
+     "into": "driver seat",
+     "mm": 50.0,
+     "t": 0.9333333333333333,
+     "n": 65,
+     "frames": 40
+    },
+    {
+     "who": "driver",
+     "piece": "left forearm",
+     "into": "driver seat",
+     "mm": 50.0,
+     "t": 0.9333333333333333,
+     "n": 92,
+     "frames": 40
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.533333333333333,
+     "n": 27,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.4,
+     "n": 28,
+     "frames": 115
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 230
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 30.0,
+     "t": 3.066666666666667,
+     "n": 39,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.4,
+     "n": 30,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.533333333333333,
+     "n": 29,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 115
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 14.79019945774904,
+     "t": 0.4666666666666667,
+     "n": 22,
+     "frames": 23
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 10.0,
+     "t": 6.666666666666667,
+     "n": 57,
+     "frames": 115
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 2.7333333333333334,
+     "n": 1,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 115
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2009377746851464,
+     "low": 0.7838517635854998,
+     "zmin": -0.6297364871191133,
+     "zmax": -0.18347388741587123
+    },
+    "driver head": {
+     "top": 1.315540879328285,
+     "low": 1.0993458597898176,
+     "zmin": -0.5474009084910175,
+     "zmax": -0.3131403971409554
+    },
+    "driver left upper arm": {
+     "top": 1.2204433674699813,
+     "low": 0.7104838217976096,
+     "zmin": -0.9070468727731149,
+     "zmax": -0.5283681735359248
+    },
+    "driver left forearm": {
+     "top": 1.224082339639268,
+     "low": 0.7103203216991301,
+     "zmin": -1.007642859872801,
+     "zmax": -0.5089097500556203
+    },
+    "driver left hand": {
+     "top": 1.235594272206931,
+     "low": 0.7731499709188938,
+     "zmin": -1.0582396484760068,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.1055934406610584,
+     "low": 0.888767725549358,
+     "zmin": -0.30423407548471704,
+     "zmax": -0.16001173416686126
+    },
+    "driver right forearm": {
+     "top": 1.1618705379908667,
+     "low": 0.8891009473846506,
+     "zmin": -0.3540655021086463,
+     "zmax": -0.15983402612412967
+    },
+    "driver right hand": {
+     "top": 1.1742693874569372,
+     "low": 1.0063683253554425,
+     "zmin": -0.38886741022661014,
+     "zmax": -0.21888860903960822
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961101091294,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.324697578706442,
+     "low": 1.0534542787654133,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781507177220908,
+     "low": 0.7158969525508363,
+     "zmin": 0.1034646777143653,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639512798630833,
+     "low": 0.7133842096179082,
+     "zmin": 0.10504707244180778,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.078151188423548,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962086601633797
+    },
+    "gunner right forearm": {
+     "top": 0.9639489671912019,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951797837297812
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "deploy",
+   "group": "crew",
+   "name": "Gunner: deploy and stow",
+   "seconds": 7,
+   "frames": 106,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.06246098625197,
+     "t": 1.2666666666666666,
+     "n": 343,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 1.1333333333333333,
+     "n": 76,
+     "frames": 97
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 1.0666666666666667,
+     "n": 51,
+     "frames": 97
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 4.466666666666667,
+     "n": 65,
+     "frames": 105
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 4.466666666666667,
+     "n": 57,
+     "frames": 59
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 212
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun",
+     "mm": 25.124689052802225,
+     "t": 4.2,
+     "n": 401,
+     "frames": 44
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun",
+     "mm": 7.90569415042095,
+     "t": 1.4666666666666666,
+     "n": 12,
+     "frames": 43
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun rail",
+     "mm": 7.071067811865476,
+     "t": 4.133333333333334,
+     "n": 3,
+     "frames": 1
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 50
+    },
+    {
+     "who": "gunner",
+     "piece": "head",
+     "into": "gunner seat",
+     "mm": 2.5,
+     "t": 0.5333333333333333,
+     "n": 0,
+     "frames": 2
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 1.4666666666666666,
+     "n": 0,
+     "frames": 38
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 4.0,
+     "n": 0,
+     "frames": 3
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3165820406901356,
+     "low": 1.103829229920776,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2007905393070044,
+     "low": 0.7775049253003862,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.7424061063662595
+    },
+    "gunner head": {
+     "top": 1.3251006297525119,
+     "low": 1.0344227599453386,
+     "zmin": 0.22026871123370384,
+     "zmax": 0.7249639455342305
+    },
+    "gunner left upper arm": {
+     "top": 1.0987490214428002,
+     "low": 0.7117845377071299,
+     "zmin": 0.1029706022421677,
+     "zmax": 0.7633442717861578
+    },
+    "gunner left forearm": {
+     "top": 1.1368013521981652,
+     "low": 0.7093084151074016,
+     "zmin": 0.10438491239169559,
+     "zmax": 0.9543938763977263
+    },
+    "gunner left hand": {
+     "top": 1.1707942161534393,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.9904631894316273
+    },
+    "gunner right upper arm": {
+     "top": 1.0779769200991123,
+     "low": 0.7121035215068005,
+     "zmin": 0.5225679658330691,
+     "zmax": 0.9404314666526756
+    },
+    "gunner right forearm": {
+     "top": 1.1286424008549933,
+     "low": 0.7091862410611938,
+     "zmin": 0.48479476047508396,
+     "zmax": 1.0518194045426799
+    },
+    "gunner right hand": {
+     "top": 1.1707340964388468,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 1.077146610483584
+    }
+   }
+  },
+  {
+   "id": "sweep",
+   "group": "crew",
+   "name": "Gunner: aim and fire",
+   "seconds": 17.952,
+   "frames": 271,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.24937810560445,
+     "t": 1.2666666666666666,
+     "n": 478,
+     "frames": 271
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 50.06246098625197,
+     "t": 1.4666666666666666,
+     "n": 54,
+     "frames": 179
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 542
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 29.685855217594792,
+     "t": 9.133333333333333,
+     "n": 20,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 271
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 26.22022120425379,
+     "t": 0.06666666666666667,
+     "n": 37,
+     "frames": 108
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 271
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun",
+     "mm": 10.606601717798211,
+     "t": 12.0,
+     "n": 77,
+     "frames": 271
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun",
+     "mm": 7.90569415042095,
+     "t": 0.0,
+     "n": 13,
+     "frames": 232
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 271
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 271
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 271
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 115
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 6.466666666666667,
+     "n": 0,
+     "frames": 23
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 9.866666666666667,
+     "n": 0,
+     "frames": 84
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3166526753142571,
+     "low": 1.1037288917823955,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.190075220140248,
+     "low": 0.7756710829016473,
+     "zmin": 0.3313659276729872,
+     "zmax": 0.7701960137876378
+    },
+    "gunner head": {
+     "top": 1.3111626566729213,
+     "low": 1.032048494334861,
+     "zmin": 0.40529966427968245,
+     "zmax": 0.7521713223097646
+    },
+    "gunner left upper arm": {
+     "top": 1.0974861830545994,
+     "low": 0.7551126241801013,
+     "zmin": 0.3717369716019985,
+     "zmax": 0.7934897476482556
+    },
+    "gunner left forearm": {
+     "top": 1.1325339646002637,
+     "low": 0.7565810810850204,
+     "zmin": 0.5033091327618049,
+     "zmax": 0.8993196473123685
+    },
+    "gunner left hand": {
+     "top": 1.1604494217290942,
+     "low": 1.0113082917143597,
+     "zmin": 0.7028773233880696,
+     "zmax": 0.9402012498871576
+    },
+    "gunner right upper arm": {
+     "top": 1.0827311376741244,
+     "low": 0.7295505115806933,
+     "zmin": 0.5627231895568653,
+     "zmax": 0.9527284874005068
+    },
+    "gunner right forearm": {
+     "top": 1.1144332085799047,
+     "low": 0.7305357922096314,
+     "zmin": 0.6352548212599151,
+     "zmax": 0.9539247453125794
+    },
+    "gunner right hand": {
+     "top": 1.160355258638797,
+     "low": 1.011307968944738,
+     "zmin": 0.687083287701475,
+     "zmax": 0.9401960480111798
+    }
+   }
+  },
+  {
+   "id": "heat",
+   "group": "crew",
+   "name": "Gunner: overheat and cooldown",
+   "seconds": 9.75,
+   "frames": 148,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.06246098625197,
+     "t": 0.0,
+     "n": 419,
+     "frames": 148
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 2.1333333333333333,
+     "n": 43,
+     "frames": 145
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun",
+     "mm": 50.0,
+     "t": 3.533333333333333,
+     "n": 646,
+     "frames": 108
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 296
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 148
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 25.0,
+     "t": 0.5333333333333333,
+     "n": 14,
+     "frames": 86
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 25.0,
+     "t": 0.13333333333333333,
+     "n": 13,
+     "frames": 86
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun carriage",
+     "mm": 25.0,
+     "t": 4.0,
+     "n": 221,
+     "frames": 7
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 148
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun",
+     "mm": 22.5,
+     "t": 7.466666666666667,
+     "n": 93,
+     "frames": 135
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun",
+     "mm": 15.0,
+     "t": 3.6666666666666665,
+     "n": 17,
+     "frames": 98
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun feed cover",
+     "mm": 11.180339887498949,
+     "t": 3.533333333333333,
+     "n": 54,
+     "frames": 59
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun feed cover",
+     "mm": 10.0,
+     "t": 3.466666666666667,
+     "n": 40,
+     "frames": 1
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gun",
+     "mm": 5.5901699437494745,
+     "t": 5.0,
+     "n": 1,
+     "frames": 20
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gun feed cover",
+     "mm": 5.0,
+     "t": 3.533333333333333,
+     "n": 1,
+     "frames": 56
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 148
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 148
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 148
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3167092910783478,
+     "low": 1.1037199170121679,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.194750548522938,
+     "low": 0.777452303622737,
+     "zmin": 0.3336632878833292,
+     "zmax": 0.7583882220500461
+    },
+    "gunner head": {
+     "top": 1.3159550165067373,
+     "low": 1.0360520768190056,
+     "zmin": 0.386902290296809,
+     "zmax": 0.7421697263853413
+    },
+    "gunner left upper arm": {
+     "top": 1.1003876922990634,
+     "low": 0.774206135600306,
+     "zmin": 0.39156122541425775,
+     "zmax": 0.7717709657321284
+    },
+    "gunner left forearm": {
+     "top": 1.2347203065843373,
+     "low": 0.7769641434389135,
+     "zmin": 0.560557850832403,
+     "zmax": 0.8935740186686887
+    },
+    "gunner left hand": {
+     "top": 1.2591049479440752,
+     "low": 1.0356993468444446,
+     "zmin": 0.6778612535956166,
+     "zmax": 0.9502849834336746
+    },
+    "gunner right upper arm": {
+     "top": 1.0680501282022026,
+     "low": 0.6952053435179784,
+     "zmin": 0.5737856785239591,
+     "zmax": 0.920057149731544
+    },
+    "gunner right forearm": {
+     "top": 1.1516191469583803,
+     "low": 0.6938674658781288,
+     "zmin": 0.6769787724150842,
+     "zmax": 0.9684993192541307
+    },
+    "gunner right hand": {
+     "top": 1.200605742597342,
+     "low": 0.8007168784578118,
+     "zmin": 0.6720478038477145,
+     "zmax": 1.0189315081779187
+    }
+   }
+  },
+  {
+   "id": "reload",
+   "group": "crew",
+   "name": "Gunner: belt feed",
+   "seconds": 6.2,
+   "frames": 94,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.06246098625197,
+     "t": 0.0,
+     "n": 429,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 40.31128874149275,
+     "t": 5.4,
+     "n": 36,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 188
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun",
+     "mm": 32.5,
+     "t": 3.0,
+     "n": 187,
+     "frames": 86
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun",
+     "mm": 27.5,
+     "t": 4.266666666666667,
+     "n": 122,
+     "frames": 43
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun",
+     "mm": 25.0,
+     "t": 2.1333333333333333,
+     "n": 5,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 25,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 20.766559657295186,
+     "t": 5.6,
+     "n": 6,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 19.03943276465977,
+     "t": 5.733333333333333,
+     "n": 12,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gun",
+     "mm": 11.180339887498949,
+     "t": 0.5333333333333333,
+     "n": 1,
+     "frames": 13
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun feed cover",
+     "mm": 11.180339887498949,
+     "t": 0.4666666666666667,
+     "n": 57,
+     "frames": 12
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun feed cover",
+     "mm": 10.0,
+     "t": 2.8666666666666667,
+     "n": 63,
+     "frames": 2
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun charge handle",
+     "mm": 9.013878188659973,
+     "t": 3.3333333333333335,
+     "n": 12,
+     "frames": 14
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gun",
+     "mm": 4.330127018922194,
+     "t": 2.066666666666667,
+     "n": 1,
+     "frames": 2
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 94
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "head",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 0.6666666666666666,
+     "n": 0,
+     "frames": 29
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3164650369723698,
+     "low": 1.1037725227399133,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.1920039727778622,
+     "low": 0.7743054268315631,
+     "zmin": 0.33754513873177405,
+     "zmax": 0.7611692100415081
+    },
+    "gunner head": {
+     "top": 1.3140731100172185,
+     "low": 1.0295325850957238,
+     "zmin": 0.39897900638890615,
+     "zmax": 0.7569353505515788
+    },
+    "gunner left upper arm": {
+     "top": 1.257188762102589,
+     "low": 0.7892086196254233,
+     "zmin": 0.4016710482641084,
+     "zmax": 0.7931201551797212
+    },
+    "gunner left forearm": {
+     "top": 1.420909563500396,
+     "low": 0.7940974336671796,
+     "zmin": 0.5776221808215332,
+     "zmax": 0.997427699296757
+    },
+    "gunner left hand": {
+     "top": 1.4368053110989965,
+     "low": 1.0582143946566385,
+     "zmin": 0.672161512648346,
+     "zmax": 1.0550436924369762
+    },
+    "gunner right upper arm": {
+     "top": 1.0717223097170268,
+     "low": 0.7841392744038204,
+     "zmin": 0.5828704825505499,
+     "zmax": 0.997548309122843
+    },
+    "gunner right forearm": {
+     "top": 1.2532138066848337,
+     "low": 0.7873348485596177,
+     "zmin": 0.6785501115301822,
+     "zmax": 0.9971548552621226
+    },
+    "gunner right hand": {
+     "top": 1.288009243416513,
+     "low": 1.0582026765197918,
+     "zmin": 0.6721614958222101,
+     "zmax": 1.0326354310631078
+    }
+   }
+  },
+  {
+   "id": "ggun",
+   "group": "crew",
+   "name": "Gunner: handgun, out of ammo",
+   "seconds": 6.26,
+   "frames": 95,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.24937810560445,
+     "t": 2.0,
+     "n": 187,
+     "frames": 95
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 1.0,
+     "n": 82,
+     "frames": 43
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 50.0,
+     "t": 1.0,
+     "n": 86,
+     "frames": 43
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 47.5,
+     "t": 0.5333333333333333,
+     "n": 62,
+     "frames": 47
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 47.5,
+     "t": 0.6,
+     "n": 71,
+     "frames": 47
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 190
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 95
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 95
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 95
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 95
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 95
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 95
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.31667034997113,
+     "low": 1.1038897412353854,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2077294688975218,
+     "low": 0.7942809993325791,
+     "zmin": 0.19110298360511943,
+     "zmax": 0.8365332892522129
+    },
+    "gunner head": {
+     "top": 1.3283672851759107,
+     "low": 1.011502672015069,
+     "zmin": 0.2230689833056687,
+     "zmax": 0.9072817144063788
+    },
+    "gunner left upper arm": {
+     "top": 1.271502467990877,
+     "low": 0.7159291121557348,
+     "zmin": 0.10366074861402952,
+     "zmax": 0.989607217602477
+    },
+    "gunner left forearm": {
+     "top": 1.3008236497773291,
+     "low": 0.7134163626691185,
+     "zmin": 0.10532948606463505,
+     "zmax": 1.1310293037593215
+    },
+    "gunner left hand": {
+     "top": 1.3106812608890435,
+     "low": 0.9040705276636697,
+     "zmin": 0.24815651129705588,
+     "zmax": 1.1930675433089526
+    },
+    "gunner right upper arm": {
+     "top": 1.3018776450914862,
+     "low": 0.7162480542757301,
+     "zmin": 0.4789473578715917,
+     "zmax": 1.0283067599746347
+    },
+    "gunner right forearm": {
+     "top": 1.3302979988295127,
+     "low": 0.7133077502790516,
+     "zmin": 0.32433853539445223,
+     "zmax": 1.1228163870450611
+    },
+    "gunner right hand": {
+     "top": 1.3555194632621577,
+     "low": 0.9058903836337543,
+     "zmin": 0.25941385800007966,
+     "zmax": 1.1787931629258226
+    }
+   }
+  },
+  {
+   "id": "swap",
+   "group": "crew",
+   "name": "Crew: seat swap beat",
+   "seconds": 7.4,
+   "frames": 112,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 42.5,
+     "t": 6.0,
+     "n": 37,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 42.5,
+     "t": 6.333333333333333,
+     "n": 37,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 40.31128874149275,
+     "t": 6.466666666666667,
+     "n": 44,
+     "frames": 112
+    },
+    {
+     "who": "driver",
+     "piece": "right upper arm",
+     "into": "driver seat",
+     "mm": 39.528470752104745,
+     "t": 3.066666666666667,
+     "n": 35,
+     "frames": 56
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 38.242646351945886,
+     "t": 5.333333333333333,
+     "n": 42,
+     "frames": 112
+    },
+    {
+     "who": "driver",
+     "piece": "right forearm",
+     "into": "driver seat",
+     "mm": 38.242646351945886,
+     "t": 3.1333333333333333,
+     "n": 38,
+     "frames": 56
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 224
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 27.5,
+     "t": 2.4,
+     "n": 31,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 25.0,
+     "t": 6.066666666666666,
+     "n": 81,
+     "frames": 112
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 14.361406616345072,
+     "t": 2.7333333333333334,
+     "n": 95,
+     "frames": 53
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 2.933333333333333,
+     "n": 1,
+     "frames": 112
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 112
+    },
+    {
+     "who": "gunner",
+     "piece": "head",
+     "into": "gunner seat",
+     "mm": 2.5,
+     "t": 2.3333333333333335,
+     "n": 0,
+     "frames": 1
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2004301690205612,
+     "low": 0.7894632619257773,
+     "zmin": -0.6136749007374478,
+     "zmax": -0.17858399255822555
+    },
+    "driver head": {
+     "top": 1.3200971270309554,
+     "low": 1.0962486912965643,
+     "zmin": -0.49710707997176445,
+     "zmax": -0.26990467685529873
+    },
+    "driver left upper arm": {
+     "top": 1.1143402788092776,
+     "low": 0.8626684790267244,
+     "zmin": -0.6424533129646429,
+     "zmax": -0.47839654997600184
+    },
+    "driver left forearm": {
+     "top": 1.1781952944732932,
+     "low": 0.8620983870005146,
+     "zmin": -0.6429465932903903,
+     "zmax": -0.42121779013969846
+    },
+    "driver left hand": {
+     "top": 1.1828142248253775,
+     "low": 1.0088228885003874,
+     "zmin": -0.5800387961325876,
+     "zmax": -0.3884853278062537
+    },
+    "driver right upper arm": {
+     "top": 1.0906364129067818,
+     "low": 0.7226639358041849,
+     "zmin": -0.2760702928621806,
+     "zmax": -0.11460459494380698
+    },
+    "driver right forearm": {
+     "top": 1.1066729053835094,
+     "low": 0.7194293133527734,
+     "zmin": -0.30749199274559713,
+     "zmax": -0.11530085326165851
+    },
+    "driver right hand": {
+     "top": 1.1274123028579834,
+     "low": 0.9085492478995253,
+     "zmin": -0.33913748086226686,
+     "zmax": -0.21860991327807078
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2004313210815774,
+     "low": 0.7888316806728122,
+     "zmin": 0.17901973215149802,
+     "zmax": 0.6818055216208827
+    },
+    "gunner head": {
+     "top": 1.3275253975548544,
+     "low": 1.0492427796524224,
+     "zmin": 0.22094381439038174,
+     "zmax": 0.5970618481029384
+    },
+    "gunner left upper arm": {
+     "top": 1.0805399530462372,
+     "low": 0.7173475423960218,
+     "zmin": 0.10523857649380686,
+     "zmax": 0.2810388882990915
+    },
+    "gunner left forearm": {
+     "top": 0.9647520408414184,
+     "low": 0.714626874181441,
+     "zmin": 0.10722288736272018,
+     "zmax": 0.3141249865175245
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.0820691488378267,
+     "low": 0.7176660136879425,
+     "zmin": 0.5090008882993807,
+     "zmax": 0.6956670715475863
+    },
+    "gunner right forearm": {
+     "top": 0.9647497615383008,
+     "low": 0.7146567909364101,
+     "zmin": 0.48558444375197524,
+     "zmax": 0.694963045665923
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "captive",
+   "group": "crew",
+   "name": "Back seat: captive",
+   "seconds": 7.7,
+   "frames": 117,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.2,
+     "n": 27,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.066666666666667,
+     "n": 28,
+     "frames": 117
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 234
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.066666666666667,
+     "n": 30,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.2,
+     "n": 29,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 117
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 117
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 117
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 117
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 117
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 117
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3166108519321202,
+     "low": 1.103841114858505,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3247878656437546,
+     "low": 1.0535886554719838,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "armed",
+   "group": "crew",
+   "name": "Back seat: armed passenger",
+   "seconds": 7.04,
+   "frames": 107,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 1.3333333333333333,
+     "n": 27,
+     "frames": 107
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 1.2,
+     "n": 28,
+     "frames": 107
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 214
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 1.2,
+     "n": 30,
+     "frames": 107
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 1.3333333333333333,
+     "n": 29,
+     "frames": 107
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 107
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 107
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 107
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 107
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 107
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 107
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 107
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3167227318781023,
+     "low": 1.104021215116117,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961101091294,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3246033932892691,
+     "low": 1.0534428770643887,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781507177220908,
+     "low": 0.7158969525508363,
+     "zmin": 0.1034646777143653,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639512798630833,
+     "low": 0.7133842096179082,
+     "zmin": 0.10504707244180778,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.078151188423548,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962086601633797
+    },
+    "gunner right forearm": {
+     "top": 0.9639489671912019,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951797837297812
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "hit",
+   "group": "crew",
+   "name": "Reaction: taking a hit",
+   "seconds": 6,
+   "frames": 91,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 45.0,
+     "t": 1.4666666666666666,
+     "n": 56,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 42.573465914816005,
+     "t": 1.4666666666666666,
+     "n": 44,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 182
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 32.5,
+     "t": 0.5333333333333333,
+     "n": 153,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 30.0,
+     "t": 0.6,
+     "n": 156,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 7.5,
+     "t": 0.5333333333333333,
+     "n": 8,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 7.5,
+     "t": 0.6,
+     "n": 12,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 91
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2005192648476593,
+     "low": 0.7604389053956789,
+     "zmin": -0.6332437518555525,
+     "zmax": -0.16678775490794395
+    },
+    "driver head": {
+     "top": 1.3160593465126185,
+     "low": 1.0620263441790763,
+     "zmin": -0.5269932050490543,
+     "zmax": -0.2729844095014476
+    },
+    "driver left upper arm": {
+     "top": 1.0941451747517923,
+     "low": 0.8061188741496572,
+     "zmin": -0.670602649914623,
+     "zmax": -0.5022397557842475
+    },
+    "driver left forearm": {
+     "top": 1.105419026152273,
+     "low": 0.8061884632060017,
+     "zmin": -0.6711635284052153,
+     "zmax": -0.508863364283453
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 0.9682337228899099,
+     "zmin": -0.5914713736860261,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0941531670695692,
+     "low": 0.8064516326348119,
+     "zmin": -0.29780002000762257,
+     "zmax": -0.12916761834795765
+    },
+    "driver right forearm": {
+     "top": 1.1044805223583596,
+     "low": 0.8060445150762028,
+     "zmin": -0.29113744302233957,
+     "zmax": -0.12864179338108062
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 0.9683109612005553,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.20852947906636585
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006156414849254,
+     "low": 0.7581105937728303,
+     "zmin": 0.16523895882483453,
+     "zmax": 0.7001385140399347
+    },
+    "gunner head": {
+     "top": 1.3251864288368613,
+     "low": 1.0263782164237099,
+     "zmin": 0.19226432611924166,
+     "zmax": 0.6057840032751509
+    },
+    "gunner left upper arm": {
+     "top": 1.085774342069342,
+     "low": 0.7168851416206695,
+     "zmin": 0.10347281448019097,
+     "zmax": 0.3022963791236153
+    },
+    "gunner left forearm": {
+     "top": 1.106357407321419,
+     "low": 0.7143709613754435,
+     "zmin": 0.10505911610060029,
+     "zmax": 0.3500753616469073
+    },
+    "gunner left hand": {
+     "top": 1.1699338775532664,
+     "low": 0.9040705276636697,
+     "zmin": 0.23895439666702262,
+     "zmax": 0.38611694268823915
+    },
+    "gunner right upper arm": {
+     "top": 1.2022116394353357,
+     "low": 0.9470234783413812,
+     "zmin": 0.5028003071270396,
+     "zmax": 0.8241119062710006
+    },
+    "gunner right forearm": {
+     "top": 1.2585856551832881,
+     "low": 0.9340895498129158,
+     "zmin": 0.400366303963497,
+     "zmax": 0.8237571196564952
+    },
+    "gunner right hand": {
+     "top": 1.2973106463098911,
+     "low": 0.9058903836337543,
+     "zmin": 0.3261908940216037,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "brace",
+   "group": "crew",
+   "name": "Reaction: brace for a crash",
+   "seconds": 6.2,
+   "frames": 94,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 40.31128874149275,
+     "t": 1.6,
+     "n": 37,
+     "frames": 60
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 40.31128874149275,
+     "t": 1.6,
+     "n": 41,
+     "frames": 60
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 34.00367627183861,
+     "t": 1.2,
+     "n": 28,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 188
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.4138126514911,
+     "t": 1.6,
+     "n": 29,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 94
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 24.62214450449026,
+     "t": 2.7333333333333334,
+     "n": 26,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 23.717082451262847,
+     "t": 2.8666666666666667,
+     "n": 72,
+     "frames": 94
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 7.5,
+     "t": 1.7333333333333334,
+     "n": 8,
+     "frames": 94
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 7.5,
+     "t": 1.7333333333333334,
+     "n": 11,
+     "frames": 94
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 94
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 94
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2009368065455808,
+     "low": 0.7913787266986185,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.319834900220708,
+     "low": 1.0968218297204202,
+     "zmin": -0.4733381245174862,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0915483734190023,
+     "low": 0.82307470588338,
+     "zmin": -0.6600927972478445,
+     "zmax": -0.528352557819757
+    },
+    "driver left forearm": {
+     "top": 1.1050870014009884,
+     "low": 0.823974033576374,
+     "zmin": -0.6605635785777266,
+     "zmax": -0.5088973520219827
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 0.9484891906852239,
+     "zmin": -0.5921315037706208,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.091543277288936,
+     "low": 0.8234138507008681,
+     "zmin": -0.2716462874107076,
+     "zmax": -0.1398175634241302
+    },
+    "driver right forearm": {
+     "top": 1.1041134286949303,
+     "low": 0.8239675790747353,
+     "zmin": -0.2911034875918731,
+     "zmax": -0.13962569414479786
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 0.948514490807627,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.20786807543518634
+    },
+    "gunner legs": {
+     "top": 0.929630994796753,
+     "low": 0.6781280040740966,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961504218427,
+     "low": 0.7807328329923595,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.324839615394666,
+     "low": 1.0300700135012615,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5657528497799676
+    },
+    "gunner left upper arm": {
+     "top": 1.091264065906728,
+     "low": 0.7183247895939199,
+     "zmin": 0.10346452577361098,
+     "zmax": 0.2907372889139259
+    },
+    "gunner left forearm": {
+     "top": 1.0728907906210383,
+     "low": 0.7157767998400928,
+     "zmin": 0.10504683304739226,
+     "zmax": 0.3302552774561106
+    },
+    "gunner left hand": {
+     "top": 1.0897372601204918,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3550720103085041
+    },
+    "gunner right upper arm": {
+     "top": 1.0814513338110565,
+     "low": 0.7185885841909554,
+     "zmin": 0.5226143038521909,
+     "zmax": 0.7574581674336677
+    },
+    "gunner right forearm": {
+     "top": 1.0901372209457834,
+     "low": 0.7156191444347719,
+     "zmin": 0.48772564693193793,
+     "zmax": 0.7562164601964179
+    },
+    "gunner right hand": {
+     "top": 1.1304822426115608,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.733524990603622
+    }
+   }
+  },
+  {
+   "id": "hood",
+   "group": "car",
+   "name": "Hood and trunk",
+   "seconds": 5.5,
+   "frames": 84,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 2.8,
+     "n": 27,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 2.6666666666666665,
+     "n": 28,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 168
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 2.6666666666666665,
+     "n": 30,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 2.8,
+     "n": 29,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 84
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3161853670073909,
+     "low": 1.104011165874672,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.929630994796753,
+     "low": 0.6781280040740966,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3246752589008082,
+     "low": 1.053454064814897,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "doors",
+   "group": "car",
+   "name": "Doors",
+   "seconds": 4.7,
+   "frames": 72,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.3333333333333333,
+     "n": 27,
+     "frames": 72
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.2,
+     "n": 28,
+     "frames": 72
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 144
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.2,
+     "n": 30,
+     "frames": 72
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.3333333333333333,
+     "n": 29,
+     "frames": 72
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 72
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 72
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 58,
+     "frames": 72
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 72
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 72
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 72
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 72
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3164421692528685,
+     "low": 1.1037642968882262,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961101091294,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3244839100341685,
+     "low": 1.0535564436779838,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781507177220908,
+     "low": 0.7158969525508363,
+     "zmin": 0.1034646777143653,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639512798630833,
+     "low": 0.7133842096179082,
+     "zmin": 0.10504707244180778,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.078151188423548,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962086601633797
+    },
+    "gunner right forearm": {
+     "top": 0.9639489671912019,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951797837297812
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "windows",
+   "group": "car",
+   "name": "Windows",
+   "seconds": 5.5,
+   "frames": 84,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 2.533333333333333,
+     "n": 27,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 2.4,
+     "n": 28,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 168
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 2.4,
+     "n": 30,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 2.533333333333333,
+     "n": 29,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 84
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 84
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 84
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3166572795536187,
+     "low": 1.1038772605690896,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3248759279269338,
+     "low": 1.053510799125036,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "mg",
+   "group": "fx",
+   "name": "Machine gun fire",
+   "seconds": 1.95,
+   "frames": 31,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.06246098625197,
+     "t": 0.0,
+     "n": 384,
+     "frames": 31
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 62
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 32.5,
+     "t": 0.5333333333333333,
+     "n": 34,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 25.0,
+     "t": 0.4666666666666667,
+     "n": 11,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 25.0,
+     "t": 0.2,
+     "n": 14,
+     "frames": 31
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "left hand",
+     "into": "gun",
+     "mm": 7.90569415042095,
+     "t": 0.0,
+     "n": 12,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "right hand",
+     "into": "gun",
+     "mm": 7.90569415042095,
+     "t": 0.0,
+     "n": 13,
+     "frames": 31
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 31
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 31
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 31
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gun",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 31
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006109738626602,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3159717655720768,
+     "low": 1.1037266977325029,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0942478671620322,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.528308614084225
+    },
+    "driver left forearm": {
+     "top": 1.1054302446189803,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088622262896403
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0942558587049234,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169010749544825,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1044929369752265,
+     "low": 0.8928653341954673,
+     "zmin": -0.29113859583018004,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.1952622897312568,
+     "low": 0.7826153976114103,
+     "zmin": 0.33876687128285,
+     "zmax": 0.7425387691326244
+    },
+    "gunner head": {
+     "top": 1.3171047222623171,
+     "low": 1.0429197182184111,
+     "zmin": 0.39441473515170444,
+     "zmax": 0.7145194387952313
+    },
+    "gunner left upper arm": {
+     "top": 1.0899706513237484,
+     "low": 0.7850526370867827,
+     "zmin": 0.392232852032222,
+     "zmax": 0.676725639227534
+    },
+    "gunner left forearm": {
+     "top": 1.086052338031746,
+     "low": 0.7888124673644481,
+     "zmin": 0.5567796312231695,
+     "zmax": 0.7592216456748698
+    },
+    "gunner left hand": {
+     "top": 1.1416310341370248,
+     "low": 1.0500476063116613,
+     "zmin": 0.6721584188431637,
+     "zmax": 0.8133690745260923
+    },
+    "gunner right upper arm": {
+     "top": 1.067651446894346,
+     "low": 0.7758914886166152,
+     "zmin": 0.5885378572012288,
+     "zmax": 0.8628283436755583
+    },
+    "gunner right forearm": {
+     "top": 1.0828182375800792,
+     "low": 0.7791535999444316,
+     "zmin": 0.6911819600175744,
+     "zmax": 0.8617077281504022
+    },
+    "gunner right hand": {
+     "top": 1.1413721760161613,
+     "low": 1.0500300469535249,
+     "zmin": 0.6843759326067114,
+     "zmax": 0.828737967742129
+    }
+   }
+  },
+  {
+   "id": "pistols",
+   "group": "fx",
+   "name": "Handgun fire",
+   "seconds": 1.2,
+   "frames": 19,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 50.24937810560445,
+     "t": 1.0666666666666667,
+     "n": 195,
+     "frames": 19
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 38
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 19
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 19
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 19
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 19
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 19
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.8006902346407828,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3167243872957057,
+     "low": 1.1095118016247167,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.216392389987232,
+     "low": 1.0077497184535396,
+     "zmin": -0.8935684023777216,
+     "zmax": -0.5479695920874378
+    },
+    "driver left forearm": {
+     "top": 1.220511438074745,
+     "low": 1.107161505461326,
+     "zmin": -1.0062685539429557,
+     "zmax": -0.7976016303919851
+    },
+    "driver left hand": {
+     "top": 1.2252590652214574,
+     "low": 1.1079202556921732,
+     "zmin": -1.0592892602181219,
+     "zmax": -0.9155058091135182
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8973763333012044,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16293971113858494
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8977523490582613,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.16280263861891575
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.1831575509807015,
+     "low": 0.8271402247474682,
+     "zmin": 0.4566106023770139,
+     "zmax": 0.8353962669335745
+    },
+    "gunner head": {
+     "top": 1.2879585486958753,
+     "low": 1.0203568946541592,
+     "zmin": 0.6024784910809518,
+     "zmax": 0.9040457732337819
+    },
+    "gunner left upper arm": {
+     "top": 1.271701844366517,
+     "low": 1.010708308521674,
+     "zmin": 0.6528964852830406,
+     "zmax": 0.9733298261636955
+    },
+    "gunner left forearm": {
+     "top": 1.3008945111109167,
+     "low": 1.154200897843678,
+     "zmin": 0.8569284984969312,
+     "zmax": 1.130430028742338
+    },
+    "gunner left hand": {
+     "top": 1.3099365044951505,
+     "low": 1.1857593115834957,
+     "zmin": 1.0361476250347061,
+     "zmax": 1.1943204673715502
+    },
+    "gunner right upper arm": {
+     "top": 1.3032809542020176,
+     "low": 1.005814361204931,
+     "zmin": 0.6907543014321313,
+     "zmax": 1.0021746397017366
+    },
+    "gunner right forearm": {
+     "top": 1.3304122798827414,
+     "low": 1.1832957619333044,
+     "zmin": 0.8868198255871795,
+     "zmax": 1.1216185399694583
+    },
+    "gunner right hand": {
+     "top": 1.3555194632621577,
+     "low": 1.2270862584888365,
+     "zmin": 1.021877282424343,
+     "zmax": 1.1797019419297088
+    }
+   }
+  },
+  {
+   "id": "sparks",
+   "group": "fx",
+   "name": "Bullet hits on the body",
+   "seconds": 4,
+   "frames": 61,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.4666666666666667,
+     "n": 27,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.3333333333333333,
+     "n": 28,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 122
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.3333333333333333,
+     "n": 30,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.4666666666666667,
+     "n": 29,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 61
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 61
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 61
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3163471024874294,
+     "low": 1.1037378738386618,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961101091294,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3248724077944192,
+     "low": 1.0535049869335602,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781507177220908,
+     "low": 0.7158969525508363,
+     "zmin": 0.1034646777143653,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639512798630833,
+     "low": 0.7133842096179082,
+     "zmin": 0.10504707244180778,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.078151188423548,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962086601633797
+    },
+    "gunner right forearm": {
+     "top": 0.9639489671912019,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951797837297812
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "smoke",
+   "group": "fx",
+   "name": "Engine smoke",
+   "seconds": 11,
+   "frames": 166,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.2,
+     "n": 27,
+     "frames": 166
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 3.066666666666667,
+     "n": 28,
+     "frames": 166
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 332
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.066666666666667,
+     "n": 30,
+     "frames": 166
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 3.2,
+     "n": 29,
+     "frames": 166
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 166
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 166
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 166
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 166
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 166
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 166
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 166
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3164190989278397,
+     "low": 1.1037475794235825,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3248971225672603,
+     "low": 1.0534525063100073,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "tear",
+   "group": "dmg",
+   "name": "Panels tearing off",
+   "seconds": 5,
+   "frames": 76,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.06666666666666667,
+     "n": 27,
+     "frames": 76
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.0,
+     "n": 28,
+     "frames": 76
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 152
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.0,
+     "n": 30,
+     "frames": 76
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.06666666666666667,
+     "n": 29,
+     "frames": 76
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 76
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 76
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 58,
+     "frames": 76
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 76
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 76
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 76
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 76
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.316250818968567,
+     "low": 1.1037229266395059,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006961101091294,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3244130400348775,
+     "low": 1.0534772943712956,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781507177220908,
+     "low": 0.7158969525508363,
+     "zmin": 0.1034646777143653,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639512798630833,
+     "low": 0.7133842096179082,
+     "zmin": 0.10504707244180778,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.078151188423548,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962086601633797
+    },
+    "gunner right forearm": {
+     "top": 0.9639489671912019,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951797837297812
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "glass",
+   "group": "dmg",
+   "name": "Glass: crack and shatter",
+   "seconds": 7,
+   "frames": 106,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 1.0,
+     "n": 27,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.8666666666666667,
+     "n": 28,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 212
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.8666666666666667,
+     "n": 30,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 1.0,
+     "n": 29,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 106
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 106
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 106
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3165132299986946,
+     "low": 1.1041235108121104,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.324432783114977,
+     "low": 1.053447946889969,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "dents",
+   "group": "dmg",
+   "name": "Dents and battle wear",
+   "seconds": 4.5,
+   "frames": 69,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 1.8666666666666667,
+     "n": 27,
+     "frames": 69
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 1.7333333333333334,
+     "n": 28,
+     "frames": 69
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 138
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 1.7333333333333334,
+     "n": 30,
+     "frames": 69
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 1.8666666666666667,
+     "n": 29,
+     "frames": 69
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 69
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 69
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 55,
+     "frames": 69
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 69
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 69
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 69
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 69
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3166896457732973,
+     "low": 1.104071241629144,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006831766595811,
+     "low": 0.7958709211926435,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3245673314430102,
+     "low": 1.0534419593977171,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781363699284534,
+     "low": 0.7158969525508363,
+     "zmin": 0.10346597251334366,
+     "zmax": 0.2773599583544503
+    },
+    "gunner left forearm": {
+     "top": 0.9639492327125646,
+     "low": 0.7133842096179082,
+     "zmin": 0.1050490032566384,
+     "zmax": 0.31232594355723153
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.0781368406272789,
+     "low": 0.7162158941994896,
+     "zmin": 0.5226413483685739,
+     "zmax": 0.6962073336300998
+    },
+    "gunner right forearm": {
+     "top": 0.9639469199301877,
+     "low": 0.7132754926446949,
+     "zmin": 0.4876751282864715,
+     "zmax": 0.6951778340399437
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  },
+  {
+   "id": "wreck",
+   "group": "dmg",
+   "name": "Full wreck",
+   "seconds": 6,
+   "frames": 91,
+   "hits": [
+    {
+     "who": "gunner",
+     "piece": "left forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.0,
+     "n": 27,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "right forearm",
+     "into": "gunner seat",
+     "mm": 35.79455265819088,
+     "t": 0.0,
+     "n": 28,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "driver seat",
+     "mm": 32.5,
+     "t": 0.0,
+     "n": 180,
+     "frames": 182
+    },
+    {
+     "who": "gunner",
+     "piece": "left upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.0,
+     "n": 30,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "right upper arm",
+     "into": "gunner seat",
+     "mm": 30.0,
+     "t": 0.0,
+     "n": 29,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "gunner seat",
+     "mm": 27.5,
+     "t": 0.0,
+     "n": 63,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "torso",
+     "into": "driver seat",
+     "mm": 22.5,
+     "t": 0.0,
+     "n": 27,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "torso",
+     "into": "gunner seat",
+     "mm": 20.0,
+     "t": 0.0,
+     "n": 58,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "right hand",
+     "into": "steering wheel",
+     "mm": 4.330127018922194,
+     "t": 0.0,
+     "n": 4,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "legs",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 91
+    },
+    {
+     "who": "driver",
+     "piece": "left hand",
+     "into": "steering wheel",
+     "mm": 3.535533905932738,
+     "t": 0.0,
+     "n": 1,
+     "frames": 91
+    },
+    {
+     "who": "gunner",
+     "piece": "legs",
+     "into": "dash",
+     "mm": 2.5,
+     "t": 0.0,
+     "n": 0,
+     "frames": 91
+    }
+   ],
+   "extent": {
+    "driver legs": {
+     "top": 0.9745020270347595,
+     "low": 0.6781280040740967,
+     "zmin": -0.632500009611249,
+     "zmax": -0.2253200113773346
+    },
+    "driver torso": {
+     "top": 1.2006950676806982,
+     "low": 0.795625127879687,
+     "zmin": -0.6088970005512238,
+     "zmax": -0.1911030113697052
+    },
+    "driver head": {
+     "top": 1.3167117963807662,
+     "low": 1.1039526807092472,
+     "zmin": -0.47328900545835495,
+     "zmax": -0.326711006462574
+    },
+    "driver left upper arm": {
+     "top": 1.0943419978666842,
+     "low": 0.8922413438690028,
+     "zmin": -0.6372894116346208,
+     "zmax": -0.5283073042142659
+    },
+    "driver left forearm": {
+     "top": 1.1054404992460343,
+     "low": 0.8929094081397494,
+     "zmin": -0.6381692128535015,
+     "zmax": -0.5088611260435075
+    },
+    "driver left hand": {
+     "top": 1.1206394637076194,
+     "low": 1.0119908977397256,
+     "zmin": -0.5784582452058356,
+     "zmax": -0.47446417305787525
+    },
+    "driver right upper arm": {
+     "top": 1.0943499886889914,
+     "low": 0.8924317635868622,
+     "zmin": -0.27169144384836086,
+     "zmax": -0.16222553777440046
+    },
+    "driver right forearm": {
+     "top": 1.1045042893405312,
+     "low": 0.8928653341954673,
+     "zmin": -0.2911396661939095,
+     "zmax": -0.1620615819941978
+    },
+    "driver right hand": {
+     "top": 1.1206392856439418,
+     "low": 1.0118271865368955,
+     "zmin": -0.32381985080733766,
+     "zmax": -0.22154249683679306
+    },
+    "gunner legs": {
+     "top": 0.9296309947967529,
+     "low": 0.6781280040740967,
+     "zmin": 0.1910560131072998,
+     "zmax": 0.6089430004358292
+    },
+    "gunner torso": {
+     "top": 1.2006928569283866,
+     "low": 0.7958748340832021,
+     "zmin": 0.1911030113697052,
+     "zmax": 0.6773750185966492
+    },
+    "gunner head": {
+     "top": 1.3244105867783549,
+     "low": 1.0534737324136103,
+     "zmin": 0.2466670125722885,
+     "zmax": 0.5509690046310425
+    },
+    "gunner left upper arm": {
+     "top": 1.0781471387148862,
+     "low": 0.7159004953348463,
+     "zmin": 0.10346499467521864,
+     "zmax": 0.27735986302798976
+    },
+    "gunner left forearm": {
+     "top": 0.9639507543643694,
+     "low": 0.7133877762236793,
+     "zmin": 0.10504756252975678,
+     "zmax": 0.3123258684217707
+    },
+    "gunner left hand": {
+     "top": 0.9826330260344424,
+     "low": 0.9040705276636697,
+     "zmin": 0.24972699210047722,
+     "zmax": 0.3450719900429249
+    },
+    "gunner right upper arm": {
+     "top": 1.07814760941568,
+     "low": 0.7162194370314108,
+     "zmin": 0.5226414286284693,
+     "zmax": 0.6962082831143142
+    },
+    "gunner right forearm": {
+     "top": 0.9639484416648328,
+     "low": 0.7132790708950761,
+     "zmin": 0.4876751885365792,
+     "zmax": 0.6951793075429402
+    },
+    "gunner right hand": {
+     "top": 0.9826328111463831,
+     "low": 0.9058903836337543,
+     "zmin": 0.4550219923257828,
+     "zmax": 0.5502729900181293
+    }
+   }
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,558 @@
+{
+ "Crew_Driver": {
+  "source": "greaser",
+  "source_tris": 51017,
+  "tris": 21780,
+  "gear_tris": 2380,
+  "pieces": {
+   "P": {
+    "tris": 3589,
+    "before": 14636,
+    "materials": 7,
+    "by": {
+     "denim": [
+      8544,
+      2146
+     ],
+     "stitch": [
+      1792,
+      349
+     ],
+     "metal": [
+      92,
+      88
+     ],
+     "denimIn": [
+      448,
+      42
+     ],
+     "strap": [
+      144,
+      124
+     ],
+     "boot": [
+      2272,
+      546
+     ],
+     "sole": [
+      1344,
+      294
+     ]
+    }
+   },
+   "U": {
+    "tris": 4985,
+    "before": 12716,
+    "materials": 8,
+    "by": {
+     "belt": [
+      40,
+      6
+     ],
+     "tee": [
+      700,
+      87
+     ],
+     "leather": [
+      7920,
+      2853
+     ],
+     "metal": [
+      888,
+      438
+     ],
+     "skinG": [
+      720,
+      227
+     ],
+     "tire": [
+      196,
+      144
+     ],
+     "strap": [
+      576,
+      349
+     ],
+     "bandana": [
+      1676,
+      881
+     ]
+    }
+   },
+   "H": {
+    "tris": 9426,
+    "before": 18707,
+    "materials": 11,
+    "by": {
+     "faceG": [
+      8664,
+      2899
+     ],
+     "eyeW": [
+      504,
+      456
+     ],
+     "irisG": [
+      440,
+      440
+     ],
+     "iris": [
+      548,
+      548
+     ],
+     "eyeHi": [
+      112,
+      112
+     ],
+     "lidG": [
+      704,
+      636
+     ],
+     "browG": [
+      720,
+      720
+     ],
+     "earG": [
+      616,
+      604
+     ],
+     "inG": [
+      280,
+      144
+     ],
+     "lipG": [
+      12,
+      12
+     ],
+     "hairGs": [
+      6107,
+      2855
+     ]
+    }
+   },
+   "ArmL_Up": {
+    "tris": 437,
+    "before": 874,
+    "materials": 3,
+    "by": {
+     "leather": [
+      648,
+      360
+     ],
+     "tire": [
+      154,
+      42
+     ],
+     "strap": [
+      72,
+      35
+     ]
+    }
+   },
+   "ArmL_Lo": {
+    "tris": 394,
+    "before": 1152,
+    "materials": 3,
+    "by": {
+     "leather": [
+      864,
+      276
+     ],
+     "duct": [
+      216,
+      46
+     ],
+     "wrist": [
+      72,
+      72
+     ]
+    }
+   },
+   "ArmL_Hand": {
+    "tris": 1063,
+    "before": 1152,
+    "materials": 1,
+    "by": {
+     "faceG": [
+      1152,
+      1063
+     ]
+    }
+   },
+   "ArmR_Up": {
+    "tris": 368,
+    "before": 648,
+    "materials": 1,
+    "by": {
+     "leather": [
+      648,
+      368
+     ]
+    }
+   },
+   "ArmR_Lo": {
+    "tris": 458,
+    "before": 1044,
+    "materials": 3,
+    "by": {
+     "leather": [
+      864,
+      350
+     ],
+     "strap": [
+      108,
+      36
+     ],
+     "wrist": [
+      72,
+      72
+     ]
+    }
+   },
+   "ArmR_Hand": {
+    "tris": 1060,
+    "before": 1152,
+    "materials": 1,
+    "by": {
+     "faceG": [
+      1152,
+      1060
+     ]
+    }
+   },
+   "ArmL_Glove": {
+    "tris": 1150,
+    "before": 1432,
+    "materials": 1,
+    "by": {
+     "gloveBk": [
+      1432,
+      1150
+     ]
+    }
+   },
+   "ArmR_Glove": {
+    "tris": 1146,
+    "before": 1432,
+    "materials": 1,
+    "by": {
+     "gloveBk": [
+      1432,
+      1146
+     ]
+    }
+   },
+   "Shades": {
+    "tris": 84,
+    "before": 84,
+    "materials": 2,
+    "by": {
+     "lensDk": [
+      24,
+      24
+     ],
+     "frameBk": [
+      60,
+      60
+     ]
+    }
+   }
+  },
+  "head_top": 1.3121404700279236,
+  "crown": 1.291285162448883
+ },
+ "Crew_Gunner": {
+  "source": "seventies",
+  "source_tris": 61269,
+  "tris": 26692,
+  "gear_tris": 4257,
+  "pieces": {
+   "P": {
+    "tris": 3075,
+    "before": 15520,
+    "materials": 9,
+    "by": {
+     "cord": [
+      10944,
+      1760
+     ],
+     "olive": [
+      88,
+      36
+     ],
+     "metal": [
+      56,
+      52
+     ],
+     "canvas": [
+      12,
+      12
+     ],
+     "strap": [
+      144,
+      72
+     ],
+     "pad": [
+      436,
+      229
+     ],
+     "rubber": [
+      512,
+      104
+     ],
+     "boot7": [
+      1984,
+      496
+     ],
+     "sole": [
+      1344,
+      314
+     ]
+    }
+   },
+   "U": {
+    "tris": 8959,
+    "before": 19308,
+    "materials": 11,
+    "by": {
+     "belt": [
+      304,
+      109
+     ],
+     "shirt": [
+      3728,
+      728
+     ],
+     "suede": [
+      8624,
+      3375
+     ],
+     "brass": [
+      700,
+      622
+     ],
+     "metal": [
+      64,
+      56
+     ],
+     "skin7": [
+      1308,
+      507
+     ],
+     "gold": [
+      1872,
+      1632
+     ],
+     "strap": [
+      640,
+      402
+     ],
+     "shell": [
+      560,
+      508
+     ],
+     "pad": [
+      836,
+      370
+     ],
+     "padIn": [
+      672,
+      650
+     ]
+    }
+   },
+   "H": {
+    "tris": 10118,
+    "before": 20577,
+    "materials": 13,
+    "by": {
+     "face7": [
+      8664,
+      3060
+     ],
+     "eyeW": [
+      504,
+      456
+     ],
+     "iris7": [
+      440,
+      440
+     ],
+     "iris": [
+      548,
+      548
+     ],
+     "eyeHi": [
+      112,
+      112
+     ],
+     "lid7": [
+      704,
+      642
+     ],
+     "hair7": [
+      720,
+      720
+     ],
+     "ear7": [
+      616,
+      612
+     ],
+     "in7": [
+      280,
+      144
+     ],
+     "afro": [
+      6570,
+      2495
+     ],
+     "hair7s": [
+      1151,
+      629
+     ],
+     "rubber": [
+      140,
+      140
+     ],
+     "goggleL": [
+      128,
+      120
+     ]
+    }
+   },
+   "ArmL_Up": {
+    "tris": 378,
+    "before": 684,
+    "materials": 1,
+    "by": {
+     "suede": [
+      684,
+      378
+     ]
+    }
+   },
+   "ArmL_Lo": {
+    "tris": 338,
+    "before": 828,
+    "materials": 3,
+    "by": {
+     "shirt": [
+      180,
+      36
+     ],
+     "suede": [
+      576,
+      230
+     ],
+     "wrist": [
+      72,
+      72
+     ]
+    }
+   },
+   "ArmL_Hand": {
+    "tris": 1546,
+    "before": 1952,
+    "materials": 1,
+    "by": {
+     "face7": [
+      1952,
+      1546
+     ]
+    }
+   },
+   "ArmR_Up": {
+    "tris": 370,
+    "before": 684,
+    "materials": 1,
+    "by": {
+     "suede": [
+      684,
+      370
+     ]
+    }
+   },
+   "ArmR_Lo": {
+    "tris": 360,
+    "before": 828,
+    "materials": 3,
+    "by": {
+     "shirt": [
+      180,
+      36
+     ],
+     "suede": [
+      576,
+      252
+     ],
+     "wrist": [
+      72,
+      72
+     ]
+    }
+   },
+   "ArmR_Hand": {
+    "tris": 1548,
+    "before": 1952,
+    "materials": 1,
+    "by": {
+     "face7": [
+      1952,
+      1548
+     ]
+    }
+   },
+   "ArmL_Glove": {
+    "tris": 1660,
+    "before": 2232,
+    "materials": 2,
+    "by": {
+     "gloveBr": [
+      1432,
+      1004
+     ],
+     "face7": [
+      800,
+      656
+     ]
+    }
+   },
+   "ArmR_Glove": {
+    "tris": 1662,
+    "before": 2232,
+    "materials": 2,
+    "by": {
+     "gloveBr": [
+      1432,
+      1006
+     ],
+     "face7": [
+      800,
+      656
+     ]
+    }
+   },
+   "Shades": {
+    "tris": 935,
+    "before": 1240,
+    "materials": 2,
+    "by": {
+     "lensAm": [
+      160,
+      100
+     ],
+     "gold": [
+      1080,
+      835
+     ]
+    }
+   }
+  },
+  "head_top": 1.3206404252092632,
+  "crown": 1.2729671363830566
+ },
+ "bytes": 1117947,
+ "textures": 13,
+ "texture_bytes": 57576,
+ "materials": 54
+}

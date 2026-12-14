@@ -8,3 +8,8 @@ tools/car_pipeline/raw_meta.json
 tools/car_pipeline/package*.json
 build/
 tools/people_pipeline/node_modules/
+tools/crew_pipeline/node_modules/
+tools/crew_pipeline/raw/
+tools/crew_pipeline/_site/
+tools/crew_pipeline/package*.json
+tools/crew_pipeline/__pycache__/

@@ -1,0 +1,466 @@
+{
+ "Crew_Driver": {
+  "source": "greaser",
+  "source_tris": 51017,
+  "tris": 21036,
+  "pieces": {
+   "P": {
+    "tris": 3124,
+    "before": 14568,
+    "materials": 7,
+    "by": {
+     "denim": [
+      8544,
+      1745
+     ],
+     "stitch": [
+      1792,
+      349
+     ],
+     "metal": [
+      24,
+      24
+     ],
+     "denimIn": [
+      448,
+      42
+     ],
+     "strap": [
+      144,
+      124
+     ],
+     "boot": [
+      2272,
+      546
+     ],
+     "sole": [
+      1344,
+      294
+     ]
+    }
+   },
+   "U": {
+    "tris": 4985,
+    "before": 12716,
+    "materials": 8,
+    "by": {
+     "belt": [
+      40,
+      6
+     ],
+     "tee": [
+      700,
+      87
+     ],
+     "leather": [
+      7920,
+      2853
+     ],
+     "metal": [
+      888,
+      438
+     ],
+     "skinG": [
+      720,
+      227
+     ],
+     "tire": [
+      196,
+      144
+     ],
+     "strap": [
+      576,
+      349
+     ],
+     "bandana": [
+      1676,
+      881
+     ]
+    }
+   },
+   "H": {
+    "tris": 9426,
+    "before": 18707,
+    "materials": 11,
+    "by": {
+     "faceG": [
+      8664,
+      2899
+     ],
+     "eyeW": [
+      504,
+      456
+     ],
+     "irisG": [
+      440,
+      440
+     ],
+     "iris": [
+      548,
+      548
+     ],
+     "eyeHi": [
+      112,
+      112
+     ],
+     "lidG": [
+      704,
+      636
+     ],
+     "browG": [
+      720,
+      720
+     ],
+     "earG": [
+      616,
+      604
+     ],
+     "inG": [
+      280,
+      144
+     ],
+     "lipG": [
+      12,
+      12
+     ],
+     "hairGs": [
+      6107,
+      2855
+     ]
+    }
+   },
+   "ArmL_Up": {
+    "tris": 437,
+    "before": 874,
+    "materials": 3,
+    "by": {
+     "leather": [
+      648,
+      360
+     ],
+     "tire": [
+      154,
+      42
+     ],
+     "strap": [
+      72,
+      35
+     ]
+    }
+   },
+   "ArmL_Lo": {
+    "tris": 322,
+    "before": 1080,
+    "materials": 2,
+    "by": {
+     "leather": [
+      864,
+      276
+     ],
+     "duct": [
+      216,
+      46
+     ]
+    }
+   },
+   "ArmL_Hand": {
+    "tris": 995,
+    "before": 1272,
+    "materials": 2,
+    "by": {
+     "skinG": [
+      120,
+      100
+     ],
+     "faceG": [
+      1152,
+      895
+     ]
+    }
+   },
+   "ArmR_Up": {
+    "tris": 368,
+    "before": 648,
+    "materials": 1,
+    "by": {
+     "leather": [
+      648,
+      368
+     ]
+    }
+   },
+   "ArmR_Lo": {
+    "tris": 386,
+    "before": 972,
+    "materials": 2,
+    "by": {
+     "leather": [
+      864,
+      350
+     ],
+     "strap": [
+      108,
+      36
+     ]
+    }
+   },
+   "ArmR_Hand": {
+    "tris": 993,
+    "before": 1272,
+    "materials": 2,
+    "by": {
+     "skinG": [
+      120,
+      100
+     ],
+     "faceG": [
+      1152,
+      893
+     ]
+    }
+   }
+  },
+  "head_top": 1.3121404700279236,
+  "crown": 1.291285162448883
+ },
+ "Crew_Gunner": {
+  "source": "seventies",
+  "source_tris": 61269,
+  "tris": 26250,
+  "pieces": {
+   "P": {
+    "tris": 2999,
+    "before": 15388,
+    "materials": 7,
+    "by": {
+     "cord": [
+      10944,
+      1760
+     ],
+     "metal": [
+      24,
+      24
+     ],
+     "strap": [
+      144,
+      72
+     ],
+     "pad": [
+      436,
+      229
+     ],
+     "rubber": [
+      512,
+      104
+     ],
+     "boot7": [
+      1984,
+      496
+     ],
+     "sole": [
+      1344,
+      314
+     ]
+    }
+   },
+   "U": {
+    "tris": 8959,
+    "before": 19308,
+    "materials": 11,
+    "by": {
+     "belt": [
+      304,
+      109
+     ],
+     "shirt": [
+      3728,
+      728
+     ],
+     "suede": [
+      8624,
+      3375
+     ],
+     "brass": [
+      700,
+      622
+     ],
+     "metal": [
+      64,
+      56
+     ],
+     "skin7": [
+      1308,
+      507
+     ],
+     "gold": [
+      1872,
+      1632
+     ],
+     "strap": [
+      640,
+      402
+     ],
+     "shell": [
+      560,
+      508
+     ],
+     "pad": [
+      836,
+      370
+     ],
+     "padIn": [
+      672,
+      650
+     ]
+    }
+   },
+   "H": {
+    "tris": 10118,
+    "before": 20577,
+    "materials": 13,
+    "by": {
+     "face7": [
+      8664,
+      3060
+     ],
+     "eyeW": [
+      504,
+      456
+     ],
+     "iris7": [
+      440,
+      440
+     ],
+     "iris": [
+      548,
+      548
+     ],
+     "eyeHi": [
+      112,
+      112
+     ],
+     "lid7": [
+      704,
+      642
+     ],
+     "hair7": [
+      720,
+      720
+     ],
+     "ear7": [
+      616,
+      612
+     ],
+     "in7": [
+      280,
+      144
+     ],
+     "afro": [
+      6570,
+      2495
+     ],
+     "hair7s": [
+      1151,
+      629
+     ],
+     "rubber": [
+      140,
+      140
+     ],
+     "goggleL": [
+      128,
+      120
+     ]
+    }
+   },
+   "ArmL_Up": {
+    "tris": 378,
+    "before": 684,
+    "materials": 1,
+    "by": {
+     "suede": [
+      684,
+      378
+     ]
+    }
+   },
+   "ArmL_Lo": {
+    "tris": 266,
+    "before": 756,
+    "materials": 2,
+    "by": {
+     "shirt": [
+      180,
+      36
+     ],
+     "suede": [
+      576,
+      230
+     ]
+    }
+   },
+   "ArmL_Hand": {
+    "tris": 1435,
+    "before": 2072,
+    "materials": 2,
+    "by": {
+     "skin7": [
+      120,
+      100
+     ],
+     "face7": [
+      1952,
+      1335
+     ]
+    }
+   },
+   "ArmR_Up": {
+    "tris": 370,
+    "before": 684,
+    "materials": 1,
+    "by": {
+     "suede": [
+      684,
+      370
+     ]
+    }
+   },
+   "ArmR_Lo": {
+    "tris": 288,
+    "before": 756,
+    "materials": 2,
+    "by": {
+     "shirt": [
+      180,
+      36
+     ],
+     "suede": [
+      576,
+      252
+     ]
+    }
+   },
+   "ArmR_Hand": {
+    "tris": 1437,
+    "before": 2072,
+    "materials": 2,
+    "by": {
+     "skin7": [
+      120,
+      100
+     ],
+     "face7": [
+      1952,
+      1337
+     ]
+    }
+   }
+  },
+  "head_top": 1.3206404252092632,
+  "crown": 1.2729671363830566
+ },
+ "bytes": 997070,
+ "textures": 13,
+ "texture_bytes": 72449,
+ "materials": 47
+}
