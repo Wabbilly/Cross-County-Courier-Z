@@ -7,13 +7,15 @@ const SPOTS := [
     ["trailer", "Hitch", Vector3(-3.12, 0.5, 0.0), 0.5, "slot"],
     ["trunk", "Trunk", Vector3(-2.0, 1.12, 0.0), 0.25, "slot"],
     ["seat", "Back seat", Vector3(-0.75, 1.2, -0.5), -1.25, "slot"],
-    ["engine", "Engine", Vector3(1.75, 1.1, 0.0), 2.6, "up"],
-    ["armor", "Armor", Vector3(0.35, 0.7, -1.05), -1.75, "up"],
-    ["gun", "Gun", Vector3(0.45, 1.2, 1.06), 1.35, "up"],
+    ["engine", "Engine", Vector3(1.75, 1.1, 0.0), 2.6, "group"],
+    ["armor", "Armor", Vector3(-0.6, 0.62, -1.05), -1.75, "group"],
+    ["gun", "Gun", Vector3(0.45, 1.2, 1.06), 1.35, "group"],
+    ["wheels", "Wheels", Vector3(1.55, 0.4, -1.0), -2.35, "group"],
+    ["crew", "Crew", Vector3(0.1, 1.2, -0.78), -1.45, "group"],
     ["fuel", "Service", Vector3(-1.95, 0.9, -1.02), -0.7, "pit"],
     ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), 0.95, "paint"],
+    ["parts", "Parts", Vector3.ZERO, 0.72, "inventory"],      # no pin: opened from the home sheet
 ]
-const UP_WHAT := {"engine": "Top speed", "armor": "Health", "gun": "Rounds before the gun has to cool"}
 
 var rig: CarRig
 var cam: Camera3D
@@ -23,6 +25,7 @@ var dist := 9.2
 var focus := Vector3(0, 0.75, 0)
 var goal := {"yaw": 0.72, "pitch": 0.4, "dist": 9.2, "focus": Vector3(0, 0.75, 0)}
 var sel := ""
+var sub := {}            # group id -> which of its slots the sheet is showing
 var pins := {}
 var layer: CanvasLayer
 var root: VBoxContainer
@@ -83,6 +86,8 @@ func _build_ui() -> void:
     pin_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(pin_root)
     for s in SPOTS:
+        if s[4] == "inventory":
+            continue
         var b := UI.button("", false, 13)
         b.custom_minimum_size = Vector2(0, 34)
         b.pressed.connect(_pick.bind(s[0]))
@@ -113,6 +118,8 @@ func refresh() -> void:
     root.add_child(strip)
     root.move_child(strip, 0)
     for s in SPOTS:
+        if not pins.has(s[0]):
+            continue
         var b: Button = pins[s[0]]
         var text: String = s[1]
         if s[4] == "slot":
@@ -121,8 +128,8 @@ func refresh() -> void:
             text = "%s: %s" % [s[1], j.name] if j != null else ("%s · %d job%s" % [s[1], n, "" if n == 1 else "s"] if n > 0 else "%s · empty" % s[1])
             var on: bool = sel == s[0]
             b.add_theme_stylebox_override("normal", UI.box(UI.SLOT_COLOR[s[0]].darkened(0.0 if on else 0.55), 17, 8, UI.SLOT_COLOR[s[0]]))
-        elif s[4] == "up":
-            text = "%s %d/%d" % [s[1], int(Game.state.up[s[0]]) + 1, Game.CFG[s[0]].size()]
+        elif s[4] == "group" and _group_can_buy(s[0]):
+            text = "%s ↑" % s[1]
         elif s[4] == "pit" and Game.range_miles() < Game.full_range() * 0.5:
             text = "Service · gas low"
         b.text = text
@@ -145,6 +152,14 @@ func _fill_sheet() -> void:
                 var names := []
                 for j in d.jobs: names.append(j.name)
                 sheet.add_child(UI.label("%s to %s, %d mi" % [", ".join(names), Game.towns[d.town].name, int(d.miles)], 14, UI.WARN))
+        var owned := 0
+        var total := 0
+        for slot in Game.CFG.slots:
+            owned += Game.owned_count(slot) - 1
+            total += Game.CFG.slots[slot].parts.size() - 1
+        var inv := UI.button("Parts you own: %d of %d upgrades" % [owned, total], false, 14)
+        inv.pressed.connect(_pick.bind("parts"))
+        sheet.add_child(inv)
         var go := UI.button("Open the map" if drops.is_empty() else "Map: %d drop%s to make" % [drops.size(), "" if drops.size() == 1 else "s"], not drops.is_empty(), 18)
         go.custom_minimum_size = Vector2(0, 54)
         go.pressed.connect(func(): get_parent().go("map"))
@@ -161,7 +176,8 @@ func _fill_sheet() -> void:
     sheet.add_child(head)
     match spot[4]:
         "slot": _slot_sheet(sel)
-        "up": _upgrade_sheet(sel)
+        "group": _group_sheet(sel)
+        "inventory": _inventory_sheet()
         "pit": _pit_sheet()
         "paint": _paint_sheet()
 
@@ -217,29 +233,130 @@ func _slot_sheet(slot: String) -> void:
             list.add_child(_job_row(j, false, cur == null))
         sheet.add_child(scroll)
 
-func _upgrade_sheet(track: String) -> void:
-    var list: Array = Game.CFG[track]
-    var lv := int(Game.state.up[track])
-    var cur: Dictionary = list[lv]
-    sheet.add_child(UI.label("%s. Now: %s (%s)" % [UP_WHAT[track], cur.name, _up_value(track, cur)], 14, UI.MUT))
-    if lv + 1 < list.size():
-        var nx: Dictionary = list[lv + 1]
-        var b := UI.button("Upgrade to %s (%s) · %s" % [nx.name, _up_value(track, nx), UI.money(nx.cost)], Game.state.cash >= nx.cost, 15)
-        b.disabled = Game.state.cash < nx.cost
-        b.pressed.connect(func():
-            Game.buy_upgrade(track)
-            refresh())
-        sheet.add_child(b)
-        if Game.state.cash < nx.cost:
-            sheet.add_child(UI.label("You need %s more." % UI.money(nx.cost - Game.state.cash), 12, UI.MUT))
-    else:
-        sheet.add_child(UI.label("Top of this track for now.", 14, UI.GOOD))
+func _group(id: String) -> Dictionary:
+    for g in Game.CFG.groups:
+        if g.id == id:
+            return g
+    return {}
 
-func _up_value(track: String, u: Dictionary) -> String:
-    match track:
-        "armor": return "%d health" % int(u.health)
-        "engine": return "%d%% speed" % int(round(float(u.speed) * 100.0))
-    return "%d rounds" % int(u.capacity)
+func _group_can_buy(id: String) -> bool:      # something in this group is next in line and affordable
+    for slot in _group(id).slots:
+        for i in range(Game.CFG.slots[slot].parts.size()):
+            if Game.part_state(slot, i) == "buy":
+                return true
+    return false
+
+# What a part does, in a few words.
+func _part_stat(slot: String, p: Dictionary) -> String:
+    match slot:
+        "front": return "%d%% ram damage, +%d health" % [int(round(float(p.ram) * 100.0)), int(p.health)]
+        "plate": return "+%d health" % int(p.health)
+        "win": return "%d%% grab damage" % int(round(float(p.grab) * 100.0))
+        "roof": return "+%d health, +%d mi range" % [int(p.health), int(float(p.cans_gal) * float(Game.CFG.mpg))]
+        "gun": return "%d damage a round" % int(p.damage)
+        "ammo": return "damage ×%.2f" % float(p.mult)
+        "sight": return "%d%% hits, %d m reach" % [int(round(float(p.hit) * 100.0)), int(p.range)]
+        "belt": return "%d rounds" % int(p.capacity)
+        "engine": return "%d%% top speed" % int(round(float(p.speed) * 100.0))
+        "boost": return "no boost" if float(p.power) <= 0.0 else "+%d%% for %.1f s, every %d s" % [int(round(float(p.power) * 100.0)), float(p.seconds), int(p.cooldown)]
+        "trans": return "%d%% pickup" % int(round(float(p.accel) / float(Game.CFG.slots.trans.parts[0].accel) * 100.0))
+        "wheels": return "%d%% steering" % int(round(float(p.steer) * 100.0))
+        "tank": return "%d gal, %d mi" % [int(p.gallons), int(float(p.gallons) * float(Game.CFG.mpg))]
+        "handgun": return "shoots on the driver's side" if p.on else "the driver does not shoot"
+        "gloves": return "+%d%% steering, +%d%% shake" % [int(round((float(p.steer) - 1.0) * 100.0)), int(round((float(p.shake) - 1.0) * 100.0))]
+        "shades": return "+%d%% hits" % int(round(float(p.aim) * 100.0))
+    return ""
+
+# One group of slots (Armor, Gun, Engine, Wheels, Crew): pick a slot on the chip row, then buy the next part or fit one you own.
+func _group_sheet(gid: String) -> void:
+    var g := _group(gid)
+    var slot: String = sub.get(gid, g.slots[0])
+    var chips := UI.hbox(6)
+    sheet.add_child(chips)
+    for sid in g.slots:
+        var c := UI.button(String(Game.CFG.slots[sid].short), sid == slot, 13)
+        c.custom_minimum_size = Vector2(0, 38)
+        c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        c.clip_text = true
+        c.pressed.connect(func():
+            sub[gid] = sid
+            refresh())
+        chips.add_child(c)
+    var def: Dictionary = Game.CFG.slots[slot]
+    sheet.add_child(UI.label("%s %d of %d owned." % [def.what, Game.owned_count(slot), def.parts.size()], 12, UI.MUT))
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, minf(236.0, 60.0 * def.parts.size()))
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    var list := UI.vbox(6)
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    sheet.add_child(scroll)
+    for i in range(def.parts.size()):
+        list.add_child(_part_row(slot, i))
+    if slot == "wheels":
+        sheet.add_child(UI.label("Stance (free to change): %s" % Game.stance().note, 12, UI.MUT))
+        var row := UI.hbox(6)
+        sheet.add_child(row)
+        for i in range(Game.CFG.stances.size()):
+            var b := UI.button(String(Game.CFG.stances[i].name), int(Game.state.stance) == i, 13)
+            b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            b.pressed.connect(func():
+                Game.set_stance(i)
+                refresh())
+            row.add_child(b)
+
+func _part_row(slot: String, i: int) -> Control:
+    var p: Dictionary = Game.CFG.slots[slot].parts[i]
+    var st: String = Game.part_state(slot, i)
+    var panel := UI.panel(UI.CHIP if st != "fitted" else Color("263326"), 12, 8)
+    var h := UI.hbox(8)
+    panel.add_child(h)
+    var v := UI.vbox(1)
+    v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    h.add_child(v)
+    v.add_child(UI.label(String(p.name), 14, UI.INK if st != "locked" else UI.MUT))
+    var note := _part_stat(slot, p)
+    if st == "locked":
+        note += " · needs %s first" % String(Game.CFG.slots[slot].parts[i - 1].name).get_slice(" · ", 0)
+    v.add_child(UI.label(note, 11, UI.MUT))
+    var text := {"fitted": "Fitted", "owned": "Fit · free", "buy": "Buy %s" % UI.money(p.cost), "short": UI.money(p.cost), "locked": "Locked"}
+    var b := UI.button(text[st], st == "buy", 13)
+    b.custom_minimum_size = Vector2(96, 40)
+    b.disabled = st in ["fitted", "short", "locked"]
+    if st == "fitted":
+        b.add_theme_color_override("font_disabled_color", UI.GOOD)
+    b.pressed.connect(func():
+        if st == "buy":
+            if Game.buy_part(slot, i): Sfx.play("cash")
+        else:
+            Game.fit_part(slot, i)
+        refresh())
+    h.add_child(b)
+    return panel
+
+# Everything you own, slot by slot. Tap a row to go to that slot.
+func _inventory_sheet() -> void:
+    sheet.add_child(UI.label("Every part you buy stays yours. Fit any of them here for free.", 12, UI.MUT))
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(0, 300)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    var list := UI.vbox(4)
+    list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(list)
+    sheet.add_child(scroll)
+    for g in Game.CFG.groups:
+        list.add_child(UI.label(String(g.name), 12, UI.WARN))
+        for slot in g.slots:
+            var def: Dictionary = Game.CFG.slots[slot]
+            var b := UI.button("%s: %s   (%d of %d owned)" % [def.name, Game.part(slot).name, Game.owned_count(slot), def.parts.size()], false, 13)
+            b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+            b.clip_text = true
+            b.custom_minimum_size = Vector2(0, 40)
+            b.pressed.connect(func():
+                sub[g.id] = slot
+                sel = ""
+                _pick(g.id))
+            list.add_child(b)
 
 func _pit_sheet() -> void:
     var c: Dictionary = Game.fill_cost()
@@ -351,12 +468,12 @@ func _pick(id: String) -> void:
     sel = "" if id == sel else id
     rig.open_part("TrunkLid", -1.1 if sel == "trunk" else 0.0)
     rig.open_part("Hood", 0.95 if sel == "engine" else 0.0)
-    if sel == "":
+    if sel == "" or sel == "parts":
         goal = {"yaw": yaw, "pitch": 0.4, "dist": 9.2, "focus": Vector3(0, 0.75, 0)}
     else:
         var spot: Array = SPOTS.filter(func(s): return s[0] == sel)[0]
         goal = {"yaw": spot[3], "pitch": 0.5, "dist": 5.6, "focus": rig.at(spot[2])}
-        if spot[4] == "paint":      # stand back: paint and liveries are about the whole car
+        if spot[4] == "paint" or sel in ["armor", "wheels"]:      # stand back: these are about the whole car
             goal = {"yaw": spot[3], "pitch": 0.42, "dist": 9.0, "focus": Vector3(0, 0.75, 0)}
     refresh()
 
@@ -383,6 +500,8 @@ func _process(dt: float) -> void:
     _place_camera(1.0 - pow(0.002, dt))
     var placed := []
     for s in SPOTS:
+        if not pins.has(s[0]):
+            continue
         var b: Button = pins[s[0]]
         var w := rig.at(s[2])
         b.visible = not cam.is_position_behind(w) and (sel == "" or sel == s[0])

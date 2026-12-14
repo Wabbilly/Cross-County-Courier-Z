@@ -72,6 +72,11 @@ def horn(length=0.22):
     y = sum(np.sin(2 * np.pi * hz * k * x) / k for hz in (392, 494) for k in (1, 2, 3, 4))
     return fade(np.tanh(y * 0.8), 8)
 
+def boost():                    # a rising rush of noise with a whine on top
+    n = int(SR * 0.9); x = np.arange(n) / SR
+    sweep = np.sin(2 * np.pi * np.cumsum(300 + 900 * (x / 0.9) ** 1.5) / SR)
+    return fade((band(noise(n), 400, 5000) * (0.3 + 0.7 * x / 0.9) + 0.4 * sweep) * np.sin(np.pi * x / 0.9) ** 0.4, 20)
+
 os.makedirs(OUT, exist_ok=True)
 made = {
     "engine": save("engine", engine(), 0.8),
@@ -92,6 +97,7 @@ made = {
     "lose": save("lose", seq([tone(392, 0.2, 0.15, (1, 0.5, 0.25)), tone(294, 0.5, 0.25, (1, 0.5, 0.25))])),
     "empty": save("empty", fade(band(noise(int(SR * 0.05)), 2500, 8000) * env(int(SR * 0.05), 0.0005, 0.008), 1), 0.6),
     "horn": save("horn", seq([horn(), horn(0.3)], 0.07)),
+    "boost": save("boost", boost(), 0.8),
 }
 for k, v in made.items():
     print("%-8s %.2f s" % (k, v))

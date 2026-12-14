@@ -101,7 +101,7 @@ func _show_banner() -> void:
 func _finish_line() -> void:
     var c: Dictionary = Game.CFG.race
     finish = Node3D.new()
-    finish_z = -float(Game.CFG.world_speed) * float(Game.engine().speed) * float(c.seconds)
+    finish_z = -float(Game.CFG.world_speed) * Game.top_speed() * float(c.seconds)
     finish.position = Vector3(0, 0, finish_z)
     add_child(finish)
     for side in [-1.0, 1.0]:
@@ -141,7 +141,7 @@ func tick(dt: float, v: float) -> void:
                 run._say("GO! FIRST TO THE BANNER", 1.5)
         "racing":
             t += dt
-            var pace: float = float(Game.engine().speed) * float(c.rival_pace) * (1.0 + float(c.rival_surge) * sin(surge_phase + t * 0.9))
+            var pace: float = Game.top_speed() * float(c.rival_pace) * (1.0 + float(c.rival_surge) * sin(surge_phase + t * 0.9))
             rz += (run.speed - pace) * float(Game.CFG.world_speed) * dt
             finish.position.z += v * dt
             finish_z = finish.position.z

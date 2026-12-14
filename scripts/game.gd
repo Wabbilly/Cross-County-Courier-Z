@@ -7,7 +7,7 @@ const SLOT_NAME := {"trailer": "Trailer", "trunk": "Trunk", "seat": "Back seat"}
 
 # ---- every tuning number in one place
 var CFG := {
-    "start_cash": 350, "tank_gal": 20.0, "mpg": 22.0, "trailer_burn": 1.25,
+    "start_cash": 350, "mpg": 22.0, "trailer_burn": 1.25,
     # gas: a leg is safe inside your range; up to risk_factor times your range you may try it and hope for gas cans
     "gas_risk_factor": 1.25, "gas_low_warn": 0.15,
     "ammo_max": 600, "tow_fee": 150, "repair_per_point": 2.0,
@@ -16,25 +16,96 @@ var CFG := {
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
     "pay_base": 60.0, "pay_per_mile": {"trailer": 1.15, "trunk": 0.7, "seat": 0.9},
     "fragile_bonus": 1.2, "person_bonus": 1.25, "arrival_restore": 25.0,
-    "armor": [
-        {"name": "Stock body", "health": 100, "cost": 0, "tier": 0},
-        {"name": "T1 Scavenged", "health": 150, "cost": 400, "tier": 1},
-        {"name": "T3 Convoy", "health": 210, "cost": 900, "tier": 3}],
-    "engine": [
-        {"name": "Tired 383", "speed": 1.0, "cost": 0, "tier": 0},
-        {"name": "Rebuilt 440", "speed": 1.1, "cost": 350, "tier": 1},
-        {"name": "Supercharged big block", "speed": 1.22, "cost": 800, "tier": 3}],
-    "gun": [
-        {"name": "Short belt", "capacity": 40, "cost": 0},
-        {"name": "Long belt", "capacity": 65, "cost": 300},
-        {"name": "Ammo can feed", "capacity": 95, "cost": 700}],
+    # ---- parts. Every slot climbs on its own: the next part needs only the one before it in the same slot.
+    # Everything you buy stays yours and swaps for free at any depot. Part 0 of each slot is what the car starts with.
+    "base_health": 100.0,
+    "groups": [
+        {"id": "armor", "name": "Armor", "slots": ["front", "plate", "win", "roof"]},
+        {"id": "gun", "name": "Gun", "slots": ["gun", "ammo", "sight", "belt"]},
+        {"id": "engine", "name": "Engine", "slots": ["engine", "boost", "trans"]},
+        {"id": "wheels", "name": "Wheels", "slots": ["wheels", "tank"]},
+        {"id": "crew", "name": "Crew", "slots": ["handgun", "gloves", "shades"]}],
+    "slots": {
+        "front": {"name": "Front end", "short": "Front", "what": "Takes the hit when you ram something. Less damage to the car per zombie or wreck.", "parts": [
+            {"name": "Stock chrome bumper", "cost": 0, "ram": 1.0, "health": 0},
+            {"name": "T1 · Rusted I-beam and ram bars", "cost": 180, "ram": 0.8, "health": 10},
+            {"name": "T2 · Fabricated push bar", "cost": 420, "ram": 0.62, "health": 20},
+            {"name": "T3 · Spiked plow", "cost": 850, "ram": 0.45, "health": 30},
+            {"name": "T4 · Machined ram", "cost": 1500, "ram": 0.3, "health": 40}]},
+        "plate": {"name": "Body plating", "short": "Plating", "what": "More health.", "parts": [
+            {"name": "Stock bare doors", "cost": 0, "health": 0},
+            {"name": "T1 · Rusted plates with cross braces", "cost": 220, "health": 30},
+            {"name": "T2 · Welded steel plates", "cost": 480, "health": 60},
+            {"name": "T3 · Riveted armor panels", "cost": 900, "health": 95},
+            {"name": "T4 · Composite armor", "cost": 1600, "health": 130}]},
+        "win": {"name": "Window guards", "short": "Windows", "what": "Zombies hanging on the car do less damage.", "parts": [
+            {"name": "Stock bare glass", "cost": 0, "grab": 1.0},
+            {"name": "T1 · Chain-link over the windows", "cost": 150, "grab": 0.82},
+            {"name": "T2 · Mesh guards", "cost": 360, "grab": 0.66},
+            {"name": "T3 · Slatted shutters", "cost": 700, "grab": 0.5},
+            {"name": "T4 · Ballistic glass", "cost": 1250, "grab": 0.36}]},
+        "roof": {"name": "Roof", "short": "Roof", "what": "A little health, and a rack of gas cans that adds range.", "parts": [
+            {"name": "Stock bare roof", "cost": 0, "health": 0, "cans_gal": 0.0},
+            {"name": "T1 · Barbed wire, one small can", "cost": 160, "health": 8, "cans_gal": 2.0},
+            {"name": "T2 · Roll cage, two small cans", "cost": 380, "health": 16, "cans_gal": 4.0},
+            {"name": "T3 · Cage and roof plate, one jerry can", "cost": 760, "health": 26, "cans_gal": 5.0},
+            {"name": "T4 · Tactical rack, two jerry cans", "cost": 1300, "health": 36, "cans_gal": 10.0}]},
+        "gun": {"name": "Machine gun", "short": "Gun", "what": "Damage per round.", "parts": [
+            {"name": "T1 · Salvaged .30 cal", "cost": 0, "damage": 14.0},
+            {"name": "T2 · Rebuilt .30 cal", "cost": 350, "damage": 17.0},
+            {"name": "T3 · Heavy-barrel .50", "cost": 800, "damage": 21.0},
+            {"name": "T4 · Twin-feed .50", "cost": 1500, "damage": 26.0}]},
+        "ammo": {"name": "Ammo type", "short": "Ammo", "what": "Multiplies the gun's damage.", "parts": [
+            {"name": "Ball", "cost": 0, "mult": 1.0},
+            {"name": "Armor piercing", "cost": 280, "mult": 1.2},
+            {"name": "Incendiary", "cost": 650, "mult": 1.4},
+            {"name": "Explosive tip", "cost": 1200, "mult": 1.65}]},
+        "sight": {"name": "Sight", "short": "Sight", "what": "The gunner hits more often and reaches further.", "parts": [
+            {"name": "Iron sights", "cost": 0, "hit": 0.75, "range": 30.0},
+            {"name": "Ring sight", "cost": 200, "hit": 0.82, "range": 34.0},
+            {"name": "Reflector sight", "cost": 500, "hit": 0.9, "range": 38.0},
+            {"name": "Scope", "cost": 950, "hit": 0.96, "range": 42.0}]},
+        "belt": {"name": "Ammo capacity", "short": "Belt", "what": "Rounds before the gun has to cool.", "parts": [
+            {"name": "Short belt", "cost": 0, "capacity": 40},
+            {"name": "Long belt", "cost": 300, "capacity": 65},
+            {"name": "Ammo can feed", "cost": 700, "capacity": 95},
+            {"name": "Twin can feed", "cost": 1200, "capacity": 130}]},
+        "engine": {"name": "Engine", "short": "Engine", "what": "Top speed.", "parts": [
+            {"name": "T1 · Tired 383", "cost": 0, "speed": 1.0},
+            {"name": "T2 · Rebuilt 440", "cost": 350, "speed": 1.08},
+            {"name": "T3 · Tri-carb 440", "cost": 800, "speed": 1.16},
+            {"name": "T4 · Supercharged big block", "cost": 1500, "speed": 1.25}]},
+        "boost": {"name": "Boost button", "short": "Boost", "what": "A burst of speed on a button, then a wait.", "parts": [
+            {"name": "No boost", "cost": 0, "power": 0.0, "seconds": 0.0, "cooldown": 0.0},
+            {"name": "Nitrous shot", "cost": 300, "power": 0.28, "seconds": 2.5, "cooldown": 22.0},
+            {"name": "Two-stage nitrous", "cost": 700, "power": 0.34, "seconds": 3.5, "cooldown": 18.0},
+            {"name": "Big bottle", "cost": 1300, "power": 0.4, "seconds": 4.5, "cooldown": 14.0}]},
+        "trans": {"name": "Transmission", "short": "Gearbox", "what": "How fast you get back up to speed after a hit.", "parts": [
+            {"name": "3-speed automatic", "cost": 0, "accel": 0.5},
+            {"name": "4-speed manual", "cost": 260, "accel": 0.66},
+            {"name": "Close-ratio 4-speed", "cost": 600, "accel": 0.84},
+            {"name": "Race 5-speed", "cost": 1100, "accel": 1.05}]},
+        "wheels": {"name": "Wheels", "short": "Wheels", "what": "Quicker lane changes. Pick a stance below for the trade-off.", "parts": [
+            {"name": "Steelies", "cost": 0, "steer": 1.0},
+            {"name": "Five-spoke mags", "cost": 240, "steer": 1.1},
+            {"name": "Beadlocks", "cost": 560, "steer": 1.2}]},
+        "tank": {"name": "Gas tank", "short": "Gas tank", "what": "More range on a fill.", "parts": [
+            {"name": "Stock tank", "cost": 0, "gallons": 20.0},
+            {"name": "Bigger tank with racing cap", "cost": 300, "gallons": 26.0},
+            {"name": "Fuel cell", "cost": 750, "gallons": 32.0}]},
+        "handgun": {"name": "Driver's handgun", "short": "Handgun", "what": "The driver shoots small ones on his side by himself.", "parts": [
+            {"name": "None", "cost": 0, "on": false}, {"name": "Handgun", "cost": 150, "on": true}]},
+        "gloves": {"name": "Driving gloves", "short": "Gloves", "what": "Sharper steering and harder shakes.", "parts": [
+            {"name": "Bare hands", "cost": 0, "steer": 1.0, "shake": 1.0}, {"name": "Driving gloves", "cost": 120, "steer": 1.08, "shake": 1.2}]},
+        "shades": {"name": "Sunglasses", "short": "Shades", "what": "The crew's handguns and the AI gunner hit more often.", "parts": [
+            {"name": "None", "cost": 0, "aim": 0.0}, {"name": "Sunglasses", "cost": 180, "aim": 0.08}]}},
     # the run
     "world_speed": 30.0, "max_lateral": 11.0, "swerve_speed": 7.0, "shake_power": 2.4,
     "small_rate": 0.45, "big_rate": 0.1,
     "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.5, "grip": 1.0, "hit": 1.5},
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
-    "gun_damage": 14.0, "gun_rate": 11.0, "gun_range": 30.0, "gun_cooldown": 2.6,
-    "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0,
+    "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
+    "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
     "pickups": {
         "gas": {"rate": 1.1, "gallons": 2.5}, "ammo": {"rate": 0.9, "rounds": 90}, "paint": {"rate": 0.35},
@@ -70,8 +141,10 @@ var CFG := {
         {"id": "Bumblebee", "name": "Bumblebee stripe", "how": "race", "need": 2, "hint": "Win 2 street races"},
         {"id": "Taxi", "name": "Taxi", "how": "passengers", "need": 5, "hint": "Deliver 5 passengers"},
         {"id": "Police", "name": "Police", "how": "miles", "need": 3000, "hint": "Drive 3,000 miles"}],
-    "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06}, {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0},
-        {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17}],
+    # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt
+    "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
+        {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
+        {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17, "steer": 0.93, "shoulder": 0.94, "note": "Barely slows on the shoulder, slower steering"}],
     "roof_sign_lift": [0.0, 0.0, 0.17, 0.045, 0.095],
     # where things sit on the car, in car space (x forward, y up, z toward the gun side), from the Dev Tool's rig notes
     "rig": {"window_drop": 0.37,
@@ -80,7 +153,7 @@ var CFG := {
 }
 var SOUND := {     # volume in dB per sound (assets/sfx, all generated by tools/make_sounds.py)
     "engine": -14.0, "mg": -9.0, "pistol": -10.0, "hit": -7.0, "crash": -5.0, "groan": -13.0, "grab": -9.0, "pickup": -8.0,
-    "cash": -7.0, "click": -12.0, "screech": -16.0, "beep": -9.0, "win": -7.0, "lose": -8.0, "empty": -12.0, "horn": -9.0,
+    "cash": -7.0, "boost": -8.0, "click": -12.0, "screech": -16.0, "beep": -9.0, "win": -7.0, "lose": -8.0, "empty": -12.0, "horn": -9.0,
 }
 var CARGO := {
     "trailer": [{"name": "Lumber", "trailer": "Flatbed"}, {"name": "Scrap steel", "trailer": "Flatbed"}, {"name": "Canned food", "trailer": "Box"},
@@ -115,11 +188,27 @@ func _ready() -> void:
         new_game(start_town)
 
 # ---------- derived numbers
-func armor() -> Dictionary: return CFG.armor[int(state.up.armor)]
-func engine() -> Dictionary: return CFG.engine[int(state.up.engine)]
-func gun() -> Dictionary: return CFG.gun[int(state.up.gun)]
-func max_health() -> float: return float(armor().health)
-func tank_gal() -> float: return float(CFG.tank_gal)
+func part(slot: String) -> Dictionary:      # the part fitted in a slot
+    return CFG.slots[slot].parts[fitted(slot)]
+func fitted(slot: String) -> int:
+    return clampi(int(state.fit.get(slot, 0)), 0, CFG.slots[slot].parts.size() - 1)
+func owns(slot: String, i: int) -> bool:
+    for o in state.owned.get(slot, [0]):
+        if int(o) == i:
+            return true
+    return i == 0
+func stance() -> Dictionary: return CFG.stances[clampi(int(state.stance), 0, CFG.stances.size() - 1)]
+func max_health() -> float: return float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)
+func tank_gal() -> float: return float(part("tank").gallons) + float(part("roof").cans_gal)
+func top_speed() -> float: return float(part("engine").speed)
+func accel() -> float: return float(part("trans").accel)
+func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer)
+func shake() -> float: return float(CFG.shake_power) * float(part("gloves").shake)
+func gun_damage() -> float: return float(part("gun").damage) * float(part("ammo").mult)
+func gun_range() -> float: return float(part("sight").range)
+func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
+func belt() -> float: return float(part("belt").capacity)
+func aim_bonus() -> float: return float(part("shades").aim)
 func slot_job(slot: String):
     for j in state.cargo:
         if j.slot == slot:
@@ -142,15 +231,61 @@ func run_seconds(miles: float) -> float: return clampf(miles * float(CFG.run_sec
 
 # What the car looks like right now, for CarRig: which part is fitted in each slot and what is on board.
 func look() -> Dictionary:
-    var a := int(armor().tier)
     var trunk = slot_job("trunk")
     var seat = slot_job("seat")
     var seat_kind := ""
     if seat != null:
         seat_kind = "item" if seat.person == "" else String(seat.person)
-    return {"front": a, "plate": a, "win": a, "roof": a, "engine": int(engine().tier) + 1, "fuel": 0, "rim": 1, "stance": 1,
+    return {"front": fitted("front"), "plate": fitted("plate"), "win": fitted("win"), "roof": fitted("roof"), "engine": fitted("engine") + 1,
+        "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": String(state.livery), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
-        "driver_handgun": true, "gunner_handgun": false}
+        "driver_handgun": bool(part("handgun").on), "gunner_handgun": false}
+
+# ---------- parts: buy the next one in a slot, fit anything you own for free
+#   "fitted" | "owned" | "buy" (next in line and you can pay) | "short" (next in line, not enough cash) | "locked" (needs the one before it)
+func part_state(slot: String, i: int) -> String:
+    if fitted(slot) == i:
+        return "fitted"
+    if owns(slot, i):
+        return "owned"
+    if not owns(slot, i - 1):
+        return "locked"
+    return "buy" if float(state.cash) >= float(CFG.slots[slot].parts[i].cost) else "short"
+
+func _refit(slot: String, i: int) -> void:      # swapping armor or tanks keeps the damage and the gas you had
+    var hp0 := max_health()
+    state.fit[slot] = i
+    state.health = clampf(float(state.health) + max_health() - hp0, 1.0, max_health())
+    state.gas = minf(float(state.gas), tank_gal())
+
+func buy_part(slot: String, i: int) -> bool:
+    if part_state(slot, i) != "buy":
+        return false
+    state.cash = float(state.cash) - float(CFG.slots[slot].parts[i].cost)
+    if not state.owned.has(slot):
+        state.owned[slot] = [0]
+    state.owned[slot].append(i)
+    _refit(slot, i)
+    save_game()
+    return true
+
+func fit_part(slot: String, i: int) -> bool:
+    if not owns(slot, i):
+        return false
+    _refit(slot, i)
+    save_game()
+    return true
+
+func set_stance(i: int) -> void:
+    state.stance = clampi(i, 0, CFG.stances.size() - 1)
+    save_game()
+
+func owned_count(slot: String) -> int:
+    var n := 0
+    for i in range(CFG.slots[slot].parts.size()):
+        if owns(slot, i):
+            n += 1
+    return n
 
 # ---------- roads: shortest path over the interstate network
 func distances(from: String) -> Dictionary:
@@ -400,21 +535,6 @@ func repair() -> void:
     state.cash = float(state.cash) - n * float(CFG.repair_per_point)
     save_game()
 
-func buy_upgrade(track: String) -> bool:
-    var lv := int(state.up[track])
-    if lv + 1 >= CFG[track].size():
-        return false
-    var nx: Dictionary = CFG[track][lv + 1]
-    if state.cash < nx.cost:
-        return false
-    var before := max_health()
-    state.cash = float(state.cash) - float(nx.cost)
-    state.up[track] = lv + 1
-    if track == "armor":
-        state.health = float(state.health) + max_health() - before
-    save_game()
-    return true
-
 # ---------- how a run ends
 # Depots along a route with the mile mark where the run passes each one (the start is mark 0).
 func route_depots(run: Dictionary) -> Array:
@@ -482,9 +602,9 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     return sum
 
 # ---------- save
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 func new_game(start: String = "FLG") -> void:
-    state = {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "up": {"armor": 0, "engine": 0, "gun": 0},
+    state = {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
@@ -492,6 +612,9 @@ func new_game(start: String = "FLG") -> void:
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             state.paints.append(i)
+    for slot in CFG.slots:
+        state.owned[slot] = [0]
+        state.fit[slot] = 0
     state.health = max_health()
     state.gas = tank_gal()
     state.ammo = float(CFG.ammo_max)
@@ -507,9 +630,36 @@ func load_game() -> bool:
     if not FileAccess.file_exists(SAVE_PATH):
         return false
     var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-    if typeof(data) != TYPE_DICTIONARY or not data.has("at") or not towns.has(data.at) or not data.has("up"):
+    if typeof(data) != TYPE_DICTIONARY or not data.has("at") or not towns.has(data.at):
         return false
+    if int(data.get("v", 1)) == 2:
+        data = _from_v2(data)
     if int(data.get("v", 1)) != SAVE_VERSION:      # an older build's save: start fresh rather than guess at missing fields
         return false
+    for slot in CFG.slots:                          # slots added by a newer build start at their first part
+        if not data.owned.has(slot):
+            data.owned[slot] = [0]
+            data.fit[slot] = 0
     state = data
     return true
+
+# Milestone 2 saves had three upgrade tracks (armor, engine, gun belt). Turn them into owned parts so nothing bought is lost.
+func _from_v2(d: Dictionary) -> Dictionary:
+    var up: Dictionary = d.get("up", {})
+    var armor_tier: int = [0, 1, 3][clampi(int(up.get("armor", 0)), 0, 2)]
+    var engine_part: int = [0, 1, 3][clampi(int(up.get("engine", 0)), 0, 2)]
+    var belt_part: int = clampi(int(up.get("gun", 0)), 0, 2)
+    d.owned = {}
+    d.fit = {}
+    for slot in CFG.slots:
+        var top := 0
+        if slot in ["front", "plate", "win", "roof"]: top = armor_tier
+        elif slot == "engine": top = engine_part
+        elif slot == "belt": top = belt_part
+        elif slot == "handgun": top = 1          # the driver always had his handgun before
+        d.owned[slot] = range(top + 1)
+        d.fit[slot] = top
+    d.stance = 1
+    d.erase("up")
+    d.v = SAVE_VERSION
+    return d

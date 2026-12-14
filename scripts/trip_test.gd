@@ -94,6 +94,9 @@ func _go() -> void:
             run.roadblock.at_miles = run.miles * 0.6
             for kind in run.pickups.timers:
                 run.pickups.timers[kind] = 1.0
+            Game.state.ammo = float(Game.state.ammo) - 150.0      # room for an ammo pack, dropped right in the car's path
+            run.pickups._spawn("ammo")
+            run.pickups.items[-1].node.position = Vector3(run.car_x, 0.0, -45.0)
         var guard := 0
         while not run.hud.has("done"):
             _bot(run, 1.0 / 30.0)
@@ -141,6 +144,43 @@ func _go() -> void:
     await _frames(3)
     if int(Game.state.paint) != 1:
         return _fail("could not fit a starter paint")
+    # ----- parts: buy the next one in a slot, the one after stays locked, anything owned refits for free
+    var cash_end: float = Game.state.cash
+    Game.state.cash = 5000.0
+    main.current._pick("")
+    await _frames(2)
+    main.current.sub["armor"] = "plate"
+    main.current._pick("armor")
+    await _frames(3)
+    if Game.buy_part("plate", 2):
+        return _fail("bought a tier 2 part without owning tier 1")
+    if not _press("Buy"):
+        return _fail("no Buy button on the plating sheet")
+    await _frames(3)
+    if Game.fitted("plate") != 1 or not Game.owns("plate", 1) or Game.state.cash >= 5000.0:
+        return _fail("buying the first plating upgrade did not fit it or did not cost anything")
+    if Game.look().plate != 1 or not main.current.rig.part("Plate_T1").visible:
+        return _fail("the bought plating does not show on the car")
+    var paid: float = Game.state.cash
+    if not _press("Fit · free"):
+        return _fail("no free Fit button for the stock plating")
+    await _frames(3)
+    if Game.fitted("plate") != 0 or Game.state.cash != paid or not Game.owns("plate", 1):
+        return _fail("refitting an owned part was not free or lost the bought part")
+    for slot in Game.CFG.slots:              # every slot climbs to the top by itself
+        for i in range(1, Game.CFG.slots[slot].parts.size()):
+            Game.state.cash = 99999.0
+            if not Game.owns(slot, i) and not Game.buy_part(slot, i):
+                return _fail("could not climb %s to part %d" % [slot, i])
+    main.current._pick("")
+    await _frames(2)
+    main.current._pick("parts")
+    await _frames(3)
+    Game.save_game()
+    if not Game.load_game() or Game.fitted("engine") != Game.CFG.slots.engine.parts.size() - 1:
+        return _fail("owned parts did not survive a save and load")
+    print("TRIP parts: every slot climbs on its own; health %d of %d, tank %d gal, top speed %d%%" % [int(Game.state.health), int(Game.max_health()), int(Game.tank_gal()), int(Game.top_speed() * 100.0)])
+    Game.state.cash = cash_end
     print("TRIP cash %d -> %d, %d leg%s, races won %d lost %d" % [int(cash0), int(Game.state.cash), legs, "" if legs == 1 else "s", int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
     print("TRIP TEST PASS")
     get_tree().quit(0)
@@ -153,6 +193,8 @@ func _bot(run: Node, dt: float) -> void:
     for z in run.zs:
         if z.st == "grab":
             grabbed = true
+    if run.race.state == "racing" and run.boost_cool <= 0.0:
+        run._boost()
     if grabbed:
         swerve_t -= dt
         if swerve_t <= 0.0:

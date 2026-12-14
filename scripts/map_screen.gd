@@ -176,7 +176,7 @@ func _leg_button(to: String, first_leg: bool, risky: bool) -> void:
     var hwys := []
     for leg in r.legs:
         if not hwys.has(leg.hwy): hwys.append(leg.hwy)
-    var secs: float = Game.run_seconds(r.miles) / float(Game.engine().speed)
+    var secs: float = Game.run_seconds(r.miles) / Game.top_speed()
     var buy: float = Game.gas_to_buy(r.miles)
     var cost: float = buy * Game.gas_price()
     var line := "%d mi on %s · about %d:%02d at the wheel · arrives %s" % [int(r.miles), ", ".join(hwys), int(secs) / 60, int(secs) % 60, UI.day(Game.state.day + Game.run_days(r.miles))]

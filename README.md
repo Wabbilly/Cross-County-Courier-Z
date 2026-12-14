@@ -17,7 +17,9 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
-  depot's board. Tap Engine, Armor or Gun to upgrade. Service repairs the car, fills the tank and refills ammo.
+  depot's board. Tap Armor, Gun, Engine, Wheels or Crew for parts: 16 slots that each climb on their own (the next
+  part needs only the one before it in that slot). Everything bought stays owned and refits for free; "Parts you own"
+  lists it all. Service repairs the car, fills the tank and refills ammo.
   Paint fits any colour or livery you own and shows how to earn the rest.
 - Map: the lower 48 with the interstates and 44 household-name depots. Wherever your cargo is going is lit
   in yellow and listed under "Your drops". Tap one, press Drive. If it is too far for one tank the button drives
@@ -32,7 +34,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 
 ## Where things live
-- `scripts/game.gd`: every tuning number (`CFG`), cargo types, jobs, routes, money, save data.
+- `scripts/game.gd`: every tuning number (`CFG`), the parts catalogue (`CFG.slots`, `CFG.groups`), cargo types, jobs, routes, money, save data.
 - `data/world.json`: towns, which ones are depots, the roads between them, and the map outline.
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
 - `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`: what happens on the road. `scripts/sfx.gd`: sound.

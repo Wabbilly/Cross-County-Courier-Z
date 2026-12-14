@@ -9,6 +9,13 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():       # testing hook:  -- --screen=map --shot=/tmp/x.png
         if a.begins_with("--screen="):
             want = a.trim_prefix("--screen=")
+    for a in OS.get_cmdline_user_args():       # writes the parts catalogue as JSON, for the Dev Tool's copy:  -- --dump-parts=/tmp/parts.json
+        if a.begins_with("--dump-parts="):
+            var f := FileAccess.open(a.trim_prefix("--dump-parts="), FileAccess.WRITE)
+            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.CFG.groups, "slots": Game.CFG.slots, "stances": Game.CFG.stances}))
+            f.close()
+            get_tree().quit()
+            return
     go(want)
     if OS.get_cmdline_user_args().has("--trip-test"):      # scripted full trip, see scripts/trip_test.gd
         add_child(load("res://scripts/trip_test.gd").new())

@@ -21,3 +21,4 @@ Volumes are set per sound in `scripts/game.gd` (`SOUND`).
 | win.wav, lose.wav | Race result | Rising three-note and falling two-note figures |
 | empty.wav | Firing the machine gun with no ammo | Dry high tick |
 | horn.wav | The rival roadster, roadblock warning | Two-note horn chord, two blasts |
+| boost.wav | The boost button | Rising band of noise with a climbing whine |

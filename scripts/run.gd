@@ -60,6 +60,8 @@ var back_t := 0.7
 var groan_t := 2.0
 var gas_warned := false
 var armed_seat := false
+var boost_t := 0.0
+var boost_cool := 0.0
 var paused_layer: CanvasLayer
 
 func _ready() -> void:
@@ -270,6 +272,11 @@ func _build_hud() -> void:
     hud.seat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     hud.seat.pressed.connect(_swap_seat)
     btns.add_child(hud.seat)
+    hud.boost = UI.button("BOOST", false, 15)
+    hud.boost.custom_minimum_size = Vector2(84, 72)
+    hud.boost.pressed.connect(_boost)
+    hud.boost.visible = float(Game.part("boost").power) > 0.0
+    btns.add_child(hud.boost)
     hud.fire = UI.button("FIRE\nstraight ahead", true, 16)
     hud.fire.custom_minimum_size = Vector2(0, 72)
     hud.fire.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,6 +284,15 @@ func _build_hud() -> void:
     hud.fire.button_up.connect(func(): fire_held = false)
     btns.add_child(hud.fire)
     _seat_label()
+
+func _boost() -> void:
+    var b: Dictionary = Game.part("boost")
+    if over != "" or float(b.power) <= 0.0 or boost_cool > 0.0:
+        return
+    boost_t = float(b.seconds)
+    boost_cool = float(b.seconds) + float(b.cooldown)
+    Sfx.play("boost", 0.03)
+    _say("BOOST", 1.0)
 
 func _pause() -> void:
     if over != "" or paused_layer:
@@ -350,6 +366,7 @@ func _unhandled_input(ev: InputEvent) -> void:
         aim_down = ev.pressed
     elif ev is InputEventKey and ev.pressed and not ev.echo:
         if ev.keycode == KEY_TAB or ev.keycode == KEY_G: _swap_seat()
+        if ev.keycode == KEY_SHIFT or ev.keycode == KEY_B: _boost()
 
 # ---------- zombies
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
@@ -423,7 +440,7 @@ func _mg_shot() -> void:
     heat += 1.0
     gun_t = 1.0 / float(Game.CFG.gun_rate)
     Sfx.play("mg", 0.07)
-    if heat >= float(Game.gun().capacity):
+    if heat >= Game.belt():
         cool = float(Game.CFG.gun_cooldown)
 
 func _damage(z: Dictionary, dmg: float) -> void:
@@ -443,11 +460,13 @@ func _process(dt: float) -> void:
             drag += 0.1 if z.big else 0.05
         elif z.st == "grabT":
             drag += 0.04
-    var target: float = float(Game.engine().speed) * (1.0 - minf(0.45, drag))
-    if absf(car_x) > ROAD_HALF - 0.3: target *= 0.72
+    boost_t -= dt
+    boost_cool -= dt
+    var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(0.45, drag))
+    if absf(car_x) > ROAD_HALF - 0.3: target *= float(Game.stance().shoulder)
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
-    speed = move_toward(speed, target, (0.5 if target > speed else (0.8 if over != "gas" else 0.22)) * dt)
+    speed = move_toward(speed, target, ((Game.accel() * (2.2 if boost_t > 0.0 else 1.0)) if target > speed else (0.8 if over != "gas" else 0.22)) * dt)
     var v: float = float(C.world_speed) * speed
     var step_miles: float = mi_per_sec * speed * dt
     prog += step_miles
@@ -466,7 +485,7 @@ func _process(dt: float) -> void:
             car_tx = clampf(car_tx + (Input.get_axis("ui_left", "ui_right")) * 12.0 * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
         else:
             _ai_drive()
-        var cap: float = float(C.max_lateral) if mode == "drive" else 4.5
+        var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" else 4.5
         car_vx = clampf((car_tx - car_x) * 9.0, -cap, cap)
         car_x += car_vx * dt
     else:
@@ -532,7 +551,7 @@ func _process(dt: float) -> void:
                 Sfx.play("grab", 0.1, 0.2)
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and z.z < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
-                    Game.state.health = float(Game.state.health) - float(c.hit)
+                    Game.state.health = float(Game.state.health) - float(c.hit) * float(Game.part("front").ram)
                     speed *= 0.55 if z.big else 0.94
                     if z.big: _hurt_cargo(10.0, 10.0)
                     Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
@@ -553,9 +572,9 @@ func _process(dt: float) -> void:
         elif z.st == "grab":
             z.x = car_x + z.side * 1.22
             z.z = z.oz
-            Game.state.health = float(Game.state.health) - float(c.grab_dps) * dt
+            Game.state.health = float(Game.state.health) - float(c.grab_dps) * float(Game.part("win").grab) * dt
             if swerving:
-                z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * float(C.shake_power)
+                z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z)
         elif z.st == "grabT":
             if trailer == null:
@@ -565,7 +584,7 @@ func _process(dt: float) -> void:
                 z.z = z.oz
                 _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * dt)
                 if swerving:
-                    z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * float(C.shake_power)
+                    z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
                     if z.grip <= 0.0: _kill(z)
         if z.st != "dead":
             z.node.position.x = z.x
@@ -594,7 +613,7 @@ func _process(dt: float) -> void:
         if aim_down and _mg_ready():
             _mg_shot()
             var hit = null
-            var best := float(C.gun_range)
+            var best := Game.gun_range()
             for z in zs:
                 var center := Vector3(z.x, 1.0, z.z)
                 var t := (center - muzzle).dot(dir)
@@ -602,28 +621,28 @@ func _process(dt: float) -> void:
                     best = t
                     hit = z
             _tracer(muzzle, muzzle + dir * best, Color("ffd27a"))
-            if hit != null: _damage(hit, float(C.gun_damage))
+            if hit != null: _damage(hit, Game.gun_damage())
     elif fire_held:
         if _mg_ready():
             _mg_shot()
             var lean := randf_range(-0.05, 0.05)
             var hit = null
-            var best := float(C.gun_range) * 1.6
+            var best := Game.gun_range() * float(C.stowed_range_mult)
             for z in zs:
                 if z.z < -1.0 and -z.z < best and absf(z.x - (muzzle.x + lean * -z.z)) < z.r + 0.6:
                     best = -z.z
                     hit = z
             _tracer(muzzle, Vector3(muzzle.x + lean * best, 1.0, -best), Color("ffd27a"))
-            if hit != null: _damage(hit, float(C.gun_damage))
+            if hit != null: _damage(hit, Game.gun_damage())
     else:                         # AI gunner covers the passenger side
-        var tgt = _nearest(1.0, 18.0, muzzle.x, false, true)
+        var tgt = _nearest(1.0, Game.gun_range() * 0.6, muzzle.x, false, true)
         if tgt != null:
             deployed = true
             gun_swing = PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x - muzzle.x))
             if _mg_ready():
                 _mg_shot()
                 _tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
-                if randf() < 0.75: _damage(tgt, float(C.gun_damage))
+                if randf() < Game.gun_hit(): _damage(tgt, Game.gun_damage())
     if out_of_ammo and fire_held and mode == "drive":
         Sfx.play("empty", 0.05, 0.35)
         _say("OUT OF AMMO · THE GUNNER IS ON HIS HANDGUN", 1.2)
@@ -631,18 +650,18 @@ func _process(dt: float) -> void:
         cool -= dt
         if cool <= 0.0: heat = 0.0
     elif gun_t < -0.6:
-        heat = maxf(0.0, heat - float(Game.gun().capacity) * 0.3 * dt)
+        heat = maxf(0.0, heat - Game.belt() * 0.3 * dt)
     if gun_yaw: gun_yaw.rotation.y = lerp_angle(gun_yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
     if carriage: carriage.position.x = lerpf(carriage.position.x, 0.0 if (mode == "gun" and not out_of_ammo) else carriage_x, minf(1.0, dt * 6.0))
     if win: win.position.y = lerpf(win.position.y, win_y - (0.37 if deployed else 0.0), minf(1.0, dt * 6.0))
     rig.gunner_handgun(out_of_ammo and deployed)
-    if hand_t <= 0.0 and over == "":      # driver's handgun, small ones on the left only
+    if hand_t <= 0.0 and over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only
         hand_t = 1.0 / float(C.handgun_rate)
         var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
         if tgt != null:
             _tracer(Vector3(car_x - 1.0, 1.2, -0.3), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
             Sfx.play("pistol", 0.08)
-            if randf() < 0.8: _damage(tgt, float(C.handgun_damage))
+            if randf() < float(C.handgun_hit) + Game.aim_bonus(): _damage(tgt, float(C.handgun_damage))
     if armed_seat and back_t <= 0.0 and over == "":      # an armed passenger shoots out the rear driver-side window
         var b: Dictionary = C.back_seat_gun
         back_t = 1.0 / float(b.rate)
@@ -650,7 +669,7 @@ func _process(dt: float) -> void:
         if tgt != null:
             _tracer(Vector3(car_x - 1.0, 1.2, 0.8), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
             Sfx.play("pistol", 0.1, 0.0, 0.9)
-            if randf() < float(b.hit_chance): _damage(tgt, float(b.damage))
+            if randf() < float(b.hit_chance) + Game.aim_bonus(): _damage(tgt, float(b.damage))
     for t in tracers:
         t.life -= dt
         if t.life <= 0.0: t.node.queue_free()
@@ -737,7 +756,7 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
         gun_t = 1.0 / float(g.rate)
         _tracer(from, Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
         Sfx.play("pistol", 0.08)
-        if randf() < float(g.hit_chance): _damage(tgt, float(g.damage))
+        if randf() < float(g.hit_chance) + Game.aim_bonus(): _damage(tgt, float(g.damage))
     return true
 
 func _hurt_trailer(amount: float) -> void:
@@ -817,7 +836,7 @@ func _hud(dt: float) -> void:
     hud.gas_t.add_theme_color_override("font_color", UI.BAD if short else UI.MUT)
     hud.ammo.value = float(Game.state.ammo) / float(Game.CFG.ammo_max)
     hud.ammo_t.text = "Ammo %d" % int(Game.state.ammo)
-    var capn: float = float(Game.gun().capacity)
+    var capn: float = Game.belt()
     if float(Game.state.ammo) <= 0.0:
         hud.belt.value = 0.0
         hud.belt_t.text = "Handgun"
@@ -828,6 +847,9 @@ func _hud(dt: float) -> void:
     for j in Game.state.cargo:
         parts.append("%s %d%%" % [j.name, int(ceil(float(j.cond)))])
     hud.cargo.text = "Cargo: " + (", ".join(parts) if not parts.is_empty() else "none")
+    if hud.boost.visible:
+        hud.boost.disabled = boost_cool > 0.0
+        hud.boost.text = "BOOST" if boost_cool <= 0.0 else ("BOOST\n%d" % int(ceil(boost_cool)) if boost_t <= 0.0 else "BOOST\nON")
     msg_t -= dt
     if msg_t <= 0.0 and over == "":
         var on_car := zs.any(func(z): return z.st == "grab")
