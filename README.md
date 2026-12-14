@@ -55,16 +55,22 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   passenger and patches it up for cash (`CFG.cargo_fix_per_point`). Settings has Start over. The run's handling numbers
   moved out of `scripts/run.gd` into `CFG.run`.
 - Scenery by region (`scripts/run_scenery.gd`, every colour, prop and density in `CFG.scenery`): a run looks like the country
-  it crosses. Eight looks: desert, coast, city, farm country, forest, mountains, plains, swamp. A state has a look
+  it crosses. Ten looks: desert (the low Sonoran, saguaros), high desert (sagebrush and red rock), coast, city, farm country,
+  forest (conifers), woods (the leafy East), mountains, plains, swamp. A state has a look
   (`CFG.scenery.states`), a road can overrule it for a stretch (`biomes` in `data/world.json`), and big towns have city scenery
   around them (`metro`, miles). Where a trip crosses from one look into another the ground and the roadside change on the road
-  at that mile, mixed over a short stretch, and the sky, fog and sun change as the car drives through. Dead cars, leaning poles
-  and faded billboards stand along every road. The ground is one MultiMesh of strips and each prop shape is one MultiMesh,
+  at that mile, mixed over a short stretch, and the sky, fog and sun change as the car drives through. Dead cars, wrecked
+  trucks, leaning poles, faded billboards and the odd abandoned gas station stand along every road; cities have overpasses,
+  street lamps and barriers, mountains and swamps have guardrails, the plains have pumpjacks and wind turbines. The ground is one MultiMesh of strips and each prop shape is one MultiMesh,
   all on one material with no shadows; the shapes are placeholders built from boxes, cones and blobs by `scripts/run_shapes.gd`.
-- Road signs (`scripts/run_signs.gd`, spacing, letter sizes and colours in `CFG.signs`): an original route shield with the road's
-  number and heading (a plain marker for the Florida Turnpike), a board of what is ahead with the miles, mile markers counting
-  down to the next town, exit signs for real towns between the map's towns, "Welcome to" signs over the road at state lines,
-  and an overhead sign before each town that calls out the depot and a change of highway. State lines and exits are in
+- Road signs (`scripts/run_signs.gd`, spacing, letter sizes and colours in `CFG.signs`), made to look like the real ones:
+  Highway Gothic lettering (the open-source Overpass font, `assets/fonts/`), white on green guide signs with a white edge,
+  blue for services and welcomes, black on white for shields and speed limits, mixed-case place names. A route shield with
+  the road's number under a heading plate (an original outline in black on white, not the trademarked Interstate shield; a
+  plain marker for the Florida Turnpike), speed limit signs, a board of what is ahead with the miles, mile markers with
+  stacked digits counting down to the next town, exit signs with an EXIT tab, a gore sign and a ramp peeling off, "Welcome
+  to" signs over the road at state lines, and an overhead sign before each town with a blue DEPOT plaque on the last one
+  and a junction plaque where the trip changes highway. An exit in `data/world.json` may carry `num` to show its number. State lines and exits are in
   `data/world.json` (see below); the positions are approximate.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
   `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
@@ -89,6 +95,6 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
   until it can be timed on a real iPhone.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
-- Zombies, scenery, trailer, roadblock wrecks, pickups and signs are placeholder shapes. Exits are signs only: there is no ramp.
+- Zombies, scenery, trailer, roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
 - State-line and exit positions were written from memory of the real highways and scaled to the map's miles. They are approximate.
 - The sounds are generated and have not been listened to on real speakers yet; volumes are a first guess.

@@ -9,7 +9,7 @@ extends RefCounted
 #   ["cyl",  [x, y, z], [bottom radius, top radius, height], "colour"]   upright, six sides; top radius 0 makes a cone
 #   ["ball", [x, y, z], [radius x, radius y, radius z], "colour"]    a low-poly blob
 #   ["roof", [x, y, z], [width, height, depth], "colour"]            a ridge roof: triangle across x, running along z
-#   ["poly", [x, y, z], [[px, py], ...], "colour", depth]            a flat plate with that outline (counter-clockwise), facing +z
+#   ["poly", [x, y, z], [[px, py], ...], "colour", depth, turn]      a flat plate with that outline (counter-clockwise), facing +z
 #   ["ring", count, "x" | "y" | "z", [cx, cy, cz], part]             the part repeated around an axis through that centre
 # Any box, cyl, ball or roof may end with a turn [x, y, z] in degrees.
 # Shapes for scenery are data in Game.CFG.scenery.shapes, so their sizes and colours are tuned there.
@@ -142,12 +142,21 @@ static func _roof(st: SurfaceTool, xf: Transform3D, size: Vector3, color: Color)
     _quad(st, xf, l0, l1, t1, t0, color)
 
 static func _poly(st: SurfaceTool, xf: Transform3D, outline: Array, color: Color, depth: float) -> void:
-    var front := []
+    var flat := PackedVector2Array()
     for q in outline:
-        front.append(Vector3(float(q[0]), float(q[1]), depth / 2.0))
-    for i in range(1, front.size() - 1):      # a fan: fine for the convex outlines used here
-        _tri(st, xf, front[0], front[i], front[i + 1], color)
-    for i in range(front.size()):
-        var a: Vector3 = front[i]
-        var b: Vector3 = front[(i + 1) % front.size()]
-        _quad(st, xf, b, a, a - Vector3(0, 0, depth), b - Vector3(0, 0, depth), color.darkened(0.25))
+        flat.append(Vector2(float(q[0]), float(q[1])))
+    var z := depth / 2.0
+    var cut := Geometry2D.triangulate_polygon(flat)      # works for outlines that curve inwards too (a shield)
+    for i in range(0, cut.size(), 3):
+        var a := flat[cut[i]]
+        var b := flat[cut[i + 1]]
+        var c := flat[cut[i + 2]]
+        if (b - a).cross(c - a) < 0.0:      # keep every triangle counter-clockwise seen from the front
+            var swap := b
+            b = c
+            c = swap
+        _tri(st, xf, Vector3(a.x, a.y, z), Vector3(b.x, b.y, z), Vector3(c.x, c.y, z), color)
+    for i in range(flat.size()):
+        var a := flat[i]
+        var b := flat[(i + 1) % flat.size()]
+        _quad(st, xf, Vector3(b.x, b.y, z), Vector3(a.x, a.y, z), Vector3(a.x, a.y, -z), Vector3(b.x, b.y, -z), color.darkened(0.25))

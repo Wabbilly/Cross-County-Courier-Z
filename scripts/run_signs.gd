@@ -1,21 +1,25 @@
 class_name RunSigns
 extends Node3D
 # Road signs along a run, planned from Game.trip_track() before the car moves and stood up as it gets near:
-#   shield    an original route shield with the road's number and heading, after the start and after each town
+#   shield    a route shield with the road's number under a heading plate, after the start and after each town. The
+#             shield is an original outline in black on white, not the trademarked red and blue Interstate shield
 #             (a road that is not a numbered interstate, like the Florida Turnpike, gets a plain marker instead)
+#   speed     a speed limit sign, by the look of the country
 #   mileage   a board over the driver's side listing what is ahead with the miles to each
 #   marker    mile markers counting down to the next town, every CFG.signs.marker_every miles
 #   exit      a real town between the map's towns, hung over the gun side (data/world.json, "exits")
 #   welcome   "Welcome to <state>" over the road at a state line (data/world.json, "lines")
 #   guide     the overhead sign before each town, with the depot called out on the last one
+# The signs follow the real ones: Highway Gothic lettering (the Overpass font), white on green guide signs with a white
+# edge, blue for services and welcomes, black on white for shields and speed limits, mixed-case place names.
 # Each sign is one mesh (posts and panels, colours in the vertices) plus its lettering. Spacing, sizes of the letters
-# and colours are in Game.CFG.signs. All shapes are placeholders.
+# and colours are in Game.CFG.signs.
 
 const ROAD_HALF := 7.4
 const FONT_PX := 96                  # the size lettering is drawn at before it is scaled to metres
 const CAP := 0.7                     # a capital letter is about this share of the font size
-const PRIORITY := {"guide": 5, "welcome": 4, "exit": 3, "shield": 3, "mileage": 2, "marker": 1}
-const MOVABLE := ["shield", "mileage"]      # these step further down the road when their spot is taken; the rest are left out
+const PRIORITY := {"guide": 6, "welcome": 5, "exit": 4, "shield": 4, "mileage": 3, "speed": 2, "marker": 1}
+const MOVABLE := ["shield", "mileage", "speed"]      # these step further down the road when their spot is taken; the rest are left out
 
 var run: Node
 var C: Dictionary = Game.CFG.signs
@@ -26,14 +30,16 @@ var queue := []                  # signs still to come, nearest first
 var standing := []               # sign nodes on the road now
 var built := []                  # every sign stood up so far (what it says), for the tests
 var rng := RandomNumberGenerator.new()
-var font: Font
+var font: Font                   # the lettering of place names and legends
+var heavy: Font                  # the heavier cut, for route numbers and speed limits
 
 func setup(r: Node) -> void:
     run = r
     track = run.track
     metres_per_mile = Game.metres_per_mile(run.miles)
     rng.seed = hash("signs %s>%s" % [run.run.stops[0], run.run.to])
-    font = ThemeDB.fallback_font
+    font = load(String(C.font)) if ResourceLoader.exists(String(C.font)) else ThemeDB.fallback_font
+    heavy = load(String(C.font_heavy)) if ResourceLoader.exists(String(C.font_heavy)) else font
     road = Node3D.new()
     add_child(road)
     queue = plan(run.run, track)
@@ -51,12 +57,14 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
         var heading := Game.heading(from, town.town, town.hwy)
         var last := i == towns.size() - 1
         want.append({"at": leg_start + float(C.shield_after) / metres_per_mile, "kind": "shield", "hwy": town.hwy, "heading": heading, "before": float(town.at)})
+        var limit_at := leg_start + float(C.speed_after) / metres_per_mile
+        want.append({"at": limit_at, "kind": "speed", "limit": _limit_at(t, limit_at), "before": float(town.at)})
         var board := leg_start + float(C.mileage_after) / metres_per_mile
         want.append({"at": board, "kind": "mileage", "rows": _mileage_rows(t, board, i), "before": float(town.at)})
         var then := ""
         if not last and String(towns[i + 1].hwy) != String(town.hwy):      # the trip changes highway here
-            then = "%s %s" % [towns[i + 1].hwy, Game.heading(town.town, towns[i + 1].town, towns[i + 1].hwy)]
-        want.append({"at": float(town.at) - float(C.guide_before), "kind": "guide", "name": town_name, "hwy": town.hwy, "last": last, "then": then})
+            then = "%s|%s" % [towns[i + 1].hwy, Game.heading(town.town, towns[i + 1].town, towns[i + 1].hwy)]
+        want.append({"at": float(town.at) - float(C.guide_before), "kind": "guide", "name": town_name, "hwy": town.hwy, "heading": heading, "last": last, "then": then})
         var every := maxi(1, int(C.marker_every))
         var left := int(floor((float(town.at) - leg_start - 0.5) / every)) * every
         while left >= every:
@@ -67,7 +75,7 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
     for l in t.lines:
         want.append({"at": float(l.at), "kind": "welcome", "st": String(l.to), "name": Game.state_name(l.to)})
     for e in t.exits:
-        want.append({"at": float(e.at), "kind": "exit", "name": String(e.name)})
+        want.append({"at": float(e.at), "kind": "exit", "name": String(e.name), "num": String(e.get("num", ""))})
     # the important signs take their spots first; a lesser one that would crowd them moves on or is left out
     want.sort_custom(func(a, b): return PRIORITY[a.kind] > PRIORITY[b.kind] or (PRIORITY[a.kind] == PRIORITY[b.kind] and float(a.at) < float(b.at)))
     var out := []
@@ -93,6 +101,13 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
             s.at = float(s.at) + gap
     out.sort_custom(func(a, b): return float(a.at) < float(b.at))
     return out
+
+# The speed limit posted at a mile of the trip: by the look of the country there (CFG.signs.speed).
+func _limit_at(t: Dictionary, mile: float) -> int:
+    for s in t.looks:
+        if mile < float(s.to):
+            return int(C.speed.get(s.look, C.speed_default))
+    return int(C.speed_default)
 
 func _free(taken: Array, at: float, gap: float) -> bool:
     for s in taken:
@@ -146,6 +161,7 @@ func _stand(s: Dictionary) -> void:
     var parts := []
     match String(s.kind):
         "shield": _shield(g, parts, s)
+        "speed": _speed(g, parts, s)
         "mileage": _mileage(g, parts, s)
         "marker": _marker(g, parts, s)
         "exit": _exit(g, parts, s)
@@ -156,23 +172,23 @@ func _stand(s: Dictionary) -> void:
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     g.add_child(mi)
     g.move_child(mi, 0)
-    if String(s.kind) in ["shield", "marker"]:      # the small roadside signs have been left to lean
+    if String(s.kind) in ["shield", "marker", "speed"]:      # the small roadside signs have been left to lean
         g.rotation.z = rng.randf_range(-1.0, 1.0) * float(C.lean)
     standing.append(g)
     built.append(s)
 
 # ---------- lettering
 # One piece of lettering: capitals "tall" metres high, shrunk if needed so it is no wider than "fit" metres.
-func _text(g: Node3D, text: String, tall: float, pos: Vector3, color: String, fit := 0.0) -> Label3D:
+func _text(g: Node3D, text: String, tall: float, pos: Vector3, color: String, fit := 0.0, face: Font = null) -> Label3D:
     var l := Label3D.new()
     l.text = text
-    l.font = font
+    l.font = face if face != null else font
     l.font_size = FONT_PX
     l.outline_size = 0
     l.modulate = Color(color)
     var px := tall / (FONT_PX * CAP)
     if fit > 0.0:
-        var wide := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x * px
+        var wide := l.font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x * px
         if wide > fit:
             px *= fit / wide
     l.pixel_size = px
@@ -181,7 +197,7 @@ func _text(g: Node3D, text: String, tall: float, pos: Vector3, color: String, fi
     return l
 
 func _wide(l: Label3D) -> float:      # how wide a piece of lettering is, metres
-    return font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x * l.pixel_size
+    return l.font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX).x * l.pixel_size
 
 func _c(key: String) -> String:
     return String(C.colors[key])
@@ -189,40 +205,62 @@ func _c(key: String) -> String:
 func _t(key: String) -> float:
     return float(C.letters[key])
 
+# A sign face: a panel in one colour with the contrasting edge real signs have. Lettering goes at z + 0.1.
+func _face(parts: Array, x: float, y: float, wide: float, high: float, color: String, edge := "border", z := 0.14) -> void:
+    var b := float(C.border)
+    parts.append(["box", [x, y, z], [wide, high, 0.1], _c(edge)])
+    parts.append(["box", [x, y, z + 0.04], [wide - b * 2.0, high - b * 2.0, 0.1], _c(color)])
+
 # ---------- the signs
-# A route shield at (x, y): an original five-sided plate with a dark band over the number. Not the Interstate shield.
-# A road with no interstate number gets a plain plate with its name instead.
-func _shield_plate(g: Node3D, parts: Array, hwy: String, x: float, y: float, k: float) -> void:
+# A route shield at (x, y), k times life size. The outline is a plain heraldic shield drawn for this game, black on
+# white like a US route marker, with a dark band across the top. A road with no interstate number gets a white plate
+# with its name instead.
+const SHIELD := [[0.0, -1.5], [0.42, -1.34], [0.86, -1.0], [1.22, -0.48], [1.4, 0.16], [1.36, 0.86], [1.45, 1.5], [0.72, 1.36], [0.0, 1.5],
+    [-0.72, 1.36], [-1.45, 1.5], [-1.36, 0.86], [-1.4, 0.16], [-1.22, -0.48], [-0.86, -1.0], [-0.42, -1.34]]
+
+func _shield_plate(g: Node3D, parts: Array, hwy: String, x: float, y: float, k: float, z := 0.1) -> void:
     var num := Game.route_number(hwy)
     if num <= 0:
-        parts.append(["box", [x, y, 0.1], [3.7 * k, 2.6 * k, 0.08], _c("shield_edge")])
-        parts.append(["box", [x, y, 0.15], [3.4 * k, 2.3 * k, 0.08], _c("plain")])
-        _text(g, "\n".join(hwy.to_upper().split(" ", false)), _t("plain") * k, Vector3(x, y, 0.21), _c("text_dark"), 3.0 * k)
+        _face(parts, x, y, 3.6 * k, 2.5 * k, "white", "black", z)
+        _text(g, "\n".join(hwy.to_upper().split(" ", false)), _t("plain") * k, Vector3(x, y, z + 0.1), _c("text_dark"), 3.0 * k)
         return
-    var w := 1.45 * k
-    var top := 1.5 * k
-    var low := -0.55 * k
-    var tip := -1.5 * k
-    parts.append(["poly", [x, y, 0.1], [[0, tip * 1.1], [w * 1.1, low * 1.1], [w * 1.1, top * 1.07], [-w * 1.1, top * 1.07], [-w * 1.1, low * 1.1]], _c("shield_edge"), 0.08])
-    parts.append(["poly", [x, y, 0.16], [[0, tip], [w, low], [w, top], [-w, top], [-w, low]], _c("shield"), 0.08])
-    parts.append(["box", [x, y + top - 0.33 * k, 0.21], [w * 2.0, 0.66 * k, 0.04], _c("shield_band")])
-    _text(g, "INTERSTATE", _t("shield_band") * k, Vector3(x, y + top - 0.33 * k, 0.25), _c("text"), w * 1.8)
-    _text(g, str(num), _t("shield") * k, Vector3(x, y - 0.15 * k, 0.22), _c("text_dark"), w * 1.7)
+    var edge := []
+    var field := []
+    for q in SHIELD:
+        edge.append([float(q[0]) * k * 1.09, float(q[1]) * k * 1.07])
+        field.append([float(q[0]) * k, float(q[1]) * k])
+    parts.append(["poly", [x, y, z], edge, _c("black"), 0.08])
+    parts.append(["poly", [x, y, z + 0.05], field, _c("shield"), 0.08])
+    parts.append(["box", [x, y + 0.98 * k, z + 0.08], [2.5 * k, 0.5 * k, 0.04], _c("shield_band")])
+    _text(g, "INTERSTATE", _t("shield_band") * k, Vector3(x, y + 0.98 * k, z + 0.12), _c("text"), 2.3 * k)
+    _text(g, str(num), _t("shield") * k, Vector3(x, y - 0.3 * k, z + 0.1), _c("text_dark"), 2.2 * k, heavy)
 
 func _shield(g: Node3D, parts: Array, s: Dictionary) -> void:
     var x := float(C.side_x) + 2.0
     parts.append(["box", [x, 3.6, 0], [0.26, 7.2, 0.26], _c("post")])
-    parts.append(["box", [x, 7.2, 0.1], [3.6, 1.1, 0.08], _c("shield")])
-    _text(g, String(s.heading), _t("banner"), Vector3(x, 7.2, 0.16), _c("text_dark"), 3.2)
-    _shield_plate(g, parts, String(s.hwy), x, 4.55, 1.25)
+    _face(parts, x, 7.25, 3.5, 1.1, "white", "black", 0.1)
+    _text(g, String(s.heading), _t("banner"), Vector3(x, 7.25, 0.2), _c("text_dark"), 3.0)
+    _shield_plate(g, parts, String(s.hwy), x, 4.6, 1.25)
 
+func _speed(g: Node3D, parts: Array, s: Dictionary) -> void:
+    var x := float(C.side_x) + 1.7
+    parts.append(["box", [x, 2.3, 0], [0.22, 4.6, 0.22], _c("post")])
+    _face(parts, x, 4.6, 3.0, 3.8, "white", "black", 0.1)
+    _text(g, "SPEED\nLIMIT", _t("speed_small"), Vector3(x, 5.55, 0.2), _c("text_dark"), 2.5)
+    _text(g, str(int(s.limit)), _t("speed"), Vector3(x, 3.85, 0.2), _c("text_dark"), 2.5, heavy)
+
+# A mile marker like the real ones: a tall narrow green panel, MILE over the digits stacked one above another.
 func _marker(g: Node3D, parts: Array, s: Dictionary) -> void:
-    var x := float(C.side_x) + 1.2
-    parts.append(["box", [x, 1.3, 0], [0.2, 2.6, 0.2], _c("post")])
-    parts.append(["box", [x, 3.75, 0.1], [3.0, 3.1, 0.1], _c("marker")])
-    _text(g, String(s.name).to_upper(), _t("marker_small"), Vector3(x, 4.85, 0.17), _c("text"), 2.7)
-    _text(g, str(int(s.miles)), _t("marker"), Vector3(x, 3.75, 0.17), _c("text"), 2.7)
-    _text(g, "MILES", _t("marker_small"), Vector3(x, 2.62, 0.17), _c("text"), 2.7)
+    var x := float(C.side_x) + 1.1
+    var digits := str(int(s.miles))
+    var pitch := _t("marker") * 1.28
+    var high := pitch * digits.length() + 1.0
+    var bottom := 2.2
+    parts.append(["box", [x, bottom / 2.0 + 0.2, 0], [0.2, bottom + 0.4, 0.2], _c("post")])
+    _face(parts, x, bottom + high / 2.0, 1.7, high, "guide", "border", 0.1)
+    _text(g, "MILE", _t("marker_small"), Vector3(x, bottom + high - 0.5, 0.2), _c("text"), 1.3)
+    for i in range(digits.length()):
+        _text(g, digits[i], _t("marker"), Vector3(x, bottom + high - 1.0 - pitch * (i + 0.5) + 0.1, 0.2), _c("text"), 1.3, heavy)
 
 # A panel hung over the edge of the road from one post (side 1 = gun side, -1 = driver side), so it stays in view
 # until the car passes under it. Returns the panel's middle.
@@ -235,22 +273,36 @@ func _arm(parts: Array, side: float, wide: float, high: float, bottom: float) ->
     parts.append(["box", [post - side * (wide / 2.0 - 0.4), bottom + 0.3, 0], [wide, 0.2, 0.2], _c("post")])
     return mid
 
+# An exit: the green panel with its EXIT tab and an arrow up to the right, a small gore sign, and the ramp itself
+# peeling off the gun side of the road (a strip of asphalt; nothing drives on it).
 func _exit(g: Node3D, parts: Array, s: Dictionary) -> void:
-    var m := _arm(parts, 1.0, 8.8, 3.6, 5.0)
-    parts.append(["box", [m.x, m.y, 0.16], [8.8, 3.6, 0.12], _c("exit")])
-    parts.append(["box", [m.x + 2.9, m.y + 2.25, 0.16], [3.0, 0.95, 0.12], _c("exit_tab")])
-    _text(g, "EXIT", _t("exit_tab"), Vector3(m.x + 2.9, m.y + 2.25, 0.24), _c("text_dark"))
-    _text(g, String(s.name), _t("exit"), Vector3(m.x - 1.0, m.y + 0.55, 0.24), _c("text"), 6.2)
-    _text(g, "NEXT RIGHT", _t("line") * 0.8, Vector3(m.x - 1.0, m.y - 1.05, 0.24), _c("text"), 6.2)
-    parts.append(["box", [m.x + 3.15, m.y - 0.1, 0.24], [1.7, 0.3, 0.04], _c("text"), [0, 0, 45]])      # an arrow up and to the right
-    parts.append(["poly", [m.x + 3.75, m.y + 0.5, 0.24], [[0.6, 0], [-0.3, 0.5], [-0.3, -0.5]], _c("text"), 0.04, [0, 0, 45]])
+    var m := _arm(parts, 1.0, 9.0, 3.4, 5.0)
+    _face(parts, m.x, m.y, 9.0, 3.4, "guide")
+    _face(parts, m.x + 2.6, m.y + 2.25, 3.8, 1.15, "guide")
+    _text(g, ("EXIT " + String(s.num)).strip_edges(), _t("exit_tab"), Vector3(m.x + 2.6, m.y + 2.25, 0.24), _c("text"), 3.3)
+    _text(g, String(s.name), _t("exit"), Vector3(m.x - 1.1, m.y, 0.24), _c("text"), 5.9)
+    parts.append(["box", [m.x + 3.05, m.y - 0.3, 0.26], [1.8, 0.34, 0.04], _c("text"), [0, 0, 45]])
+    parts.append(["poly", [m.x + 3.7, m.y + 0.35, 0.26], [[0.7, 0], [-0.32, 0.56], [-0.32, -0.56]], _c("text"), 0.04, [0, 0, 45]])
+    var R: Dictionary = C.ramp
+    var turn := -float(R.angle)      # degrees about the upright: the far end swings out to the gun side
+    var length := float(R.length)
+    var out := sin(deg_to_rad(float(R.angle))) * length / 2.0
+    var start := ROAD_HALF + float(R.width) / 2.0 - 0.6
+    parts.append(["box", [start + out, -0.052, -length / 2.0 - 8.0], [float(R.width), 0.1, length], String(Game.CFG.scenery.road.asphalt), [0, turn, 0]])
+    parts.append(["box", [start + out + float(R.width) / 2.0 - 0.3, 0.0, -length / 2.0 - 8.0], [0.16, 0.02, length], _c("ramp_line"), [0, turn, 0]])
+    var gore := ROAD_HALF + 2.6      # the little sign in the fork
+    parts.append(["box", [gore, 1.3, -30.0], [0.16, 2.6, 0.16], _c("post")])
+    _face(parts, gore, 3.3, 2.4, 1.9, "guide", "border", -29.9)
+    _text(g, "EXIT", _t("marker_small") * 1.2, Vector3(gore, 3.72, -29.72), _c("text"), 2.0)
+    parts.append(["box", [gore, 2.92, -29.74], [0.9, 0.16, 0.04], _c("text"), [0, 0, 45]])
+    parts.append(["poly", [gore + 0.32, 3.24, -29.74], [[0.34, 0], [-0.16, 0.28], [-0.16, -0.28]], _c("text"), 0.04, [0, 0, 45]])
 
 func _mileage(g: Node3D, parts: Array, s: Dictionary) -> void:
     var rows: Array = s.rows
     var step := _t("mileage") * 1.55
-    var high := step * rows.size() + 0.7
-    var m := _arm(parts, -1.0, 9.6, high, 5.0)
-    parts.append(["box", [m.x, m.y, 0.16], [9.6, high, 0.12], _c("guide")])
+    var high := step * rows.size() + 0.8
+    var m := _arm(parts, -1.0, 9.8, high, 5.0)
+    _face(parts, m.x, m.y, 9.8, high, "guide")
     for i in range(rows.size()):
         var y := m.y + (rows.size() - 1) * step / 2.0 - i * step
         var place := _text(g, String(rows[i].name), _t("mileage"), Vector3(m.x, y, 0.24), _c("text"), 6.0)
@@ -265,19 +317,35 @@ func _gantry(parts: Array, high: float) -> void:
     parts.append(["box", [0, high - 0.15, 0], [x * 2.0 + 0.4, 0.34, 0.34], _c("post")])
     parts.append(["box", [0, high - 3.4, 0], [x * 2.0 + 0.4, 0.22, 0.22], _c("post")])
 
+# Blue with a white edge, as most states' welcome signs are, with the state's name in mixed case.
 func _welcome(g: Node3D, parts: Array, s: Dictionary) -> void:
     _gantry(parts, 9.6)
-    parts.append(["box", [0, 7.35, 0.14], [16.4, 4.5, 0.14], _c("welcome")])
-    parts.append(["box", [0, 5.35, 0.18], [16.4, 0.5, 0.1], _c("welcome_band")])
-    _text(g, "WELCOME TO", _t("welcome_small"), Vector3(0, 8.75, 0.24), _c("welcome_text"), 14.5)
-    _text(g, String(s.name).to_upper(), _t("welcome"), Vector3(0, 7.05, 0.24), _c("welcome_text"), 15.0)
+    _face(parts, 0, 7.3, 16.4, 4.6, "service")
+    _text(g, "Welcome to", _t("welcome_small"), Vector3(0, 8.65, 0.24), _c("text"), 14.5)
+    _text(g, String(s.name), _t("welcome"), Vector3(0, 6.85, 0.24), _c("text"), 15.0)
 
+# The overhead sign before a town: heading and shield, the town's name, the distance. The last town of a trip gets
+# a blue DEPOT plaque beside it (blue is the colour of services); a town where the trip changes highway gets a
+# junction plaque with the next road's shield.
 func _guide(g: Node3D, parts: Array, s: Dictionary) -> void:
     _gantry(parts, 9.4)
-    parts.append(["box", [0, 7.25, 0.14], [15.6, 4.1, 0.14], _c("depot") if bool(s.last) else _c("guide")])
-    _shield_plate(g, parts, String(s.hwy), -5.9, 7.3, 0.82)
-    var line := "DEPOT · NEXT EXIT" if bool(s.last) else "%d MILES" % int(round(float(C.guide_before)))
-    if String(s.then) != "":
-        line += " · THEN %s" % String(s.then).to_upper()
-    _text(g, String(s.name), _t("town"), Vector3(1.6, 7.95, 0.24), _c("text"), 10.6)
-    _text(g, line, _t("line"), Vector3(1.6, 6.05, 0.24), _c("text"), 10.6)
+    var side := bool(s.last) or String(s.then) != ""
+    var wide := 11.0 if side else 15.6
+    var mid := -2.5 if side else 0.0
+    _face(parts, mid, 7.25, wide, 4.1, "guide")
+    var sx := mid - wide / 2.0 + 1.9
+    _text(g, String(s.heading), _t("heading"), Vector3(sx, 8.8, 0.24), _c("text"), 2.6)
+    _shield_plate(g, parts, String(s.hwy), sx, 6.95, 0.8, 0.2)
+    var room := wide - 4.4
+    _text(g, String(s.name), _t("town"), Vector3(sx + 1.9 + room / 2.0, 7.85, 0.24), _c("text"), room - 0.3)
+    _text(g, "%d MILES" % int(round(float(C.guide_before))), _t("line"), Vector3(sx + 1.9 + room / 2.0, 6.15, 0.24), _c("text"), room - 0.3)
+    if bool(s.last):
+        _face(parts, 5.6, 7.25, 4.6, 4.1, "service")
+        _text(g, "DEPOT", _t("service"), Vector3(5.6, 8.05, 0.24), _c("text"), 4.0)
+        _text(g, "NEXT\nEXIT", _t("service") * 0.85, Vector3(5.6, 6.6, 0.24), _c("text"), 4.0)
+    elif String(s.then) != "":
+        var next := String(s.then).split("|")
+        _face(parts, 5.6, 7.25, 4.6, 4.1, "guide")
+        _text(g, "JCT", _t("heading"), Vector3(5.6, 8.85, 0.24), _c("text"), 3.6)
+        _shield_plate(g, parts, next[0], 5.6, 7.3, 0.72, 0.2)
+        _text(g, next[1], _t("heading"), Vector3(5.6, 5.65, 0.24), _c("text"), 3.6)

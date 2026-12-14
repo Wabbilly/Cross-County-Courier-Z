@@ -240,10 +240,12 @@ var CFG := {
     # overrule it for a stretch ("biomes"), and a town with "metro" miles gets the metro look around it.
     "scenery": {
         "states": {      # every state not listed here gets "fallback"
-            "desert": ["AZ", "NM", "NV", "UT", "ID"],
+            "desert": ["AZ"],                                  # the low Sonoran desert: saguaros
+            "high_desert": ["NM", "NV", "UT", "ID"],           # sagebrush, red rock, Joshua trees
             "coast": ["CA", "FL"],
             "city": ["NJ", "CT", "RI", "DE", "MD", "DC", "MA"],
-            "forest": ["WA", "OR", "AR", "TN", "KY", "VA", "NC", "SC", "GA", "AL", "MS", "NY", "PA", "NH", "VT", "ME"],
+            "forest": ["WA", "OR", "NH", "VT", "ME"],          # conifers
+            "woods": ["AR", "TN", "KY", "VA", "NC", "SC", "GA", "AL", "MS", "NY", "PA"],      # the leafy East
             "mountain": ["CO", "MT", "WV"],
             "plains": ["TX", "OK", "KS", "NE", "SD", "ND", "WY"],
             "swamp": ["LA"]},
@@ -254,7 +256,7 @@ var CFG := {
         "see_ahead_near": 420.0,     # the same for the small things beside the road, which are lost in the haze sooner
         "see_behind": 40.0,
         "far_drift": 0.6,            # far things (mesas, skyline, peaks) slide past at this share of the road's speed
-        "row": 12.0,                 # the ground is laid in strips this long, each in the colour of its own spot on the trip
+        "row": 8.0,                  # the ground is laid in strips this long, each in the colour of its own spot on the trip
         "ground_width": 900.0,
         "road": {"asphalt": "38393b", "line_left": "d9b23c", "line_right": "e8e6df", "dashes": "e8e6df"},
         "sun_angle": [-0.95, 0.55],  # radians: down from the horizon, and round from straight ahead
@@ -263,9 +265,12 @@ var CFG := {
         # A prop: shape (from "shapes"), per_100m (how many per 100 m of road, both sides together), x (how far from the centre
         # line, metres, nearest to farthest), size (scale, smallest to biggest), tint (colours it is multiplied by, picked at random).
         # Optional: side (-1 = driver side only, 1 = gun side only), turn (degrees it may be turned either way; left out = any way),
-        # lean (radians it may lean), far (true = on the slow far layer), flat (true = size widens it but does not raise it).
+        # lean (radians it may lean), far (true = on the slow far layer), flat (true = size widens it but does not raise it),
+        # face_road (true = its front, the shape's -x side, is turned to the road). x [0, 0] stands it across the road (an overpass).
         "everywhere": [
-            {"shape": "dead_car", "per_100m": 0.7, "x": [10.8, 13.5], "size": [0.95, 1.1], "turn": 25, "tint": ["7a4a32", "5c5850", "8a7a5a", "4a5560", "6b3a2a"]},
+            {"shape": "dead_car", "per_100m": 0.7, "x": [10.8, 13.5], "size": [0.95, 1.1], "turn": 25, "tint": ["7a4a32", "5c5850", "8a7a5a", "4a5560", "6b3a2a", "1e1c1a"]},
+            {"shape": "semi", "per_100m": 0.12, "x": [12.0, 15.0], "size": [0.95, 1.1], "turn": 30, "tint": ["8a8478", "6a5a48", "5a6068"]},
+            {"shape": "gas_station", "per_100m": 0.07, "x": [30.0, 40.0], "size": [0.95, 1.1], "face_road": true, "turn": 4, "tint": ["ffffff", "d8d0c0"]},
             {"shape": "pole", "per_100m": 1.6, "x": [12.5, 13.5], "size": [0.9, 1.1], "side": -1, "lean": 0.22, "tint": ["ffffff"]},
             {"shape": "billboard", "per_100m": 0.22, "x": [17.0, 24.0], "size": [0.8, 1.1], "turn": 10, "lean": 0.06, "tint": ["ffffff", "d8d0c0"]}],
         "looks": {
@@ -276,6 +281,24 @@ var CFG := {
                     {"shape": "rock", "per_100m": 5.0, "x": [11.0, 60.0], "size": [0.8, 2.0], "tint": ["5c4d3a", "6a5540"]},
                     {"shape": "saguaro", "per_100m": 3.5, "x": [12.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
                     {"shape": "mesa", "per_100m": 1.0, "x": [90.0, 200.0], "size": [0.7, 1.5], "far": true, "tint": ["7a4830", "8a5234"]}]},
+            "high_desert": {"name": "High desert", "ground": "6a4c38", "shoulder": "544a44", "sky_top": "3f6aa0", "sky_horizon": "b0a090",
+                "fog": "a89884", "fog_density": 0.0038, "sun": "fff0dc", "sun_energy": 0.95, "ambient": 0.45,
+                "props": [
+                    {"shape": "bush", "per_100m": 16.0, "x": [11.0, 60.0], "size": [0.6, 1.3], "tint": ["5a6050", "666a56", "707058"]},
+                    {"shape": "rock", "per_100m": 6.0, "x": [11.0, 60.0], "size": [0.8, 2.4], "tint": ["6a4630", "7a5238"]},
+                    {"shape": "joshua", "per_100m": 3.0, "x": [12.0, 55.0], "size": [0.8, 1.4], "tint": ["ffffff", "e0dccc"]},
+                    {"shape": "spire", "per_100m": 0.6, "x": [80.0, 180.0], "size": [0.7, 1.5], "far": true, "tint": ["8a4a30", "7a4028"]},
+                    {"shape": "mesa", "per_100m": 1.2, "x": [100.0, 220.0], "size": [0.8, 1.8], "far": true, "tint": ["8a4a30", "9a5636"]}]},
+            "woods": {"name": "Woods", "ground": "36502a", "shoulder": "44483a", "sky_top": "4a78a8", "sky_horizon": "a4b8bc",
+                "fog": "9cb0ac", "fog_density": 0.0045, "sun": "f4f2dc", "sun_energy": 0.9, "ambient": 0.5,
+                "props": [
+                    {"shape": "tree", "per_100m": 22.0, "x": [11.5, 70.0], "size": [0.8, 1.5], "lean": 0.03, "tint": ["c8c8c8", "b4c0a0", "c4b890", "a0a888"]},
+                    {"shape": "pine", "per_100m": 3.0, "x": [12.0, 60.0], "size": [0.8, 1.2], "tint": ["c8c8c8", "b0b8a8"]},
+                    {"shape": "bush", "per_100m": 8.0, "x": [11.0, 40.0], "size": [0.7, 1.5], "tint": ["34582c", "406434"]},
+                    {"shape": "deadtree", "per_100m": 2.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
+                    {"shape": "guardrail", "per_100m": 1.5, "x": [9.75, 9.75], "size": [1.0, 1.0], "turn": 0, "tint": ["ffffff"]},
+                    {"shape": "treeline", "per_100m": 1.7, "x": [95.0, 125.0], "size": [0.9, 1.2], "turn": 0, "far": true, "tint": ["2e4a28", "365230"]},
+                    {"shape": "hill", "per_100m": 0.9, "x": [150.0, 240.0], "size": [0.9, 1.6], "far": true, "tint": ["30502c", "385a34"]}]},
             "coast": {"name": "Coast", "ground": "6a6048", "shoulder": "5a574c", "sky_top": "2b6496", "sky_horizon": "86b0c0",
                 "fog": "88a4ae", "fog_density": 0.0032, "sun": "fff6e0", "sun_energy": 1.0, "ambient": 0.5,
                 "water": {"color": "1b4658", "side": -1, "from": 52.0},      # open water on that side, starting this far from the centre line
@@ -283,7 +306,8 @@ var CFG := {
                     {"shape": "palm", "per_100m": 7.0, "x": [11.0, 44.0], "size": [0.9, 1.3], "lean": 0.08, "tint": ["c8c8c8", "b4ac98"]},
                     {"shape": "bush", "per_100m": 6.0, "x": [11.0, 46.0], "size": [0.6, 1.2], "tint": ["4a5634", "56603a"]},
                     {"shape": "dune", "per_100m": 3.0, "x": [22.0, 46.0], "size": [0.7, 1.3], "tint": ["74684c", "6a5e44"]},
-                    {"shape": "rock", "per_100m": 1.5, "x": [11.0, 46.0], "size": [0.7, 1.5], "tint": ["8a8272"]}]},
+                    {"shape": "rock", "per_100m": 1.5, "x": [11.0, 46.0], "size": [0.7, 1.5], "tint": ["8a8272"]},
+                    {"shape": "guardrail", "per_100m": 1.5, "x": [9.75, 9.75], "size": [1.0, 1.0], "turn": 0, "tint": ["ffffff"]}]},
             "city": {"name": "City", "ground": "4c4a46", "shoulder": "44433f", "sky_top": "5a5f66", "sky_horizon": "9a9486",
                 "fog": "8e897c", "fog_density": 0.006, "sun": "e8dcc8", "sun_energy": 0.75, "ambient": 0.5,
                 "props": [
@@ -293,7 +317,10 @@ var CFG := {
                     {"shape": "dead_car", "per_100m": 2.5, "x": [10.8, 22.0], "size": [0.95, 1.1], "turn": 60, "tint": ["7a4a32", "5c5850", "8a7a5a", "4a5560", "6b3a2a"]},
                     {"shape": "pole", "per_100m": 2.0, "x": [12.5, 13.5], "size": [0.9, 1.1], "side": 1, "lean": 0.25, "tint": ["ffffff"]},
                     {"shape": "billboard", "per_100m": 0.6, "x": [17.0, 24.0], "size": [0.8, 1.1], "turn": 10, "lean": 0.08, "tint": ["ffffff", "d8d0c0"]},
-                    {"shape": "deadtree", "per_100m": 1.0, "x": [11.0, 40.0], "size": [0.7, 1.1], "tint": ["ffffff"]}]},
+                    {"shape": "deadtree", "per_100m": 1.0, "x": [11.0, 40.0], "size": [0.7, 1.1], "tint": ["ffffff"]},
+                    {"shape": "overpass", "per_100m": 0.13, "x": [0.0, 0.0], "size": [1.0, 1.0], "side": 1, "turn": 0, "tint": ["ffffff", "e0dcd0"]},
+                    {"shape": "lamp", "per_100m": 3.0, "x": [10.4, 10.4], "size": [1.0, 1.0], "face_road": true, "lean": 0.05, "tint": ["ffffff"]},
+                    {"shape": "barrier", "per_100m": 3.0, "x": [9.7, 9.7], "size": [1.0, 1.0], "turn": 3, "tint": ["ffffff", "d8d4c8"]}]},
             "farm": {"name": "Farm country", "ground": "444b24", "shoulder": "4a4a3a", "sky_top": "36608f", "sky_horizon": "8a9ca6",
                 "fog": "8e9c9e", "fog_density": 0.0034, "sun": "fff4d6", "sun_energy": 0.95, "ambient": 0.5,
                 "props": [
@@ -303,7 +330,9 @@ var CFG := {
                     {"shape": "fence", "per_100m": 3.0, "x": [11.2, 11.8], "size": [1.0, 1.0], "turn": 2, "lean": 0.05, "tint": ["ffffff"]},
                     {"shape": "bush", "per_100m": 3.0, "x": [14.0, 60.0], "size": [2.2, 3.8], "tint": ["2c4a22", "345228"]},
                     {"shape": "water_tower", "per_100m": 0.12, "x": [30.0, 70.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
-                    {"shape": "hill", "per_100m": 0.8, "x": [120.0, 220.0], "size": [0.7, 1.3], "far": true, "tint": ["3a4a22", "424e26"]}]},
+                    {"shape": "hill", "per_100m": 0.8, "x": [120.0, 220.0], "size": [0.7, 1.3], "far": true, "tint": ["3a4a22", "424e26"]},
+                    {"shape": "grain_elevator", "per_100m": 0.1, "x": [36.0, 70.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
+                    {"shape": "turbine", "per_100m": 0.25, "x": [90.0, 200.0], "size": [0.8, 1.1], "turn": 25, "far": true, "tint": ["ffffff"]}]},
             "forest": {"name": "Forest", "ground": "2a4228", "shoulder": "3e4638", "sky_top": "5b7488", "sky_horizon": "a9b8b4",
                 "fog": "9fb0a8", "fog_density": 0.0055, "sun": "e6efe0", "sun_energy": 0.8, "ambient": 0.5,
                 "props": [
@@ -311,14 +340,16 @@ var CFG := {
                     {"shape": "bush", "per_100m": 6.0, "x": [11.0, 40.0], "size": [0.7, 1.4], "tint": ["2f5a2c", "3a6432"]},
                     {"shape": "rock", "per_100m": 2.0, "x": [11.0, 40.0], "size": [0.8, 1.8], "tint": ["5a5c58"]},
                     {"shape": "deadtree", "per_100m": 2.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
-                    {"shape": "hill", "per_100m": 1.0, "x": [110.0, 220.0], "size": [0.8, 1.5], "far": true, "tint": ["2c4a30", "34543a"]}]},
+                    {"shape": "hill", "per_100m": 1.0, "x": [110.0, 220.0], "size": [0.8, 1.5], "far": true, "tint": ["2c4a30", "34543a"]},
+                    {"shape": "treeline", "per_100m": 1.7, "x": [95.0, 125.0], "size": [0.9, 1.2], "turn": 0, "far": true, "tint": ["24402a", "2c4830"]}]},
             "mountain": {"name": "Mountains", "ground": "3b4036", "shoulder": "46484a", "sky_top": "244f8f", "sky_horizon": "8aa2c0",
                 "fog": "8496ac", "fog_density": 0.003, "sun": "ffffff", "sun_energy": 0.95, "ambient": 0.5,
                 "props": [
                     {"shape": "peak", "per_100m": 0.9, "x": [130.0, 260.0], "size": [0.7, 1.4], "far": true, "tint": ["aab4c4", "9aa6b8"]},
                     {"shape": "pine", "per_100m": 7.0, "x": [12.0, 60.0], "size": [0.7, 1.2], "tint": ["ffffff", "d4dcd0"]},
                     {"shape": "rock", "per_100m": 8.0, "x": [12.5, 50.0], "size": [1.0, 3.0], "tint": ["4a4c4e", "56524e"]},
-                    {"shape": "bush", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.6, 1.2], "tint": ["55603f"]}]},
+                    {"shape": "bush", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.6, 1.2], "tint": ["55603f"]},
+                    {"shape": "guardrail", "per_100m": 3.0, "x": [9.75, 9.75], "size": [1.0, 1.0], "turn": 0, "tint": ["ffffff"]}]},
             "plains": {"name": "Plains", "ground": "62542b", "shoulder": "56503c", "sky_top": "406b9a", "sky_horizon": "a0a392",
                 "fog": "a8a48e", "fog_density": 0.0032, "sun": "fff2cc", "sun_energy": 0.95, "ambient": 0.5,
                 "props": [
@@ -327,14 +358,18 @@ var CFG := {
                     {"shape": "windmill", "per_100m": 0.5, "x": [18.0, 60.0], "size": [0.9, 1.2], "lean": 0.04, "tint": ["ffffff"]},
                     {"shape": "water_tower", "per_100m": 0.1, "x": [30.0, 70.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
                     {"shape": "bush", "per_100m": 1.5, "x": [11.0, 50.0], "size": [0.7, 1.3], "tint": ["8a8a4a"]},
-                    {"shape": "hill", "per_100m": 0.7, "x": [130.0, 240.0], "size": [0.8, 1.4], "far": true, "tint": ["5a4e28", "544824"]}]},
+                    {"shape": "hill", "per_100m": 0.7, "x": [130.0, 240.0], "size": [0.8, 1.4], "far": true, "tint": ["5a4e28", "544824"]},
+                    {"shape": "pumpjack", "per_100m": 0.35, "x": [20.0, 60.0], "size": [0.9, 1.2], "tint": ["ffffff"]},
+                    {"shape": "turbine", "per_100m": 0.3, "x": [90.0, 200.0], "size": [0.8, 1.1], "turn": 25, "far": true, "tint": ["ffffff"]}]},
             "swamp": {"name": "Swamp", "ground": "3a4526", "shoulder": "3c4030", "sky_top": "5f7060", "sky_horizon": "a0aa88",
                 "fog": "8f9c78", "fog_density": 0.0065, "sun": "e9e6c0", "sun_energy": 0.8, "ambient": 0.5,
                 "props": [
                     {"shape": "cypress", "per_100m": 12.0, "x": [11.0, 55.0], "size": [0.8, 1.3], "lean": 0.04, "tint": ["ffffff", "d8dcc8"]},
                     {"shape": "pond", "per_100m": 5.0, "x": [22.0, 70.0], "size": [8.0, 22.0], "flat": true, "tint": ["2f4a46", "34504a"]},
                     {"shape": "reeds", "per_100m": 14.0, "x": [10.6, 40.0], "size": [0.8, 1.5], "tint": ["7a8a48", "8a9450"]},
-                    {"shape": "deadtree", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]}]}},
+                    {"shape": "deadtree", "per_100m": 4.0, "x": [11.0, 50.0], "size": [0.8, 1.3], "tint": ["ffffff"]},
+                    {"shape": "guardrail", "per_100m": 1.5, "x": [9.75, 9.75], "size": [1.0, 1.0], "turn": 0, "tint": ["ffffff"]},
+                    {"shape": "treeline", "per_100m": 1.5, "x": [95.0, 125.0], "size": [0.9, 1.2], "turn": 0, "far": true, "tint": ["33402a", "3a4830"]}]}},
         # Placeholder shapes, built by scripts/run_shapes.gd (the part kinds are explained at the top of that file). Metres at size 1.
         # A white part takes the prop's tint as its colour; a coloured part is multiplied by it.
         "shapes": {
@@ -376,6 +411,28 @@ var CFG := {
             "block": [["box", [0, 4.5, 0], [22.0, 9.0, 16.0], "b0b0b0"], ["box", [0, 6.0, 0], [22.2, 1.4, 16.2], "5e5e5e"], ["box", [5.0, 10.0, 0], [5.0, 2.0, 4.0], "8a8a8a"]],
             "ruin_tower": [["box", [0, 30.0, 0], [14.0, 60.0, 14.0], "b0b0b0"], ["box", [0, 12.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 24.0, 0], [14.3, 1.2, 14.3], "6a6a6a"],
                 ["box", [0, 36.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [0, 48.0, 0], [14.3, 1.2, 14.3], "6a6a6a"], ["box", [-3.0, 62.0, 2.0], [8.0, 8.0, 9.0], "a0a0a0", [0, 0, 6]]],
+            "tree": [["cyl", [0, 1.6, 0], [0.3, 0.22, 3.2], "5a4a38"], ["ball", [0, 5.0, 0], [2.6, 2.2, 2.6], "3f6a30"], ["ball", [0.9, 6.3, 0.4], [1.8, 1.6, 1.8], "4a7636"]],
+            "joshua": [["cyl", [0, 1.5, 0], [0.28, 0.2, 3.0], "6a5a44"], ["box", [0.5, 3.3, 0], [0.24, 1.4, 0.24], "6a5a44", [0, 0, -38]], ["box", [-0.45, 3.2, 0.1], [0.22, 1.2, 0.22], "6a5a44", [0, 0, 35]],
+                ["box", [1.0, 4.0, 0], [0.8, 0.8, 0.8], "56683a", [20, 30, 15]], ["box", [-0.85, 3.8, 0.1], [0.7, 0.7, 0.7], "56683a", [10, 50, 25]], ["box", [0, 3.4, 0], [0.7, 0.7, 0.7], "607040", [30, 10, 40]]],
+            "spire": [["cyl", [0, 11.0, 0], [3.5, 1.6, 22.0], "ffffff"], ["cyl", [0, 2.0, 0], [6.0, 3.6, 4.0], "e0e0e0"]],
+            "treeline": [["box", [0, 4.5, 0], [6.0, 9.0, 120.0], "ffffff"], ["cyl", [0, 12.5, -50], [8.0, 0.0, 9.0], "f0f0f0"], ["cyl", [0, 13.0, -28], [9.0, 0.0, 10.0], "ffffff"],
+                ["cyl", [0, 12.0, -8], [8.0, 0.0, 8.0], "ececec"], ["cyl", [0, 13.5, 14], [9.0, 0.0, 11.0], "ffffff"], ["cyl", [0, 12.5, 36], [8.0, 0.0, 9.0], "f0f0f0"], ["cyl", [0, 12.0, 54], [7.0, 0.0, 8.0], "ececec"]],
+            "guardrail": [["box", [0, 0.4, -7.0], [0.12, 0.8, 0.12], "5a5c5e"], ["box", [0, 0.4, 0], [0.12, 0.8, 0.12], "5a5c5e"], ["box", [0, 0.4, 7.0], [0.12, 0.8, 0.12], "5a5c5e"], ["box", [-0.08, 0.62, 0], [0.08, 0.3, 16.0], "8a8c8e"]],
+            "barrier": [["box", [0, 0.45, 0], [0.6, 0.9, 8.0], "7a7870"]],
+            "lamp": [["cyl", [0, 5.0, 0], [0.16, 0.12, 10.0], "5a5c5e"], ["box", [-1.5, 9.9, 0], [3.0, 0.14, 0.14], "5a5c5e"], ["box", [-3.0, 9.8, 0], [1.0, 0.2, 0.5], "3a3c3e"]],
+            "overpass": [["box", [0, 8.4, 0], [72.0, 1.3, 10.0], "7a7870"], ["box", [0, 9.5, 4.9], [72.0, 0.9, 0.3], "5e5c56"], ["box", [0, 9.5, -4.9], [72.0, 0.9, 0.3], "5e5c56"],
+                ["box", [10.8, 3.9, 0], [1.4, 7.8, 6.0], "6a6860"], ["box", [-10.8, 3.9, 0], [1.4, 7.8, 6.0], "6a6860"], ["box", [38.0, 3.85, 0], [30.0, 7.7, 12.0], "4c4a44"], ["box", [-38.0, 3.85, 0], [30.0, 7.7, 12.0], "4c4a44"]],
+            "semi": [["box", [0, 1.9, 4.2], [2.4, 2.6, 2.4], "ffffff"], ["box", [0.9, 2.3, -2.6], [2.5, 2.8, 10.0], "c0c0c0", [0, 14, 0]], ["box", [0, 0.5, 4.2], [2.5, 1.0, 1.0], "1c1c1c"],
+                ["box", [1.6, 0.5, -5.6], [2.6, 1.0, 2.2], "1c1c1c", [0, 14, 0]], ["box", [0, 3.0, 4.6], [2.2, 0.9, 1.4], "30343a"]],
+            "gas_station": [["box", [-5.0, 5.0, 0], [9.0, 0.6, 12.0], "7a3226"], ["box", [-5.0, 5.0, 0], [9.2, 0.25, 12.2], "b0aca0"],
+                ["ring", 4, "y", [-5.0, 2.5, 0], ["box", [3.4, 0, 3.4], [0.35, 5.0, 0.35], "6a6860"]], ["box", [3.5, 1.9, 0], [7.0, 3.8, 11.0], "7a7468"], ["box", [-0.02, 1.5, 0], [0.1, 2.2, 5.0], "2a2c30"],
+                ["box", [-5.0, 0.7, 0], [0.7, 1.4, 1.6], "5a2a20"], ["cyl", [-11.0, 4.5, 7.0], [0.2, 0.18, 9.0], "5a5c5e"], ["box", [-11.0, 8.6, 7.0], [0.3, 2.2, 3.2], "8a6a2a"]],
+            "pumpjack": [["box", [0, 0.25, 0], [6.0, 0.5, 2.0], "3a3a3a"], ["box", [0.6, 2.6, 0], [0.35, 5.0, 0.35], "5a3220", [0, 0, 14]], ["box", [-0.6, 2.6, 0], [0.35, 5.0, 0.35], "5a3220", [0, 0, -14]],
+                ["box", [0.4, 5.1, 0], [7.5, 0.5, 0.5], "2a2a2a", [0, 0, 12]], ["box", [4.0, 5.3, 0], [1.0, 2.4, 0.7], "2a2a2a", [0, 0, 12]], ["box", [-3.0, 3.6, 0], [1.6, 1.6, 0.9], "5a3220"]],
+            "turbine": [["cyl", [0, 35.0, 0], [2.0, 1.0, 70.0], "9a9a96"], ["box", [0, 70.0, 0], [3.0, 3.0, 7.0], "8a8a86"],
+                ["ring", 3, "z", [0, 70.0, 3.8], ["box", [0, 15.0, 0], [1.6, 30.0, 0.4], "a4a4a0"]]],
+            "grain_elevator": [["box", [0, 13.0, 0], [9.0, 26.0, 9.0], "6a685e"], ["box", [0, 29.0, 0], [5.0, 6.0, 5.0], "5a584e"],
+                ["cyl", [8.0, 10.0, 0], [3.5, 3.5, 20.0], "74726a"], ["cyl", [15.0, 10.0, 0], [3.5, 3.5, 20.0], "74726a"], ["cyl", [22.0, 10.0, 0], [3.5, 3.5, 20.0], "6c6a62"]],
             "rubble": [["box", [0, 0.3, 0], [1.6, 0.6, 1.2], "ffffff", [8, 25, 5]], ["box", [0.9, 0.2, 0.5], [1.0, 0.4, 0.8], "dcdcdc", [0, -30, 12]], ["box", [-0.6, 0.5, -0.3], [0.5, 1.0, 0.4], "c8c8c8", [20, 10, 30]]]}},
     # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
     "signs": {
@@ -384,16 +441,24 @@ var CFG := {
         "marker_every": 10,          # a mile marker every this many miles, counting down to the next town
         "guide_before": 2.0,         # the overhead town sign stands this many miles before the town
         "shield_after": 85.0,        # a route shield stands this many metres after the start and after each town
-        "mileage_after": 170.0,      # the board listing what is ahead stands this many metres after the start and after each town
+        "mileage_after": 230.0,      # the board listing what is ahead stands this many metres after the start and after each town
         "mileage_rows": 3,
         "min_gap": 24.0,             # metres kept between two signs; when two would crowd, the lesser one moves on or is left out
         "side_x": 9.8,               # how far from the centre line the roadside signs stand, metres (inner post)
         "lean": 0.05,                # how far a roadside sign may lean, radians
-        "colors": {"post": "55585c", "guide": "154a2b", "depot": "8a4214", "exit": "154a2b", "exit_tab": "b0902e", "marker": "154a2b",
-            "welcome": "b4ad98", "welcome_band": "6a3420", "welcome_text": "22304a", "text": "f2efe6", "text_dark": "1c1d20",
-            "shield": "b8b3a4", "shield_band": "2b2d31", "shield_edge": "6a3420", "plain": "b8b3a4"},
-        "letters": {"town": 1.5, "line": 0.8, "welcome": 1.5, "welcome_small": 0.75, "marker": 1.35, "marker_small": 0.38,
-            "exit": 1.2, "exit_tab": 0.6, "shield": 1.3, "shield_band": 0.3, "banner": 0.55, "mileage": 0.95, "plain": 0.8}},     # letter heights, metres
+        "border": 0.16,              # width of the white edge round a sign face, metres
+        # Overpass: an open-source cut of Highway Gothic, the lettering on real American road signs (assets/fonts/README.md)
+        "font": "res://assets/fonts/overpass-latin-700-normal.woff", "font_heavy": "res://assets/fonts/overpass-latin-800-normal.woff",
+        "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
+        "speed": {"city": 55, "desert": 75, "high_desert": 75, "plains": 75, "mountain": 75},      # by scenery look
+        "speed_default": 70,
+        "ramp": {"length": 120.0, "width": 6.0, "angle": 9.0},      # the exit ramp that peels off at an exit sign: metres, metres, degrees
+        # The standard sign colours (guide green, service blue, white, black), darkened so they come out right under the game's sun.
+        "colors": {"post": "55585c", "border": "c9c9c4", "guide": "073c2e", "service": "0a2c62", "white": "c9c9c4", "black": "151618",
+            "text": "f4f4f0", "text_dark": "101113", "shield": "c9c9c4", "shield_band": "1a1b1e", "ramp_line": "c9c9c4"},
+        "letters": {"town": 1.5, "line": 0.8, "heading": 0.5, "welcome": 1.55, "welcome_small": 0.8, "marker": 0.95, "marker_small": 0.4,
+            "exit": 1.35, "exit_tab": 0.6, "shield": 1.3, "shield_band": 0.26, "banner": 0.6, "mileage": 0.95, "plain": 0.8,
+            "speed": 1.5, "speed_small": 0.5, "service": 0.72}},     # letter heights, metres
     # the crew's animation (scripts/crew_rig.gd). Seconds unless noted; the Dev Tool's Animations tab has the same moves as clips.
     "crew": {"wheel_turn": 0.9,              # how far the steering wheel turns at full lock, radians
         "road_wheel_gain": 3.0,              # front wheels turn 1/13 of the rim, times this so it can be seen

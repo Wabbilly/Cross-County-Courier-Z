@@ -36,6 +36,8 @@ var env: Environment
 var sky: ProceduralSkyMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
+var ramp_length: float = Game.CFG.signs.ramp.length
+var ramp_clear := 46.0            # props on the gun side closer to the road than this make way for an exit ramp
 
 func setup(r: Node) -> void:
     run = r
@@ -191,7 +193,6 @@ func _lay_row(k: int) -> void:
     var m := mix_at(d / metres_per_mile)
     var slot := (k % ground_rows) * 3
     var width := float(S.ground_width)
-    ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width, 1, row)), Vector3(0, -0.12, -d)))
     ground.set_instance_color(slot, _blend(m, "ground"))
     row_colors[k % ground_rows] = _blend(m, "ground")
     ground.set_instance_transform(slot + 1, Transform3D(Basis.from_scale(Vector3(ROAD_HALF * 2 + 3.0, 1, row)), Vector3(0, -0.08, -d)))
@@ -201,13 +202,16 @@ func _lay_row(k: int) -> void:
     var wb: Dictionary = _look(m[1]).get("water", {})
     var w: Dictionary = wb if (wa.is_empty() or float(m[2]) >= 0.5) and not wb.is_empty() else wa
     if w.is_empty():
+        ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width, 1, row)), Vector3(0, -0.12, -d)))
         ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
         return
     var share := 1.0
     if wa.is_empty(): share = float(m[2])
     elif wb.is_empty(): share = 1.0 - float(m[2])
     var reach := width / 2.0 - float(w.from)
-    ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3(reach, 1, row)), Vector3(float(w.side) * (float(w.from) + reach / 2.0), -0.1, -d)))
+    # the ground strip stops where the water starts, so the two never overlap (overlapping flat faces flicker far off on a phone)
+    ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width - reach, 1, row)), Vector3(-float(w.side) * reach / 2.0, -0.12, -d)))
+    ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3(reach, 1, row)), Vector3(float(w.side) * (float(w.from) + reach / 2.0), -0.12, -d)))
     ground.set_instance_color(slot + 2, _blend(m, "ground").lerp(Color(String(w.color)), share))
 
 # ---------- props: one MultiMesh per shape this trip can meet
@@ -242,8 +246,16 @@ func _place(p: Dictionary, layer: Dictionary, d: float, look: Dictionary) -> voi
     var water: Dictionary = look.get("water", {})
     if not water.is_empty() and side == float(water.side):      # nothing stands in the sea
         x = minf(x, float(water.from) - 4.0)
+    if side > 0.0 and x < ramp_clear:      # keep the exit ramps clear
+        for e in track.exits:
+            var off := d - float(e.at) * metres_per_mile
+            if off > -12.0 and off < ramp_length + 20.0:
+                return
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
-    var stand := Basis(Vector3.UP, deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU)
+    var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
+    if bool(p.get("face_road", false)):      # its front (the shape's -x side) looks at the road from either side
+        yaw = (0.0 if side > 0.0 else PI) + deg_to_rad(rng.randf_range(-float(p.get("turn", 0.0)), float(p.get("turn", 0.0))))
+    var stand := Basis(Vector3.UP, yaw)
     if p.has("lean"):
         stand = Basis(Vector3.BACK, rng.randf_range(-float(p.lean), float(p.lean))) * Basis(Vector3.RIGHT, rng.randf_range(-float(p.lean), float(p.lean))) * stand
     stand = stand * Basis.from_scale(Vector3(size, 1.0 if bool(p.get("flat", false)) else size, size))

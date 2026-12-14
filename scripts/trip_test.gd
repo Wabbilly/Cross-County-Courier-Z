@@ -646,10 +646,12 @@ func _check_road() -> String:
     var L: Dictionary = Game.CFG.scenery.looks
     if run.scenery.look_now() != looks[0] or not _near(run.scenery.env.fog_light_color, L[looks[0]].fog) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
         return "the run does not start in the look of its region (%s): look %s, fog %s, ground %s" % [looks[0], run.scenery.look_now(), run.scenery.env.fog_light_color.to_html(), run.scenery.ground_under_car().to_html()]
+    if run.signs.font == ThemeDB.fallback_font or run.signs.heavy == ThemeDB.fallback_font:
+        return "the road sign font (CFG.signs.font) did not load"
     var kinds := {}
     for s in run.signs.queue + run.signs.built:
         kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
-    for k in ["shield", "mileage", "marker", "exit", "welcome", "guide"]:
+    for k in ["shield", "speed", "mileage", "marker", "exit", "welcome", "guide"]:
         if not kinds.has(k):
             return "no %s sign is planned on %s" % [k, road.hwy]
     var every := int(Game.CFG.signs.marker_every)
@@ -668,7 +670,7 @@ func _check_road() -> String:
     var lettered := false
     for g in run.signs.standing:
         for c in g.get_children():
-            if c is Label3D and c.text == Game.state_name(line.to).to_upper():
+            if c is Label3D and c.text == Game.state_name(line.to):
                 lettered = true
     if not welcome or not lettered:
         return "no Welcome to %s sign stood at the state line" % Game.state_name(line.to)
