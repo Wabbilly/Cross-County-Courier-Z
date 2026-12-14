@@ -125,6 +125,7 @@ func _build_world() -> void:
     sun.light_energy = 0.95
     sun.light_color = Color("fff0dc")
     sun.shadow_enabled = true
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
     sun.directional_shadow_max_distance = 60.0
     add_child(sun)
     _box(self, Vector3(900, 0.1, 900), Vector3(0, -0.12, -300), Color("6f5a3c"))            # desert floor
@@ -155,6 +156,8 @@ func _build_world() -> void:
             var s := SphereMesh.new()
             s.radius = randf_range(0.4, 0.9)
             s.height = s.radius * 1.3
+            s.radial_segments = 8
+            s.rings = 4
             p.mesh = s
             p.material_override = _mat(Color("4f5740"))
         elif kind < 8:      # rock
@@ -279,6 +282,8 @@ func _spawn(big: bool, from: String) -> void:
     var cap := CapsuleMesh.new()
     cap.radius = 0.5 if big else 0.3
     cap.height = 2.5 if big else 1.75
+    cap.radial_segments = 8
+    cap.rings = 3
     n.mesh = cap
     n.material_override = _mat(Color("75628a") if big else Color("86a370"))
     n.position = Vector3(z.x, cap.height / 2.0, z.z)

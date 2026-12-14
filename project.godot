@@ -1,9 +1,11 @@
-; Road Runner Z (working title). Godot 4.6 project.
+; Cross Country Courier: Z (working title, was Road Runner Z). Godot 4.6 project.
 config_version=5
 
 [application]
 
-config/name="Road Runner Z"
+config/name="Cross Country Courier Z"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="CrossCountryCourierZ"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 

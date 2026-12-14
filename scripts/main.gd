@@ -10,6 +10,8 @@ func _ready() -> void:
         if a.begins_with("--screen="):
             want = a.trim_prefix("--screen=")
     go(want)
+    if OS.get_cmdline_user_args().has("--trip-test"):      # scripted full trip, see scripts/trip_test.gd
+        add_child(load("res://scripts/trip_test.gd").new())
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--shot="):
             _shot(a.trim_prefix("--shot="))
@@ -38,5 +40,10 @@ func _shot(path: String) -> void:
         for i in range(30):
             await get_tree().process_frame
     await RenderingServer.frame_post_draw
+    if OS.get_cmdline_user_args().has("--stats"):      # what the renderer drew this frame
+        print("STATS screen=%s draw_calls=%d triangles=%d objects=%d" % [screen,
+            RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+            RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+            RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
     get_viewport().get_texture().get_image().save_png(path)
     get_tree().quit()

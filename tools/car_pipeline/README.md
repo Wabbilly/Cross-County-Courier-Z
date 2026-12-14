@@ -1,0 +1,34 @@
+# Car pipeline: Dev Tool garage to the game's car
+
+The car is built from code in the Dev Tool's Garage tab (`garage.html`, three.js r128). These three scripts turn
+that page into `assets/car/road_runner_z.glb` plus `assets/car/car_rig.json`.
+
+```
+npm i three@0.128.0                                   # three.js and its GLTFExporter, loaded from disk
+python3 mkpage.py path/to/garage.html                 # local copy of the page that exposes its internals
+python3 export_car.py                                 # headless Chrome (Playwright) -> raw_car.glb, raw_meta.json
+python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/car/road_runner_z.glb ../../assets/car/car_rig.json --report
+```
+
+Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer` and `playwright` (with Chrome), and Node for the `three` package.
+
+## What the export step does (`export_car.py`)
+- Resets the garage to a stock, undamaged car with the gun stowed.
+- Names everything the game shows, hides or moves: window guards (`Win_T2_5`), stripe sets, livery door panels,
+  muzzle flashes, glass and crack panes, each person's `_Upper`, `_Head` and six arm segments.
+- Moves parts bolted to a fender or quarter panel under that panel (`Plate_T3_FenderFL`), so they ride with it.
+- Wheels: one tyre per corner plus three rim styles to swap (`Rim0_FL` steelies, `Rim1_FL` mags, `Rim2_FL` beadlocks).
+- Instanced rivets, bolts and weld beads become plain low-poly meshes; bullet holes merge to one mesh per panel
+  and wear level (`Holes_L1`, `Holes_L2`).
+- Drops what the game rebuilds itself: soot layers, smoke sprites, the muzzle light.
+
+## What the optimize step does (`optimize_car.py`)
+- Keeps every named node and its place in the tree; merges every unnamed mesh into the nearest named node.
+- Outside panels keep their authored normals and paint UVs and are simplified to about 3 mm, with a triangle
+  floor so they can still show dents. Bolt-on parts and the interior are welded by position, simplified harder,
+  then given fresh creased normals (and box-projected UVs for noise textures like rust and wood).
+- Untextured materials share a handful of vertex-coloured materials, so each node draws in far fewer calls.
+- Textures are halved, duplicates removed, and the four wheels share their meshes.
+- Error budgets per part are the `RULES` table at the top of the script.
+
+Godot builds its own LODs and shadow meshes for every surface when it imports the file.

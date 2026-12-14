@@ -33,6 +33,15 @@ var CFG := {
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
     "gun_damage": 14.0, "gun_rate": 11.0, "gun_range": 30.0, "gun_cooldown": 2.6,
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0,
+    # the look of the car (names and numbers match the Dev Tool garage)
+    "paints": [
+        {"name": "Surf blue", "color": "#2d6aa3"}, {"name": "Factory primer", "color": "#7d8285"}, {"name": "Desert tan", "color": "#c4a272"},
+        {"name": "Oxidized red", "color": "#9a3b2b"}, {"name": "Seafoam", "color": "#79c2ae"}, {"name": "Taxi yellow", "color": "#efbd2c"},
+        {"name": "Gloss black", "color": "#0f1012"}, {"name": "Barn red", "color": "#7a1d18"}, {"name": "Tractor green", "color": "#2e6a3a"},
+        {"name": "Bone white", "color": "#e4e1d8"}],
+    "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06}, {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0},
+        {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17}],
+    "roof_sign_lift": [0.0, 0.0, 0.17, 0.045, 0.095],
 }
 var CARGO := {
     "trailer": [{"name": "Lumber", "trailer": "Flatbed"}, {"name": "Scrap steel", "trailer": "Flatbed"}, {"name": "Canned food", "trailer": "Box"},
@@ -50,6 +59,7 @@ var adj := {}            # town id -> [{to, miles, hwy}]
 var state := {}
 var pending_run := {}    # {to, miles, stops, hwy} set by the map, read by the run
 var last_summary := {}
+var start_town := "FLG"
 
 func _ready() -> void:
     var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
@@ -61,8 +71,9 @@ func _ready() -> void:
     for r in roads:
         adj[r.a].append({"to": r.b, "miles": float(r.miles), "hwy": r.hwy})
         adj[r.b].append({"to": r.a, "miles": float(r.miles), "hwy": r.hwy})
+    start_town = String(world.start)
     if not load_game():
-        new_game(String(world.start))
+        new_game(start_town)
 
 # ---------- derived numbers
 func armor() -> Dictionary: return CFG.armor[int(state.up.armor)]
@@ -80,6 +91,18 @@ func range_miles() -> float: return float(state.gas) * float(CFG.mpg) / burn()
 func gallons_for(miles: float) -> float: return miles / float(CFG.mpg) * burn()
 func run_days(miles: float) -> float: return maxf(0.5, roundf(miles / float(CFG.miles_per_day) * 2.0) / 2.0)
 func run_seconds(miles: float) -> float: return clampf(miles * float(CFG.run_sec_per_mile), float(CFG.run_min_sec), float(CFG.run_max_sec))
+
+# What the car looks like right now, for CarRig: which part is fitted in each slot and what is on board.
+func look() -> Dictionary:
+    var a := int(armor().tier)
+    var trunk = slot_job("trunk")
+    var seat = slot_job("seat")
+    var seat_kind := ""
+    if seat != null:
+        seat_kind = "item" if seat.person == "" else String(seat.person)
+    return {"front": a, "plate": a, "win": a, "roof": a, "engine": int(engine().tier) + 1, "fuel": 0, "rim": 1, "stance": 1,
+        "paint": CFG.paints[0].color, "livery": "", "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
+        "driver_handgun": true, "gunner_handgun": false}
 
 # ---------- roads: shortest path over the interstate network
 func distances(from: String) -> Dictionary:

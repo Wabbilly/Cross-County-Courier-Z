@@ -48,6 +48,8 @@ func _ready() -> void:
     sun.light_energy = 1.1
     sun.light_color = Color("fff0dc")
     sun.shadow_enabled = true
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one shadow pass is plenty for one car on a floor
+    sun.directional_shadow_max_distance = 30.0
     add_child(sun)
     var fill := DirectionalLight3D.new()
     fill.rotation = Vector3(-0.5, -2.4, 0)
@@ -307,7 +309,17 @@ func _process(dt: float) -> void:
             if Rect2(placed[i].position, placed[i].size).grow(3.0).intersects(Rect2(placed[j].position, placed[j].size)):
                 placed[i].position.y = placed[j].position.y + placed[j].size.y + 6.0
 
-func test_hook() -> void:
+func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist --noui --look={"front":3}
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--pick="):
             _pick(a.trim_prefix("--pick="))
+        elif a.begins_with("--cam="):
+            var v := a.trim_prefix("--cam=").split_floats(",")
+            goal = {"yaw": v[0], "pitch": v[1], "dist": v[2], "focus": Vector3(0, 0.75, 0)}
+            _place_camera(1.0)
+        elif a == "--noui":
+            layer.visible = false
+        elif a.begins_with("--look="):
+            var l: Dictionary = Game.look()
+            l.merge(JSON.parse_string(a.trim_prefix("--look=")), true)
+            rig.apply(l)

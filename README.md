@@ -1,4 +1,4 @@
-# Cross-County Courier Z (working title, was Road Runner Z): Godot build, first slice
+# Cross Country Courier: Z (working title, was Road Runner Z): Godot build
 
 ## Play it on a Mac
 Run the installer Billy was sent once (`bash ~/Downloads/Install-Cross-County-Courier-Z.sh`). It puts
@@ -12,9 +12,10 @@ The launcher only re-downloads when `build.txt` changes, so write a new stamp in
 that should reach the Mac. The Godot version the launcher fetches is pinned in `tools/godot-version.txt`.
 
 ## What is here
-- `assets/car/road_runner_z.glb`: the car from the 3D garage prototype, exported with every part as a named
-  node (doors, hood, trunk lid, gun carriage, armor steps, engines, crew, cargo). `scripts/car_rig.gd` shows
-  and hides parts to match the save.
+- `assets/car/road_runner_z.glb`: the car from the Dev Tool garage, with every moving, swappable and breakable part as a
+  named node, optimized for phones (about 86,000 triangles in the whole file, about 40,000 on a stock build, 4 MB).
+  `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
+  rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
   depot's board. Tap Engine, Armor or Gun to upgrade. Service repairs the car and refills ammo.
 - Map: the lower 48 with the interstates and 44 household-name depots. Wherever your cargo is going is lit
@@ -27,12 +28,14 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - `scripts/game.gd`: every tuning number (`CFG`), cargo types, jobs, routes, money, save data.
 - `data/world.json`: towns, which ones are depots, the roads between them, and the map outline.
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
+- `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
 
 ## Not ported yet from the web demo
 Street race, roadblock ambushes, gas can and ammo pickups, liveries and paint, zombies grabbing the trailer,
 the handgun fallback when ammo runs out, sound.
 
 ## Known limits
-- The car is about 263,000 triangles and 28 MB. Fine on a Mac, too heavy for a phone until it is optimized.
-- The project uses the Compatibility renderer for now because that is the one it was tested with.
+- Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
+  until it can be timed on a real iPhone.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
+- Zombies, scenery, trailer and signs are placeholder shapes.
