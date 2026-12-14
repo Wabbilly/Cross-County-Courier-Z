@@ -41,9 +41,19 @@ Nothing has been submitted anywhere. No Apple, Google or AdMob account was touch
 In order. Steps marked (decision) are choices only you can make. Steps marked (account) need you signed in.
 
 ### 1. Decisions
-1. Decided (Dec 13, 2026): the store name is Cross Country Courier: Z. It is the official title. Two checks remain,
-   both yours and neither done yet: that the name is still free when you create the app record (App Store names are
-   unique, and this one is 24 of the 30 characters allowed), and that nobody holds a trademark on it for games.
+1. Decided (Dec 13, 2026): the store name is Cross Country Courier: Z. It is the official title (24 of the 30
+   characters allowed). Both name checks were run on Dec 13, 2026:
+   - App Store: no game or app with this name turned up in web searches of App Store and Google Play listings, and
+     Billy did not see one in the store either. The App Store's own search could not be run by script. The only final
+     answer is App Store Connect, which accepts or refuses the name when you create the app record (a name can be
+     held by an app that is not released yet).
+   - US trademarks (USPTO search): no live mark is the title or contains "Cross Country Courier" or "Courier Z". The
+     only exact matches are two dead registrations of CROSS COUNTRY COURIER for courier services (class 39) by a North
+     Dakota freight company, the last one cancelled on Sep 27, 2024 because it was not renewed. That company still
+     trades as CrossCountry Freight Solutions. No live mark with COURIER covers games. The nearest live filing is
+     CROSS COUNTRY COLLECTOR (serial 99863286, JVP, LLC, pending), a mobile license plate scavenger hunt game.
+     This is a search, not a legal opinion, and it covers the US register only. A trademark lawyer is the one to say
+     whether that neighbour matters before you spend money on the name.
 2. Decided (Dec 13, 2026, Billy left the pick to Claude): the bundle identifier is `com.wabbilly.crosscountrycourierz`,
    already set in `export_presets.cfg`. Players never see it. It follows Apple's usual pattern (your handle, then the
    game) and it spells out the title, so it will not clash with a later game of yours. It can still be changed up to
