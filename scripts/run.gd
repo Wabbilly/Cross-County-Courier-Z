@@ -1,6 +1,7 @@
 extends Node3D
 # The run. The car drives away from the camera (GTA-style chase view) and the world scrolls past.
-# Drag to steer. One button swaps to the gunner, who looks out the passenger window down the gun.
+# Drag the wheel to steer (pull it back to brake). One button swaps to the gunner, who looks out the passenger
+# window down the gun. Everything on screen during a run is drawn by scripts/run_hud.gd.
 # World space: the car sits at z = 0 facing -Z; things ahead have negative z.
 
 const ROAD_HALF := 7.4
@@ -46,6 +47,10 @@ var carriage_x := 0.5
 var win: Node3D
 var win_y := 0.0
 var hud := {}
+var hud_ctl: RunHud             # the dash HUD: gauges on top, buttons and the wheel or grips at the bottom
+var brake := 0.0                # 0..1, how far the wheel is pulled back (or the down arrow)
+var cam_view := 0               # which chase camera (CFG.run.cams); the eye button steps through them
+var gun_view := 0               # gunner seat: 0 = down the barrel, 1 = the same seat with a wider view
 var mats := {}
 var events := []                # lines for the arrival summary: races, roadblocks, paint cans
 var taken := {"gas": 0.0, "ammo": 0.0}
@@ -71,6 +76,7 @@ func _ready() -> void:
     run = Game.pending_run
     Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
+    cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
     miles = float(run.miles)
     mi_per_sec = miles / Game.run_seconds(miles)
     track = Game.trip_track(run)
@@ -139,46 +145,28 @@ func _box(parent: Node, size: Vector3, pos: Vector3, color: Color, glow := false
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
+    hud_ctl = RunHud.new()
+    layer.add_child(hud_ctl)
+    hud_ctl.setup(self)
+    # messages, the race line and a road event's offer sit in a column under the gauges
     var col := UI.vbox(0)
     col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     col.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(col)
     UI.fit_safe_area(col)
-    var top := UI.panel(Color(UI.BG, 0.82), 0, 10)
+    var top := Control.new()
+    top.custom_minimum_size = Vector2(0, hud_ctl.top_height())
     top.mouse_filter = Control.MOUSE_FILTER_IGNORE
     col.add_child(top)
-    var v := UI.vbox(6)
-    top.add_child(v)
-    var row := UI.hbox(8)
-    v.add_child(row)
-    hud.road = UI.label("", 15)
-    hud.road.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    row.add_child(hud.road)
-    hud.left = UI.label("", 22)
-    hud.left.autowrap_mode = TextServer.AUTOWRAP_OFF
-    row.add_child(hud.left)
-    var pause := UI.button("II", false, 15)
-    pause.custom_minimum_size = Vector2(44, 40)
-    pause.pressed.connect(_pause)
-    row.add_child(pause)
-    var bars := UI.hbox(10)
-    v.add_child(bars)
-    var bar_color := {"health": UI.GOOD, "gas": UI.WARN, "ammo": UI.AMMO, "belt": Color("c9ccd0")}
-    for id in ["health", "gas", "ammo", "belt"]:
-        var c := UI.vbox(2)
-        c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        hud[id] = UI.bar(1.0, bar_color[id])
-        hud[id + "_t"] = UI.label("", 11, UI.MUT)
-        c.add_child(hud[id])
-        c.add_child(hud[id + "_t"])
-        bars.add_child(c)
-    hud.cargo = UI.label("", 12, UI.MUT)
-    v.add_child(hud.cargo)
     hud.msg = UI.label("", 17, UI.WARN)
     hud.msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.msg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+    hud.msg.add_theme_constant_override("outline_size", 5)
     col.add_child(hud.msg)
     hud.race = UI.label("", 15, UI.INK)
     hud.race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hud.race.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+    hud.race.add_theme_constant_override("outline_size", 5)
     col.add_child(hud.race)
     var slot_pad := MarginContainer.new()      # where a road event puts its offer (the street race bet)
     for side in ["left", "right", "top"]:
@@ -191,31 +179,6 @@ func _build_hud() -> void:
     gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
     col.add_child(gap)
     hud.mid = col
-    var pad := MarginContainer.new()
-    for side in ["left", "right", "bottom"]:
-        pad.add_theme_constant_override("margin_" + side, 10)
-    pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    col.add_child(pad)
-    var btns := UI.hbox(10)
-    btns.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    pad.add_child(btns)
-    hud.seat = UI.button("", false, 15)
-    hud.seat.custom_minimum_size = Vector2(0, 72)
-    hud.seat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    hud.seat.pressed.connect(_swap_seat)
-    btns.add_child(hud.seat)
-    hud.boost = UI.button("BOOST", false, 15)
-    hud.boost.custom_minimum_size = Vector2(84, 72)
-    hud.boost.pressed.connect(_boost)
-    hud.boost.visible = float(Game.part("boost").power) > 0.0
-    btns.add_child(hud.boost)
-    hud.fire = UI.button("FIRE\nstraight ahead", true, 16)
-    hud.fire.custom_minimum_size = Vector2(0, 72)
-    hud.fire.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    hud.fire.button_down.connect(func(): fire_held = true)
-    hud.fire.button_up.connect(func(): fire_held = false)
-    btns.add_child(hud.fire)
-    _seat_label()
 
 func _boost() -> void:
     var b: Dictionary = Game.part("boost")
@@ -268,20 +231,36 @@ func _resume() -> void:
         paused_layer = null
     get_tree().paused = false
 
-func _seat_label() -> void:
-    hud.seat.text = "DRIVING\ntap to take the gun" if mode == "drive" else "GUNNER\ntap to take the wheel"
-    hud.fire.visible = mode == "drive"
+# Dragging the wheel: sideways steers.
+func steer_by(dx: float) -> void:
+    if mode == "drive" and over == "":
+        car_tx = clampf(car_tx + dx * float(R.steer_drag), -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+
+# Dragging the grips, or anywhere on the view from the gunner's seat: swings the gun.
+func aim_by(rel: Vector2) -> void:
+    if mode == "gun":
+        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), -1.2, 1.2)
+        aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
+
+# The eye button: the next camera. Driving steps through the chase cameras; on the gun it swaps between
+# looking down the barrel and a wider view from the same seat.
+func next_view() -> void:
+    if mode == "gun":
+        gun_view = 1 - gun_view
+        _say("VIEW · %s" % ("DOWN THE BARREL" if gun_view == 0 else "WIDE"), 1.2)
+        return
+    cam_view = (cam_view + 1) % R.cams.size()
+    Game.state.settings.cam = cam_view
+    _say("VIEW · %s" % String(R.cams[cam_view].name).to_upper(), 1.2)
 
 func _swap_seat() -> void:
     if over != "": return
     Sfx.play("click")
     mode = "gun" if mode == "drive" else "drive"
     rig.crew.swap()
-    fire_held = false
-    aim_down = false
+    hud_ctl.release_all()
     car_tx = car_x
     ai_lane = _nearest_lane(car_x)
-    _seat_label()
 
 func _nearest_lane(x: float) -> int:
     var best := 0
@@ -289,18 +268,12 @@ func _nearest_lane(x: float) -> int:
         if absf(LANES[i] - x) < absf(LANES[best] - x): best = i
     return best
 
-func _unhandled_input(ev: InputEvent) -> void:
-    if ev is InputEventScreenDrag:
-        if mode == "drive":
-            car_tx = clampf(car_tx + ev.relative.x * float(R.steer_drag), -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
-        else:
-            aim.x = clampf(aim.x - ev.relative.x * float(R.aim_drag[0]), -1.2, 1.2)
-            aim.y = clampf(aim.y - ev.relative.y * float(R.aim_drag[1]), -0.25, 0.3)
-    elif ev is InputEventScreenTouch and mode == "gun":
-        aim_down = ev.pressed
-    elif ev is InputEventKey and ev.pressed and not ev.echo:
-        if ev.keycode == KEY_TAB or ev.keycode == KEY_G: _swap_seat()
+func _unhandled_input(ev: InputEvent) -> void:      # keys, for playing on a Mac: arrows steer and brake, Space fires
+    if ev is InputEventKey and ev.pressed and not ev.echo:
+        if ev.keycode == KEY_TAB or ev.keycode == KEY_G: hud_ctl.tap("swap")
         if ev.keycode == KEY_SHIFT or ev.keycode == KEY_B: _boost()
+        if ev.keycode == KEY_V: hud_ctl.tap("eye")
+        if ev.keycode == KEY_P or ev.keycode == KEY_ESCAPE: hud_ctl.tap("pause")
 
 # ---------- zombies
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
@@ -351,6 +324,7 @@ func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
             if j.person == "armed" and float(j.cond) <= 0.0:
                 armed_seat = false
         elif j.fragile: j.cond = float(j.cond) - dps_fragile
+        _cargo_warn(j)
         if float(j.cond) <= 0.0:
             Game.state.cargo.erase(j)
             lost.append({"name": j.name, "why": "passenger lost on the road" if j.person != "" else "destroyed on the road"})
@@ -359,6 +333,15 @@ func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
             if j.slot == "trailer" and trailer:
                 trailer.queue_free()
                 trailer = null
+
+# The trunk and the back seat have no gauge, so the HUD says it when what rides there is getting hurt.
+func _cargo_warn(j: Dictionary) -> void:
+    if float(j.cond) > float(j.get("warned", 101.0)) + 5.0:      # patched up since the last warning
+        j.erase("warned")
+    for mark in Game.CFG.hud.cargo_warn:
+        if float(j.cond) <= float(mark) and float(j.get("warned", 101.0)) > float(mark) and float(j.cond) > 0.0:
+            j.warned = float(mark)
+            _say("%s DOWN TO %d%%" % [String(j.name).to_upper(), int(mark)], 2.2)
 
 var msg_t := 0.0
 func _say(text: String, secs := 2.0) -> void:
@@ -406,7 +389,9 @@ func _process(dt: float) -> void:
     if absf(car_x) > ROAD_HALF - 0.3: target *= float(Game.stance().shoulder)
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
-    speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else float(R.slow_down if over != "gas" else R.coast_down)) * dt)
+    var braking: float = maxf(brake, Input.get_action_strength("ui_down")) if (mode == "drive" and over == "") else 0.0
+    target *= lerpf(1.0, float(R.brake_min), braking)      # the wheel pulled back: slow down, to let something pass or pick a gap
+    speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else (maxf(float(R.slow_down), float(R.brake_rate) * braking) if over != "gas" else float(R.coast_down))) * dt)
     var v: float = float(C.world_speed) * speed
     var step_miles: float = mi_per_sec * speed * dt
     prog += step_miles
@@ -547,6 +532,7 @@ func _process(dt: float) -> void:
     gun_t -= dt
     hand_t -= dt
     back_t -= dt
+    var firing: bool = fire_held or (Input.is_key_pressed(KEY_SPACE) and over == "")      # the FIRE button, or Space
     var muzzle := Vector3(car_x + 1.12, 1.18, -0.6)
     var gun_swing := 0.0          # 0 = stowed pointing forward, PI/2 = straight out the window
     var deployed := false
@@ -556,7 +542,7 @@ func _process(dt: float) -> void:
         deployed = true
         gun_swing = PI / 2.0 - aim.x
         var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-        if aim_down and _mg_ready():
+        if (aim_down or firing) and _mg_ready():
             _mg_shot()
             var hit = null
             var best := Game.gun_range()
@@ -568,7 +554,7 @@ func _process(dt: float) -> void:
                     hit = z
             _tracer(muzzle, muzzle + dir * best, Color("ffd27a"))
             if hit != null: _damage(hit, Game.gun_damage())
-    elif fire_held:
+    elif firing:
         if _mg_ready():
             _mg_shot()
             var lean := randf_range(-0.05, 0.05)
@@ -589,7 +575,7 @@ func _process(dt: float) -> void:
                 _mg_shot()
                 _tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
                 if randf() < Game.gun_hit(): _damage(tgt, Game.gun_damage())
-    if out_of_ammo and fire_held and mode == "drive":
+    if out_of_ammo and firing and mode == "drive":
         Sfx.play("empty", 0.05, 0.35)
         _say("OUT OF AMMO · THE GUNNER IS ON HIS HANDGUN", 1.2)
     if cool > 0.0:
@@ -676,7 +662,7 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
     var g: Dictionary = C.gunner_handgun
     var from := Vector3(car_x + 1.15, 1.27, 0.0)
     if mode == "gun":
-        if aim_down and gun_t <= 0.0 and over == "":
+        if (aim_down or fire_held or Input.is_key_pressed(KEY_SPACE)) and gun_t <= 0.0 and over == "":
             gun_t = 1.0 / float(g.rate)
             var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
             var hit = null
@@ -709,6 +695,7 @@ func _hurt(amount: float, source: String, side: float) -> void:
         return
     var head_on: bool = source in ["ram", "ram_big", "roadblock"]
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
+    hud_ctl.hit_from("front" if head_on else ("rear" if source == "rear" else ("left" if side < 0.0 else "right")))
     var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
     if changes.is_empty():
         return
@@ -760,16 +747,17 @@ func _ai_drive() -> void:
 func _camera(k: float) -> void:
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
     cam_room = cam_room.lerp(raiders.camera() if raiders else Vector2.ZERO, minf(1.0, k * 0.5))      # make room to see a raider
-    var chase_pos := Vector3(car_x * 0.8 + cam_room.x, 5.4 + cam_room.y * 0.42, 10.5 + cam_room.y)
-    var chase_look := Vector3(car_x * 0.9 + cam_room.x, 1.0, -16.0)
+    var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
+    var chase_pos := Vector3(car_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y)
+    var chase_look := Vector3(car_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z))
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-    var seat := Vector3(car_x + 1.04, 1.17, 0.0) - dir * 0.85 + Vector3(0, 0.2, 0)     # just behind the gun, looking down the barrel
+    var seat := Vector3(car_x + 1.04, 1.17, 0.0) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
         var crew := rig.part(id)
         if crew: crew.visible = view < 0.5
     cam.position = chase_pos.lerp(seat, view)
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
-    cam.fov = lerpf(54.0, 62.0, view)
+    cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
     if test_cam.size() == 6 and view < 0.5:
         cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))
@@ -780,37 +768,7 @@ func _camera(k: float) -> void:
         if g.visible:
             g.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).rotated(Vector3.UP, 0.0) * Basis(Vector3.UP, PI / 2.0), cam.position + dir * 0.5 - Vector3(0, 0.13, 0) + dir.cross(Vector3.UP) * 0.05)
 
-func _hud(dt: float) -> void:
-    var next := ""
-    for t in track.towns:      # the next town on the trip that is still ahead
-        if float(t.at) > prog:
-            next = "next: %s, %d mi" % [Game.towns[t.town].name, int(float(t.at) - prog)]
-            break
-    hud.road.text = "%s to %s\n%s" % [_highway_now(), Game.towns[run.to].name, next]
-    hud.left.text = "%d mi" % int(ceil(maxf(0.0, miles - prog)))
-    var hf: float = float(Game.state.health) / Game.max_health()
-    hud.health.value = hf
-    hud.health_t.text = "Health %d" % int(ceil(float(Game.state.health)))
-    hud.gas.value = float(Game.state.gas) / Game.tank_gal()
-    var short: bool = Game.range_miles() < miles - prog
-    hud.gas_t.text = "Gas %d mi" % int(Game.range_miles())
-    hud.gas_t.add_theme_color_override("font_color", UI.BAD if short else UI.MUT)
-    hud.ammo.value = float(Game.state.ammo) / float(Game.CFG.ammo_max)
-    hud.ammo_t.text = "Ammo %d" % int(Game.state.ammo)
-    var capn: float = Game.belt()
-    if float(Game.state.ammo) <= 0.0:
-        hud.belt.value = 0.0
-        hud.belt_t.text = "Handgun"
-    else:
-        hud.belt.value = (cool / float(Game.CFG.gun_cooldown)) if cool > 0.0 else 1.0 - heat / capn
-        hud.belt_t.text = "Cooling" if cool > 0.0 else "Belt %d" % int(ceil(capn - heat))
-    var parts := []
-    for j in Game.state.cargo:
-        parts.append("%s %d%%" % [j.name, int(ceil(float(j.cond)))])
-    hud.cargo.text = "Cargo: " + (", ".join(parts) if not parts.is_empty() else "none")
-    if hud.boost.visible:
-        hud.boost.disabled = boost_cool > 0.0
-        hud.boost.text = "BOOST" if boost_cool <= 0.0 else ("BOOST\n%d" % int(ceil(boost_cool)) if boost_t <= 0.0 else "BOOST\nON")
+func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud.gd); this is only the line of text under them
     msg_t -= dt
     if msg_t <= 0.0 and over == "":
         var on_car := zs.any(func(z): return z.st == "grab")
@@ -818,7 +776,9 @@ func _hud(dt: float) -> void:
         if (on_car or on_trailer) and mode == "drive":
             hud.msg.text = "SWERVE HARD TO SHAKE THEM OFF" if on_car else "THEY ARE ON THE TRAILER · SWERVE"
         else:
-            hud.msg.text = "DRAG TO AIM, HOLD TO FIRE" if mode == "gun" and not aim_down else ""
+            hud.msg.text = "DRAG TO AIM · HOLD FIRE" if mode == "gun" and not (aim_down or fire_held) else ""
+    if over != "" and not hud_ctl.touches.is_empty():
+        hud_ctl.release_all()
 
 func _highway_now() -> String:      # a trip can change highways at a junction town
     var at := 0.0
@@ -926,7 +886,6 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             Game.state.cash = 99999.0
             for i in range(1, int(f[1]) + 1): Game.buy_part(f[0], i)
             rig.apply()
-            hud.boost.visible = float(Game.part("boost").power) > 0.0
         if a.begins_with("--seat="):     # --seat=armed | helpless  put a passenger on the back seat
             var l: Dictionary = Game.look()
             l.seat = a.trim_prefix("--seat=")
@@ -939,6 +898,13 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
                 zs[-1].z = -14.0 - 7.0 * i
                 zs[-1].x = car_x + (-1.0 if sp[0] == "L" else 1.0) * (3.0 + i)
         if a == "--boost": _boost()
+        if a.begins_with("--view="): cam_view = clampi(int(a.trim_prefix("--view=")), 0, R.cams.size() - 1)      # --view=1  a chase camera
+        if a == "--wide": gun_view = 1
+        if a == "--brake": brake = 1.0
+        if a.begins_with("--trailer="):      # --trailer=45  a trailer load at that condition, for the HUD's trailer lamp
+            Game.state.cargo.append({"id": 990003, "name": "Test trailer", "slot": "trailer", "trailer": "box", "person": "", "fragile": false, "from": Game.state.at,
+                "dest": run.to, "miles": miles, "pay": 100.0, "due": 99.0, "cond": float(a.trim_prefix("--trailer="))})
+        if a.begins_with("--hold="): hud_ctl.press(a.trim_prefix("--hold="), true)      # --hold=fire  draws a button held down
         if a == "--cutaway": rig.cutaway()
         if a.begins_with("--cam="):      # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from the car), for looking at the crew
             test_cam = a.trim_prefix("--cam=").split_floats(",")

@@ -1,0 +1,565 @@
+class_name RunHud
+extends Control
+# The run's dash HUD, drawn by hand so it can look like car parts instead of app buttons.
+#   Top:    a speedometer with the gas gauge in its lower gap, a green highway sign (where to, miles left),
+#           a trip line, and a black bar with the car's side view (damage by zone), an ammo can and a trailer lamp.
+#           The thin red line under the bar is the car's health.
+#   Bottom: seat swap, NOS and FIRE down the left edge, the camera button bottom right, and a see-through
+#           steering wheel (driver) or spade grips (gunner) to drag.
+# It is laid out for a 390 wide screen and reads everything live from the run (scripts/run.gd) and Game.
+# Touches are tracked one finger at a time, so one thumb can hold FIRE while the other steers.
+# The picture of the car is data/hud_car.json, traced from the real model by tools/hud/make_hud_car.py.
+
+const CREAM := Color("f4eedd")
+const CHROME := Color("c9ccd1")
+const MUTED := Color("b9bcc2")
+const FACE := Color("0b0b0c")
+const BAR := Color(0.078, 0.078, 0.086, 0.88)
+const SIGN := Color("00664f")
+const NEEDLE := Color("ff6a3d")
+const RED := Color("e0352b")
+const YELLOW := Color("f2c230")
+const ORANGE := Color("f08a24")
+const GREEN := Color("7bc47f")
+const UNLIT := Color("3d3d40")
+const CAP_BLACK := Color("2b2b2e")
+const CAP_BLUE := Color("2360bd")
+const CAP_RED := Color("c42b21")
+const BEZEL := Color("9a9da3")
+# trailer lamp: health share -> colour, read top to bottom (it flashes below CFG.hud.trailer_flash)
+const TRAILER_SCALE := [[1.0, "7bc47f"], [0.85, "a6cf6a"], [0.7, "d4d455"], [0.55, "f2c230"], [0.4, "f29a2c"], [0.25, "e8612c"], [0.1, "b3261e"]]
+const ZONES := {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dRL", "dFR", "dRR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]}
+
+var run                              # the run screen (scripts/run.gd)
+var font: Font
+var bold: Font
+var car := {}                        # zone name -> Array of PackedVector2Array, plus "wheels", "w", "h"
+var touches := {}                    # finger index -> {"w": widget, "p0": where it went down, "p": where it is}
+var down := {}                       # widget -> true while it is held (drawn pressed in)
+var safe_top := 0.0
+var safe_bottom := 0.0
+var wheel_turn := 0.0
+var t := 0.0
+var boxes := {}
+var hits := {}                       # "left" / "right" / "front" / "rear" -> seconds its red edge glow has left
+
+func setup(r) -> void:
+    run = r
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    font = ThemeDB.fallback_font
+    var fv := FontVariation.new()
+    fv.base_font = font
+    fv.variation_embolden = 0.7
+    bold = fv
+    _load_car()
+    if OS.has_feature("mobile"):      # keep clear of the notch and the home bar, as UI.fit_safe_area does
+        var win := DisplayServer.window_get_size()
+        var safe := DisplayServer.get_display_safe_area()
+        if win.y > 0 and safe.size.y > 0:
+            var k: float = get_viewport_rect().size.y / float(win.y)
+            safe_top = maxf(0.0, float(safe.position.y)) * k
+            safe_bottom = maxf(0.0, float(win.y - safe.end.y)) * k
+
+func _load_car() -> void:
+    var f := FileAccess.open("res://data/hud_car.json", FileAccess.READ)
+    if f == null:
+        return
+    var d = JSON.parse_string(f.get_as_text())
+    if not (d is Dictionary):
+        return
+    for k in ["rear", "cabin", "front", "gun", "glass"]:
+        var polys := []
+        for poly in d.get(k, []):
+            var pts := PackedVector2Array()
+            for p in poly:
+                pts.append(Vector2(float(p[0]), float(p[1])))
+            polys.append(pts)
+        car[k] = polys
+    car.wheels = d.get("wheels", [])
+    car.w = float(d.get("w", 122.0))
+    car.h = float(d.get("h", 31.0))
+
+# Every shape of the car picture must be drawable as a filled polygon. The trip test calls this.
+func car_problems() -> Array:
+    var bad := []
+    for k in ["rear", "cabin", "front", "gun", "glass"]:
+        if not car.has(k) or car[k].is_empty():
+            bad.append("no %s shape" % k)
+            continue
+        for pts in car[k]:
+            if Geometry2D.triangulate_polygon(pts).is_empty():
+                bad.append("%s does not triangulate" % k)
+    return bad
+
+# ---------- layout (design units: the screen is 390 wide; taller screens get more road in the middle)
+func top_origin() -> Vector2: return Vector2(maxf(0.0, (size.x - 390.0) * 0.5), safe_top + 8.0 - 50.0)
+func top_height() -> float: return 8.0 + 96.0 + 6.0
+func _bot() -> float: return size.y - safe_bottom - 844.0
+func _right() -> float: return size.x - 390.0
+func _c_swap() -> Vector2: return Vector2(36, 650 + _bot())
+func _c_nos() -> Vector2: return Vector2(37, 713 + _bot())
+func _c_fire() -> Vector2: return Vector2(48, 788 + _bot())
+func _c_eye() -> Vector2: return Vector2(355 + _right(), 791 + _bot())
+func _c_wheel() -> Vector2: return Vector2(243 + _right(), 716 + _bot())
+func _c_grips() -> Vector2: return Vector2(size.x * 0.5, 729 + _bot())      # under the gun, which sits mid-screen from the gunner's seat
+func _r_pause() -> Rect2: return Rect2(top_origin() + Vector2(334, 52), Vector2(44, 44))
+func _gun() -> bool: return run.mode == "gun"
+func _has_nos() -> bool: return float(Game.part("boost").power) > 0.0
+
+# What is under a point: a button, the wheel (driver), the grips or the open view (gunner), or nothing.
+func widget_at(p: Vector2) -> String:
+    if _r_pause().grow(6).has_point(p): return "pause"
+    if p.distance_to(_c_fire()) < 38 + 10: return "fire"
+    if p.distance_to(_c_swap()) < 26 + 8: return "swap"
+    if p.distance_to(_c_eye()) < 25 + 8: return "eye"
+    if not _gun() and _has_nos() and p.distance_to(_c_nos()) < 27 + 8: return "nos"
+    var slot: Control = run.hud.get("event_slot")
+    if slot and slot.get_child_count() > 0 and slot.get_global_rect().has_point(p):      # a road event's own buttons
+        return ""
+    if _gun():
+        if p.y < top_origin().y + 50.0 + top_height(): return ""
+        return "grips" if Rect2(_c_grips() + Vector2(-95, -75), Vector2(190, 150)).has_point(p) else "aimfire"
+    if p.x > 104.0 and p.y > 560.0 + _bot(): return "wheel"
+    return ""
+
+func _input(ev: InputEvent) -> void:
+    if run == null or run.over != "":
+        return
+    if ev is InputEventScreenTouch:
+        var p: Vector2 = make_input_local(ev).position
+        if ev.pressed:
+            var w := widget_at(p)
+            if w != "":
+                touches[ev.index] = {"w": w, "p0": p, "p": p}
+                press(w, true)
+        elif touches.has(ev.index):
+            var held: Dictionary = touches[ev.index]
+            touches.erase(ev.index)
+            press(held.w, false, widget_at(p) == held.w)
+    elif ev is InputEventScreenDrag and touches.has(ev.index):
+        var held: Dictionary = touches[ev.index]
+        var p: Vector2 = make_input_local(ev).position
+        drag(held, p - held.p)
+        held.p = p
+
+# A widget goes down or comes up. inside = the finger was still on it when it lifted.
+func press(w: String, on: bool, inside := true) -> void:
+    down[w] = on
+    match w:
+        "fire": run.fire_held = on
+        "aimfire": run.aim_down = on
+        "nos":
+            if on: run._boost()
+        "swap":
+            if not on and inside: run._swap_seat()
+        "eye":
+            if not on and inside: run.next_view()
+        "pause":
+            if not on and inside: run._pause()
+        "wheel":
+            if not on: run.brake = 0.0
+    if on and w in ["swap", "eye", "nos", "pause"]:
+        Sfx.play("click", 0.05, 0.03)
+
+func tap(w: String) -> void:      # press and let go (keys and the trip test)
+    press(w, true)
+    press(w, false)
+
+func drag(held: Dictionary, rel: Vector2) -> void:
+    match held.w:
+        "wheel":
+            run.steer_by(rel.x)
+            run.brake = clampf((held.p.y + rel.y - held.p0.y) / float(Game.CFG.hud.brake_pull), 0.0, 1.0)
+        "grips", "aimfire":
+            run.aim_by(rel)
+
+# The car was just hit from this side: that edge of the screen glows red for a moment (driver's seat only),
+# so you can tell which side something is hanging on or shooting from without reading the car picture.
+func hit_from(side: String) -> void:
+    hits[side] = float(Game.CFG.hud.hit_glow)
+
+func release_all() -> void:      # the seats swapped or the run ended: nothing stays held
+    for i in touches:
+        down[touches[i].w] = false
+    touches.clear()
+    run.fire_held = false
+    run.aim_down = false
+    run.brake = 0.0
+
+func _process(dt: float) -> void:
+    t += dt
+    for k in hits:
+        hits[k] = maxf(0.0, float(hits[k]) - dt)
+    if run and is_instance_valid(run.rig):
+        var want: float = clampf((run.car_tx - run.car_x) / 3.7, -1.0, 1.0) * 1.25
+        wheel_turn = lerpf(wheel_turn, want, minf(1.0, dt * 10.0))
+    queue_redraw()
+
+# ---------- drawing helpers
+func _box(key: String, bg: Color, radii: Array, border := Color(0, 0, 0, 0), bw := 0, fill := true) -> StyleBoxFlat:
+    if not boxes.has(key):
+        var s := StyleBoxFlat.new()
+        s.bg_color = bg
+        s.draw_center = fill
+        s.corner_radius_top_left = radii[0]
+        s.corner_radius_top_right = radii[1]
+        s.corner_radius_bottom_right = radii[2]
+        s.corner_radius_bottom_left = radii[3]
+        s.anti_aliasing = true
+        if bw > 0:
+            s.border_color = border
+            s.set_border_width_all(bw)
+        boxes[key] = s
+    return boxes[key]
+
+func _text(pos: Vector2, s: String, px: int, col: Color, align := 0, f: Font = null) -> void:      # pos is on the baseline; align 0 left, 1 centre, 2 right
+    var ft: Font = f if f else bold
+    var w: float = ft.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+    draw_string(ft, Vector2(pos.x - (w * 0.5 if align == 1 else (w if align == 2 else 0.0)), pos.y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+
+func _dir(deg: float) -> Vector2: return Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg)))
+func _dim(c: Color, m: float) -> Color: return Color(c.r * m, c.g * m, c.b * m, c.a)
+func _flash() -> float: return 0.3 if fmod(t, 0.7) > 0.35 else 1.0
+
+func _draw() -> void:
+    if run == null:
+        return
+    _draw_hits()
+    _draw_top()
+    _draw_bottom()
+
+func _draw_hits() -> void:
+    if run.view > 0.5:
+        return
+    var y0: float = top_origin().y + 50.0 + top_height()
+    var y1: float = 790.0 + _bot()
+    for k in hits:
+        var a: float = clampf(float(hits[k]) / float(Game.CFG.hud.hit_glow), 0.0, 1.0) * 0.2
+        if a <= 0.0:
+            continue
+        for i in range(3):      # three bands, strongest at the edge
+            var w := 9.0 * (i + 1)
+            match k:
+                "left": draw_rect(Rect2(0, y0, w, y1 - y0), Color(RED, a))
+                "right": draw_rect(Rect2(size.x - w, y0, w, y1 - y0), Color(RED, a))
+                "front": draw_rect(Rect2(0, y0, size.x, w), Color(RED, a))
+                "rear": draw_rect(Rect2(0, y1 - w, size.x, w), Color(RED, a))
+
+# ---------- top: dial, sign, trip line, car / ammo / trailer bar, health line, pause
+func _draw_top() -> void:
+    var o := top_origin()
+    draw_set_transform(o)
+    var left: float = maxf(0.0, run.miles - run.prog)
+    # sign: where to and how far. The name shrinks if a long one would not fit.
+    draw_style_box(_box("sign", SIGN, [7, 7, 7, 7]), Rect2(62, 60, 264, 31))
+    draw_style_box(_box("sign_in", SIGN, [5, 5, 5, 5], Color.WHITE, 2, false), Rect2(64, 62, 260, 27))
+    var name: String = Game.towns[run.run.to].name
+    var mi := "%d mi" % int(ceil(left))
+    var px := 14
+    while px > 10 and bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + bold.get_string_size(mi, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 10.0 > 209.0:
+        px -= 1
+    _text(Vector2(108, 81), name, px, Color.WHITE)
+    _text(Vector2(316, 81), mi, px, Color.WHITE, 2)
+    # trip line: start dot, the part driven, the car's marker, dashes for what is left, flag at the end
+    var x0 := 118.0
+    var x1 := 316.0
+    var xp: float = lerpf(x0, x1, clampf(run.prog / maxf(1.0, run.miles), 0.0, 1.0))
+    draw_line(Vector2(x0, 98), Vector2(x1, 98), Color(CREAM, 0.55), 5.0, true)
+    draw_dashed_line(Vector2(xp, 98), Vector2(x1, 98), Color("19191b"), 2.4, 5.0, true, true)
+    draw_line(Vector2(x0, 98), Vector2(xp, 98), Color("19191b"), 3.0, true)
+    draw_circle(Vector2(x0, 98), 4.2, CREAM, true, -1.0, true)
+    draw_circle(Vector2(x0, 98), 3.2, Color("19191b"), true, -1.0, true)
+    draw_line(Vector2(x1, 103), Vector2(x1, 92.5), Color("19191b"), 1.8, true)
+    draw_colored_polygon(PackedVector2Array([Vector2(x1, 92.5), Vector2(x1 + 7, 92.5), Vector2(x1 + 5, 95.1), Vector2(x1 + 7, 97.7), Vector2(x1, 97.7)]), SIGN)
+    var arrow := PackedVector2Array([Vector2(xp - 5, 93.2), Vector2(xp + 5.5, 98), Vector2(xp - 5, 102.8)])
+    draw_colored_polygon(arrow, NEEDLE)
+    draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[0]]), Color("19191b"), 1.2, true)
+    # the bar and what sits on it
+    draw_style_box(_box("bar", BAR, [0, 12, 0, 0]), Rect2(62, 104, 316, 38))
+    _draw_car(o + Vector2(112, 108), 120.0)
+    _draw_can(o + Vector2(242, 106))
+    _draw_trailer(o + Vector2(294, 107.5))
+    draw_set_transform(o)
+    # health line
+    var hf: float = clampf(float(Game.state.health) / Game.max_health(), 0.0, 1.0)
+    draw_rect(Rect2(62, 142, 316, 2), Color(RED, 0.3))
+    draw_rect(Rect2(62, 142, 316.0 * hf, 2), Color(RED, _flash() if hf < 0.2 else 1.0))
+    _draw_dial(Vector2(60, 98))
+    # pause
+    var pr := Rect2(334, 52, 44, 44)
+    draw_style_box(_box("pause", BAR, [8, 8, 8, 8], CHROME, 2), pr)
+    var pc := pr.get_center() + (Vector2(0, 1) if down.get("pause", false) else Vector2.ZERO)
+    draw_line(pc + Vector2(-4.5, -7), pc + Vector2(-4.5, 7), CREAM, 3.6, true)
+    draw_line(pc + Vector2(4.5, -7), pc + Vector2(4.5, 7), CREAM, 3.6, true)
+    draw_set_transform(Vector2.ZERO)
+
+func _draw_dial(c: Vector2) -> void:
+    var R := 46.0
+    draw_circle(c, R, FACE, true, -1.0, true)
+    draw_arc(c, R, 0, TAU, 64, CHROME, 2.5, true)
+    for mph in range(0, 121, 10):
+        var d := _dir(135.0 + 270.0 * mph / 120.0)
+        var major := mph % 20 == 0
+        draw_line(c + d * (R - 3.0), c + d * (R - (8.0 if major else 5.5)), CREAM, 1.6 if major else 1.0, true)
+        if major:
+            var lp := c + d * (R - (19.0 if mph >= 100 else 16.0))
+            _text(lp + Vector2(0, 3.8), str(mph), 11, CREAM, 1)
+    # gas, in the gap at the bottom of the dial: empty on the left, full on the right
+    var gf: float = clampf(float(Game.state.gas) / Game.tank_gal(), 0.0, 1.0)
+    var short: bool = Game.range_miles() < run.miles - run.prog
+    var a0 := deg_to_rad(122.0)
+    var a1 := deg_to_rad(58.0)
+    draw_arc(c, R - 7.0, a0, a1, 20, Color("4a4a4d"), 5.5, true)
+    if gf > 0.0:
+        draw_arc(c, R - 7.0, a0, lerpf(a0, a1, gf), 20, Color(RED if gf < 0.22 else CREAM, _flash() if short else 1.0), 5.5, true)
+    draw_arc(c, R - 7.0, a0, deg_to_rad(108.0), 8, RED, 5.5, true)
+    _pump(c + Vector2(0, 12.5), CREAM)
+    _text(c + Vector2(0, 31), str(int(Game.range_miles())), 12, RED if short else CREAM, 1)
+    # speed
+    var mph_now: float = run.speed * float(Game.CFG.world_speed) * 2.237
+    var nd := _dir(135.0 + 270.0 * clampf(mph_now / 120.0, 0.0, 1.0))
+    draw_line(c, c + nd * (R - 12.0), NEEDLE, 3.0, true)
+    draw_circle(c, 4.2, CHROME, true, -1.0, true)
+
+func _pump(c: Vector2, col: Color) -> void:      # a small gas pump, about 10 wide
+    draw_rect(Rect2(c.x - 4.6, c.y - 5.0, 6.2, 9.6), col, false, 1.2)
+    draw_rect(Rect2(c.x - 3.3, c.y - 3.6, 3.6, 2.6), col)
+    draw_line(Vector2(c.x - 5.6, c.y + 4.8), Vector2(c.x + 2.8, c.y + 4.8), col, 1.3)
+    draw_polyline(PackedVector2Array([Vector2(c.x + 1.6, c.y - 1.6), Vector2(c.x + 3.4, c.y - 1.6), Vector2(c.x + 3.4, c.y + 2.6), Vector2(c.x + 5.0, c.y + 2.6), Vector2(c.x + 5.0, c.y - 2.4), Vector2(c.x + 3.6, c.y - 4.0)]), col, 1.1, true)
+
+# How one stretch of the body is doing: 0 fine .. 1 ripped, and whether a bolt-on part there has come off.
+func zone_look(zone: String) -> Dictionary:
+    var worst := 0.0
+    var gone := false
+    for z in ZONES[zone]:
+        worst = maxf(worst, float(Game.state.dmg.get(z, 0.0)))
+        if Game.zone_torn(z):
+            gone = true
+    return {"v": worst, "gone": gone}
+
+func zone_color(v: float) -> Color:
+    var D: Dictionary = Game.CFG.damage
+    if v >= float(D.tear_at): return RED
+    if v >= float(D.hud_worn): return ORANGE
+    if v >= float(D.dent_at): return YELLOW
+    return CREAM
+
+func _draw_car(at: Vector2, width: float) -> void:
+    if not car.has("w"):
+        return
+    var k: float = width / float(car.w)
+    draw_set_transform(at, 0.0, Vector2(k, k))
+    for zone in ["rear", "cabin", "front"]:
+        var look := zone_look(zone)
+        var col := zone_color(look.v)
+        var fine: bool = look.v < float(Game.CFG.damage.dent_at)
+        for pts in car[zone]:
+            if look.gone:      # a part has come off here: red outline, nearly empty inside
+                draw_colored_polygon(pts, Color(RED, 0.16))
+            else:
+                draw_colored_polygon(pts, Color(col, 0.24) if fine else col)
+            var ring := PackedVector2Array(pts)
+            ring.append(pts[0])
+            draw_polyline(ring, RED if look.gone else col, 0.9, true)
+    for pts in car.glass:
+        draw_colored_polygon(pts, Color(FACE, 0.75))
+    for pts in car.gun:
+        draw_colored_polygon(pts, CREAM)
+    for w in car.wheels:
+        var wc := Vector2(float(w[0]), float(w[1]))
+        draw_circle(wc, float(w[2]), CREAM, true, -1.0, true)
+        draw_circle(wc, float(w[2]) - 1.0, FACE, true, -1.0, true)
+        draw_circle(wc, float(w[2]) * 0.3, CREAM, true, -1.0, true)
+
+func _draw_can(at: Vector2) -> void:      # the ammo can: what is left of the reserve, as a share
+    draw_set_transform(at, 0.0, Vector2(0.75, 0.75))      # drawn 56 x 46, shown 42 x 34.5
+    var edge := Color("8d9a55")
+    draw_polyline(PackedVector2Array([Vector2(19, 8), Vector2(19, 4), Vector2(20.5, 3), Vector2(35.5, 3), Vector2(37, 4), Vector2(37, 8)]), edge, 2.0, true)
+    draw_rect(Rect2(1, 8, 54, 8), Color("5d6b2f"))
+    draw_rect(Rect2(1, 8, 54, 8), edge, false, 1.0)
+    draw_rect(Rect2(3, 16, 50, 28), Color("3f4a22"))
+    draw_rect(Rect2(3, 16, 50, 28), edge, false, 1.0)
+    draw_rect(Rect2(25, 12, 6, 7), Color("2c3418"))
+    var share: float = float(Game.state.ammo) / float(Game.CFG.ammo_max)
+    var low: bool = share < float(Game.CFG.hud.ammo_low)
+    _text(Vector2(28, 38), "%d%%" % int(ceil(share * 100.0)), 19, Color(RED.lightened(0.25), _flash()) if low else Color("f5d547"), 1)
+
+func trailer_color(share: float) -> Color:      # green at full, through yellow and orange, to dark red
+    var prev: Array = TRAILER_SCALE[0]
+    for stop in TRAILER_SCALE:
+        if share >= float(stop[0]):
+            if stop == prev: return Color(String(stop[1]))
+            return Color(String(stop[1])).lerp(Color(String(prev[1])), (share - float(stop[0])) / (float(prev[0]) - float(stop[0])))
+        prev = stop
+    return Color(String(TRAILER_SCALE[-1][1]))
+
+func _draw_trailer(at: Vector2) -> void:      # lit by the trailer load's condition; dark like a dead dash lamp with nothing hitched
+    var job = Game.slot_job("trailer")
+    var col := UNLIT
+    if job != null:
+        var share: float = clampf(float(job.cond) / 100.0, 0.0, 1.0)
+        col = trailer_color(share)
+        if share * 100.0 < float(Game.CFG.hud.trailer_flash):
+            col.a = _flash()
+    var k := 74.0 / 72.0
+    draw_set_transform(at, 0.0, Vector2(k, k))
+    draw_colored_polygon(PackedVector2Array([Vector2(2, 3.5), Vector2(3.5, 2), Vector2(46, 2), Vector2(50.2, 3.8), Vector2(52, 8), Vector2(52, 19), Vector2(66, 20), Vector2(70.5, 20), Vector2(70.5, 22.2), Vector2(52, 22.5), Vector2(2, 22.5)]), col)
+    draw_circle(Vector2(70, 21), 1.9, col, true, -1.0, true)
+    draw_line(Vector2(60, 21.5), Vector2(60, 27.7), col, 1.7, true)
+    draw_line(Vector2(57.6, 28), Vector2(62.4, 28), col, 1.7, true)
+    for x in [13.0, 24.0, 35.0, 46.0]:
+        draw_line(Vector2(x, 4.5), Vector2(x, 16.5), Color(0.08, 0.08, 0.09, 0.3 * col.a), 1.1)
+    draw_colored_polygon(PackedVector2Array([Vector2(9.5, 22.5), Vector2(9.5, 20.2), Vector2(10.8, 17.1), Vector2(13.9, 15.8), Vector2(34.1, 15.8), Vector2(37.2, 17.1), Vector2(38.5, 20.2), Vector2(38.5, 22.5)]), Color("141416"))
+    for x in [17.5, 30.5]:
+        draw_circle(Vector2(x, 23.6), 5.2, col, true, -1.0, true)
+        draw_circle(Vector2(x, 23.6), 3.8, FACE, true, -1.0, true)
+        draw_circle(Vector2(x, 23.6), 1.4, col, true, -1.0, true)
+
+# ---------- bottom: dash sill, buttons, wheel or grips
+func _draw_bottom() -> void:
+    var b := _bot()
+    var driving: float = 1.0 - clampf(run.view, 0.0, 1.0)
+    if driving > 0.02:      # the dash sill, only from the driver's seat
+        draw_rect(Rect2(0, 790 + b, size.x, 54 + safe_bottom), Color(Color("19191b"), driving))
+        draw_rect(Rect2(0, 790 + b, size.x, 3), Color(CHROME, driving))
+        draw_rect(Rect2(0, 801 + b, size.x, 12), Color(Color("6b4426"), driving))
+    # seat swap: the solid figure is the seat you are in
+    var sc := _button(_c_swap(), 26.0, CAP_BLACK, "swap")
+    _seat_icon(sc, _gun())
+    # NOS: only from the driver's seat. An empty socket until a boost is bought.
+    if not _gun():
+        if _has_nos():
+            var bp: Dictionary = Game.part("boost")
+            var burning: bool = run.boost_t > 0.0
+            var ready: bool = run.boost_cool <= 0.0
+            var share := 1.0
+            if burning: share = run.boost_t / maxf(0.01, float(bp.seconds))
+            elif not ready: share = 1.0 - run.boost_cool / maxf(0.01, float(bp.cooldown))
+            _ring(_c_nos(), 31.0, NEEDLE if burning else Color("6fb1ff"), share)
+            var nc := _button(_c_nos(), 27.0, CAP_BLUE, "nos", not ready and not burning)
+            _text(nc + Vector2(0, 5.5), "NOS", 15, Color(1, 1, 1, 0.6 if (not ready and not burning) else 1.0), 1)
+        else:
+            draw_circle(_c_nos(), 27.0, Color(0.07, 0.07, 0.075, 0.55), true, -1.0, true)
+            for i in range(18):
+                draw_arc(_c_nos(), 27.0, TAU * i / 18.0, TAU * (i + 0.55) / 18.0, 4, Color("55585d"), 2.0, true)
+    # FIRE: the ring is the belt. It goes grey and refills while the gun cools, and stays empty with no ammo.
+    var out: bool = float(Game.state.ammo) <= 0.0
+    var cooling: bool = run.cool > 0.0
+    if out:
+        _ring(_c_fire(), 42.0, RED, 0.0)
+    elif cooling:
+        _ring(_c_fire(), 42.0, Color("9aa0a8"), 1.0 - run.cool / float(Game.CFG.gun_cooldown))
+    else:
+        _ring(_c_fire(), 42.0, NEEDLE, 1.0 - run.heat / Game.belt())
+    var fc := _button(_c_fire(), 38.0, CAP_RED, "fire", (out or cooling) and not _gun_handgun())
+    _text(fc + Vector2(0, 8), "FIRE", 22, Color(1, 1, 1, 0.6 if ((out or cooling) and not _gun_handgun()) else 1.0), 1)
+    # camera
+    var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
+    _eye_icon(ec)
+    # wheel or grips
+    if driving > 0.5:
+        _draw_wheel(_c_wheel() + Vector2(0, 12.0 * run.brake), wheel_turn)
+    else:
+        _draw_grips(_c_grips() + Vector2(-run.aim.x * 10.0, -run.aim.y * 30.0))
+    draw_set_transform(Vector2.ZERO)
+
+func _gun_handgun() -> bool:      # out of belt ammo on the gun: FIRE works the handgun, so it stays lit
+    return _gun() and float(Game.state.ammo) <= 0.0
+
+func _ring(c: Vector2, r: float, col: Color, share: float) -> void:
+    draw_arc(c, r, 0, TAU, 56, Color(0.055, 0.055, 0.063, 0.62), 5.0, true)
+    if share > 0.005:
+        draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * clampf(share, 0.0, 1.0), 56, col, 3.0, true)
+
+# A matte dash button: satin bezel, flat cap. Held, the cap sinks, shrinks and darkens. Returns the cap's centre.
+func _button(c: Vector2, r: float, cap: Color, id: String, dim := false) -> Vector2:
+    var held: bool = down.get(id, false)
+    var m := 0.55 if dim else 1.0
+    draw_circle(c + Vector2(0, 1.0 if held else 3.0), r + 0.5, Color(0, 0, 0, 0.42), true, -1.0, true)
+    draw_circle(c, r + 2.0, Color(0.055, 0.055, 0.063, 0.55), true, -1.0, true)
+    draw_circle(c, r, _dim(BEZEL, m), true, -1.0, true)
+    draw_arc(c, r - 1.2, deg_to_rad(205), deg_to_rad(335), 16, Color(1, 1, 1, 0.22 * m), 1.4, true)
+    var pad := 5.0 if r > 30.0 else 4.0
+    var cr: float = (r - pad) * (0.955 if held else 1.0)
+    var cc := c + Vector2(0, 2.0 if held else 0.0)
+    draw_circle(cc, cr + 1.5, Color(0, 0, 0, 0.5), true, -1.0, true)
+    var col := _dim(cap.darkened(0.22) if held else cap, m)
+    draw_circle(cc, cr, col, true, -1.0, true)
+    if held:
+        draw_arc(cc, cr - 2.0, deg_to_rad(200), deg_to_rad(340), 18, Color(0, 0, 0, 0.45), 4.0, true)
+    else:
+        draw_circle(cc + Vector2(-cr * 0.08, -cr * 0.12), cr * 0.8, Color(col.lightened(0.07), 0.5), true, -1.0, true)
+        draw_arc(cc, cr - 1.5, deg_to_rad(25), deg_to_rad(155), 18, Color(0, 0, 0, 0.2), 3.0, true)
+    return cc
+
+func _person(c: Vector2, solid: bool) -> void:
+    var body := PackedVector2Array()
+    for i in range(9):
+        var a := PI + PI * i / 8.0
+        body.append(c + Vector2(cos(a) * 4.7, 7.6 + sin(a) * 6.6))
+    if solid:
+        draw_circle(c + Vector2(0, -4.2), 2.9, CREAM, true, -1.0, true)
+        draw_colored_polygon(body, CREAM)
+    else:
+        draw_arc(c + Vector2(0, -4.2), 2.3, 0, TAU, 14, MUTED, 1.2, true)
+        body.append(body[0])
+        draw_polyline(body, MUTED, 1.2, true)
+
+func _seat_icon(c: Vector2, gunner: bool) -> void:
+    _person(c + Vector2(-12, 0), not gunner)
+    _person(c + Vector2(12, 0), gunner)
+    for s in [[-1.0, -2.6], [1.0, 3.0]]:      # one arrow each way
+        var y: float = c.y + s[1]
+        var d: float = s[0]
+        draw_line(Vector2(c.x - 4 * d, y), Vector2(c.x + 4 * d, y), CREAM, 1.4, true)
+        draw_polyline(PackedVector2Array([Vector2(c.x + 1.6 * d, y - 2.4), Vector2(c.x + 4 * d, y), Vector2(c.x + 1.6 * d, y + 2.4)]), CREAM, 1.4, true)
+
+func _eye_icon(c: Vector2) -> void:
+    var top := PackedVector2Array()
+    var low := PackedVector2Array()
+    for i in range(13):
+        var x := -10.0 + 20.0 * i / 12.0
+        var y := 6.6 * (1.0 - pow(absf(x) / 10.0, 2.0))
+        top.append(c + Vector2(x, -y))
+        low.append(c + Vector2(x, y))
+    draw_polyline(top, CREAM, 1.9, true)
+    draw_polyline(low, CREAM, 1.9, true)
+    draw_circle(c, 3.3, CREAM, true, -1.0, true)
+
+func _draw_wheel(c: Vector2, ang: float) -> void:      # see-through: the road shows through it
+    var a := 0.52
+    draw_set_transform(c, ang)
+    draw_arc(Vector2.ZERO, 75.0, 0, TAU, 72, Color(0.03, 0.03, 0.03, a), 13.0, true)
+    draw_arc(Vector2.ZERO, 76.5, 0, TAU, 72, Color(0.47, 0.47, 0.5, a * 0.8), 3.6, true)
+    for i in range(60):
+        var d := Vector2(cos(TAU * i / 60.0), sin(TAU * i / 60.0))
+        draw_line(d * 67.4, d * 70.0, Color(0.03, 0.03, 0.03, a), 2.4)
+    draw_arc(Vector2.ZERO, 77.0, deg_to_rad(212), deg_to_rad(280), 16, Color(1, 1, 1, 0.3), 2.2, true)
+    for s in [PI, 0.0, PI / 2.0]:      # three spokes: left, right, down
+        draw_set_transform(c, ang + s)
+        draw_colored_polygon(PackedVector2Array([Vector2(20, -11), Vector2(68.5, -5.5), Vector2(68.5, 5.5), Vector2(20, 11)]), Color(0.76, 0.78, 0.8, a))
+        for slot in [[27.0, 12.0, 7.2], [42.5, 10.0, 6.0], [55.5, 8.0, 4.8]]:
+            draw_rect(Rect2(slot[0], -slot[2] / 2.0, slot[1], slot[2]), Color(0.09, 0.09, 0.1, a * 1.2))
+    draw_set_transform(c, ang)
+    draw_circle(Vector2.ZERO, 25.0, Color(0.7, 0.72, 0.74, a + 0.06), true, -1.0, true)
+    draw_circle(Vector2.ZERO, 17.5, Color(0.08, 0.08, 0.09, a + 0.12), true, -1.0, true)
+    draw_circle(Vector2.ZERO, 8.0, Color(0.78, 0.15, 0.12, a + 0.2), true, -1.0, true)
+
+func _draw_grips(c: Vector2) -> void:      # the gun's spade grips, where the wheel sits when you drive
+    draw_set_transform(c)
+    var a := 0.6
+    var metal := Color(0.72, 0.74, 0.76, a)
+    var wood := Color(0.36, 0.23, 0.12, a)
+    draw_style_box(_box("g_bar", metal, [5, 5, 5, 5]), Rect2(-71, -45, 142, 11))
+    draw_style_box(_box("g_bar", metal, [5, 5, 5, 5]), Rect2(-71, 34, 142, 11))
+    for x in [-67.0, 41.0]:
+        draw_style_box(_box("g_wood", wood, [12, 12, 12, 12]), Rect2(x, -39, 26, 78))
+        for i in range(5):
+            draw_line(Vector2(x + 3, -21 + 10 * i), Vector2(x + 23, -21 + 10 * i), Color(0.07, 0.04, 0.02, a * 0.6), 1.4)
+    draw_style_box(_box("g_block", Color(0.18, 0.18, 0.2, a), [7, 7, 7, 7], Color(0.56, 0.57, 0.6, a), 1), Rect2(-21, -57, 42, 114))
+    draw_circle(Vector2(-8.5, -3), 9.0, metal, true, -1.0, true)
+    draw_circle(Vector2(8.5, -3), 9.0, metal, true, -1.0, true)
+    draw_circle(Vector2(0, -41), 4.0, metal, true, -1.0, true)
+    draw_circle(Vector2(0, 41), 4.0, metal, true, -1.0, true)
+    draw_rect(Rect2(-7, 9, 14, 20), Color(0.09, 0.09, 0.1, a))
