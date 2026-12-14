@@ -107,7 +107,14 @@ var CFG := {
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
     # how the car and the crew handle in a run (scripts/run.gd)
     "run": {
-        "steer_drag": 0.045,           # metres of lane change per pixel dragged
+        "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
+        "brake_min": 0.45, "brake_rate": 1.6,      # the wheel pulled all the way back: share of speed held, and speed lost per second getting there
+        # chase cameras the eye button steps through: height, how far behind, where it looks (height, distance ahead), field of view
+        "cams": [
+            {"name": "Chase", "y": 5.4, "back": 10.5, "look_y": -2.4, "look_z": -16.0, "fov": 54.0},
+            {"name": "Close", "y": 3.3, "back": 7.4, "look_y": -1.4, "look_z": -16.0, "fov": 58.0},
+            {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0}],
+        "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
         "ai_lateral": 4.5,             # top sideways speed of the AI driver, m/s
@@ -127,6 +134,10 @@ var CFG := {
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
         "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0}},      # seconds between the end of a run and its summary
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
+    # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
+    # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
+    # and how long (seconds) a screen edge glows red after a hit from that side
+    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [50.0, 25.0], "hit_glow": 0.45},
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
     "pickups": {
@@ -166,6 +177,7 @@ var CFG := {
     # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
     "damage": {
         "dent_at": 0.4, "tear_at": 1.0, "crack_at": 0.45,
+        "hud_worn": 0.7,            # between dented and torn: the HUD's car picture turns that stretch orange (yellow from dent_at, red at tear_at)
         "zones": {      # hp = how much health-damage aimed at this zone takes it from new to torn off / ripped
             "bumpF": {"name": "Front bumper", "hp": 34.0, "bolt_on": true}, "hood": {"name": "Hood", "hp": 30.0, "bolt_on": true},
             "fenL": {"name": "Driver fender", "hp": 26.0, "bolt_on": true}, "fenR": {"name": "Gun-side fender", "hp": 26.0, "bolt_on": true},

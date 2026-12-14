@@ -3,7 +3,7 @@ extends Node
 # It plays the way a person would: presses the real buttons in the garage, picks the drop on the map,
 # drives each leg with a simple bot (dodge what is ahead, swerve when grabbed, boost in a race) and checks the result.
 # Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run,
-# the road (world data, scenery by region, signs), cargo care and the save.
+# the dash HUD and its controls, the road (world data, scenery by region, signs), cargo care and the save.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
 
 const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
@@ -44,6 +44,13 @@ func _press(text: String) -> bool:
             return true
     return false
 
+func _touch(index: int, at: Vector2, pressed: bool) -> void:      # a finger going down or lifting, as the screen reports it
+    var ev := InputEventScreenTouch.new()
+    ev.index = index
+    ev.position = at
+    ev.pressed = pressed
+    Input.parse_input_event(ev)
+
 func _fail(why: String) -> void:
     print("TRIP TEST FAIL: ", why)
     get_tree().quit(1)
@@ -73,6 +80,7 @@ func _go() -> void:
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_run_end()
+    if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
     if error == "": error = await _check_cargo_care()
     if error == "": error = _check_save()
@@ -511,6 +519,168 @@ func _check_store() -> String:
         return "reward ads stopped being offered after ads were removed"
     print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, reward paid $200 once, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
     Store.mode = "off"
+    return ""
+
+# ----- the dash HUD: every control does its job, from both seats, and the gauges read the game
+func _check_hud() -> String:
+    Game.state.cash = 99999.0
+    Game.repair()
+    Game.buy_ammo()
+    var to := ""
+    var best := INF
+    for id in Game.towns:
+        if not Game.towns[id].depot or id == Game.state.at:
+            continue
+        var miles: float = float(Game.route(Game.state.at, id).miles)
+        if miles <= Game.full_range() and miles < best:
+            best = miles
+            to = id
+    if to == "":
+        return "no depot within a tank to try the HUD on"
+    var route: Dictionary = Game.route(Game.state.at, to)
+    Game.buy_gas(Game.gas_to_buy(route.miles), true)
+    route.gas_paid = 0.0
+    Game.pending_run = route
+    main.go("run")
+    await _frames(5)
+    var run: Node = main.current
+    run.calm = true
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
+    var h: RunHud = run.hud_ctl
+    if h == null:
+        return "the run has no dash HUD"
+    var bad: Array = h.car_problems()
+    if not bad.is_empty():
+        return "the HUD's car picture: " + ", ".join(bad)
+    # every control is where a thumb finds it
+    for pair in [["fire", h._c_fire()], ["swap", h._c_swap()], ["eye", h._c_eye()], ["pause", h._r_pause().get_center()], ["wheel", h._c_wheel()]]:
+        if h.widget_at(pair[1]) != pair[0]:
+            return "the HUD's %s is not where it is drawn" % pair[0]
+    # real touches, two fingers at once: one thumb holds FIRE while the other drags the wheel
+    var xf: Transform2D = get_viewport().get_final_transform()
+    var rounds: float = Game.state.ammo
+    var tx: float = run.car_tx
+    _touch(0, xf * h._c_wheel(), true)
+    _touch(1, xf * h._c_fire(), true)
+    await _frames(3)
+    if not run.fire_held or not h.down.get("fire", false):
+        return "a second finger on FIRE did not hold it down"
+    var drag_ev := InputEventScreenDrag.new()
+    drag_ev.index = 0
+    drag_ev.position = xf * (h._c_wheel() + Vector2(30, 0))
+    drag_ev.relative = Vector2(30, 0)
+    Input.parse_input_event(drag_ev)
+    await _frames(12)
+    if run.car_tx <= tx or float(Game.state.ammo) >= rounds:
+        return "steering and firing with two fingers at once did not work"
+    _touch(1, xf * h._c_fire(), false)
+    _touch(0, xf * (h._c_wheel() + Vector2(30, 0)), false)
+    await _frames(3)
+    if run.fire_held or not h.touches.is_empty():
+        return "lifting both fingers left something held"
+    run.cool = 0.0
+    run.heat = 0.0
+    # the wheel: sideways steers, pulled back brakes
+    var held := {"w": "wheel", "p0": h._c_wheel(), "p": h._c_wheel()}
+    tx = run.car_tx
+    h.press("wheel", true)
+    h.drag(held, Vector2(-40, 0))
+    if not is_equal_approx(run.car_tx, tx - 40.0 * float(Game.CFG.run.steer_drag)):
+        return "dragging the wheel sideways did not steer"
+    await _frames(60)
+    var cruise: float = run.speed
+    h.drag(held, Vector2(0, float(Game.CFG.hud.brake_pull)))
+    if run.brake < 0.99:
+        return "pulling the wheel back did not brake"
+    await _frames(60)
+    if run.speed > cruise * (float(Game.CFG.run.brake_min) + 0.1):
+        return "braking did not slow the car (%.2f of %.2f)" % [run.speed, cruise]
+    h.press("wheel", false)
+    if run.brake != 0.0:
+        return "letting go of the wheel kept the brake on"
+    # FIRE from the driver's seat, with its belt ring
+    var ammo: float = Game.state.ammo
+    h.press("fire", true)
+    await _frames(20)
+    h.press("fire", false)
+    if float(Game.state.ammo) >= ammo or run.heat <= 0.0:
+        return "holding FIRE did not fire the stowed gun"
+    # NOS: an empty socket until a boost is bought, then a button
+    if not Game.owns("boost", 1):
+        Game.buy_part("boost", 1)
+    Game.fit_part("boost", 0)
+    if h.widget_at(h._c_nos()) == "nos":
+        return "the NOS button works with no boost fitted"
+    Game.fit_part("boost", 1)
+    if h.widget_at(h._c_nos()) != "nos":
+        return "the NOS button is missing with a boost fitted"
+    h.press("nos", true)
+    h.press("nos", false)
+    if run.boost_t <= 0.0:
+        return "the NOS button did not fire the boost"
+    # the eye steps through the chase cameras and comes back round
+    var views: int = Game.CFG.run.cams.size()
+    for i in range(views):
+        h.tap("eye")
+        if run.cam_view != (i + 1) % views:
+            return "the eye button did not step to the next camera"
+    # the gauges read the game: a hit shows on the car picture, the trailer lamp runs green to red
+    if h.zone_look("front").v != 0.0:
+        return "the car picture shows damage on a repaired car"
+    run._hurt(30.0, "ram_big", 0.0)
+    if h.zone_look("front").v <= 0.0 or h.zone_look("rear").v != 0.0:
+        return "a head-on hit did not show on the front of the car picture"
+    var full: Color = h.trailer_color(1.0)
+    var dying: Color = h.trailer_color(0.05)
+    if not (full.g > full.r and dying.r > dying.g * 2.0):
+        return "the trailer lamp does not run from green to red"
+    # the gunner's seat: swap, aim on the grips without firing, fire on the open view or the button
+    h.tap("swap")
+    if run.mode != "gun":
+        return "the seat button did not swap to the gunner"
+    await _frames(40)
+    if h.widget_at(h._c_nos()) == "nos":
+        return "the NOS button is live from the gunner's seat"
+    if h.widget_at(h._c_grips()) != "grips" or h.widget_at(Vector2(h.size.x * 0.5, h.size.y * 0.45)) != "aimfire":
+        return "the gunner's grips or view are not where they are drawn"
+    var ax: float = run.aim.x
+    h.press("grips", true)
+    h.drag({"w": "grips", "p0": h._c_grips(), "p": h._c_grips()}, Vector2(30, 0))
+    if run.aim.x == ax or run.aim_down:
+        return "dragging the grips should aim without firing"
+    h.press("grips", false)
+    ammo = Game.state.ammo
+    h.press("aimfire", true)
+    await _frames(15)
+    h.press("aimfire", false)
+    var after_view: float = Game.state.ammo
+    run.cool = 0.0
+    run.heat = 0.0
+    h.press("fire", true)
+    await _frames(15)
+    h.press("fire", false)
+    if after_view >= ammo or float(Game.state.ammo) >= after_view:
+        return "the gunner could not fire from the view and from the FIRE button"
+    h.tap("eye")
+    if run.gun_view != 1:
+        return "the eye button did not change the gunner's view"
+    h.press("fire", true)
+    h.tap("swap")
+    if run.mode != "drive" or run.fire_held:
+        return "swapping seats left FIRE held down"
+    run.prog = run.miles - 0.05
+    var guard := 0
+    while not run.hud.has("done") and guard < 600:
+        await get_tree().process_frame
+        guard += 1
+    if not run.hud.has("done") or not _press("Continue"):
+        return "the run did not end after the HUD checks"
+    await _frames(3)
+    Game.repair()
+    print("TRIP hud: two thumbs steer and fire at once, the wheel steers and brakes, FIRE and NOS work with their rings, the eye steps through %d cameras, the car picture and trailer lamp read the game, and the gunner aims on the grips" % views)
     return ""
 
 # ----- the end of a run: nothing more is lost while the summary is on screen, the HUD names the right highway, losing focus pauses
