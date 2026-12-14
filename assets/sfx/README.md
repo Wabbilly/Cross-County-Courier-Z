@@ -22,3 +22,4 @@ Volumes are set per sound in `scripts/game.gd` (`SOUND`).
 | empty.wav | Firing the machine gun with no ammo | Dry high tick |
 | horn.wav | The rival roadster, roadblock warning | Two-note horn chord, two blasts |
 | boost.wav | The boost button | Rising band of noise with a climbing whine |
+| glass.wav | Glass cracking or shattering | Short high noise crack with a spray of decaying high tones |

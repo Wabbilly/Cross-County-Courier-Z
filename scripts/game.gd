@@ -10,7 +10,7 @@ var CFG := {
     "start_cash": 350, "mpg": 22.0, "trailer_burn": 1.25,
     # gas: a leg is safe inside your range; up to risk_factor times your range you may try it and hope for gas cans
     "gas_risk_factor": 1.25, "gas_low_warn": 0.15,
-    "ammo_max": 600, "tow_fee": 150, "repair_per_point": 2.0,
+    "ammo_max": 600, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
@@ -101,8 +101,8 @@ var CFG := {
             {"name": "None", "cost": 0, "aim": 0.0}, {"name": "Sunglasses", "cost": 180, "aim": 0.08}]}},
     # the run
     "world_speed": 30.0, "max_lateral": 11.0, "swerve_speed": 7.0, "shake_power": 2.4,
-    "small_rate": 0.45, "big_rate": 0.1,
-    "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.5, "grip": 1.0, "hit": 1.5},
+    "small_rate": 0.38, "big_rate": 0.09,
+    "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.38, "grip": 1.0, "hit": 1.5},
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
@@ -120,6 +120,38 @@ var CFG := {
         "rival_pace": 0.985, "rival_surge": 0.035, "min_run_seconds": 70.0},
     "roadblock": {"chance": 0.5, "at": [0.55, 0.85], "warn_seconds": 5.0, "open_lanes": 1, "zombies": [4, 7],
         "hit_damage": 18.0, "hit_slow": 0.35, "cargo_jolt": 12.0},
+    # ---- visible damage (a proposal, see the overview). Every hit lowers health as before AND lands on zones of the car.
+    # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
+    "damage": {
+        "dent_at": 0.4, "tear_at": 1.0, "crack_at": 0.45,
+        "zones": {      # hp = how much health-damage aimed at this zone takes it from new to torn off / ripped
+            "bumpF": {"name": "Front bumper", "hp": 34.0, "bolt_on": true}, "hood": {"name": "Hood", "hp": 30.0, "bolt_on": true},
+            "fenL": {"name": "Driver fender", "hp": 26.0, "bolt_on": true}, "fenR": {"name": "Gun-side fender", "hp": 26.0, "bolt_on": true},
+            "lid": {"name": "Trunk lid", "hp": 26.0, "bolt_on": true}, "bumpR": {"name": "Rear bumper", "hp": 30.0, "bolt_on": true},
+            "dFL": {"name": "Driver front door", "hp": 30.0, "bolt_on": false}, "dRL": {"name": "Driver rear door", "hp": 30.0, "bolt_on": false},
+            "dFR": {"name": "Gun-side front door", "hp": 30.0, "bolt_on": false}, "dRR": {"name": "Gun-side rear door", "hp": 30.0, "bolt_on": false},
+            "qL": {"name": "Driver rear quarter", "hp": 30.0, "bolt_on": false}, "qR": {"name": "Gun-side rear quarter", "hp": 30.0, "bolt_on": false},
+            "roof": {"name": "Roof", "hp": 40.0, "bolt_on": false}},
+        "glass": {"ws": {"name": "Windshield", "hp": 26.0}, "rw": {"name": "Back glass", "hp": 22.0},
+            "dw": {"name": "Driver windows", "hp": 18.0}, "gw": {"name": "Gun window", "hp": 22.0}},
+        # where each kind of hit lands: [zone, share of the hit]. "?" becomes L or R for the side the hit came from. "glass": [pane, share].
+        "sources": {
+            "ram": {"zones": [["bumpF", 0.75], ["hood", 0.25]], "glass": ["ws", 0.08]},
+            "ram_big": {"zones": [["bumpF", 0.55], ["hood", 0.45]], "glass": ["ws", 0.3]},
+            "roadblock": {"zones": [["bumpF", 0.6], ["fen?", 0.4]], "glass": ["ws", 0.15]},
+            "rear": {"zones": [["bumpR", 0.6], ["lid", 0.4]], "glass": ["rw", 0.25]},
+            "side_front": {"zones": [["fen?", 1.0]]},
+            "side_mid_front": {"zones": [["dF?", 1.0]], "glass": ["side", 0.35]},
+            "side_mid_rear": {"zones": [["dR?", 1.0]], "glass": ["side", 0.35]},
+            "side_rear": {"zones": [["q?", 1.0]]},
+            "gunfire": {"zones": [["dF?", 0.35], ["dR?", 0.35], ["q?", 0.15], ["fen?", 0.15]], "glass": ["side", 0.6], "holes": true},
+            "fire": {"zones": [["roof", 0.5], ["hood", 0.3], ["dF?", 0.2]]},
+            "shove": {"zones": [["dF?", 0.4], ["dR?", 0.4], ["fen?", 0.2]], "glass": ["side", 0.2]}},
+        "plate_shield": 0.12,       # each plating tier cuts panel damage to doors, fenders and quarters by this share
+        "plated": ["fenL", "fenR", "dFL", "dRL", "dFR", "dRR", "qL", "qR"],
+        "wear_light": 0.75, "wear_heavy": 0.4,      # health share below which the car looks lightly / heavily worn (holes, soot, smoke)
+        "soot": [0.0, 0.14, 0.34],                  # how far the paint darkens at each wear level
+        "wreck": {"zones": {"hood": 1.0, "bumpF": 1.0, "fenL": 0.7, "dFL": 0.7, "dFR": 0.6, "qR": 0.5, "lid": 0.5}, "glass": {"ws": 1.0, "dw": 0.6, "gw": 0.6, "rw": 0.5}}},
     # the look of the car (names and numbers match the Dev Tool garage)
     # paint: 3 cans of a colour unlock it for good. cans turn up on roads of the colour's region. "starter" colours are owned from day one.
     "paint_cans_needed": 3,
@@ -153,7 +185,7 @@ var CFG := {
 }
 var SOUND := {     # volume in dB per sound (assets/sfx, all generated by tools/make_sounds.py)
     "engine": -14.0, "mg": -9.0, "pistol": -10.0, "hit": -7.0, "crash": -5.0, "groan": -13.0, "grab": -9.0, "pickup": -8.0,
-    "cash": -7.0, "boost": -8.0, "click": -12.0, "screech": -16.0, "beep": -9.0, "win": -7.0, "lose": -8.0, "empty": -12.0, "horn": -9.0,
+    "cash": -7.0, "boost": -8.0, "glass": -8.0, "click": -12.0, "screech": -16.0, "beep": -9.0, "win": -7.0, "lose": -8.0, "empty": -12.0, "horn": -9.0,
 }
 var CARGO := {
     "trailer": [{"name": "Lumber", "trailer": "Flatbed"}, {"name": "Scrap steel", "trailer": "Flatbed"}, {"name": "Canned food", "trailer": "Box"},
@@ -240,6 +272,82 @@ func look() -> Dictionary:
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": String(state.livery), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false}
+
+# ---------- damage: where hits land and what shows (a proposal, see the overview)
+func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)
+    var d := float(state.dmg.get(z, 0.0))
+    return 2 if d >= float(CFG.damage.tear_at) else (1 if d >= float(CFG.damage.dent_at) else 0)
+func zone_torn(z: String) -> bool: return zone_state(z) == 2 and bool(CFG.damage.zones[z].bolt_on)
+func glass_state(k: String) -> int:      # 0 fine, 1 cracked, 2 shattered
+    var d := float(state.glass.get(k, 0.0))
+    return 2 if d >= 1.0 else (1 if d >= float(CFG.damage.crack_at) else 0)
+func wear() -> int:                      # 0 clean, 1 light, 2 heavy
+    var hf: float = float(state.health) / max_health()
+    var w := 2 if hf < float(CFG.damage.wear_heavy) else (1 if hf < float(CFG.damage.wear_light) else 0)
+    return maxi(w, 1 if bool(state.get("holed", false)) else 0)
+func body_damaged() -> bool:
+    for z in state.dmg:
+        if float(state.dmg[z]) > 0.0: return true
+    for k in state.glass:
+        if float(state.glass[k]) > 0.0: return true
+    return false
+func ram_factor() -> float:              # a torn-off front end protects nothing until it is repaired
+    return 1.0 if zone_torn("bumpF") else float(part("front").ram)
+
+# One hit: takes "amount" off health and lands it on the zones its source names. side is "L" (driver) or "R" (gun side).
+# Returns the zones and panes whose look just changed, e.g. [{"zone": "hood", "state": 2}, {"glass": "ws", "state": 1}].
+func hit(amount: float, source: String, side := "L") -> Array:
+    state.health = float(state.health) - amount
+    var D: Dictionary = CFG.damage
+    var src: Dictionary = D.sources.get(source, {})
+    var changes := []
+    for zs in src.get("zones", []):
+        var z: String = String(zs[0]).replace("?", side)
+        var before := zone_state(z)
+        var shield := 1.0 - (float(D.plate_shield) * fitted("plate") if D.plated.has(z) else 0.0)
+        state.dmg[z] = minf(1.0, float(state.dmg.get(z, 0.0)) + amount * float(zs[1]) * shield / float(D.zones[z].hp))
+        if zone_state(z) != before:
+            changes.append({"zone": z, "state": zone_state(z)})
+    if src.has("glass"):
+        var k: String = src.glass[0]
+        if k == "side":
+            k = "dw" if side == "L" else "gw"
+        var gb := glass_state(k)
+        state.glass[k] = minf(1.0, float(state.glass.get(k, 0.0)) + amount * float(src.glass[1]) * float(part("win").grab) / float(D.glass[k].hp))
+        if glass_state(k) != gb:
+            changes.append({"glass": k, "state": glass_state(k)})
+    if src.get("holes", false):
+        state.holed = true
+    return changes
+
+func wreck_damage() -> void:            # what a wreck leaves the car looking like
+    for z in CFG.damage.wreck.zones:
+        state.dmg[z] = maxf(float(state.dmg.get(z, 0.0)), float(CFG.damage.wreck.zones[z]))
+    for k in CFG.damage.wreck.glass:
+        state.glass[k] = maxf(float(state.glass.get(k, 0.0)), float(CFG.damage.wreck.glass[k]))
+    state.holed = true
+
+# A short list of what is wrong with the body, for the garage and the run summary.
+func damage_report() -> Array:
+    var torn := []
+    var ripped := 0
+    var dented := 0
+    for z in CFG.damage.zones:
+        match zone_state(z):
+            2:
+                if bool(CFG.damage.zones[z].bolt_on): torn.append(String(CFG.damage.zones[z].name).to_lower())
+                else: ripped += 1
+            1: dented += 1
+    var out := []
+    if not torn.is_empty(): out.append("torn off: " + ", ".join(torn))
+    if ripped > 0: out.append("%d panel%s ripped" % [ripped, "" if ripped == 1 else "s"])
+    if dented > 0: out.append("%d dented" % dented)
+    var broken := []
+    for k in CFG.damage.glass:
+        if glass_state(k) > 0:
+            broken.append("%s %s" % [String(CFG.damage.glass[k].name).to_lower(), "cracked" if glass_state(k) == 1 else "shattered"])
+    if not broken.is_empty(): out.append(", ".join(broken))
+    return out
 
 # ---------- parts: buy the next one in a slot, fit anything you own for free
 #   "fitted" | "owned" | "buy" (next in line and you can pay) | "short" (next in line, not enough cash) | "locked" (needs the one before it)
@@ -520,6 +628,8 @@ func fill_cost() -> Dictionary:
     var t: Dictionary = towns[state.at]
     var rounds: float = float(CFG.ammo_max) - float(state.ammo)
     var hp: float = ceilf(max_health() - float(state.health))
+    if hp <= 0.0 and body_damaged():      # marks left on a car at full health: a token charge to clear them
+        hp = 5.0
     return {"ammo": rounds / 100.0 * float(t.ammo), "repair": hp * float(CFG.repair_per_point), "gas": (tank_gal() - float(state.gas)) * float(t.gas)}
 
 func buy_ammo() -> void:
@@ -530,9 +640,20 @@ func buy_ammo() -> void:
     save_game()
 
 func repair() -> void:
-    var n: float = minf(ceilf(max_health() - float(state.health)), floorf(maxf(0.0, state.cash) / float(CFG.repair_per_point)))
+    var missing: float = ceilf(max_health() - float(state.health))
+    if missing <= 0.0 and body_damaged():
+        missing = 5.0
+    var n: float = minf(missing, floorf(maxf(0.0, state.cash) / float(CFG.repair_per_point)))
     state.health = minf(max_health(), float(state.health) + n)
     state.cash = float(state.cash) - n * float(CFG.repair_per_point)
+    # the body work is fixed in step with the health you pay for: a full repair puts every panel and pane back
+    var left: float = 0.0 if missing <= 0.0 or n >= missing else 1.0 - n / missing
+    for z in state.dmg:
+        state.dmg[z] = float(state.dmg[z]) * left
+    for k in state.glass:
+        state.glass[k] = float(state.glass[k]) * left
+    if left <= 0.0:
+        state.holed = false
     save_game()
 
 # ---------- how a run ends
@@ -581,7 +702,8 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
             sum.lost.append({"name": j.name, "why": "lost in the wreck"})
         state.cargo = []
         state.cash = float(state.cash) - float(CFG.tow_fee)
-        state.health = roundf(max_health() * 0.4)
+        state.health = roundf(max_health() * float(CFG.wreck_health))
+        wreck_damage()
     else:   # out of gas: towed back to the last depot already passed (or where the run started); cargo kept
         var back: Dictionary = depots[0]
         for d in depots:
@@ -608,6 +730,7 @@ func new_game(start: String = "FLG") -> void:
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
+        "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
@@ -636,6 +759,9 @@ func load_game() -> bool:
         data = _from_v2(data)
     if int(data.get("v", 1)) != SAVE_VERSION:      # an older build's save: start fresh rather than guess at missing fields
         return false
+    for key in ["dmg", "glass"]:                    # body damage arrived in milestone 4
+        if not data.has(key):
+            data[key] = {}
     for slot in CFG.slots:                          # slots added by a newer build start at their first part
         if not data.owned.has(slot):
             data.owned[slot] = [0]

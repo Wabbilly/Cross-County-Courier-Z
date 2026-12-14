@@ -479,6 +479,7 @@ func _process(dt: float) -> void:
             gas_warned = true
             _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
     Sfx.engine(speed if over == "" else speed * 0.6)
+    rig.smoke_wind(speed)
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
         if mode == "drive":
@@ -551,7 +552,7 @@ func _process(dt: float) -> void:
                 Sfx.play("grab", 0.1, 0.2)
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and z.z < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
-                    Game.state.health = float(Game.state.health) - float(c.hit) * float(Game.part("front").ram)
+                    _hurt(float(c.hit) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
                     speed *= 0.55 if z.big else 0.94
                     if z.big: _hurt_cargo(10.0, 10.0)
                     Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
@@ -572,7 +573,7 @@ func _process(dt: float) -> void:
         elif z.st == "grab":
             z.x = car_x + z.side * 1.22
             z.z = z.oz
-            Game.state.health = float(Game.state.health) - float(c.grab_dps) * float(Game.part("win").grab) * dt
+            _hurt(float(c.grab_dps) * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
             if swerving:
                 z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z)
@@ -699,6 +700,8 @@ func _process(dt: float) -> void:
             over_t = 1.6
             _say("WRECKED", 3.0)
             Sfx.play("crash")
+            Game.wreck_damage()
+            rig.show_damage(self, 0.0)
         elif prog >= miles:
             over = "arrive"
             over_t = 1.2
@@ -758,6 +761,27 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
         Sfx.play("pistol", 0.08)
         if randf() < float(g.hit_chance) + Game.aim_bonus(): _damage(tgt, float(g.damage))
     return true
+
+# Every hit on the car goes through here: health comes off, the hit lands on a zone of the body, and anything
+# that just dented, tore off or cracked is drawn (torn parts fly off behind the car).
+func _hurt(amount: float, source: String, side: float) -> void:
+    var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
+    if changes.is_empty():
+        return
+    rig.show_damage(self, float(Game.CFG.world_speed) * speed)
+    for c in changes:
+        if c.has("zone") and Game.zone_torn(c.zone):
+            Sfx.play("crash", 0.1, 0.2)
+            _say("%s TORN OFF" % String(Game.CFG.damage.zones[c.zone].name).to_upper(), 1.8)
+        elif c.has("glass"):
+            Sfx.play("glass", 0.1, 0.2, 1.0 if int(c.state) == 2 else 1.4)
+
+# Which stretch of the car's side something is hanging on, front to back (z along the car, front is negative).
+func _side_source(along: float) -> String:
+    if along < -1.0: return "side_front"
+    if along < 0.2: return "side_mid_front"
+    if along < 1.2: return "side_mid_rear"
+    return "side_rear"
 
 func _hurt_trailer(amount: float) -> void:
     for j in Game.state.cargo.duplicate():
@@ -891,6 +915,9 @@ func _summary() -> void:
         v.add_child(UI.label(e, 14, UI.WARN))
     if float(taken.gas) > 0.05 or float(taken.ammo) > 0.5:
         v.add_child(UI.label("Picked up on the road: %.1f gal of gas, %d rounds" % [float(taken.gas), int(taken.ammo)], 13, UI.MUT))
+    var body: Array = Game.damage_report()
+    if not body.is_empty():
+        v.add_child(UI.label("Body: " + "; ".join(body) + ".", 13, UI.MUT))
     for e in sum.earned:
         v.add_child(UI.label("New livery earned: %s. Fit it in the garage." % e, 15, UI.GOOD))
     for d in sum.delivered:
@@ -922,5 +949,8 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
         if a == "--noammo": Game.state.ammo = 0.0
         if a == "--nogas": Game.state.gas = 0.05
         if a == "--pause": _pause()
+        if a.begins_with("--hit="):      # --hit=ram_big:40  or  --hit=side_mid_front:30:L
+            var h := a.trim_prefix("--hit=").split(":")
+            _hurt(float(h[1]), h[0], -1.0 if (h.size() > 2 and h[2] == "L") else 1.0)
         if a == "--pickups":
             for kind in pickups.timers: pickups.timers[kind] = 0.0

@@ -382,6 +382,9 @@ func _pit_sheet() -> void:
             act.call()
             refresh())
         row.add_child(b)
+    var body: Array = Game.damage_report()
+    if not body.is_empty():
+        sheet.add_child(UI.label("Body: " + "; ".join(body) + ". Repair puts panels and glass back as it restores health.", 12, UI.WARN))
     sheet.add_child(UI.label("Here: gas $%.2f a gallon, ammo %s per 100 rounds. A full tank is %d mi%s. If the tank is short when you leave, the map buys just what the trip needs." % [
         float(t.gas), UI.money(t.ammo), int(Game.full_range()), " with the trailer" if Game.slot_job("trailer") != null else ""], 12, UI.MUT))
 
@@ -524,6 +527,13 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             var v := a.trim_prefix("--cam=").split_floats(",")
             goal = {"yaw": v[0], "pitch": v[1], "dist": v[2], "focus": Vector3(0, 0.75, 0)}
             _place_camera(1.0)
+        elif a.begins_with("--dmg="):      # --dmg=hood:1,dFL:0.6,ws:0.5,health:30
+            for pair in a.trim_prefix("--dmg=").split(","):
+                var kv := pair.split(":")
+                if kv[0] == "health": Game.state.health = float(kv[1])
+                elif Game.CFG.damage.glass.has(kv[0]): Game.state.glass[kv[0]] = float(kv[1])
+                else: Game.state.dmg[kv[0]] = float(kv[1])
+            rig.apply()
         elif a == "--noui":
             layer.visible = false
         elif a.begins_with("--look="):

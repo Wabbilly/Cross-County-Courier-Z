@@ -30,6 +30,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - On the road: gas cans, ammo packs and paint cans to drive over; the street race against the roadster
   (`scripts/run_race.gd`); roadblock ambushes (`scripts/run_roadblock.gd`); zombies that grab the trailer; the gunner's
   handgun when the machine gun runs dry; running out of gas and getting towed back.
+- Damage you can see: every hit lands on a zone of the body (`CFG.damage` in `scripts/game.gd`). Panels dent, bolt-on
+  parts (bumpers, hood, trunk lid, front fenders) tear off and tumble away, welded ones (doors, rear quarters, roof)
+  dent and rip but stay on, glass cracks and shatters, and a tired car picks up bullet holes, soot and engine smoke.
+  `scripts/car_rig.gd` (`show_damage`) draws it; `scripts/debris.gd` is a part flying off. Service puts it back.
+  The gun-side doors are welded shut for the gun rail and never open.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 

@@ -77,6 +77,14 @@ def boost():                    # a rising rush of noise with a whine on top
     sweep = np.sin(2 * np.pi * np.cumsum(300 + 900 * (x / 0.9) ** 1.5) / SR)
     return fade((band(noise(n), 400, 5000) * (0.3 + 0.7 * x / 0.9) + 0.4 * sweep) * np.sin(np.pi * x / 0.9) ** 0.4, 20)
 
+def glass():                    # a crack and a spray of high tinkles
+    n = int(SR * 0.5); x = np.arange(n) / SR
+    y = band(noise(n), 2500, 9000) * env(n, 0.001, 0.05)
+    for k in range(14):
+        t0 = rng.uniform(0.01, 0.3); hz = rng.uniform(3000, 7500); m = x > t0
+        y[m] += 0.25 * np.sin(2 * np.pi * hz * (x[m] - t0)) * np.exp(-(x[m] - t0) / 0.03)
+    return fade(y, 3)
+
 os.makedirs(OUT, exist_ok=True)
 made = {
     "engine": save("engine", engine(), 0.8),
@@ -98,6 +106,7 @@ made = {
     "empty": save("empty", fade(band(noise(int(SR * 0.05)), 2500, 8000) * env(int(SR * 0.05), 0.0005, 0.008), 1), 0.6),
     "horn": save("horn", seq([horn(), horn(0.3)], 0.07)),
     "boost": save("boost", boost(), 0.8),
+    "glass": save("glass", glass(), 0.8),
 }
 for k, v in made.items():
     print("%-8s %.2f s" % (k, v))

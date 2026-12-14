@@ -15,6 +15,27 @@ const STRIPE_MATS := ["stripe", "stripeD"]
 # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
 const SHADOW_CASTERS := ["Body", "Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"]
 
+# ---- damage: which nodes each zone of Game.CFG.damage.zones owns.
+#   pivot = hidden (and thrown) when a bolt-on part tears off; skin = the mesh that dents; ajar = how a dented part sits
+const ZONE_NODES := {
+    "hood": {"pivot": "Hood", "skin": "Hood_T%d", "ajar": Vector3(0, 0, 0.035), "throw": Vector3(1.7, 3.2, 0)},
+    "lid": {"pivot": "TrunkLid", "skin": "TrunkLid_Skin", "ajar": Vector3(0, 0, -0.07), "throw": Vector3(-1.7, 3.0, 0)},
+    "bumpF": {"pivot": "Front_", "sag": -0.06, "sag_at": Vector3(2.85, 0.5, -0.9), "throw": Vector3(2.2, 1.8, 0)},
+    "bumpR": {"pivot": "Bumper_Rear", "skin": "Bumper_Rear", "sag": 0.06, "sag_at": Vector3(-2.85, 0.5, -0.9), "throw": Vector3(-2.2, 1.8, 0)},
+    "fenL": {"pivot": "Fender_FL", "skin": "Fender_FL_Skin", "throw": Vector3(0, 2.6, -2.1)},
+    "fenR": {"pivot": "Fender_FR", "skin": "Fender_FR_Skin", "throw": Vector3(0, 2.6, 2.1)},
+    "dFL": {"pivot": "Door_FL", "skin": "Door_FL_Skin", "ajar": Vector3(0, -0.07, 0)},      # driver doors hang slightly open when dented
+    "dRL": {"pivot": "Door_RL", "skin": "Door_RL_Skin", "ajar": Vector3(0, -0.07, 0)},
+    "dFR": {"pivot": "Door_FR", "skin": "Door_FR_Skin"},                                    # gun-side doors are welded shut: they never move
+    "dRR": {"pivot": "Door_RR", "skin": "Door_RR_Skin"},
+    "qL": {"pivot": "Quarter_RL", "skin": "Quarter_RL_Skin"},
+    "qR": {"pivot": "Quarter_RR", "skin": "Quarter_RR_Skin"},
+    "roof": {"pivot": "Roof", "skin": "Roof"},
+}
+const GLASS_NODES := {"ws": ["ws"], "rw": ["rw"], "dw": ["df", "dr", "dq"], "gw": ["pl"]}
+const DENTS := [3, 7]                 # pushes per panel when dented / ripped
+const DENT_DEPTH := [1.0, 2.1]
+
 static var rig_data := {}
 
 var model: Node3D
@@ -25,6 +46,11 @@ var look := {}
 var base_y := {}
 var bay_open := false
 var rest := {}           # name -> the transform the node was exported with
+var shown_dmg := {}      # zone -> state currently drawn
+var mesh0 := {}          # node -> its undamaged mesh
+var dent_cache := {}     # "node id:level" -> dented mesh
+var smoke: CPUParticles3D
+var hood_open := 0.0
 
 static func data() -> Dictionary:
     if rig_data.is_empty():
@@ -131,6 +157,8 @@ func apply(new_look: Dictionary = {}) -> void:
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))
     engine_bay(bay_open)
+    shown_dmg = {}
+    show_damage(null)
 
 # A handgun held out of a window: put the gun at its firing spot (car space) and drop that window.
 # Until the crew's arms are animated the gun simply sits where the hand will be.
@@ -155,6 +183,7 @@ func gunner_handgun(on: bool) -> void:
         g.global_transform = body.global_transform * Transform3D(Basis(Vector3.UP, float(spot.yaw)), Vector3(spot.pos[0], spot.pos[1], spot.pos[2]))
 
 func _paint(c: Color) -> void:
+    c = c.lerp(Color(0.05, 0.05, 0.05), float(Game.CFG.damage.soot[Game.wear()]))      # battle wear: soot over the paint
     for id in PAINT_MATS:
         if mats.has(id):
             mats[id].albedo_color = c
@@ -192,9 +221,242 @@ func open_part(id: String, angle: float) -> void:
     var n := part(id)
     if not n:
         return
+    if (id == "Hood" and Game.zone_state("hood") > 0) or (id == "TrunkLid" and Game.zone_state("lid") > 0):
+        angle += ZONE_NODES["hood" if id == "Hood" else "lid"].ajar.z      # a dented lid never quite shuts
+    if id == "Hood":
+        hood_open = angle
     if id == "Hood" and angle != 0.0:
         engine_bay(true)
     var tw := create_tween()
     tw.tween_property(n, "rotation:z", angle, 0.45).set_trans(Tween.TRANS_SINE)
     if id == "Hood" and angle == 0.0:
         tw.tween_callback(engine_bay.bind(false))
+
+
+# ---------- damage
+func _zone_pivots(zone: String) -> Array:
+    var def: Dictionary = ZONE_NODES[zone]
+    if zone != "bumpF":
+        return all(def.pivot)
+    var out := []
+    var want: String = "Front_" + tier_name(int(look.get("front", 0)))
+    for id in by_name:
+        if id == want or id.begins_with(want + "_"):
+            out.append_array(by_name[id])
+    return out
+
+func _zone_skin(zone: String) -> MeshInstance3D:
+    var def: Dictionary = ZONE_NODES[zone]
+    if not def.has("skin"):
+        return null
+    var id: String = def.skin
+    if id.contains("%d"):
+        id = id % int(look.get("engine", 1))
+    return part(id) as MeshInstance3D
+
+# Draw the damage in Game.state on the car. Pass the node that should own flying debris (the run) to throw
+# parts that have just torn off; pass null to simply show the car as it stands (garage, start of a run).
+func show_damage(debris_parent: Node, drift := 0.0) -> void:
+    for zone in ZONE_NODES:
+        var st: int = Game.zone_state(zone)
+        var torn: bool = Game.zone_torn(zone)
+        if shown_dmg.get(zone, -1) == st:
+            continue
+        var was: int = shown_dmg.get(zone, 0)
+        shown_dmg[zone] = st
+        var def: Dictionary = ZONE_NODES[zone]
+        var pivots := _zone_pivots(zone)
+        if torn and debris_parent != null and was != 2:
+            _throw(zone, pivots, debris_parent, drift)
+        for n in pivots:
+            n.visible = not torn
+        if torn:
+            continue
+        # dents: the skin and its bullet-hole layers are pushed in together
+        var skin := _zone_skin(zone)
+        if skin:
+            var dents := _dent_list(skin, zone, st)
+            _set_dented(skin, dents, "%s:%d" % [zone, st])
+            for h in skin.get_parent().get_children():
+                if h is MeshInstance3D and String(h.name).begins_with("Holes_L"):
+                    _set_dented(h, dents, "%s:%d:%s" % [zone, st, h.name])
+        if def.has("ajar"):
+            var p := part(def.pivot)
+            if p and not (zone == "hood" and hood_open != 0.0):
+                p.rotation = def.ajar if st > 0 else Vector3.ZERO
+        if def.has("sag"):
+            for n in pivots:
+                if not rest.has(n):
+                    rest[n] = n.transform
+                var at: Vector3 = def.sag_at
+                n.transform = rest[n] * (Transform3D(Basis(), at) * Transform3D(Basis(Vector3.RIGHT, float(def.sag)), Vector3.ZERO) * Transform3D(Basis(), -at)) if st > 0 else rest[n]
+    if Game.zone_torn("hood"):
+        engine_bay(true)
+    elif hood_open == 0.0:
+        engine_bay(false)
+    for k in GLASS_NODES:
+        var gs: int = Game.glass_state(k)
+        for pane in GLASS_NODES[k]:
+            for n in all("Glass_" + pane):
+                n.visible = gs < 2
+            for n in all("Crack_" + pane):
+                n.visible = gs == 1
+    # battle wear: bullet holes by level (a ripped panel shows all of its own), soot, engine smoke
+    var wear: int = Game.wear()
+    for lvl in [1, 2]:
+        for n in all("Holes_L%d" % lvl):
+            n.visible = wear >= lvl or _ripped_owner(n)
+    _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
+    _smoke(wear == 2 or (Game.zone_state("hood") > 0 and wear > 0))
+
+func _ripped_owner(holes: Node) -> bool:
+    for zone in ZONE_NODES:
+        if Game.zone_state(zone) == 2 and not Game.zone_torn(zone):
+            var skin := _zone_skin(zone)
+            if skin and skin.get_parent() == holes.get_parent():
+                return true
+    return false
+
+# Where a panel gets pushed in: a few spots picked from its own vertices, the same every time for the same panel.
+func _dent_list(skin: MeshInstance3D, zone: String, st: int) -> Array:
+    if st == 0:
+        return []
+    if not mesh0.has(skin):
+        mesh0[skin] = skin.mesh
+    var arr: Array = mesh0[skin].surface_get_arrays(0)
+    var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+    var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+    var rng := RandomNumberGenerator.new()
+    rng.seed = hash(zone)
+    var out := []
+    for i in range(DENTS[st - 1]):
+        var v := rng.randi() % verts.size()
+        out.append({"c": verts[v], "d": -norms[v], "r": rng.randf_range(0.12, 0.24), "h": rng.randf_range(0.02, 0.045) * DENT_DEPTH[st - 1]})
+    return out
+
+func _set_dented(n: MeshInstance3D, dents: Array, key: String) -> void:
+    if not mesh0.has(n):
+        mesh0[n] = n.mesh
+    if dents.is_empty():
+        n.mesh = mesh0[n]
+        return
+    if not dent_cache.has(key):
+        dent_cache[key] = _dented(mesh0[n], dents)
+    n.mesh = dent_cache[key]
+
+func _dented(src: Mesh, dents: Array) -> ArrayMesh:
+    var out := ArrayMesh.new()
+    for si in range(src.get_surface_count()):
+        var arr: Array = src.surface_get_arrays(si)
+        var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+        var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+        var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+        var moved := PackedByteArray()
+        moved.resize(verts.size())
+        for i in range(verts.size()):
+            var p := verts[i]
+            var off := Vector3.ZERO
+            for d in dents:
+                var q: float = 1.0 - p.distance_to(d.c) / float(d.r)
+                if q > 0.0:
+                    off += d.d * (q * q * (3.0 - 2.0 * q) * float(d.h))
+                    moved[i] = 1
+            verts[i] = p + off
+        if idx.size() > 0:      # fresh normals where the surface moved, so the dents catch the light
+            var acc := PackedVector3Array()
+            acc.resize(verts.size())
+            for t in range(0, idx.size(), 3):
+                var fn := (verts[idx[t + 2]] - verts[idx[t]]).cross(verts[idx[t + 1]] - verts[idx[t]])
+                for k in range(3):
+                    acc[idx[t + k]] += fn
+            for i in range(verts.size()):
+                if moved[i] == 1 and acc[i].length() > 1e-9:
+                    norms[i] = acc[i].normalized()
+        arr[Mesh.ARRAY_VERTEX] = verts
+        arr[Mesh.ARRAY_NORMAL] = norms
+        arr[Mesh.ARRAY_TANGENT] = null
+        out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+        out.surface_set_material(si, src.surface_get_material(si))
+    return out
+
+# A torn-off part flies free: copies of its nodes are handed to the run, the originals are hidden.
+func _throw(zone: String, pivots: Array, parent: Node, drift: float) -> void:
+    var def: Dictionary = ZONE_NODES[zone]
+    var d := Debris.new()
+    parent.add_child(d)
+    var centre := Vector3.ZERO
+    var count := 0
+    for n in pivots:
+        if n.visible:
+            centre += n.global_position
+            count += 1
+    if count == 0:
+        d.queue_free()
+        return
+    d.global_position = centre / float(count) + Vector3(0, 0.3, 0)
+    for n in pivots:
+        if not n.visible:
+            continue
+        var copy: Node3D = n.duplicate()
+        d.add_child(copy)
+        copy.global_transform = n.global_transform
+    var throw: Vector3 = def.get("throw", Vector3(0, 2.5, 0))
+    d.vel = model.global_transform.basis * (throw + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.6), randf_range(-0.6, 0.6)))
+    d.spin = Vector3(randf_range(-7, 7), randf_range(-5, 5), randf_range(-7, 7))
+    d.drift = drift
+
+func _smoke(on: bool) -> void:
+    if smoke == null:
+        if not on:
+            return
+        smoke = CPUParticles3D.new()
+        smoke.amount = 26
+        smoke.lifetime = 1.7
+        smoke.local_coords = false
+        smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+        smoke.emission_box_extents = Vector3(0.22, 0.02, 0.25)
+        smoke.direction = Vector3.UP
+        smoke.spread = 18.0
+        smoke.initial_velocity_min = 0.5
+        smoke.initial_velocity_max = 0.9
+        smoke.gravity = Vector3(0, 0.6, 0)
+        smoke.scale_amount_min = 0.25
+        smoke.scale_amount_max = 0.5
+        var grow := Curve.new()
+        grow.add_point(Vector2(0, 0.35))
+        grow.add_point(Vector2(1, 2.2))
+        smoke.scale_amount_curve = grow
+        var fade := Gradient.new()
+        fade.set_color(0, Color(0.16, 0.15, 0.14, 0.0))
+        fade.add_point(0.15, Color(0.16, 0.15, 0.14, 0.55))
+        fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
+        smoke.color_ramp = fade
+        var q := QuadMesh.new()
+        q.size = Vector2(0.6, 0.6)
+        var m := StandardMaterial3D.new()
+        m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+        m.vertex_color_use_as_albedo = true
+        m.albedo_color = Color.WHITE
+        var puff := GradientTexture2D.new()      # a soft round puff, so the smoke is not made of squares
+        puff.fill = GradientTexture2D.FILL_RADIAL
+        puff.fill_from = Vector2(0.5, 0.5)
+        puff.fill_to = Vector2(0.5, 0.0)
+        puff.width = 64
+        puff.height = 64
+        var soft := Gradient.new()
+        soft.set_color(0, Color(1, 1, 1, 1))
+        soft.set_color(1, Color(1, 1, 1, 0))
+        puff.gradient = soft
+        m.albedo_texture = puff
+        q.material = m
+        smoke.mesh = q
+        smoke.position = Vector3(1.75, 1.02, 0.0)      # over the engine, car space
+        body.add_child(smoke)
+    smoke.emitting = on
+
+# In a run the air carries the smoke back over the roof.
+func smoke_wind(speed: float) -> void:
+    if smoke:
+        smoke.gravity = Vector3(0, 0.6, 9.0 * speed)

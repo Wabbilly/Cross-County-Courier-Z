@@ -11,6 +11,7 @@ var voices: Array[AudioStreamPlayer] = []
 var next_voice := 0
 var engine_player: AudioStreamPlayer
 var last_played := {}      # sound -> time, so a burst of the same sound does not pile up
+var rng := RandomNumberGenerator.new()      # its own dice, so sound never changes how a run plays out
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
@@ -45,11 +46,11 @@ func play(id: String, vary := 0.06, gap := 0.0, pitch := 1.0) -> void:
     next_voice = (next_voice + 1) % VOICES
     p.stream = s
     p.volume_db = float(Game.SOUND.get(id.rstrip("0123456789"), -10.0))
-    p.pitch_scale = maxf(0.05, pitch * randf_range(1.0 - vary, 1.0 + vary))
+    p.pitch_scale = maxf(0.05, pitch * rng.randf_range(1.0 - vary, 1.0 + vary))
     p.play()
 
 func groan() -> void:
-    play(GROANS.pick_random(), 0.15, 0.9)
+    play(GROANS[rng.randi() % GROANS.size()], 0.15, 0.9)
 
 # The engine loop: call every frame of a run with how hard the engine is working (0..1.3), and stop() when leaving.
 func engine(load: float) -> void:

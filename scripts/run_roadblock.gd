@@ -56,7 +56,7 @@ func tick(dt: float, v: float) -> void:
         elif run.over == "" and absf(n.position.z) < 2.6 + b.depth and absf(n.position.x - run.car_x) < 1.0 + b.half:
             b.hit = true
             b.fling = (1.0 if n.position.x > run.car_x else -1.0) * 9.0
-            Game.state.health = float(Game.state.health) - float(c.hit_damage)
+            run._hurt(float(c.hit_damage) * lerpf(1.0, Game.ram_factor(), 0.5), "roadblock", n.position.x - run.car_x)
             run.speed *= float(c.hit_slow)
             run._hurt_cargo(float(c.cargo_jolt), float(c.cargo_jolt))
             run._say("HIT THE ROADBLOCK", 1.6)
