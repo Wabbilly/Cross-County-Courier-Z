@@ -70,6 +70,7 @@ func _go() -> void:
     if error == "": error = await _check_damage()
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_crew()
+    if error == "": error = await _check_store()
     if error != "":
         return _fail(error)
     print("TRIP cash %d -> %d, %d runs, races won %d lost %d" % [int(cash0), int(Game.state.cash), runs, int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
@@ -438,4 +439,71 @@ func _check_crew() -> String:
     if aimed2 < 0 or not pistol.visible or out.z < 0.85:
         return "the gunner's handgun never came out of his window on aim"
     print("TRIP crew: hands on the wheel and on the grips; driver's handgun on aim after %d frames, gunner's after %d" % [aimed, aimed2])
+    return ""
+
+# ----- ads and the remove-ads purchase, with stand-in ads: the rules hold (off by default, depot only, capped, opt-in rewards)
+func _check_store() -> String:
+    if Store.mode != "off" or Store.enabled() or Store.shown.interstitial + Store.shown.rewarded > 0:
+        return "the store is not off by default, or an ad showed during the trip"
+    Store.mode = "mock"
+    Game.CFG.store.mock_seconds = 0.2
+    Game.state.settings.erase("no_ads")
+    var pay := {"delivered": [{"name": "Test crate", "net": 200.0}]}
+    Game.state.stats["runs"] = 99
+    Store.run_started()
+    Store.runs_since_ad = 99      # everything says an ad is due, except that a run is on
+    Store.offer = {"amount": 50.0, "what": "Test crate"}
+    Store.at_depot()
+    Store.watch_reward()
+    if Store.showing or Store._interstitial_due() or Store.can_reward():
+        return "an ad could show during a run"
+    Store.runs_since_ad = 0
+    Store.in_run = false
+    for i in range(int(Game.CFG.store.interstitial_every_runs)):
+        Store.run_started()
+        Store.run_ended(pay)
+    Game.state.stats["runs"] = maxi(int(Game.state.stats.get("runs", 0)), int(Game.CFG.store.grace_runs))
+    main.go("garage")
+    await _frames(3)
+    if not Store.showing or Store.shown.interstitial != 1:
+        return "no full-screen ad showed at the depot after %d runs" % int(Game.CFG.store.interstitial_every_runs)
+    await get_tree().create_timer(0.6).timeout
+    Store.card.get_child(0).get_child(0).get_child(0).get_child(2).pressed.emit()      # the stand-in ad's Close button
+    await _frames(3)
+    if Store.showing:
+        return "the stand-in ad did not close"
+    Store.run_started()
+    Store.run_ended(pay)
+    main.go("garage")
+    await _frames(3)
+    if Store.showing or Store.shown.interstitial != 1:
+        return "a second full-screen ad showed straight after the first (the cap did not hold)"
+    var cash0: float = Game.state.cash
+    if not _press("Watch an ad"):
+        return "no reward ad button in the garage after a delivery"
+    await get_tree().create_timer(0.6).timeout
+    Store.card.get_child(0).get_child(0).get_child(0).get_child(2).pressed.emit()
+    await _frames(3)
+    if absf(float(Game.state.cash) - cash0 - 200.0) > 0.5 or not Store.offer.is_empty():
+        return "the reward ad did not pay the bonus once"
+    main.current._pick("settings")
+    await _frames(3)
+    if not _press("Remove ads") or not Store.no_ads():
+        return "the Remove ads button did not remove ads"
+    await _frames(3)
+    if not _press("Restore Purchases"):
+        return "no Restore Purchases button in settings"
+    await _frames(3)
+    Store.last_ad_ms = -1000000000
+    for i in range(int(Game.CFG.store.interstitial_every_runs) + 1):
+        Store.run_started()
+        Store.run_ended(pay)
+    main.go("garage")
+    await _frames(3)
+    if Store.showing or Store.shown.interstitial != 1:
+        return "a full-screen ad showed after ads were removed"
+    if not Store.can_reward():
+        return "reward ads stopped being offered after ads were removed"
+    print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, reward paid $200 once, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
+    Store.mode = "off"
     return ""

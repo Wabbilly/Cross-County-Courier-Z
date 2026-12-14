@@ -200,6 +200,19 @@ var CFG := {
     "roof_sign_lift": [0.0, 0.0, 0.17, 0.045, 0.095],
     # where things sit on the car, in car space (x forward, y up, z toward the gun side), from the Dev Tool's rig notes
     "rig": {"window_drop": 0.37},
+    # ads and the remove-ads purchase (scripts/store.gd). mode: "off" = none of it exists, "mock" = stand-in ads to try the flow,
+    # "live" = real AdMob and StoreKit on a phone (needs the two plugins, see docs/ios-release.md).
+    "store": {"mode": "off",
+        "grace_runs": 3,                     # no forced ad until this many runs have been driven, ever
+        "interstitial_every_runs": 3,        # then at most one forced ad per this many runs...
+        "interstitial_min_seconds": 240.0,   # ...and never two within this many seconds
+        "reward_share": 1.0, "reward_max": 500.0,      # the reward ad pays this share of the delivery again (1.0 = double), up to this much
+        "mock_seconds": 3.0,
+        "remove_ads_product": "remove_ads",  # the product id to create in App Store Connect
+        "remove_ads_price_hint": "",         # shown until the store answers with its own price text
+        # Google's public TEST ad units. They always serve test ads. Swap in the real ones from the AdMob account before release.
+        "ios": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
+        "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
     # the crew's animation (scripts/crew_rig.gd). Seconds unless noted; the Dev Tool's Animations tab has the same moves as clips.
     "crew": {"wheel_turn": 0.9,              # how far the steering wheel turns at full lock, radians
         "road_wheel_gain": 3.0,              # front wheels turn 1/13 of the rim, times this so it can be seen

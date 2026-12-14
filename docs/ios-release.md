@@ -1,0 +1,100 @@
+# iOS release: what is ready, and what only Billy can do
+
+Nothing has been submitted anywhere. No Apple, Google or AdMob account was touched. This file is the hand-off.
+
+## What is already in the repo
+
+- `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
+  Two fields are placeholders on purpose, so nothing can be exported or signed by accident:
+  `application/app_store_team_id` is empty, and `application/bundle_identifier` is `com.changeme.crosscountrycourierz`.
+- `assets/app/icon_1024.png` and `assets/app/splash.png`: placeholder icon and launch image, drawn by
+  `tools/ios/make_icons.py`. Replace them with real art (same names, 1024 x 1024, no transparency in the icon).
+- `scripts/store.gd` (autoload `Store`): ads and the remove-ads purchase behind one switch, `CFG.store.mode` in
+  `scripts/game.gd`:
+  - `"off"` (how it ships now): no ads, nothing for sale, Settings shows only Sound.
+  - `"mock"`: stand-in ads (a grey card with a countdown) and an instant pretend purchase. Use it to feel the flow on
+    the Mac: run the game with `-- --store=mock`, or set the mode in `CFG.store`.
+  - `"live"`: real AdMob and StoreKit 2, on a phone, once the two plugins below are installed.
+- The rules from the overview are built into `Store`, and the trip test checks them with the stand-in ads:
+  - a full-screen ad only when the garage opens at a depot after a run, never during a run
+  - a cap: none in the first 3 runs ever, then at most one per 3 runs and never two within 4 minutes (`CFG.store`)
+  - no banner ads (none are ever requested)
+  - reward ads only from a button the player presses: "Watch an ad: +$X bonus" in the garage after a delivery
+    (pays the delivery again, up to $500). Offered to everyone, buyers included.
+  - Remove ads: one non-consumable purchase that stops the forced ads only
+  - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it
+- `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
+  when the store goes live, so the game runs the same with or without them installed.
+- Test ad unit IDs: `CFG.store.ios` holds Google's public test IDs. They always serve test ads.
+
+## What has NOT been tested
+
+- The live wiring was written against the plugins' published interfaces (AdMob plugin 5.2.0 by Poing Studios, godot-iap
+  4.6.2 by hyodotdev) and has never been run with them. Expect a round of fixes on the first real phone build.
+- The iOS export itself. Exporting needs a Mac with Xcode. What was checked here: the `iOS` preset packs the game
+  (`godot --headless --export-pack iOS game.pck`, 211 files, 7 MB) and the full trip test passes when run from that pack
+  alone, so the preset's file list is complete.
+- Anything on an iPhone: frame rate, touch, safe areas around the notch, sound.
+
+## What Billy has to do
+
+In order. Steps marked (decision) are choices only you can make. Steps marked (account) need you signed in.
+
+### 1. Decisions
+1. (decision) The store name. "Road Runner" collides with existing trademarks, and "Cross Country Courier: Z" is still
+   a working title. The name goes on the App Store record and cannot be reused once taken.
+2. (decision) The bundle identifier, for example `com.yourname.couriergame`. It is permanent once the app record exists.
+3. (decision) iPhone only (the preset's setting) or iPhone and iPad. iPad adds its own screenshots and layout checks.
+4. (decision) The price of Remove ads.
+5. (decision) Minimum iOS 17.0 is forced by the purchase plugin. Phones that cannot run iOS 17 (iPhone 8, iPhone X and
+   older) are left out. Say so if that is not acceptable and a different purchase plugin is needed.
+
+### 2. Apple
+1. (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
+   two-factor sign-in.
+2. (account) Find your Team ID (10 characters) under Membership details. It goes in `export_presets.cfg` as
+   `application/app_store_team_id`.
+3. On the Mac: install Xcode from the Mac App Store, open it once, accept the licence, and sign in with your Apple ID
+   under Xcode, Settings, Accounts. Then run once in Terminal: `sudo xcode-select -switch /Applications/Xcode.app`
+4. On the iPhone: turn on Developer Mode (Settings, Privacy & Security, Developer Mode), plug it into the Mac and tap Trust.
+5. (account) In App Store Connect: accept the agreements, and complete the Paid Apps agreement with tax and banking.
+   In-app purchases do not work without it, even in a free app.
+6. (account) In App Store Connect: create the app record (name, bundle identifier, primary language, an SKU of your choice).
+7. (account) In App Store Connect, under the app's In-App Purchases: create one Non-Consumable with product ID
+   `remove_ads` (it must match `CFG.store.remove_ads_product`), set its price, display name and description, and attach
+   a screenshot for review.
+8. (account) In App Store Connect, Users and Access, Sandbox: create a sandbox tester, to try the purchase without paying.
+
+### 3. Google AdMob
+1. (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
+2. (account) Add an iOS app in AdMob. It gives you an App ID (`ca-app-pub-...~...`).
+3. (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
+   The three IDs replace the test IDs in `CFG.store.ios`. Keep the test IDs until the release build: showing real ads
+   while testing can get an AdMob account suspended.
+4. (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
+   IDFA explainer message. Without them the consent form has nothing to show.
+5. A privacy policy page on the web. The App Store requires its link for an app with ads, and AdMob asks for it too.
+6. A small developer website that can host an `app-ads.txt` file. AdMob checks it against the website listed on your
+   App Store page.
+
+### 4. On the Mac, in Godot (I can do this part once your MacBook is linked, with your go-ahead for each install)
+1. Open the project in Godot 4.6 once and install the export templates: Editor, Manage Export Templates, Download.
+2. Install the two plugins from the Asset Library tab: "AdMob" by Poing Studios (5.2 or newer) and "Godot IAP" by
+   hyodotdev (4.6 or newer). Enable both in Project, Project Settings, Plugins. The AdMob plugin downloads its iOS
+   library when it is enabled.
+3. In Project Settings, AdMob, General, iOS: tick Enabled and paste the AdMob App ID.
+4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID and the bundle identifier, and choose the
+   privacy manifest reasons Godot lists under Privacy. Apple emails a warning after upload if any are missing.
+5. Set `CFG.store.mode` to `"live"` in `scripts/game.gd`.
+6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
+   Capabilities, select your iPhone and press Run.
+7. On the phone: check that a test ad shows at a depot after a few runs and never during one, that the reward ad pays,
+   that Remove ads works with the sandbox tester, and that Restore Purchases brings it back after deleting the app.
+
+### 5. Release (yours alone; I stop before this)
+1. In Xcode: Product, Archive, then Distribute App to App Store Connect. That uploads a build for TestFlight.
+2. (account) In App Store Connect: answer App Privacy (AdMob collects identifiers, usage data and diagnostics; Google
+   publishes the exact answers for its SDK), the age rating questions (zombies and guns), and export compliance.
+3. (account) Add screenshots, description, keywords, support link, privacy policy link, and category.
+4. (account) Swap the test ad IDs for the real ones, upload that build, attach the in-app purchase to the version, and
+   press Submit for Review.

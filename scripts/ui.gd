@@ -116,3 +116,16 @@ static func status_strip() -> PanelContainer:
         col.add_child(label(item[0], 11, MUT))
         g.add_child(col)
     return p
+
+# On a phone, keep a full-screen layout clear of the notch and the home bar. Does nothing on a Mac or PC.
+# Call it on a control that fills the screen, after it has been added to the scene.
+static func fit_safe_area(c: Control) -> void:
+    if not OS.has_feature("mobile"):
+        return
+    var win := DisplayServer.window_get_size()
+    var safe := DisplayServer.get_display_safe_area()
+    if win.y <= 0 or safe.size.y <= 0:
+        return
+    var k: float = c.get_viewport_rect().size.y / float(win.y)      # screen pixels to layout units
+    c.offset_top = maxf(0.0, float(safe.position.y)) * k
+    c.offset_bottom = -maxf(0.0, float(win.y - safe.end.y)) * k

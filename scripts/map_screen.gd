@@ -35,6 +35,7 @@ func _ready() -> void:
     col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     col.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(col)
+    UI.fit_safe_area(col)
     top = UI.status_strip()
     col.add_child(top)
     var gap := Control.new()

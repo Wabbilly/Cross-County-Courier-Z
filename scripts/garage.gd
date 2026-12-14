@@ -15,6 +15,7 @@ const SPOTS := [
     ["fuel", "Service", Vector3(-1.95, 0.9, -1.02), -0.7, "pit"],
     ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), 0.95, "paint"],
     ["parts", "Parts", Vector3.ZERO, 0.72, "inventory"],      # no pin: opened from the home sheet
+    ["settings", "Settings", Vector3.ZERO, 0.72, "settings"],  # no pin: opened from the home sheet
 ]
 
 var rig: CarRig
@@ -32,6 +33,7 @@ var root: VBoxContainer
 var sheet: VBoxContainer
 var strip_slot: Control
 var dragging := false
+var settings_note := ""
 
 func _ready() -> void:
     var env := Environment.new()
@@ -77,6 +79,8 @@ func _ready() -> void:
     add_child(cam)
     _build_ui()
     _place_camera(1.0)
+    Store.changed.connect(refresh)
+    Store.at_depot()      # the one place a forced ad may show: parked at a depot, after a run
 
 func _build_ui() -> void:
     layer = CanvasLayer.new()
@@ -86,7 +90,7 @@ func _build_ui() -> void:
     pin_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(pin_root)
     for s in SPOTS:
-        if s[4] == "inventory":
+        if s[4] in ["inventory", "settings"]:
             continue
         var b := UI.button("", false, 13)
         b.custom_minimum_size = Vector2(0, 34)
@@ -97,6 +101,7 @@ func _build_ui() -> void:
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(root)
+    UI.fit_safe_area(root)
     strip_slot = Control.new()
     root.add_child(strip_slot)
     var gap := Control.new()
@@ -157,9 +162,21 @@ func _fill_sheet() -> void:
         for slot in Game.CFG.slots:
             owned += Game.owned_count(slot) - 1
             total += Game.CFG.slots[slot].parts.size() - 1
+        if Store.can_reward():      # a reward ad is only ever started by this button
+            var bonus := UI.button("Watch an ad: +%s bonus\nfor delivering %s" % [UI.money(Store.offer.amount), Store.offer.what], false, 14)
+            bonus.clip_text = true      # a long cargo name must not push the sheet wider than the screen
+            bonus.custom_minimum_size = Vector2(0, 54)
+            bonus.pressed.connect(Store.watch_reward)
+            sheet.add_child(bonus)
+        var row := UI.hbox(8)
         var inv := UI.button("Parts you own: %d of %d upgrades" % [owned, total], false, 14)
+        inv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         inv.pressed.connect(_pick.bind("parts"))
-        sheet.add_child(inv)
+        row.add_child(inv)
+        var gear := UI.button("Settings", false, 14)
+        gear.pressed.connect(_pick.bind("settings"))
+        row.add_child(gear)
+        sheet.add_child(row)
         var go := UI.button("Open the map" if drops.is_empty() else "Map: %d drop%s to make" % [drops.size(), "" if drops.size() == 1 else "s"], not drops.is_empty(), 18)
         go.custom_minimum_size = Vector2(0, 54)
         go.pressed.connect(func(): get_parent().go("map"))
@@ -178,6 +195,7 @@ func _fill_sheet() -> void:
         "slot": _slot_sheet(sel)
         "group": _group_sheet(sel)
         "inventory": _inventory_sheet()
+        "settings": _settings_sheet()
         "pit": _pit_sheet()
         "paint": _paint_sheet()
 
@@ -358,6 +376,40 @@ func _inventory_sheet() -> void:
                 _pick(g.id))
             list.add_child(b)
 
+# Sound, and when the store is switched on: remove ads, Restore Purchases, privacy choices.
+func _settings_sheet() -> void:
+    var snd := UI.button("Sound: on" if Sfx.on() else "Sound: off", false, 15)
+    snd.pressed.connect(func():
+        Sfx.set_on(not Sfx.on())
+        refresh())
+    sheet.add_child(snd)
+    if Store.enabled():
+        if Store.no_ads():
+            sheet.add_child(UI.label("Ads removed. Thank you. Reward ads stay available if you want a bonus.", 14, UI.GOOD))
+        else:
+            var price: String = Store.price_text()
+            var buy := UI.button("Remove ads" + (" · " + price if price != "" else ""), true, 16)
+            buy.custom_minimum_size = Vector2(0, 50)
+            buy.disabled = Store.busy
+            buy.pressed.connect(Store.buy_remove_ads)
+            sheet.add_child(buy)
+            sheet.add_child(UI.label("One purchase, kept for good. It removes the ads that show at a depot after a run. Reward ads you choose to watch stay.", 13, UI.MUT))
+        var restore := UI.button("Restore Purchases", false, 15)
+        restore.disabled = Store.busy
+        restore.pressed.connect(func():
+            Store.restore(func(found: int):
+                settings_note = "Purchases restored." if found > 0 else "Nothing to restore on this account."
+                refresh()))
+        sheet.add_child(restore)
+        if settings_note != "":
+            sheet.add_child(UI.label(settings_note, 13, UI.MUT))
+        if Store.privacy_available():
+            var privacy := UI.button("Privacy choices", false, 15)
+            privacy.pressed.connect(Store.show_privacy)
+            sheet.add_child(privacy)
+    var stamp := FileAccess.get_file_as_string("res://build.txt").strip_edges()
+    sheet.add_child(UI.label("Build %s" % (stamp if stamp != "" else "unknown"), 12, UI.MUT))
+
 func _pit_sheet() -> void:
     var c: Dictionary = Game.fill_cost()
     var t: Dictionary = Game.towns[Game.state.at]
@@ -471,7 +523,7 @@ func _pick(id: String) -> void:
     sel = "" if id == sel else id
     rig.open_part("TrunkLid", -1.1 if sel == "trunk" else 0.0)
     rig.open_part("Hood", 0.95 if sel == "engine" else 0.0)
-    if sel == "" or sel == "parts":
+    if sel in ["", "parts", "settings"]:
         goal = {"yaw": yaw, "pitch": 0.4, "dist": 9.2, "focus": Vector3(0, 0.75, 0)}
     else:
         var spot: Array = SPOTS.filter(func(s): return s[0] == sel)[0]
@@ -538,6 +590,13 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             layer.visible = false
         elif a == "--cutaway":
             rig.cutaway()
+        elif a.begins_with("--offer="):      # with --store=mock: a reward ad on offer for this many dollars
+            Store.offer = {"amount": float(a.trim_prefix("--offer=")), "what": "Medicine crate"}
+            refresh()
+        elif a == "--ad":                    # with --store=mock: the forced ad is due now
+            Game.state.stats["runs"] = 99
+            Store.runs_since_ad = 99
+            Store.at_depot()
         elif a.begins_with("--focus="):      # --focus=x,y,z  look at this point of the car instead of its middle
             var f := a.trim_prefix("--focus=").split_floats(",")
             goal.focus = Vector3(f[0], f[1], f[2])

@@ -45,6 +45,12 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   down to draw, aim and fire his handgun. The gunner turns to the window with the gun, rides its recoil, and when it
   runs dry draws from his jacket and leans out. Back-seat passengers thrash (captive) or shoot and duck (armed).
   Everyone leans in turns, flinches at hits and braces for the rammer. Hands follow what they hold with two-bone IK.
+- Ads and the remove-ads purchase (`scripts/store.gd`, switch and numbers in `CFG.store`): off by default. "mock" shows
+  stand-in ads to try the flow (`-- --store=mock`); "live" uses AdMob and StoreKit 2 on a phone through two plugins that
+  are not in this repo. Forced ads only when the garage opens after a run, capped; reward ads only from a button;
+  Remove ads and Restore Purchases in the garage's Settings. `docs/ios-release.md` is the hand-off for the App Store.
+- `export_presets.cfg`: the iOS export preset (Team ID and bundle identifier left as placeholders).
+  `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 

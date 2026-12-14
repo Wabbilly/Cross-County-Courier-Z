@@ -69,6 +69,7 @@ var cam_room := Vector2.ZERO    # x = sideways shift, y = pull back, eased towar
 
 func _ready() -> void:
     run = Game.pending_run
+    Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     miles = float(run.miles)
     mi_per_sec = miles / Game.run_seconds(miles)
@@ -216,6 +217,7 @@ func _build_hud() -> void:
     col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     col.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(col)
+    UI.fit_safe_area(col)
     var top := UI.panel(Color(UI.BG, 0.82), 0, 10)
     top.mouse_filter = Control.MOUSE_FILTER_IGNORE
     col.add_child(top)
@@ -916,6 +918,7 @@ func _summary() -> void:
     Sfx.stop_engine()
     race._hide_banner()
     var sum: Dictionary = Game.finish_run(over, {"driven": minf(prog, miles), "kills": kills, "lost": lost, "events": events, "cash0": cash0})
+    Store.run_ended(sum)
     if over == "arrive" and not sum.delivered.is_empty():
         Sfx.play("cash")
     var shade := ColorRect.new()

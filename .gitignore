@@ -6,3 +6,4 @@ tools/car_pipeline/page.html
 tools/car_pipeline/raw_car.glb
 tools/car_pipeline/raw_meta.json
 tools/car_pipeline/package*.json
+build/
