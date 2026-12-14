@@ -60,9 +60,11 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    the moment you create the app record in App Store Connect; after that it is permanent. Use exactly this string
    there and for the AdMob app.
 3. (decision) iPhone only (the preset's setting) or iPhone and iPad. iPad adds its own screenshots and layout checks.
-4. (decision) The price of Remove ads.
-5. (decision) Minimum iOS 17.0 is forced by the purchase plugin. Phones that cannot run iOS 17 (iPhone 8, iPhone X and
-   older) are left out. Say so if that is not acceptable and a different purchase plugin is needed.
+4. Decided (Dec 14, 2026): Remove ads costs $4.99. Pick the $4.99 price when you create the `remove_ads` purchase in
+   App Store Connect (step 2.7). The game shows "$4.99" (`CFG.store.remove_ads_price_hint`) until the store answers
+   with its own price text, which also covers other countries' prices.
+5. Decided (Dec 14, 2026): minimum iOS 17.0 is accepted. It is forced by the purchase plugin, and it leaves out phones
+   that cannot run iOS 17 (iPhone 8, iPhone X and older).
 
 ### 2. Apple
 1. (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs

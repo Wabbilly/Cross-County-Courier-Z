@@ -82,7 +82,7 @@ func _build() -> void:
         _wreck(float(run.LANES[lane]), z0 + randf_range(-1.5, 1.5), lane)
     for side in [-1.0, 1.0]:      # no sneaking round on the shoulder
         _wreck(side * (run.ROAD_HALF + 1.6), z0, -1)
-    for i in range(randi_range(int(c.zombies[0]), int(c.zombies[1]))):
+    for i in range(roundi(randi_range(int(c.zombies[0]), int(c.zombies[1])) * run.threat_n)):
         var lane: int = open_lanes.pick_random()
         run._spawn(i % 4 == 3, "W", float(run.LANES[lane]) + randf_range(-1.6, 1.6), z0 + randf_range(-9.0, 7.0))
 

@@ -39,6 +39,8 @@ var signs: RunSigns
 var tracers := []
 var spawn_small := 1.5
 var spawn_big := 6.0
+var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded (CFG.threat)
+var threat_t := 1.0              # and are this much tougher
 var ai_lane := 2
 var trailer: Node3D
 var gun_yaw: Node3D
@@ -74,6 +76,8 @@ var R: Dictionary = Game.CFG.run      # how the car handles: every number is in 
 
 func _ready() -> void:
     run = Game.pending_run
+    threat_n = Game.zombie_count_mult()
+    threat_t = Game.zombie_tough_mult()
     Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
@@ -278,7 +282,7 @@ func _unhandled_input(ev: InputEvent) -> void:      # keys, for playing on a Mac
 # ---------- zombies
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     var c: Dictionary = Game.CFG.big if big else Game.CFG.small
-    var z := {"big": big, "hp": float(c.hp), "st": "walk", "from": from, "sp": float(c.speed) * randf_range(0.8, 1.2), "k": 1.0, "r": 0.6 if big else 0.35}
+    var z := {"big": big, "hp": float(c.hp) * threat_t, "st": "walk", "from": from, "sp": float(c.speed) * randf_range(0.8, 1.2), "k": 1.0, "r": 0.6 if big else 0.35}
     z.z = -150.0
     match from:
         "L": z.x = -randf_range(ROAD_HALF + 1.0, ROAD_HALF + 7.0); z.k = randf_range(0.5, 0.75)
@@ -432,13 +436,13 @@ func _process(dt: float) -> void:
     # ----- spawns
     if over == "" and not calm:
         var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
-        spawn_small -= dt * float(C.small_rate) * ramp
+        spawn_small -= dt * float(C.small_rate) * ramp * threat_n
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
             var r := randf()
             var from: Dictionary = R.small_from
             _spawn(false, "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B")))
-        spawn_big -= dt * float(C.big_rate) * ramp
+        spawn_big -= dt * float(C.big_rate) * ramp * threat_n
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
             _spawn(true, "F" if randf() < float(R.big_front) else "R")
@@ -482,7 +486,7 @@ func _process(dt: float) -> void:
                 Sfx.play("grab", 0.1, 0.2)
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and z.z < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
-                    _hurt(float(c.hit) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
+                    _hurt(float(c.hit) * threat_t * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
                     speed *= float(R.ram_keep.big if z.big else R.ram_keep.small)
                     if z.big: _hurt_cargo(float(R.big_ram_cargo), float(R.big_ram_cargo))
                     Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
@@ -503,7 +507,7 @@ func _process(dt: float) -> void:
         elif z.st == "grab":
             z.x = car_x + z.side * 1.22
             z.z = z.oz
-            _hurt(float(c.grab_dps) * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
+            _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
             if swerving:
                 z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z)
@@ -513,7 +517,7 @@ func _process(dt: float) -> void:
             else:
                 z.x = trailer_x + z.side * 1.28
                 z.z = z.oz
-                _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * dt)
+                _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * threat_t * dt)
                 if swerving:
                     z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
                     if z.grip <= 0.0: _kill(z)

@@ -262,6 +262,11 @@ func _check_parts() -> String:
     await _frames(3)
     if Game.fitted("plate") != 0 or Game.state.cash != paid or not Game.owns("plate", 1):
         return "refitting an owned part was not free or lost the bought part"
+    var owned_before: Dictionary = Game.state.owned.duplicate(true)      # zombies scale with how far the car is upgraded
+    Game.state.owned = {}
+    if Game.upgrade_share() != 0.0 or Game.zombie_count_mult() != float(Game.CFG.threat.count[0]) or Game.zombie_tough_mult() != float(Game.CFG.threat.tough[0]):
+        return "a stock car does not get the easiest zombies"
+    Game.state.owned = owned_before
     for slot in Game.CFG.slots:              # every slot climbs to the top by itself
         for i in range(1, Game.CFG.slots[slot].parts.size()):
             Game.state.cash = 99999.0
@@ -274,6 +279,8 @@ func _check_parts() -> String:
     Game.save_game()
     if not Game.load_game() or Game.fitted("engine") != Game.CFG.slots.engine.parts.size() - 1:
         return "owned parts did not survive a save and load"
+    if Game.upgrade_share() != 1.0 or not is_equal_approx(Game.zombie_count_mult(), float(Game.CFG.threat.count[1])) or not is_equal_approx(Game.zombie_tough_mult(), float(Game.CFG.threat.tough[1])):
+        return "a car with every upgrade does not get the most and toughest zombies"
     print("TRIP parts: every slot climbs on its own; health %d of %d, tank %d gal, top speed %d%%" % [int(Game.state.health), int(Game.max_health()), int(Game.tank_gal()), int(Game.top_speed() * 100.0)])
     Game.state.cash = cash_end
     main.current._pick("")
@@ -766,6 +773,10 @@ func _check_road() -> String:
         return "data/world.json: %s (%d problems in all)" % [problems[0], problems.size()]
     if Game.route_number("I-40") != 40 or Game.route_number("FL Turnpike") != 0:
         return "route numbers are not read from the highway names"
+    # Tallahassee is a depot (Dec 14), so Florida can be reached from the start on the stock tank
+    var stock_tank: float = float(Game.CFG.slots.tank.parts[0].gallons) * float(Game.CFG.mpg)
+    if not Game.towns.TLH.depot or Game.hops(Game.start_town, "ORL", stock_tank).is_empty() or Game.hops(Game.start_town, "MIA", stock_tank).is_empty():
+        return "Orlando and Miami cannot be reached from the start on the stock tank (%d miles a leg)" % int(stock_tank)
     Game.state.cash = 99999.0
     Game.repair()
     # a road between two depots that crosses one state line into a state with a different look, with nothing overruling the states

@@ -105,6 +105,11 @@ var CFG := {
     "small_rate": 0.38, "big_rate": 0.09,
     "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.38, "grip": 1.0, "hit": 1.5},
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
+    # zombies scale with the car (Billy, Dec 14: "slightly" tougher, but more of them). How far the car is upgraded is the
+    # share of all upgrades owned (Game.upgrade_share, 0 on a new car, 1 with everything bought). Each pair is the value on a
+    # new car and on a car with everything: "count" multiplies how often zombies come (and roadblock crowds), "tough"
+    # multiplies their health, the damage they do hanging on and the hit from running one down.
+    "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25]},
     # how the car and the crew handle in a run (scripts/run.gd)
     "run": {
         "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
@@ -243,7 +248,7 @@ var CFG := {
         "reward_share": 1.0, "reward_max": 500.0,      # the reward ad pays this share of the delivery again (1.0 = double), up to this much
         "mock_seconds": 3.0,
         "remove_ads_product": "remove_ads",  # the product id to create in App Store Connect
-        "remove_ads_price_hint": "",         # shown until the store answers with its own price text
+        "remove_ads_price_hint": "$4.99",    # Billy's price (Dec 14). Set the real one in App Store Connect; the store's own text replaces this once known
         # Google's public TEST ad units. They always serve test ads. Swap in the real ones from the AdMob account before release.
         "ios": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
         "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
@@ -871,6 +876,18 @@ func fit_part(slot: String, i: int) -> bool:
 func set_stance(i: int) -> void:
     state.stance = clampi(i, 0, CFG.stances.size() - 1)
     save_game()
+
+# How far the car is upgraded: upgrades owned out of all there are (the stock part of each slot does not count). Owned,
+# not fitted, so refitting an old part does not make the road easier.
+func upgrade_share() -> float:
+    var have := 0
+    var all := 0
+    for slot in CFG.slots:
+        all += CFG.slots[slot].parts.size() - 1
+        have += owned_count(slot) - 1
+    return clampf(float(have) / float(maxi(1, all)), 0.0, 1.0)
+func zombie_count_mult() -> float: return lerpf(float(CFG.threat.count[0]), float(CFG.threat.count[1]), upgrade_share())
+func zombie_tough_mult() -> float: return lerpf(float(CFG.threat.tough[0]), float(CFG.threat.tough[1]), upgrade_share())
 
 func owned_count(slot: String) -> int:
     var n := 0
