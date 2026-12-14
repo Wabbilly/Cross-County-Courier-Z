@@ -1,0 +1,265 @@
+{
+ "greaser": {
+  "character": "greaser",
+  "meshes": {
+   "Body": {
+    "triangles": 48713,
+    "materials": [
+     "denim",
+     "belt",
+     "tee",
+     "leather",
+     "stitch",
+     "metal",
+     "denimIn",
+     "skinG",
+     "tire",
+     "strap",
+     "bandana",
+     "faceG",
+     "eyeW",
+     "irisG",
+     "iris",
+     "eyeHi",
+     "lidG",
+     "browG",
+     "earG",
+     "inG",
+     "lipG",
+     "hairGs",
+     "duct",
+     "boot",
+     "sole"
+    ]
+   },
+   "Hands_Bare": {
+    "triangles": 2304,
+    "materials": [
+     "faceG"
+    ]
+   },
+   "Hands_Gloved": {
+    "triangles": 2864,
+    "materials": [
+     "gloveBk"
+    ]
+   },
+   "Sunglasses": {
+    "triangles": 84,
+    "materials": [
+     "lensDk",
+     "frameBk"
+    ]
+   },
+   "Handgun_Holstered": {
+    "triangles": 216,
+    "materials": [
+     "holster",
+     "gun",
+     "grip"
+    ]
+   }
+  },
+  "bones": [
+   "Hips",
+   "Chest",
+   "Head",
+   "LeftUpperArm",
+   "LeftLowerArm",
+   "RightUpperArm",
+   "RightLowerArm",
+   "LeftUpperLeg",
+   "LeftLowerLeg",
+   "RightUpperLeg",
+   "RightLowerLeg"
+  ],
+  "height": 1.819,
+  "boneRest": {
+   "Hips": [
+    0,
+    0.93,
+    0
+   ],
+   "Chest": [
+    0,
+    1.13,
+    -0.01
+   ],
+   "Head": [
+    0,
+    1.505,
+    -0.015
+   ],
+   "LeftUpperArm": [
+    0.185,
+    1.445,
+    -0.02
+   ],
+   "LeftLowerArm": [
+    0.192,
+    1.16,
+    -0.03
+   ],
+   "RightUpperArm": [
+    -0.185,
+    1.445,
+    -0.02
+   ],
+   "RightLowerArm": [
+    -0.192,
+    1.16,
+    -0.03
+   ],
+   "LeftUpperLeg": [
+    0.092,
+    0.93,
+    0
+   ],
+   "LeftLowerLeg": [
+    0.098,
+    0.51,
+    0.012
+   ],
+   "RightUpperLeg": [
+    -0.092,
+    0.93,
+    0
+   ],
+   "RightLowerLeg": [
+    -0.098,
+    0.51,
+    0.012
+   ]
+  }
+ },
+ "seventies": {
+  "character": "seventies",
+  "meshes": {
+   "Body": {
+    "triangles": 57365,
+    "materials": [
+     "cord",
+     "belt",
+     "shirt",
+     "suede",
+     "brass",
+     "olive",
+     "metal",
+     "canvas",
+     "skin7",
+     "gold",
+     "strap",
+     "shell",
+     "pad",
+     "padIn",
+     "face7",
+     "eyeW",
+     "iris7",
+     "iris",
+     "eyeHi",
+     "lid7",
+     "hair7",
+     "ear7",
+     "in7",
+     "afro",
+     "hair7s",
+     "rubber",
+     "goggleL",
+     "boot7",
+     "sole"
+    ]
+   },
+   "Hands_Bare": {
+    "triangles": 3904,
+    "materials": [
+     "face7"
+    ]
+   },
+   "Hands_Gloved": {
+    "triangles": 4464,
+    "materials": [
+     "gloveBr",
+     "face7"
+    ]
+   },
+   "Sunglasses": {
+    "triangles": 1240,
+    "materials": [
+     "lensAm",
+     "gold"
+    ]
+   }
+  },
+  "bones": [
+   "Hips",
+   "Chest",
+   "Head",
+   "LeftUpperArm",
+   "LeftLowerArm",
+   "RightUpperArm",
+   "RightLowerArm",
+   "LeftUpperLeg",
+   "LeftLowerLeg",
+   "RightUpperLeg",
+   "RightLowerLeg"
+  ],
+  "height": 2.003,
+  "boneRest": {
+   "Hips": [
+    0,
+    0.9532,
+    0
+   ],
+   "Chest": [
+    0,
+    1.1582,
+    -0.0102
+   ],
+   "Head": [
+    0,
+    1.5426,
+    -0.0154
+   ],
+   "LeftUpperArm": [
+    0.1896,
+    1.4811,
+    -0.0205
+   ],
+   "LeftLowerArm": [
+    0.1968,
+    1.189,
+    -0.0307
+   ],
+   "RightUpperArm": [
+    -0.1896,
+    1.4811,
+    -0.0205
+   ],
+   "RightLowerArm": [
+    -0.1968,
+    1.189,
+    -0.0307
+   ],
+   "LeftUpperLeg": [
+    0.0943,
+    0.9532,
+    0
+   ],
+   "LeftLowerLeg": [
+    0.1005,
+    0.5228,
+    0.0123
+   ],
+   "RightUpperLeg": [
+    -0.0943,
+    0.9532,
+    0
+   ],
+   "RightLowerLeg": [
+    -0.1005,
+    0.5228,
+    0.0123
+   ]
+  }
+ }
+}

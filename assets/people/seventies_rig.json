@@ -1,0 +1,376 @@
+{
+ "name": "people_rig",
+ "version": 1,
+ "character": "seventies",
+ "units": "meters, Y up, character faces +Z, +X is its left",
+ "rest": {
+  "hipL": [
+   0.094,
+   0.953,
+   0
+  ],
+  "hipR": [
+   -0.094,
+   0.953,
+   0
+  ],
+  "pelvisF": [
+   0,
+   0.974,
+   0.113
+  ],
+  "spine": [
+   0,
+   1.158,
+   -0.01
+  ],
+  "chestF": [
+   0,
+   1.363,
+   0.108
+  ],
+  "shL": [
+   0.19,
+   1.481,
+   -0.02
+  ],
+  "shR": [
+   -0.19,
+   1.481,
+   -0.02
+  ],
+  "neck": [
+   0,
+   1.543,
+   -0.015
+  ],
+  "headTop": [
+   0,
+   1.835,
+   0
+  ],
+  "nose": [
+   0,
+   1.686,
+   0.108
+  ],
+  "elL": [
+   0.197,
+   1.189,
+   -0.031
+  ],
+  "elR": [
+   -0.197,
+   1.189,
+   -0.031
+  ],
+  "wrL": [
+   0.197,
+   0.928,
+   -0.005
+  ],
+  "wrR": [
+   -0.197,
+   0.928,
+   -0.005
+  ],
+  "kneeL": [
+   0.1,
+   0.523,
+   0.012
+  ],
+  "kneeR": [
+   -0.1,
+   0.523,
+   0.012
+  ],
+  "ankleL": [
+   0.103,
+   0.087,
+   -0.02
+  ],
+  "ankleR": [
+   -0.102,
+   0.087,
+   -0.02
+  ]
+ },
+ "bodies": [
+  {
+   "bone": "Hips",
+   "part": "Pelvis",
+   "shape": "capsule",
+   "radius": 0.15,
+   "height": 0.31,
+   "center": [
+    0,
+    0.953,
+    0
+   ],
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "mass": 11
+  },
+  {
+   "bone": "Chest",
+   "part": "Chest",
+   "shape": "capsule",
+   "radius": 0.15,
+   "height": 0.384,
+   "center": [
+    0,
+    1.35,
+    -0.003
+   ],
+   "axis": [
+    0,
+    1,
+    -0.013
+   ],
+   "mass": 25
+  },
+  {
+   "bone": "Head",
+   "part": "Head",
+   "shape": "capsule",
+   "radius": 0.105,
+   "height": 0.223,
+   "center": [
+    0,
+    1.724,
+    -0.006
+   ],
+   "axis": [
+    0,
+    0.999,
+    0.053
+   ],
+   "mass": 5.5
+  },
+  {
+   "bone": "LeftUpperArm",
+   "part": "Left upper arm",
+   "shape": "capsule",
+   "radius": 0.055,
+   "height": 0.292,
+   "center": [
+    0.193,
+    1.335,
+    -0.026
+   ],
+   "axis": [
+    0.025,
+    -0.999,
+    -0.035
+   ],
+   "mass": 2.3
+  },
+  {
+   "bone": "LeftLowerArm",
+   "part": "Left forearm and hand",
+   "shape": "capsule",
+   "radius": 0.048,
+   "height": 0.423,
+   "center": [
+    0.197,
+    0.979,
+    -0.01
+   ],
+   "axis": [
+    0,
+    -0.995,
+    0.098
+   ],
+   "mass": 1.8
+  },
+  {
+   "bone": "RightUpperArm",
+   "part": "Right upper arm",
+   "shape": "capsule",
+   "radius": 0.055,
+   "height": 0.292,
+   "center": [
+    -0.193,
+    1.335,
+    -0.026
+   ],
+   "axis": [
+    -0.025,
+    -0.999,
+    -0.035
+   ],
+   "mass": 2.3
+  },
+  {
+   "bone": "RightLowerArm",
+   "part": "Right forearm and hand",
+   "shape": "capsule",
+   "radius": 0.048,
+   "height": 0.423,
+   "center": [
+    -0.197,
+    0.979,
+    -0.01
+   ],
+   "axis": [
+    0,
+    -0.995,
+    0.098
+   ],
+   "mass": 1.8
+  },
+  {
+   "bone": "LeftUpperLeg",
+   "part": "Left thigh",
+   "shape": "capsule",
+   "radius": 0.08,
+   "height": 0.431,
+   "center": [
+    0.097,
+    0.738,
+    0.006
+   ],
+   "axis": [
+    0.014,
+    -0.999,
+    0.029
+   ],
+   "mass": 9
+  },
+  {
+   "bone": "LeftLowerLeg",
+   "part": "Left shin and foot",
+   "shape": "capsule",
+   "radius": 0.06,
+   "height": 0.497,
+   "center": [
+    0.102,
+    0.275,
+    -0.006
+   ],
+   "axis": [
+    0.005,
+    -0.997,
+    -0.075
+   ],
+   "mass": 4.3
+  },
+  {
+   "bone": "RightUpperLeg",
+   "part": "Right thigh",
+   "shape": "capsule",
+   "radius": 0.08,
+   "height": 0.431,
+   "center": [
+    -0.097,
+    0.738,
+    0.006
+   ],
+   "axis": [
+    -0.014,
+    -0.999,
+    0.029
+   ],
+   "mass": 9
+  },
+  {
+   "bone": "RightLowerLeg",
+   "part": "Right shin and foot",
+   "shape": "capsule",
+   "radius": 0.06,
+   "height": 0.497,
+   "center": [
+    -0.102,
+    0.275,
+    -0.006
+   ],
+   "axis": [
+    -0.005,
+    -0.997,
+    -0.075
+   ],
+   "mass": 4.3
+  }
+ ],
+ "joints": [
+  {
+   "bone": "Hips",
+   "type": "root",
+   "limits": "free",
+   "parent": null
+  },
+  {
+   "bone": "Chest",
+   "parent": "Hips",
+   "type": "6DOF cone",
+   "limits": "bend fwd 35°, back 20°, side 25°, twist ±25°"
+  },
+  {
+   "bone": "Head",
+   "parent": "Chest",
+   "type": "6DOF cone",
+   "limits": "nod 45°, back 40°, tilt 30°, turn ±60°"
+  },
+  {
+   "bone": "LeftUpperArm",
+   "parent": "Chest",
+   "type": "6DOF cone",
+   "limits": "swing 100°, not far behind the back, twist ±70°"
+  },
+  {
+   "bone": "LeftLowerArm",
+   "parent": "LeftUpperArm",
+   "type": "hinge",
+   "limits": "0° to 145°, bends forward only"
+  },
+  {
+   "bone": "LeftUpperLeg",
+   "parent": "Hips",
+   "type": "6DOF cone",
+   "limits": "forward 105°, back 25°, out 50°, in 20°, twist ±30°"
+  },
+  {
+   "bone": "LeftLowerLeg",
+   "parent": "LeftUpperLeg",
+   "type": "hinge",
+   "limits": "0° to 140°, bends backward only"
+  },
+  {
+   "bone": "RightUpperArm",
+   "parent": "Chest",
+   "type": "6DOF cone",
+   "limits": "swing 100°, not far behind the back, twist ±70°"
+  },
+  {
+   "bone": "RightLowerArm",
+   "parent": "RightUpperArm",
+   "type": "hinge",
+   "limits": "0° to 145°, bends forward only"
+  },
+  {
+   "bone": "RightUpperLeg",
+   "parent": "Hips",
+   "type": "6DOF cone",
+   "limits": "forward 105°, back 25°, out 50°, in 20°, twist ±30°"
+  },
+  {
+   "bone": "RightLowerLeg",
+   "parent": "RightUpperLeg",
+   "type": "hinge",
+   "limits": "0° to 140°, bends backward only"
+  }
+ ],
+ "physics": {
+  "limpness": 0.35,
+  "bounce": 0.18,
+  "road_grip": 0.6,
+  "gravity_scale": 1,
+  "settle_seconds": 2.5,
+  "max_ragdolls": 8,
+  "fade": "sink 0.5 m over 1.5 s, then free"
+ },
+ "notes": "Ragdoll starts from the current animated pose with each bone's velocity, plus the hit: car contact (car velocity), a shot (impulse at the hit point, falloff 0.2 m), a blast (radial, falls off with distance). Riders and gunners detach from their vehicle and keep its velocity."
+}
