@@ -41,9 +41,11 @@ Nothing has been submitted anywhere. No Apple, Google or AdMob account was touch
 In order. Steps marked (decision) are choices only you can make. Steps marked (account) need you signed in.
 
 ### 1. Decisions
-1. (decision) The store name. "Road Runner" collides with existing trademarks, and "Cross Country Courier: Z" is still
-   a working title. The name goes on the App Store record and cannot be reused once taken.
-2. (decision) The bundle identifier, for example `com.yourname.couriergame`. It is permanent once the app record exists.
+1. Decided (Dec 13, 2026): the store name is Cross Country Courier: Z. It is the official title. Two checks remain,
+   both yours and neither done yet: that the name is still free when you create the app record (App Store names are
+   unique, and this one is 24 of the 30 characters allowed), and that nobody holds a trademark on it for games.
+2. (decision) The bundle identifier, for example `com.yourname.crosscountrycourierz`. It is permanent once the app
+   record exists.
 3. (decision) iPhone only (the preset's setting) or iPhone and iPad. iPad adds its own screenshots and layout checks.
 4. (decision) The price of Remove ads.
 5. (decision) Minimum iOS 17.0 is forced by the purchase plugin. Phones that cannot run iOS 17 (iPhone 8, iPhone X and

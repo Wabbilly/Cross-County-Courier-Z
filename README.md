@@ -1,4 +1,4 @@
-# Cross Country Courier: Z (working title, was Road Runner Z): Godot build
+# Cross Country Courier: Z (was Road Runner Z): Godot build
 
 ## Play it on a Mac
 Run the installer Billy was sent once (`bash ~/Downloads/Install-Cross-County-Courier-Z.sh`). It puts
