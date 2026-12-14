@@ -17,25 +17,30 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
-  depot's board. Tap Engine, Armor or Gun to upgrade. Service repairs the car and refills ammo.
+  depot's board. Tap Engine, Armor or Gun to upgrade. Service repairs the car, fills the tank and refills ammo.
+  Paint fits any colour or livery you own and shows how to earn the rest.
 - Map: the lower 48 with the interstates and 44 household-name depots. Wherever your cargo is going is lit
-  in yellow and listed under "Your drops". Tap one, press Drive. Gas for the trip is charged when you leave.
+  in yellow and listed under "Your drops". Tap one, press Drive. If it is too far for one tank the button drives
+  the first leg instead (and, inside a 25% margin, offers to risk it). The gas the leg needs is bought as you leave.
 - Run: chase camera behind the car. Drag to steer, hold FIRE for the stowed gun. The seat button swaps to
   the gunner, who looks down the barrel out the passenger window: drag to aim, hold to fire.
   On a Mac: mouse drag steers, arrow keys also steer, Tab or G swaps seats.
+- On the road: gas cans, ammo packs and paint cans to drive over; the street race against the roadster
+  (`scripts/run_race.gd`); roadblock ambushes (`scripts/run_roadblock.gd`); zombies that grab the trailer; the gunner's
+  handgun when the machine gun runs dry; running out of gas and getting towed back.
+- Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
+- `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 
 ## Where things live
 - `scripts/game.gd`: every tuning number (`CFG`), cargo types, jobs, routes, money, save data.
 - `data/world.json`: towns, which ones are depots, the roads between them, and the map outline.
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
+- `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`: what happens on the road. `scripts/sfx.gd`: sound.
 - `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
-
-## Not ported yet from the web demo
-Street race, roadblock ambushes, gas can and ammo pickups, liveries and paint, zombies grabbing the trailer,
-the handgun fallback when ammo runs out, sound.
 
 ## Known limits
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
   until it can be timed on a real iPhone.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
-- Zombies, scenery, trailer and signs are placeholder shapes.
+- Zombies, scenery, trailer, roadblock wrecks, pickups and signs are placeholder shapes.
+- The sounds are generated and have not been listened to on real speakers yet; volumes are a first guess.

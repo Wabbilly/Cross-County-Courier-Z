@@ -24,6 +24,7 @@ var mats := {}           # material name -> material
 var look := {}
 var base_y := {}
 var bay_open := false
+var rest := {}           # name -> the transform the node was exported with
 
 static func data() -> Dictionary:
     if rig_data.is_empty():
@@ -36,6 +37,13 @@ func _ready() -> void:
     add_child(model)
     _index(model)
     body = part("Body")
+    var gh := part("Gunner_Handgun")      # it was exported inside the gunner's arms, which hide in the gunner view; it must not hide with them
+    if gh and body:
+        gh.reparent(body)
+    for id in ["Driver_Handgun", "Gunner_Handgun", "BackSeat_Armed_Handgun", "Window_FL", "Window_RL", "Window_R_Long"]:
+        var n := part(id)
+        if n:
+            rest[id] = n.transform
     apply()
 
 func _index(n: Node) -> void:
@@ -118,9 +126,33 @@ func apply(new_look: Dictionary = {}) -> void:
             for n in by_name[id]:
                 if n is Node3D:
                     n.visible = show == 1
+    _hold("Driver_Handgun", "Window_FL", look.get("driver_handgun", false), Game.CFG.rig.driver_gun)
+    _hold("BackSeat_Armed_Handgun", "Window_RL", String(look.get("seat", "")) == "armed", Game.CFG.rig.back_seat_gun)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))
     engine_bay(bay_open)
+
+# A handgun held out of a window: put the gun at its firing spot (car space) and drop that window.
+# Until the crew's arms are animated the gun simply sits where the hand will be.
+func _hold(gun_id: String, window_id: String, on: bool, spot: Dictionary) -> void:
+    var g := part(gun_id)
+    if g and on:
+        var parent := g.get_parent() as Node3D
+        var want := Transform3D(Basis(Vector3.UP, float(spot.yaw)), Vector3(spot.pos[0], spot.pos[1], spot.pos[2]))
+        g.global_transform = body.global_transform * want if parent else want
+    var w := part(window_id)
+    if w and rest.has(window_id):
+        w.position.y = rest[window_id].origin.y - (float(Game.CFG.rig.window_drop) if on else 0.0)
+
+# The gunner's fallback handgun, shown out the passenger window while the machine gun is out of ammo.
+func gunner_handgun(on: bool) -> void:
+    var g := part("Gunner_Handgun")
+    if g == null or g.visible == on:
+        return
+    g.visible = on
+    if on:
+        var spot: Dictionary = Game.CFG.rig.gunner_gun
+        g.global_transform = body.global_transform * Transform3D(Basis(Vector3.UP, float(spot.yaw)), Vector3(spot.pos[0], spot.pos[1], spot.pos[2]))
 
 func _paint(c: Color) -> void:
     for id in PAINT_MATS:

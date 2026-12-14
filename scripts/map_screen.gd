@@ -4,7 +4,9 @@ extends Control
 var zoom := 1.0            # screen pixels per map unit
 var pan := Vector2.ZERO
 var sel := ""
-var route := {}
+var route := {}          # the roads this trip will drive (the first leg when the drop is too far for one tank)
+var plan := {}           # Game.plan_trip() for the selected depot
+var full_range := 0.0
 var drops := {}
 var touches := {}
 var travel := 0.0
@@ -17,6 +19,7 @@ var font: Font
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     font = ThemeDB.fallback_font
+    full_range = Game.full_range()
     for d in Game.drops():
         drops[d.town] = d
     for ring in Game.map.rings:
@@ -108,9 +111,10 @@ func _draw() -> void:
         elif drops.has(id):
             draw_arc(p, (12.0 + 4.0 * sin(pulse * 4.0)) * px, 0.0, TAU, 32, Color(UI.WARN, 0.7), 2.0 * px)
             draw_circle(p, 8.0 * px, UI.WARN)
-        else:
+        else:      # depots a full tank cannot reach in one go are drawn dimmer
+            var near: bool = Game.depot_miles(Game.state.at, id) <= full_range
             draw_circle(p, 5.0 * px, Color("14171a"))
-            draw_circle(p, 4.0 * px, UI.INK if id == sel else Color("b9bec4"))
+            draw_circle(p, 4.0 * px, UI.INK if id == sel else (Color("b9bec4") if near else Color("5d6269")))
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
     for id in Game.towns:
         var t: Dictionary = Game.towns[id]
@@ -147,38 +151,61 @@ func _fill_sheet() -> void:
                 sheet.add_child(b)
     else:
         var t: Dictionary = Game.towns[sel]
-        var hwys := []
-        var via := []
-        for leg in route.legs:
-            if not hwys.has(leg.hwy): hwys.append(leg.hwy)
-            if leg.to != sel and Game.towns[leg.to].depot: via.append(Game.towns[leg.to].name)
-        var secs: float = Game.run_seconds(route.miles) / float(Game.engine().speed)
-        var gas: float = Game.gallons_for(route.miles) * float(here.gas)
         sheet.add_child(UI.label("%s, %s" % [t.name, t.st], 21))
-        sheet.add_child(UI.label("%d mi on %s%s" % [int(route.miles), ", ".join(hwys), "" if via.is_empty() else ", through " + ", ".join(via)], 13, UI.MUT))
         if drops.has(sel):
             var names := []
             for j in drops[sel].jobs: names.append("%s (%s)" % [j.name, UI.money(j.pay)])
             sheet.add_child(UI.label("Delivers " + ", ".join(names), 14, UI.WARN))
-        sheet.add_child(UI.label("About %d:%02d at the wheel · arrives %s · gas for the trip %s" % [int(secs) / 60, int(secs) % 60, UI.day(Game.state.day + Game.run_days(route.miles)), UI.money(gas)], 13, UI.MUT))
-        var go := UI.button("Drive to %s" % t.name, true, 18)
-        go.custom_minimum_size = Vector2(0, 54)
-        go.pressed.connect(_drive)
-        sheet.add_child(go)
+        if plan.kind == "far":
+            sheet.add_child(UI.label("%d mi away. No chain of depots gets you there on this tank (a full tank is %d mi). A bigger tank or roof gas cans would." % [int(plan.miles), int(full_range)], 14, UI.BAD))
+        else:
+            if plan.kind == "leg":
+                var stops := []
+                for id in plan.stops: stops.append(Game.towns[id].name)
+                sheet.add_child(UI.label("%d mi is too far for one tank (a full tank is %d mi). Stops: %s." % [int(plan.miles), int(full_range), ", ".join(stops)], 13, UI.WARN))
+            _leg_button(String(plan.first), plan.kind == "leg", false)
+            if plan.kind == "leg" and plan.risk:
+                _leg_button(sel, false, true)
     var back := UI.button("Back to the garage", false, 15)
     back.pressed.connect(func(): get_parent().go("garage"))
     sheet.add_child(back)
 
+# One Drive button: where it goes, what the roads are, and the gas it buys first if the tank is short.
+func _leg_button(to: String, first_leg: bool, risky: bool) -> void:
+    var r: Dictionary = Game.route(Game.state.at, to)
+    var hwys := []
+    for leg in r.legs:
+        if not hwys.has(leg.hwy): hwys.append(leg.hwy)
+    var secs: float = Game.run_seconds(r.miles) / float(Game.engine().speed)
+    var buy: float = Game.gas_to_buy(r.miles)
+    var cost: float = buy * Game.gas_price()
+    var line := "%d mi on %s · about %d:%02d at the wheel · arrives %s" % [int(r.miles), ", ".join(hwys), int(secs) / 60, int(secs) % 60, UI.day(Game.state.day + Game.run_days(r.miles))]
+    if risky:
+        line = "Straight there: %d mi on a %d mi tank. You need gas cans off the road, or you get towed back for %s." % [int(r.miles), int(full_range), UI.money(Game.CFG.tow_fee)]
+    sheet.add_child(UI.label(line, 13, UI.BAD if risky else UI.MUT))
+    var name: String = Game.towns[to].name
+    var text := ("Risk it to %s" if risky else ("Drive to %s (first leg)" if first_leg else "Drive to %s")) % name
+    if cost >= 0.5:
+        text += " · gas %s" % UI.money(cost)
+    var go := UI.button(text, not risky, 18 if not risky else 15)
+    go.custom_minimum_size = Vector2(0, 54 if not risky else 46)
+    go.pressed.connect(_drive.bind(to))
+    sheet.add_child(go)
+
 func _select(id: String) -> void:
     sel = id
-    route = {} if id == Game.state.at or id == "" else Game.route(Game.state.at, id)
+    plan = {} if id == Game.state.at or id == "" else Game.plan_trip(id)
+    route = {} if plan.is_empty() or plan.kind == "far" else Game.route(Game.state.at, String(plan.first))
     _fill_sheet()
     await get_tree().process_frame
     _fit()
 
-func _drive() -> void:
-    Game.state.cash = float(Game.state.cash) - Game.gallons_for(route.miles) * float(Game.towns[Game.state.at].gas)
-    Game.pending_run = route
+func _drive(to: String) -> void:
+    var r: Dictionary = Game.route(Game.state.at, to)
+    var before: float = Game.state.cash
+    Game.buy_gas(Game.gas_to_buy(r.miles), true)      # gas for the leg goes on the tab even if cash is short, so you are never stranded
+    r.gas_paid = before - float(Game.state.cash)
+    Game.pending_run = r
     get_parent().go("run")
 
 func _tap(at: Vector2) -> void:

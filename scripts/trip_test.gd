@@ -10,7 +10,11 @@ var swerve_dir := 1.0
 
 func _ready() -> void:
     main = get_parent()
-    seed(20261213)
+    var sd := 20261213
+    for a in OS.get_cmdline_user_args():
+        if a.begins_with("--seed="):
+            sd = int(a.trim_prefix("--seed="))
+    seed(sd)
     Game.new_game(Game.start_town)
     _go.call_deferred()
 
@@ -28,7 +32,7 @@ func _press(text: String) -> bool:
     var all := []
     _buttons(main.current, all)
     for b in all:
-        if b.text.contains(text):
+        if b.text.to_lower().contains(text.to_lower()):
             b.pressed.emit()
             return true
     return false
@@ -63,45 +67,81 @@ func _go() -> void:
     print("TRIP loaded %s (%s) for %s, %d mi, pays %d" % [job.name, job.slot, Game.towns[job.dest].name, int(job.miles), int(job.pay)])
     main.current._pick("")
     await _frames(3)
-    if not _press("Map"):
-        return _fail("no map button in the garage")
-    await _frames(5)
-    if main.screen != "map":
-        return _fail("map did not open")
-    # ----- map: pick the drop, drive
-    if not _press(Game.towns[job.dest].name):
-        return _fail("the drop is not listed on the map")
-    await _frames(5)
-    if not _press("Drive to"):
-        return _fail("no drive button for the drop")
-    await _frames(5)
-    if main.screen != "run":
-        return _fail("the run did not start")
-    # ----- run: drive until the summary shows
-    var run: Node = main.current
-    var guard := 0
-    while not run.hud.has("done"):
-        _bot(run, 1.0 / 30.0)
-        await get_tree().process_frame
-        guard += 1
-        if guard > 30 * 600:
-            return _fail("the run never ended")
-    await _frames(5)
-    var sum: Dictionary = Game.last_summary
-    print("TRIP run ended: %s after %d of %d mi, kills %d, health %d, delivered %d, lost %d" % [sum.kind, int(sum.driven), int(sum.miles), int(sum.kills),
-        int(Game.state.health), sum.delivered.size(), sum.lost.size()])
-    if not _press("Continue"):
-        return _fail("no continue button on the summary")
-    await _frames(5)
-    if main.screen != "garage":
-        return _fail("did not return to the garage")
-    if sum.kind != "arrive":
-        return _fail("the bot did not make it (%s); the flow still completed" % sum.kind)
+    # ----- legs: map, drive, back to the garage, until the car is parked at the drop (a far drop takes several tanks)
+    var legs := 0
+    var seen := {"race": false, "roadblock": false, "pickup": false}
+    while Game.state.at != job.dest and Game.state.cargo.has(job):
+        legs += 1
+        if legs > 8:
+            return _fail("still not at the drop after 8 legs")
+        if not _press("Map"):
+            return _fail("no map button in the garage")
+        await _frames(5)
+        if main.screen != "map":
+            return _fail("map did not open")
+        if not _press(Game.towns[job.dest].name):
+            return _fail("the drop is not listed on the map")
+        await _frames(5)
+        if not _press("Drive to"):
+            return _fail("no drive button for the drop")
+        await _frames(5)
+        if main.screen != "run":
+            return _fail("the run did not start")
+        var run: Node = main.current
+        if legs == 1:      # make sure the first run has every road event in it, so each one is exercised
+            run.race.at_miles = run.miles * 0.1
+            run.race.stake = 50.0
+            run.roadblock.at_miles = run.miles * 0.6
+            for kind in run.pickups.timers:
+                run.pickups.timers[kind] = 1.0
+        var guard := 0
+        while not run.hud.has("done"):
+            _bot(run, 1.0 / 30.0)
+            if run.race.state == "offer":
+                seen.race = true
+                run.race.accept()
+            if run.roadblock.active():
+                seen.roadblock = true
+            await get_tree().process_frame
+            guard += 1
+            if guard > 30 * 600:
+                return _fail("the run never ended")
+        await _frames(5)
+        var sum: Dictionary = Game.last_summary
+        if float(run.taken.gas) + float(run.taken.ammo) > 0.0:
+            seen.pickup = true
+        print("TRIP leg %d: %s after %d of %d mi to %s, kills %d, health %d, gas %.1f gal, delivered %d, lost %d, events %s" % [legs, sum.kind, int(sum.driven), int(sum.miles),
+            Game.towns[sum.to].name, int(sum.kills), int(Game.state.health), float(Game.state.gas), sum.delivered.size(), sum.lost.size(), str(sum.events)])
+        if not _press("Continue"):
+            return _fail("no continue button on the summary")
+        await _frames(5)
+        if main.screen != "garage":
+            return _fail("did not return to the garage")
+        if sum.kind != "arrive":
+            return _fail("the bot did not make it (%s); the flow still completed" % sum.kind)
+        if Game.state.at != job.dest:      # a stop on the way: patch the car up like a player would
+            main.current._pick("fuel")
+            await _frames(3)
+            _press("Fix, fuel and reload")
+            await _frames(3)
+            main.current._pick("")
+            await _frames(3)
+    for k in seen:
+        if not seen[k]:
+            return _fail("the %s never happened in the test run" % k)
+    if Game.state.cargo.has(job):
+        return _fail("the job is still on board at its destination")
     if Game.state.at != job.dest:
-        return _fail("the car is not parked at the destination")
-    if sum.delivered.is_empty() and sum.lost.is_empty():
-        return _fail("the job was neither delivered nor lost")
-    print("TRIP cash %d -> %d" % [int(cash0), int(Game.state.cash)])
+        print("TRIP note: the cargo was destroyed on the road, so the trip ended early (a valid ending)")
+    # ----- paint and livery sheet opens and a starter colour can be fitted
+    main.current._pick("paint")
+    await _frames(3)
+    Game.set_paint(1)
+    main.current.refresh()
+    await _frames(3)
+    if int(Game.state.paint) != 1:
+        return _fail("could not fit a starter paint")
+    print("TRIP cash %d -> %d, %d leg%s, races won %d lost %d" % [int(cash0), int(Game.state.cash), legs, "" if legs == 1 else "s", int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
     print("TRIP TEST PASS")
     get_tree().quit(0)
 
@@ -121,3 +161,7 @@ func _bot(run: Node, dt: float) -> void:
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
     else:
         run._ai_drive()
+        if not run.roadblock.active():      # reach for a pickup when nothing is in the way
+            for it in run.pickups.items:
+                if it.node.position.z > -70.0 and it.node.position.z < 0.0:
+                    run.car_tx = it.node.position.x

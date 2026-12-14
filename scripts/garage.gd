@@ -11,6 +11,7 @@ const SPOTS := [
     ["armor", "Armor", Vector3(0.35, 0.7, -1.05), -1.75, "up"],
     ["gun", "Gun", Vector3(0.45, 1.2, 1.06), 1.35, "up"],
     ["fuel", "Service", Vector3(-1.95, 0.9, -1.02), -0.7, "pit"],
+    ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), 0.95, "paint"],
 ]
 const UP_WHAT := {"engine": "Top speed", "armor": "Health", "gun": "Rounds before the gun has to cool"}
 
@@ -122,6 +123,8 @@ func refresh() -> void:
             b.add_theme_stylebox_override("normal", UI.box(UI.SLOT_COLOR[s[0]].darkened(0.0 if on else 0.55), 17, 8, UI.SLOT_COLOR[s[0]]))
         elif s[4] == "up":
             text = "%s %d/%d" % [s[1], int(Game.state.up[s[0]]) + 1, Game.CFG[s[0]].size()]
+        elif s[4] == "pit" and Game.range_miles() < Game.full_range() * 0.5:
+            text = "Service · gas low"
         b.text = text
     _fill_sheet()
 
@@ -160,6 +163,7 @@ func _fill_sheet() -> void:
         "slot": _slot_sheet(sel)
         "up": _upgrade_sheet(sel)
         "pit": _pit_sheet()
+        "paint": _paint_sheet()
 
 func _job_row(j: Dictionary, loaded: bool, can_take: bool) -> Control:
     var p := UI.panel(UI.CHIP, 12, 10)
@@ -240,17 +244,19 @@ func _up_value(track: String, u: Dictionary) -> String:
 func _pit_sheet() -> void:
     var c: Dictionary = Game.fill_cost()
     var t: Dictionary = Game.towns[Game.state.at]
-    var total: float = c.ammo + c.repair
-    var all := UI.button("Fix and reload everything · %s" % UI.money(total) if total >= 0.5 else "Ammo is full and the car is fixed", total >= 0.5, 16)
+    var total: float = c.ammo + c.repair + c.gas
+    var all := UI.button("Fix, fuel and reload everything · %s" % UI.money(total) if total >= 0.5 else "Tank and ammo are full and the car is fixed", total >= 0.5, 16)
     all.disabled = total < 0.5
     all.pressed.connect(func():
         Game.repair()
+        Game.buy_gas(Game.tank_gal())
         Game.buy_ammo()
         refresh())
     sheet.add_child(all)
     var row := UI.hbox(6)
     sheet.add_child(row)
-    for item in [["Ammo %s" % UI.money(c.ammo), c.ammo >= 0.5, func(): Game.buy_ammo()], ["Repair %s" % UI.money(c.repair), c.repair >= 0.5, func(): Game.repair()]]:
+    for item in [["Gas %s" % UI.money(c.gas), c.gas >= 0.5, func(): Game.buy_gas(Game.tank_gal())], ["Ammo %s" % UI.money(c.ammo), c.ammo >= 0.5, func(): Game.buy_ammo()],
+            ["Repair %s" % UI.money(c.repair), c.repair >= 0.5, func(): Game.repair()]]:
         var b := UI.button(item[0], false, 13)
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         b.disabled = not item[1]
@@ -259,7 +265,87 @@ func _pit_sheet() -> void:
             act.call()
             refresh())
         row.add_child(b)
-    sheet.add_child(UI.label("Ammo is %s per 100 rounds here. Gas is paid per trip when you leave ($%.2f a gallon here)." % [UI.money(t.ammo), float(t.gas)], 12, UI.MUT))
+    sheet.add_child(UI.label("Here: gas $%.2f a gallon, ammo %s per 100 rounds. A full tank is %d mi%s. If the tank is short when you leave, the map buys just what the trip needs." % [
+        float(t.gas), UI.money(t.ammo), int(Game.full_range()), " with the trailer" if Game.slot_job("trailer") != null else ""], 12, UI.MUT))
+
+# Paint and liveries: tap an owned colour or livery to fit it; the rest show how to earn them.
+func _paint_sheet() -> void:
+    sheet.add_child(UI.label("Paint: %s. Three cans of a colour from the road unlock it for good." % Game.paint().name, 13, UI.MUT))
+    var grid := GridContainer.new()
+    grid.columns = 5
+    grid.add_theme_constant_override("h_separation", 6)
+    grid.add_theme_constant_override("v_separation", 6)
+    sheet.add_child(grid)
+    for i in range(Game.CFG.paints.size()):
+        var p: Dictionary = Game.CFG.paints[i]
+        var owned: bool = Game.paint_owned(i)
+        var b := Button.new()
+        b.focus_mode = Control.FOCUS_NONE
+        b.custom_minimum_size = Vector2(0, 46)
+        b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        var col := Color(String(p.color))
+        b.add_theme_stylebox_override("normal", UI.box(col if owned else col.darkened(0.6), 10, 4, Color.WHITE if int(Game.state.paint) == i else UI.LINE))
+        b.add_theme_stylebox_override("hover", UI.box(col if owned else col.darkened(0.6), 10, 4, Color.WHITE))
+        b.add_theme_stylebox_override("pressed", UI.box(col.darkened(0.2), 10, 4, Color.WHITE))
+        b.add_theme_stylebox_override("disabled", UI.box(col.darkened(0.6), 10, 4, UI.LINE))
+        b.add_theme_font_size_override("font_size", 11)
+        b.add_theme_color_override("font_color", Color.BLACK if col.get_luminance() > 0.45 else Color.WHITE)
+        b.add_theme_color_override("font_disabled_color", Color("c9ccd0"))
+        b.text = "" if owned else "%d/%d" % [Game.cans_of(i), int(Game.CFG.paint_cans_needed)]
+        b.tooltip_text = String(p.name)
+        b.disabled = not owned
+        b.pressed.connect(func():
+            Sfx.play("click")
+            Game.set_paint(i)
+            refresh())
+        grid.add_child(b)
+    var here: String = Game.region_of(Game.state.at)
+    var local := []
+    var elsewhere := []
+    for i in range(Game.CFG.paints.size()):
+        var p: Dictionary = Game.CFG.paints[i]
+        if Game.paint_owned(i):
+            continue
+        if p.region == here:
+            local.append(p.name)
+        elif not elsewhere.has(Game.CFG.region_names[p.region]):
+            elsewhere.append(Game.CFG.region_names[p.region])
+    var hint := ""
+    if not local.is_empty():
+        hint = "Cans on the roads round here (%s): %s. " % [Game.CFG.region_names[here], ", ".join(local)]
+    if not elsewhere.is_empty():
+        hint += "Other colours turn up on %s." % ", ".join(elsewhere)
+    if hint != "":
+        sheet.add_child(UI.label(hint, 12, UI.MUT))
+    sheet.add_child(UI.label("Livery", 12, UI.MUT))
+    var row := GridContainer.new()
+    row.columns = 3
+    row.add_theme_constant_override("h_separation", 6)
+    row.add_theme_constant_override("v_separation", 6)
+    sheet.add_child(row)
+    var none := UI.button("None", String(Game.state.livery) == "", 13)
+    none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    none.pressed.connect(func():
+        Game.set_livery("")
+        refresh())
+    row.add_child(none)
+    for l in Game.CFG.liveries:
+        var owned: bool = Game.livery_owned(l.id)
+        var b := UI.button(String(l.name) if owned else "%s\n%s" % [l.name, _livery_progress(l)], String(Game.state.livery) == l.id, 12)
+        b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        b.clip_text = true
+        b.disabled = not owned
+        b.pressed.connect(func():
+            Game.set_livery(l.id)
+            refresh())
+        row.add_child(b)
+
+func _livery_progress(l: Dictionary) -> String:
+    var have: float = minf(Game.livery_progress(l), float(l.need))
+    match String(l.how):
+        "race": return "%d of %d race wins" % [int(have), int(l.need)]
+        "passengers": return "%d of %d riders" % [int(have), int(l.need)]
+    return "%d of %d mi" % [int(have), int(l.need)]
 
 func _pick(id: String) -> void:
     sel = "" if id == sel else id
@@ -270,6 +356,8 @@ func _pick(id: String) -> void:
     else:
         var spot: Array = SPOTS.filter(func(s): return s[0] == sel)[0]
         goal = {"yaw": spot[3], "pitch": 0.5, "dist": 5.6, "focus": rig.at(spot[2])}
+        if spot[4] == "paint":      # stand back: paint and liveries are about the whole car
+            goal = {"yaw": spot[3], "pitch": 0.42, "dist": 9.0, "focus": Vector3(0, 0.75, 0)}
     refresh()
 
 func _unhandled_input(ev: InputEvent) -> void:

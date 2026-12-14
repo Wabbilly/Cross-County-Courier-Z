@@ -46,6 +46,7 @@ static func button(text: String, primary: bool = false, size: int = 16) -> Butto
     b.add_theme_stylebox_override("disabled", box(Color(CHIP, 0.6), 12, 10))
     b.add_theme_color_override("font_color", Color.WHITE if primary else INK)
     b.add_theme_color_override("font_disabled_color", Color(MUT, 0.6))
+    b.pressed.connect(func(): Sfx.play("click", 0.05, 0.03))
     return b
 
 static func panel(color: Color = PAN, radius: int = 16, pad: int = 12) -> PanelContainer:
@@ -107,6 +108,7 @@ static func status_strip() -> PanelContainer:
     v.add_child(g)
     var hf: float = Game.state.health / Game.max_health()
     for item in [["Health %d" % int(ceil(Game.state.health)), hf, GOOD if hf > 0.5 else (WARN if hf > 0.25 else BAD)],
+            ["Gas %d mi" % int(Game.range_miles()), float(Game.state.gas) / Game.tank_gal(), WARN],
             ["Ammo %d" % int(Game.state.ammo), float(Game.state.ammo) / Game.CFG.ammo_max, AMMO]]:
         var col := vbox(2)
         col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

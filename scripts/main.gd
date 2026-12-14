@@ -30,14 +30,17 @@ func go(name: String) -> void:
 
 func _shot(path: String) -> void:
     var frames := 40
+    var after := 30
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--frames="):
             frames = int(a.trim_prefix("--frames="))
+        if a.begins_with("--after="):
+            after = int(a.trim_prefix("--after="))
     for i in range(frames):
         await get_tree().process_frame
     if current.has_method("test_hook"):
         current.test_hook()
-        for i in range(30):
+        for i in range(after):
             await get_tree().process_frame
     await RenderingServer.frame_post_draw
     if OS.get_cmdline_user_args().has("--stats"):      # what the renderer drew this frame
