@@ -55,6 +55,7 @@ var cash0 := 0.0
 var pickups: RunPickups
 var race: RunRace
 var roadblock: RunRoadblock
+var raiders: RunRaiders
 var trailer_grabs := 0
 var back_t := 0.7
 var groan_t := 2.0
@@ -63,6 +64,7 @@ var armed_seat := false
 var boost_t := 0.0
 var boost_cool := 0.0
 var paused_layer: CanvasLayer
+var cam_room := Vector2.ZERO    # x = sideways shift, y = pull back, eased toward what the raiders ask for
 
 func _ready() -> void:
     run = Game.pending_run
@@ -99,7 +101,8 @@ func _ready() -> void:
     pickups = RunPickups.new()
     race = RunRace.new()
     roadblock = RunRoadblock.new()
-    for m in [pickups, race, roadblock]:
+    raiders = RunRaiders.new()
+    for m in [pickups, race, roadblock, raiders]:
         add_child(m)
         m.setup(self)
     _camera(1.0)
@@ -398,6 +401,9 @@ func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
 
 func _kill(z: Dictionary, mine := true) -> void:
     if z.st == "dead": return
+    if z.has("veh"):      # a raider vehicle: it wrecks instead of vanishing
+        raiders.on_kill(z)
+        return
     if z.st == "grabT":
         trailer_grabs -= 1
     z.st = "dead"
@@ -595,7 +601,7 @@ func _process(dt: float) -> void:
     if groan_t <= 0.0 and over == "":
         groan_t = randf_range(1.2, 3.0)
         for z in zs:
-            if absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
+            if z.st != "veh" and absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
                 Sfx.groan()
                 break
     # ----- guns
@@ -679,6 +685,7 @@ func _process(dt: float) -> void:
     pickups.tick(dt, v)
     race.tick(dt, v)
     roadblock.tick(dt, v)
+    raiders.tick(dt, v)
     # ----- scenery and signs
     for p in props:
         p.node.position.z += v * dt * (0.6 if p.far else 1.0)
@@ -803,6 +810,8 @@ func _ai_drive() -> void:
             danger[_nearest_lane(z.x)] += 6.0 if z.big else 0.8
     for lane in roadblock.blocked_lanes():
         danger[lane] += 100.0
+    for lane in raiders.danger_lanes():
+        danger[lane] += 60.0
     var best := ai_lane
     for i in range(4):
         if danger[i] + absf(i - ai_lane) * 0.6 < danger[best] + absf(best - ai_lane) * 0.6 - 0.3: best = i
@@ -828,8 +837,9 @@ func _sign(s: Dictionary) -> void:
 
 func _camera(k: float) -> void:
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
-    var chase_pos := Vector3(car_x * 0.8, 5.4, 10.5)
-    var chase_look := Vector3(car_x * 0.9, 1.0, -16.0)
+    cam_room = cam_room.lerp(raiders.camera() if raiders else Vector2.ZERO, minf(1.0, k * 0.5))      # make room to see a raider
+    var chase_pos := Vector3(car_x * 0.8 + cam_room.x, 5.4 + cam_room.y * 0.42, 10.5 + cam_room.y)
+    var chase_look := Vector3(car_x * 0.9 + cam_room.x, 1.0, -16.0)
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
     var seat := Vector3(car_x + 1.04, 1.17, 0.0) - dir * 0.85 + Vector3(0, 0.2, 0)     # just behind the gun, looking down the barrel
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
@@ -933,7 +943,7 @@ func _summary() -> void:
     b.pressed.connect(func(): get_parent().go("garage"))
     v.add_child(b)
 
-func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --noammo --nogas --pickups
+func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --raider=kind --noammo --nogas --pickups
     for a in OS.get_cmdline_user_args():
         if a == "--gunner": _swap_seat()
         if a == "--finish": prog = miles - 0.2
@@ -946,6 +956,11 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             race.tick(0.0, 0.0)
             race.accept()
         if a == "--roadblock": roadblock.at_miles = prog
+        if a.begins_with("--raider="):      # --raider=bike | technical | rammer, optionally :hp share, e.g. --raider=technical:0.4
+            var rd := a.trim_prefix("--raider=").split(":")
+            raiders.force(rd[0])
+            if rd.size() > 1: raiders.test_hp = float(rd[1])
+            if rd.size() > 2: raiders.test_dir = rd[2]
         if a == "--noammo": Game.state.ammo = 0.0
         if a == "--nogas": Game.state.gas = 0.05
         if a == "--pause": _pause()

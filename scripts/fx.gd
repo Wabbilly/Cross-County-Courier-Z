@@ -1,0 +1,99 @@
+class_name Fx
+extends RefCounted
+# Small shared effects: soft smoke and fire made of round puffs. Used by the car, the raiders and thrown bottles.
+
+static var _puff: GradientTexture2D
+
+static func puff_material(glow := false) -> StandardMaterial3D:
+    if _puff == null:
+        _puff = GradientTexture2D.new()      # a soft round puff, so smoke is not made of squares
+        _puff.fill = GradientTexture2D.FILL_RADIAL
+        _puff.fill_from = Vector2(0.5, 0.5)
+        _puff.fill_to = Vector2(0.5, 0.0)
+        _puff.width = 64
+        _puff.height = 64
+        var soft := Gradient.new()
+        soft.set_color(0, Color(1, 1, 1, 1))
+        soft.set_color(1, Color(1, 1, 1, 0))
+        _puff.gradient = soft
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+    m.vertex_color_use_as_albedo = true
+    m.albedo_color = Color.WHITE
+    m.albedo_texture = _puff
+    if glow:
+        m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    return m
+
+# Dark smoke rising from a point. size 1 = the car's engine smoke.
+static func smoke(parent: Node3D, at: Vector3, size := 1.0, amount := 26) -> CPUParticles3D:
+    var p := CPUParticles3D.new()
+    p.amount = amount
+    p.lifetime = 1.7
+    p.local_coords = false
+    p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+    p.emission_box_extents = Vector3(0.22, 0.02, 0.25) * size
+    p.direction = Vector3.UP
+    p.spread = 18.0
+    p.initial_velocity_min = 0.5
+    p.initial_velocity_max = 0.9
+    p.gravity = Vector3(0, 0.6, 0)
+    p.scale_amount_min = 0.25 * size
+    p.scale_amount_max = 0.5 * size
+    var grow := Curve.new()
+    grow.add_point(Vector2(0, 0.35))
+    grow.add_point(Vector2(1, 2.2))
+    p.scale_amount_curve = grow
+    var fade := Gradient.new()
+    fade.set_color(0, Color(0.16, 0.15, 0.14, 0.0))
+    fade.add_point(0.15, Color(0.16, 0.15, 0.14, 0.55))
+    fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
+    p.color_ramp = fade
+    var q := QuadMesh.new()
+    q.size = Vector2(0.6, 0.6)
+    q.material = puff_material()
+    p.mesh = q
+    p.position = at
+    parent.add_child(p)
+    return p
+
+# Flames licking up from a point. seconds > 0 makes it burn out by itself (a smashed bottle); 0 keeps it burning (a wreck).
+static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> CPUParticles3D:
+    var p := CPUParticles3D.new()
+    p.amount = 18
+    p.lifetime = 0.55
+    p.local_coords = false
+    p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+    p.emission_box_extents = Vector3(0.25, 0.05, 0.25) * size
+    p.direction = Vector3.UP
+    p.spread = 14.0
+    p.initial_velocity_min = 1.2
+    p.initial_velocity_max = 2.4
+    p.gravity = Vector3(0, 1.5, 0)
+    p.scale_amount_min = 0.5 * size
+    p.scale_amount_max = 0.9 * size
+    var shrink := Curve.new()
+    shrink.add_point(Vector2(0, 1.0))
+    shrink.add_point(Vector2(1, 0.15))
+    p.scale_amount_curve = shrink
+    var heat := Gradient.new()
+    heat.set_color(0, Color(1.0, 0.85, 0.35, 0.9))
+    heat.add_point(0.5, Color(1.0, 0.45, 0.1, 0.7))
+    heat.set_color(heat.get_point_count() - 1, Color(0.5, 0.1, 0.02, 0.0))
+    p.color_ramp = heat
+    var q := QuadMesh.new()
+    q.size = Vector2(0.6, 0.6)
+    q.material = puff_material(true)
+    p.mesh = q
+    p.position = at
+    parent.add_child(p)
+    if seconds > 0.0:
+        var t := p.get_tree().create_timer(seconds)
+        t.timeout.connect(func():
+            if is_instance_valid(p):
+                p.emitting = false
+                p.get_tree().create_timer(1.0).timeout.connect(func():
+                    if is_instance_valid(p): p.queue_free()))
+    return p

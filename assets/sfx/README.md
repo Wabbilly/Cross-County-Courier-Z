@@ -20,6 +20,7 @@ Volumes are set per sound in `scripts/game.gd` (`SOUND`).
 | beep.wav | Race countdown | 880 Hz tone |
 | win.wav, lose.wav | Race result | Rising three-note and falling two-note figures |
 | empty.wav | Firing the machine gun with no ammo | Dry high tick |
-| horn.wav | The rival roadster, roadblock warning | Two-note horn chord, two blasts |
+| horn.wav | The rival roadster, roadblock warning, a raider arriving (pitched per vehicle) | Two-note horn chord, two blasts |
 | boost.wav | The boost button | Rising band of noise with a climbing whine |
 | glass.wav | Glass cracking or shattering | Short high noise crack with a spray of decaying high tones |
+| ricochet.wav | A raider's round hitting the car | Short noise tick with a falling sine whine |

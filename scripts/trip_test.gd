@@ -5,7 +5,7 @@ extends Node
 # Then it checks the systems around the trip: paint, parts, damage and repair, save and load.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
 
-const TRIES := 4          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
+const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
 
 var main: Node
 var swerve_t := 0.0
@@ -68,6 +68,7 @@ func _go() -> void:
     error = await _check_paint()
     if error == "": error = await _check_parts()
     if error == "": error = await _check_damage()
+    if error == "": error = await _check_raiders()
     if error != "":
         return _fail(error)
     print("TRIP cash %d -> %d, %d runs, races won %d lost %d" % [int(cash0), int(Game.state.cash), runs, int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
@@ -171,7 +172,8 @@ func _drive(force_events: bool) -> Dictionary:
         _bot(run, 1.0 / 30.0)
         if run.race.state == "offer":
             seen.race = true
-            run.race.accept()
+            if force_events: run.race.accept()      # the bot only bets on the race the test forces; it is not a good racer
+            else: run.race.decline()
         if run.roadblock.active():
             seen.roadblock = true
         await get_tree().process_frame
@@ -203,6 +205,8 @@ func _bot(run: Node, dt: float) -> void:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
+    elif not run.raiders.cur.is_empty() and run.raiders.cur.kind == "bike" and run.raiders.cur.st != "arrive":
+        run.car_tx = clampf(run.raiders.cur.x - 1.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)      # swerve into the bike
     else:
         run._ai_drive()
         if not run.roadblock.active():
@@ -302,4 +306,87 @@ func _check_damage() -> String:
     if Game.body_damaged() or not front.visible or not rig.part("Glass_df").visible or rig.part("Door_FL_Skin").mesh != rig.mesh0.get(rig.part("Door_FL_Skin")):
         return "a full repair did not put every panel and pane back"
     print("TRIP damage: bumper dented then torn off, doors ripped but stayed on, glass shattered, repair restored everything")
+    return ""
+
+# ----- raiders: the models load and pose, and each kind shows up in a run, does its thing and ends
+func _check_raiders() -> String:
+    for kind in Game.CFG.raiders.kinds:
+        var r := EnemyRig.make(kind)
+        if r == null:
+            return "the %s model did not load" % kind
+        main.current.add_child(r)
+        await _frames(1)
+        var before := {}
+        for l in r.limbs:
+            for k in ["up", "lo", "end"]:
+                before[l[k]] = l[k].transform.origin
+        r.pose_crew()
+        for n in before:
+            if n.transform.origin.distance_to(before[n]) > 0.02:
+                return "%s: the crew's limbs do not solve back to their rest pose (%s)" % [kind, n.name]
+        if r.limbs.is_empty() or r.wheels.is_empty():
+            return "%s: no crew limbs or no wheels were found in the model" % kind
+        r.set_state("damaged", main.current)
+        r.set_state("wrecked", main.current)
+        if r.fires.is_empty() or r.part(String(r.def.crew[0].node)).visible:
+            return "%s: the wrecked look did not burn or kept its crew" % kind
+        r.queue_free()
+    for slot in ["gun", "ammo", "sight", "belt"]:      # back to the stock gun, so a raider lasts long enough to do its thing
+        Game.fit_part(slot, 0)
+    for kind in Game.CFG.raiders.kinds:
+        Game.state.cash = 99999.0
+        Game.repair()
+        var to := ""
+        var best := 1e9
+        for id in Game.towns:      # the nearest depot far enough away for a run with room for a raider
+            if not Game.towns[id].depot or id == Game.state.at:
+                continue
+            var miles: float = float(Game.route(Game.state.at, id).miles)
+            if miles >= 150.0 and miles <= Game.full_range() and miles < best:
+                best = miles
+                to = id
+        if to == "":
+            return "no depot within a tank to drive a raider test to"
+        var route: Dictionary = Game.route(Game.state.at, to)
+        Game.buy_gas(Game.gas_to_buy(route.miles), true)
+        route.gas_paid = 0.0
+        Game.pending_run = route
+        main.go("run")
+        await _frames(5)
+        var run: Node = main.current
+        run.race.at_miles = -1.0
+        run.roadblock.at_miles = -1.0
+        run.raiders.plan.clear()
+        run.raiders.force(kind)
+        var health0: float = Game.state.health
+        var states := {}
+        var guard := 0
+        while not run.hud.has("done"):
+            _bot(run, 1.0 / 30.0)
+            if not run.raiders.cur.is_empty():
+                states[run.raiders.cur.st] = true
+            await get_tree().process_frame
+            guard += 1
+            if guard > 30 * 600:
+                return "the %s run never ended" % kind
+        await _frames(5)
+        var sum: Dictionary = Game.last_summary
+        var line := ""
+        for e in sum.events:
+            if String(e).to_lower().contains(String(Game.CFG.raiders.kinds[kind].name).to_lower().trim_prefix("raider ")):
+                line = e
+        print("TRIP raider %s: %s to %s, health %d to %d, it went through %s, result: %s" % [kind, sum.kind, Game.towns[sum.to].name, int(health0), int(Game.state.health), str(states.keys()), line if line != "" else "none"])
+        if not run.raiders.seen.has(kind):
+            return "the %s never showed up" % kind
+        if sum.kind == "arrive" and line == "":
+            return "the %s never finished (not wrecked, not outlasted)" % kind
+        if kind == "technical" and (not states.has("pace") or not bool(Game.state.holed)):
+            return "the technical never got to pace the car and put rounds into it"
+        if kind == "rammer" and not states.has("charge"):
+            return "the rammer never charged"
+        if not _press("Continue"):
+            return "no continue button after the %s run" % kind
+        await _frames(5)
+    Game.state.cash = 99999.0
+    Game.repair()
     return ""

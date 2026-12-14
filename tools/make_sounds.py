@@ -85,6 +85,13 @@ def glass():                    # a crack and a spray of high tinkles
         y[m] += 0.25 * np.sin(2 * np.pi * hz * (x[m] - t0)) * np.exp(-(x[m] - t0) / 0.03)
     return fade(y, 3)
 
+def ricochet():                 # a sharp tick and a falling whine, like a round glancing off steel
+    n = int(SR * 0.32); x = np.arange(n) / SR
+    hz = 3600 * np.exp(-x / 0.16) + 900
+    whine = np.sin(2 * np.pi * np.cumsum(hz) / SR) * np.exp(-x / 0.09)
+    tick = band(noise(n), 2000, 9000) * env(n, 0.0005, 0.006)
+    return fade(0.7 * whine + tick, 3)
+
 os.makedirs(OUT, exist_ok=True)
 made = {
     "engine": save("engine", engine(), 0.8),
@@ -107,6 +114,7 @@ made = {
     "horn": save("horn", seq([horn(), horn(0.3)], 0.07)),
     "boost": save("boost", boost(), 0.8),
     "glass": save("glass", glass(), 0.8),
+    "ricochet": save("ricochet", ricochet(), 0.7),
 }
 for k, v in made.items():
     print("%-8s %.2f s" % (k, v))

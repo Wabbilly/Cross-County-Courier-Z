@@ -35,6 +35,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   dent and rip but stay on, glass cracks and shatters, and a tired car picks up bullet holes, soot and engine smoke.
   `scripts/car_rig.gd` (`show_damage`) draws it; `scripts/debris.gd` is a part flying off. Service puts it back.
   The gun-side doors are welded shut for the gun rail and never open.
+- Raiders (`scripts/run_raiders.gd`, numbers in `CFG.raiders`): one vehicle at a time comes after the car. The bike rides the
+  driver side with a bat and fire bottles (swerve into it, or the driver's handgun). The technical paces the gun side and
+  fires bursts (the gunner shoots back; swerving spoils its aim). The rammer charges from behind or head-on down your lane
+  (a red strip marks the lane; get out of it). Wrecking one pays a bounty. `scripts/enemy_rig.gd` runs the models in
+  `assets/enemies/` (damage looks, wheels, gun, crew); `scripts/limb_ik.gd` keeps hands and feet on what they hold.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 
@@ -42,7 +47,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - `scripts/game.gd`: every tuning number (`CFG`), the parts catalogue (`CFG.slots`, `CFG.groups`), cargo types, jobs, routes, money, save data.
 - `data/world.json`: towns, which ones are depots, the roads between them, and the map outline.
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
-- `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`: what happens on the road. `scripts/sfx.gd`: sound.
+- `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`, `run_raiders.gd`: what happens on the road. `scripts/sfx.gd`: sound.
 - `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
 
 ## Known limits

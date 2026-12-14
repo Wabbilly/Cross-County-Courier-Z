@@ -33,7 +33,7 @@ func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.roadblock
     if state == "idle":
         var room: bool = run.miles - run.prog > run.mi_per_sec * (float(c.warn_seconds) + 10.0)      # never right on top of the depot
-        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and room:
+        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and room:
             state = "warned"
             warn_t = float(c.warn_seconds)
             _build()
