@@ -134,7 +134,7 @@ func set_state(to: String, debris_parent: Node = null, drift := 0.0) -> void:
         var n := part(s.node)
         if n and rest.has(s.node):
             var r: Array = s.rotation
-            n.transform = rest[s.node] * Transform3D(Basis.from_euler(Vector3(r[0], r[1], r[2])), Vector3.ZERO)
+            n.transform = rest[s.node] * Transform3D(Basis.from_euler(Vector3(r[0], r[1], r[2]), EULER_ORDER_XYZ), Vector3.ZERO)
     for b in def.breakables:
         var at: int = STATES.find(String(b.at))
         var n := part(b.node)
@@ -168,7 +168,7 @@ func _wreck() -> void:
     if flash: flash.visible = false
     var pose: Dictionary = def.wreck_pose
     if body and rest.has("Body"):
-        body.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(float(pose.get("rx", 0.0)), 0.0, float(pose.get("rz", 0.0)))), Vector3(0, float(pose.get("y", 0.0)), 0))
+        body.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(float(pose.get("rx", 0.0)), 0.0, float(pose.get("rz", 0.0))), EULER_ORDER_XYZ), Vector3(0, float(pose.get("y", 0.0)), 0))
     var burnt: Material = null
     var char_node := part("Mat_Char")
     if char_node is MeshInstance3D and char_node.mesh:
@@ -206,10 +206,10 @@ func drive(dt: float, metres: float, steer := 0.0, lean := 0.0) -> void:
     bump_t += dt * (6.0 + absf(metres) / maxf(dt, 0.001) * 0.25)
     if body and rest.has("Body"):
         var bob := sin(bump_t) * 0.012 + sin(bump_t * 2.3) * 0.006
-        body.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(lean, 0.0, sin(bump_t * 0.7) * 0.006)), Vector3(0, bob, 0))
+        body.transform = rest["Body"] * Transform3D(Basis.from_euler(Vector3(lean, 0.0, sin(bump_t * 0.7) * 0.006), EULER_ORDER_XYZ), Vector3(0, bob, 0))
     var fork := part("Fork")
     if fork and rest.has("Fork"):
-        fork.transform = rest["Fork"] * Transform3D(Basis.from_euler(Vector3(0.0, -steer * 0.25, 0.0)), Vector3.ZERO)
+        fork.transform = rest["Fork"] * Transform3D(Basis.from_euler(Vector3(0.0, -steer * 0.25, 0.0), EULER_ORDER_XYZ), Vector3.ZERO)
     if flash and flash_t > 0.0:
         flash_t -= dt
         flash.visible = flash_t > 0.0
@@ -244,6 +244,7 @@ func swing(wind: float, hit: float) -> void:
     var s := part("Pillion_Swing")
     if s == null:
         return
+    s.rotation_order = EULER_ORDER_XYZ      # the poses are the Dev Tool's XYZ angles
     var a := Vector3(0.55, 0.0, 0.3).lerp(Vector3(-0.5, 0.2, 0.75), clampf(wind, 0.0, 1.0)).lerp(Vector3(1.85, -0.5, -0.25), clampf(hit, 0.0, 1.0))
     s.rotation = a
 
@@ -255,7 +256,7 @@ func show_bottle(on: bool) -> void:
 func ram(down: float) -> void:
     var r := part("Ram")
     if r and rest.has("Ram"):
-        r.transform = rest["Ram"] * Transform3D(Basis.from_euler(Vector3(0.0, 0.0, -0.1 * clampf(down, 0.0, 1.0))), Vector3.ZERO)
+        r.transform = rest["Ram"] * Transform3D(Basis.from_euler(Vector3(0.0, 0.0, -0.1 * clampf(down, 0.0, 1.0)), EULER_ORDER_XYZ), Vector3.ZERO)
 
 # Turn the whole vehicle round to come head-on (the rammer's charge from the front).
 func face(same_way: bool) -> void:

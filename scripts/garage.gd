@@ -519,7 +519,7 @@ func _process(dt: float) -> void:
             if Rect2(placed[i].position, placed[i].size).grow(3.0).intersects(Rect2(placed[j].position, placed[j].size)):
                 placed[i].position.y = placed[j].position.y + placed[j].size.y + 6.0
 
-func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist --noui --look={"front":3}
+func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist --focus=x,y,z --noui --cutaway --look={"front":3}
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--pick="):
             _pick(a.trim_prefix("--pick="))
@@ -536,6 +536,12 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             rig.apply()
         elif a == "--noui":
             layer.visible = false
+        elif a == "--cutaway":
+            rig.cutaway()
+        elif a.begins_with("--focus="):      # --focus=x,y,z  look at this point of the car instead of its middle
+            var f := a.trim_prefix("--focus=").split_floats(",")
+            goal.focus = Vector3(f[0], f[1], f[2])
+            _place_camera(1.0)
         elif a.begins_with("--look="):
             var l: Dictionary = Game.look()
             l.merge(JSON.parse_string(a.trim_prefix("--look=")), true)

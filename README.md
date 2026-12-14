@@ -13,7 +13,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 
 ## What is here
 - `assets/car/road_runner_z.glb`: the car from the Dev Tool garage, with every moving, swappable and breakable part as a
-  named node, optimized for phones (about 86,000 triangles in the whole file, about 40,000 on a stock build, 4 MB).
+  named node, optimized for phones (about 86,500 triangles in the whole file, about 40,000 on a stock build, 4 MB).
   `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
@@ -40,6 +40,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   fires bursts (the gunner shoots back; swerving spoils its aim). The rammer charges from behind or head-on down your lane
   (a red strip marks the lane; get out of it). Wrecking one pays a bounty. `scripts/enemy_rig.gd` runs the models in
   `assets/enemies/` (damage looks, wheels, gun, crew); `scripts/limb_ik.gd` keeps hands and feet on what they hold.
+- Crew animation (`scripts/crew_rig.gd`, timings in `CFG.crew`): the Dev Tool's Animations moves, driven by the game.
+  The driver steers with his hands on the rim, checks his mirrors, punches the boost button, and cranks his window
+  down to draw, aim and fire his handgun. The gunner turns to the window with the gun, rides its recoil, and when it
+  runs dry draws from his jacket and leans out. Back-seat passengers thrash (captive) or shoot and duck (armed).
+  Everyone leans in turns, flinches at hits and braces for the rammer. Hands follow what they hold with two-bone IK.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 

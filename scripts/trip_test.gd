@@ -69,6 +69,7 @@ func _go() -> void:
     if error == "": error = await _check_parts()
     if error == "": error = await _check_damage()
     if error == "": error = await _check_raiders()
+    if error == "": error = await _check_crew()
     if error != "":
         return _fail(error)
     print("TRIP cash %d -> %d, %d runs, races won %d lost %d" % [int(cash0), int(Game.state.cash), runs, int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
@@ -389,4 +390,52 @@ func _check_raiders() -> String:
         await _frames(5)
     Game.state.cash = 99999.0
     Game.repair()
+    return ""
+
+# ----- crew: hands on the wheel, the gunner's hands on the grips when the gun is out, and both handguns come out and aim
+func _check_crew() -> String:
+    var rig: CarRig = main.current.rig
+    var crew: CrewRig = rig.crew
+    if crew == null or not crew.ok:
+        return "the car has no crew rig"
+    await _frames(5)
+    var rim: Vector3 = rig.part("Steering_Wheel").global_position
+    for hand in ["Crew_Driver_ArmL_Hand", "Crew_Driver_ArmR_Hand"]:
+        var d: float = rig.part(hand).global_position.distance_to(rim)
+        if d < 0.08 or d > 0.26:
+            return "the driver's hand %s is not on the steering wheel rim (%.2f m from its centre)" % [hand, d]
+    var yaw: Node3D = rig.part("Gun_Yaw")
+    yaw.rotation.y = -PI / 2.0      # swing the gun out of the window
+    await _frames(20)
+    var grips: Vector3 = rig.part("Gun_Pitch").global_transform * Vector3(-0.305, 0.005, 0.0)
+    for hand in ["Crew_Gunner_ArmL_Hand", "Crew_Gunner_ArmR_Hand"]:
+        var d: float = rig.part(hand).global_position.distance_to(grips)
+        if d > 0.14:
+            return "the gunner's hand %s is not on the spade grips with the gun out (%.2f m away)" % [hand, d]
+    yaw.rotation.y = 0.0
+    if not Game.owns("handgun", 1):
+        Game.state.cash = 99999.0
+        Game.buy_part("handgun", 1)
+    rig.apply()
+    var side: Vector3 = rig.global_transform * Vector3(-4.0, 1.0, -1.0)      # something to shoot at on the driver's side
+    var aimed := -1
+    for i in range(90):
+        if crew.driver_gun(side) and aimed < 0:
+            aimed = i
+        await _frames(1)
+    var gun: Node3D = rig.part("Driver_Handgun")
+    var out: Vector3 = crew.body.global_transform.affine_inverse() * gun.global_position
+    if aimed < 0 or not gun.visible or out.z > -0.85:
+        return "the driver's handgun never came out of his window on aim"
+    side = rig.global_transform * Vector3(4.0, 1.0, -1.0)
+    var aimed2 := -1
+    for i in range(90):
+        if crew.gunner_gun(side) and aimed2 < 0:
+            aimed2 = i
+        await _frames(1)
+    var pistol: Node3D = rig.part("Gunner_Handgun")
+    out = crew.body.global_transform.affine_inverse() * pistol.global_position
+    if aimed2 < 0 or not pistol.visible or out.z < 0.85:
+        return "the gunner's handgun never came out of his window on aim"
+    print("TRIP crew: hands on the wheel and on the grips; driver's handgun on aim after %d frames, gunner's after %d" % [aimed, aimed2])
     return ""

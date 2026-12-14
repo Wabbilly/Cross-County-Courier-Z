@@ -12,6 +12,9 @@ python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/car/road_runner_z
 
 Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer` and `playwright` (with Chrome), and Node for the `three` package.
 
+The scripts follow the garage page as it changes: `mkpage.py` exposes the page's own tables and helpers by name, so if the
+page renames one (the crew solver went from `poseCrew` to `solveAll`), add the new name there.
+
 ## What the export step does (`export_car.py`)
 - Resets the garage to a stock, undamaged car with the gun stowed.
 - Names everything the game shows, hides or moves: window guards (`Win_T2_5`), stripe sets, livery door panels,

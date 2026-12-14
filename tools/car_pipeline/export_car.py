@@ -69,6 +69,7 @@ PREP = r"""
  meta.glass=I.GL;meta.win=I.WIN;
  const names=[];car.traverse(o=>{if(o.name)names.push(o.name)});meta.names=names;
  let tris=0;car.traverse(o=>{if(o.isMesh){const g=o.geometry;tris+=(g.index?g.index.count:g.attributes.position.count)/3}});meta.tris=tris;
+ R.pause&&R.pause(true);window.requestAnimationFrame=()=>0;      // the page's own loop must not run on the stripped scene
  car.traverse(o=>{for(const k of Object.keys(o.userData))if(!['base','mergeAs','L'].includes(k))delete o.userData[k];if(o.userData.base)o.userData.base=o.userData.base.toArray()});
  return meta;
 }
@@ -86,7 +87,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
     pg = b.new_page(viewport={'width': 1000, 'height': 800})
     errs = []
-    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.on('pageerror', lambda e: errs.append(str(e) + ' @ ' + (e.stack or '')[:200]))
     pg.goto('file://' + os.path.abspath('page.html'))
     pg.wait_for_function('window.__rrz && window.__int', timeout=60000)
     meta = pg.evaluate(PREP)

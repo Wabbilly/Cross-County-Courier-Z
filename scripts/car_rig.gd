@@ -51,6 +51,7 @@ var mesh0 := {}          # node -> its undamaged mesh
 var dent_cache := {}     # "node id:level" -> dented mesh
 var smoke: CPUParticles3D
 var hood_open := 0.0
+var crew: CrewRig           # the people in the car: poses, hands, handguns (scripts/crew_rig.gd)
 
 static func data() -> Dictionary:
     if rig_data.is_empty():
@@ -66,11 +67,14 @@ func _ready() -> void:
     var gh := part("Gunner_Handgun")      # it was exported inside the gunner's arms, which hide in the gunner view; it must not hide with them
     if gh and body:
         gh.reparent(body)
-    for id in ["Driver_Handgun", "Gunner_Handgun", "BackSeat_Armed_Handgun", "Window_FL", "Window_RL", "Window_R_Long"]:
-        var n := part(id)
-        if n:
-            rest[id] = n.transform
+    crew = CrewRig.new()
+    if not crew.setup(self, part):
+        push_warning("the car model has no crew rig; the crew will not be animated")
     apply()
+
+func _process(dt: float) -> void:
+    crew.has_driver_gun = bool(look.get("driver_handgun", false))
+    crew.update(dt)
 
 func _index(n: Node) -> void:
     var id := String(n.name)
@@ -143,7 +147,7 @@ func apply(new_look: Dictionary = {}) -> void:
         elif id == "Driver_Handgun":
             show = 1 if look.get("driver_handgun", false) else 0
         elif id == "Gunner_Handgun":
-            show = 1 if look.get("gunner_handgun", false) else 0
+            show = 0      # the crew rig brings it out when the machine gun is dry
         else:
             for pre in ALWAYS_OFF:
                 if id.begins_with(pre):
@@ -152,35 +156,18 @@ func apply(new_look: Dictionary = {}) -> void:
             for n in by_name[id]:
                 if n is Node3D:
                     n.visible = show == 1
-    _hold("Driver_Handgun", "Window_FL", look.get("driver_handgun", false), Game.CFG.rig.driver_gun)
-    _hold("BackSeat_Armed_Handgun", "Window_RL", String(look.get("seat", "")) == "armed", Game.CFG.rig.back_seat_gun)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))
     engine_bay(bay_open)
     shown_dmg = {}
     show_damage(null)
 
-# A handgun held out of a window: put the gun at its firing spot (car space) and drop that window.
-# Until the crew's arms are animated the gun simply sits where the hand will be.
-func _hold(gun_id: String, window_id: String, on: bool, spot: Dictionary) -> void:
-    var g := part(gun_id)
-    if g and on:
-        var parent := g.get_parent() as Node3D
-        var want := Transform3D(Basis(Vector3.UP, float(spot.yaw)), Vector3(spot.pos[0], spot.pos[1], spot.pos[2]))
-        g.global_transform = body.global_transform * want if parent else want
-    var w := part(window_id)
-    if w and rest.has(window_id):
-        w.position.y = rest[window_id].origin.y - (float(Game.CFG.rig.window_drop) if on else 0.0)
-
-# The gunner's fallback handgun, shown out the passenger window while the machine gun is out of ammo.
-func gunner_handgun(on: bool) -> void:
-    var g := part("Gunner_Handgun")
-    if g == null or g.visible == on:
-        return
-    g.visible = on
-    if on:
-        var spot: Dictionary = Game.CFG.rig.gunner_gun
-        g.global_transform = body.global_transform * Transform3D(Basis(Vector3.UP, float(spot.yaw)), Vector3(spot.pos[0], spot.pos[1], spot.pos[2]))
+# Testing: take the roof and the glass off so the crew can be seen (the Dev Tool's Cutaway).
+func cutaway() -> void:
+    for id in by_name:
+        if id == "Roof" or id.begins_with("Glass_") or id.begins_with("Roof_T") or id.begins_with("Win_T") or id == "Headliner":
+            for n in by_name[id]:
+                if n is Node3D: n.visible = false
 
 func _paint(c: Color) -> void:
     c = c.lerp(Color(0.05, 0.05, 0.05), float(Game.CFG.damage.soot[Game.wear()]))      # battle wear: soot over the paint

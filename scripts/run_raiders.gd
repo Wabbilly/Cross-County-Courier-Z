@@ -65,6 +65,12 @@ func camera() -> Vector2:
                 return Vector2(0.0, float(cur.c.camera_back) if cur.dir == "rear" else 0.0)
     return Vector2.ZERO
 
+# 1 while a rammer is committed and lined up on the car: the crew braces for it.
+func brace() -> float:
+    if cur.is_empty() or cur.kind != "rammer" or cur.st != "charge" or cur.hit or not cur.committed:
+        return 0.0
+    return 1.0 if absf(run.car_x - cur.x) < float(cur.c.width) + 0.6 else 0.0
+
 # Lanes the AI driver should keep out of (the rammer's).
 func danger_lanes() -> Array:
     if cur.is_empty() or cur.kind != "rammer" or cur.st != "charge":

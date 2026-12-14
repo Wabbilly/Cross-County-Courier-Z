@@ -64,6 +64,7 @@ var armed_seat := false
 var boost_t := 0.0
 var boost_cool := 0.0
 var paused_layer: CanvasLayer
+var test_cam := PackedFloat64Array()
 var cam_room := Vector2.ZERO    # x = sideways shift, y = pull back, eased toward what the raiders ask for
 
 func _ready() -> void:
@@ -294,6 +295,7 @@ func _boost() -> void:
         return
     boost_t = float(b.seconds)
     boost_cool = float(b.seconds) + float(b.cooldown)
+    rig.crew.boost(float(b.seconds))
     Sfx.play("boost", 0.03)
     _say("BOOST", 1.0)
 
@@ -346,6 +348,7 @@ func _swap_seat() -> void:
     if over != "": return
     Sfx.play("click")
     mode = "gun" if mode == "drive" else "drive"
+    rig.crew.swap()
     fire_held = false
     aim_down = false
     car_tx = car_x
@@ -445,6 +448,7 @@ func _mg_shot() -> void:
     Game.state.ammo = float(Game.state.ammo) - 1.0
     heat += 1.0
     gun_t = 1.0 / float(Game.CFG.gun_rate)
+    rig.crew.mg_shot()
     Sfx.play("mg", 0.07)
     if heat >= Game.belt():
         cool = float(Game.CFG.gun_cooldown)
@@ -504,6 +508,12 @@ func _process(dt: float) -> void:
     rig.position.x = car_x
     rig.rotation.y = -car_vx * 0.012
     rig.rotation.z = -car_vx * 0.004
+    rig.crew.steer = clampf(car_vx / float(C.max_lateral), -1.0, 1.0)
+    rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7, -1.0, 1.0)
+    rig.crew.player_drives = mode == "drive"
+    rig.crew.first_person = view > 0.5
+    rig.crew.brace = raiders.brace() if over == "" else 0.0
+    rig.crew.roll(v * dt)
     if trailer:
         trailer.position.x = lerpf(trailer.position.x, car_x, minf(1.0, dt * 5.0))
     # ----- spawns
@@ -659,22 +669,23 @@ func _process(dt: float) -> void:
     elif gun_t < -0.6:
         heat = maxf(0.0, heat - Game.belt() * 0.3 * dt)
     if gun_yaw: gun_yaw.rotation.y = lerp_angle(gun_yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
-    if carriage: carriage.position.x = lerpf(carriage.position.x, 0.0 if (mode == "gun" and not out_of_ammo) else carriage_x, minf(1.0, dt * 6.0))
+    if carriage: carriage.position.x = lerpf(carriage.position.x, 0.0 if (deployed and not out_of_ammo) else carriage_x, minf(1.0, dt * 6.0))
     if win: win.position.y = lerpf(win.position.y, win_y - (0.37 if deployed else 0.0), minf(1.0, dt * 6.0))
-    rig.gunner_handgun(out_of_ammo and deployed)
-    if hand_t <= 0.0 and over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only
-        hand_t = 1.0 / float(C.handgun_rate)
+    if over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only. He has to get it out of the window first.
         var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
-        if tgt != null:
-            _tracer(Vector3(car_x - 1.0, 1.2, -0.3), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        if tgt != null and rig.crew.driver_gun(Vector3(tgt.x, 1.0, tgt.z)) and hand_t <= 0.0:
+            hand_t = 1.0 / float(C.handgun_rate)
+            rig.crew.shot("driver")
+            _tracer(rig.crew.muzzle("driver"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
             Sfx.play("pistol", 0.08)
             if randf() < float(C.handgun_hit) + Game.aim_bonus(): _damage(tgt, float(C.handgun_damage))
-    if armed_seat and back_t <= 0.0 and over == "":      # an armed passenger shoots out the rear driver-side window
+    if armed_seat and over == "":      # an armed passenger shoots out the rear driver-side window
         var b: Dictionary = C.back_seat_gun
-        back_t = 1.0 / float(b.rate)
         var tgt = _nearest(-1.0, float(b.range), car_x, true, false)
-        if tgt != null:
-            _tracer(Vector3(car_x - 1.0, 1.2, 0.8), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        if tgt != null and rig.crew.armed_gun(Vector3(tgt.x, 1.0, tgt.z)) and back_t <= 0.0:
+            back_t = 1.0 / float(b.rate)
+            rig.crew.shot("armed")
+            _tracer(rig.crew.muzzle("armed"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
             Sfx.play("pistol", 0.1, 0.0, 0.9)
             if randf() < float(b.hit_chance) + Game.aim_bonus(): _damage(tgt, float(b.damage))
     for t in tracers:
@@ -761,10 +772,11 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
         return true
     var tgt = _nearest(1.0, float(g.range), muzzle.x, false, true)
     if tgt == null:
-        return false
-    if gun_t <= 0.0 and over == "":
+        return rig.crew.gg > 0.0      # the window stays down until he is back inside
+    if rig.crew.gunner_gun(Vector3(tgt.x, 1.0, tgt.z)) and gun_t <= 0.0 and over == "":      # he has to draw and lean out first
         gun_t = 1.0 / float(g.rate)
-        _tracer(from, Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        rig.crew.shot("gunner")
+        _tracer(rig.crew.muzzle("gunner"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
         Sfx.play("pistol", 0.08)
         if randf() < float(g.hit_chance) + Game.aim_bonus(): _damage(tgt, float(g.damage))
     return true
@@ -772,6 +784,8 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
 # Every hit on the car goes through here: health comes off, the hit lands on a zone of the body, and anything
 # that just dented, tore off or cracked is drawn (torn parts fly off behind the car).
 func _hurt(amount: float, source: String, side: float) -> void:
+    var head_on: bool = source in ["ram", "ram_big", "roadblock"]
+    rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
     if changes.is_empty():
         return
@@ -848,10 +862,14 @@ func _camera(k: float) -> void:
     cam.position = chase_pos.lerp(seat, view)
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
     cam.fov = lerpf(54.0, 62.0, view)
-    if view > 0.5 and float(Game.state.ammo) <= 0.0:      # out of ammo in the gunner seat: you look down the handgun instead
-        var g := rig.part("Gunner_Handgun")
-        if g:
-            g.visible = true
+    if test_cam.size() == 6 and view < 0.5:
+        cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
+        cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))
+        cam.fov = 40.0
+    var g := rig.part("Gunner_Handgun")
+    if g and view > 0.5:      # in the gunner seat the crew rig leaves his handgun to the camera: out of ammo, you look down it
+        g.visible = float(Game.state.ammo) <= 0.0
+        if g.visible:
             g.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).rotated(Vector3.UP, 0.0) * Basis(Vector3.UP, PI / 2.0), cam.position + dir * 0.5 - Vector3(0, 0.13, 0) + dir.cross(Vector3.UP) * 0.05)
 
 func _hud(dt: float) -> void:
@@ -967,5 +985,26 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
         if a.begins_with("--hit="):      # --hit=ram_big:40  or  --hit=side_mid_front:30:L
             var h := a.trim_prefix("--hit=").split(":")
             _hurt(float(h[1]), h[0], -1.0 if (h.size() > 2 and h[2] == "L") else 1.0)
+        if a.begins_with("--fit="):      # --fit=handgun:1  own and fit a part for this run
+            var f := a.trim_prefix("--fit=").split(":")
+            Game.state.cash = 99999.0
+            for i in range(1, int(f[1]) + 1): Game.buy_part(f[0], i)
+            rig.apply()
+            hud.boost.visible = float(Game.part("boost").power) > 0.0
+        if a.begins_with("--seat="):     # --seat=armed | helpless  put a passenger on the back seat
+            var l: Dictionary = Game.look()
+            l.seat = a.trim_prefix("--seat=")
+            rig.apply(l)
+            armed_seat = l.seat == "armed"
+        if a.begins_with("--spawn="):    # --spawn=L:4  small zombies about to reach that side of the car
+            var sp := a.trim_prefix("--spawn=").split(":")
+            for i in range(int(sp[1])):
+                _spawn(false, sp[0])
+                zs[-1].z = -14.0 - 7.0 * i
+                zs[-1].x = car_x + (-1.0 if sp[0] == "L" else 1.0) * (3.0 + i)
+        if a == "--boost": _boost()
+        if a == "--cutaway": rig.cutaway()
+        if a.begins_with("--cam="):      # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from the car), for looking at the crew
+            test_cam = a.trim_prefix("--cam=").split_floats(",")
         if a == "--pickups":
             for kind in pickups.timers: pickups.timers[kind] = 0.0
