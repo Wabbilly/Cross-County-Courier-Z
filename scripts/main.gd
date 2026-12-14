@@ -23,13 +23,13 @@ func _ready() -> void:
         if a.begins_with("--shot="):
             _shot(a.trim_prefix("--shot="))
 
-func go(name: String) -> void:
+func go(to: String) -> void:
     if current:
         current.queue_free()
-    screen = name
-    if name == "run" and Game.pending_run.is_empty():
+    screen = to
+    if to == "run" and Game.pending_run.is_empty():
         Game.pending_run = Game.route(Game.state.at, "ABQ")
-    match name:
+    match to:
         "map": current = load("res://scripts/map_screen.gd").new()
         "run": current = load("res://scripts/run.gd").new()
         _: current = load("res://scripts/garage.gd").new()

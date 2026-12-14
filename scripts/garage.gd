@@ -34,6 +34,7 @@ var sheet: VBoxContainer
 var strip_slot: Control
 var dragging := false
 var settings_note := ""
+var reset_armed := false      # Start over needs a second tap
 
 func _ready() -> void:
     var env := Environment.new()
@@ -237,6 +238,7 @@ func _slot_sheet(slot: String) -> void:
             sheet.add_child(_job_row(cur, true, false))
         else:
             sheet.add_child(UI.label("%s for %s, due %s. %s" % [cur.name, Game.towns[cur.dest].name, UI.day(cur.due), UI.money(cur.pay)], 15))
+        _cargo_care(cur)
     if board.is_empty() and cur == null:
         sheet.add_child(UI.label("Nothing for the %s at this depot today." % Game.SLOT_NAME[slot].to_lower(), 14, UI.MUT))
     elif not board.is_empty():
@@ -250,6 +252,26 @@ func _slot_sheet(slot: String) -> void:
         for j in board:
             list.add_child(_job_row(j, false, cur == null))
         sheet.add_child(scroll)
+
+# How the load (or the passenger) is holding up, and a button to pay for putting it fully right.
+# Arriving at a depot already restores some for free (CFG.arrival_restore).
+func _cargo_care(j: Dictionary) -> void:
+    if float(j.cond) >= 100.0:
+        return
+    var person: bool = j.person != ""
+    var cost: float = Game.cargo_fix_cost(j)
+    var row := UI.hbox(8)
+    var note := UI.label("%s %d%%. At zero the job fails." % ["Health" if person else "Condition", int(ceil(float(j.cond)))], 13, UI.WARN)
+    note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(note)
+    var fix := UI.button("%s · %s" % ["Patch them up" if person else "Fix it up", UI.money(cost)], true, 14)
+    fix.custom_minimum_size = Vector2(0, 40)
+    fix.disabled = float(Game.state.cash) < cost
+    fix.pressed.connect(func():
+        if Game.fix_cargo(int(j.id)): Sfx.play("cash")
+        refresh())
+    row.add_child(fix)
+    sheet.add_child(row)
 
 func _group(id: String) -> Dictionary:
     for g in Game.CFG.groups:
@@ -407,6 +429,19 @@ func _settings_sheet() -> void:
             var privacy := UI.button("Privacy choices", false, 15)
             privacy.pressed.connect(Store.show_privacy)
             sheet.add_child(privacy)
+    var again := UI.button("Tap again to erase this save and start over" if reset_armed else "Start over", false, 15)
+    if reset_armed:
+        again.add_theme_color_override("font_color", UI.BAD)
+    again.pressed.connect(func():
+        if reset_armed:
+            Game.new_game(Game.start_town, true)      # the sound switch and a remove-ads purchase are kept
+            reset_armed = false
+            settings_note = ""
+            _pick("")
+        else:
+            reset_armed = true
+            refresh())
+    sheet.add_child(again)
     var stamp := FileAccess.get_file_as_string("res://build.txt").strip_edges()
     sheet.add_child(UI.label("Build %s" % (stamp if stamp != "" else "unknown"), 12, UI.MUT))
 
@@ -521,6 +556,7 @@ func _livery_progress(l: Dictionary) -> String:
 
 func _pick(id: String) -> void:
     sel = "" if id == sel else id
+    reset_armed = false
     rig.open_part("TrunkLid", -1.1 if sel == "trunk" else 0.0)
     rig.open_part("Hood", 0.95 if sel == "engine" else 0.0)
     if sel in ["", "parts", "settings"]:

@@ -16,6 +16,7 @@ var CFG := {
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
     "pay_base": 60.0, "pay_per_mile": {"trailer": 1.15, "trunk": 0.7, "seat": 0.9},
     "fragile_bonus": 1.2, "person_bonus": 1.25, "arrival_restore": 25.0,
+    "cargo_fix_per_point": 1.0,      # dollars per point of cargo condition (or passenger health) patched up at a depot
     # ---- parts. Every slot climbs on its own: the next part needs only the one before it in the same slot.
     # Everything you buy stays yours and swaps for free at any depot. Part 0 of each slot is what the car starts with.
     "base_health": 100.0,
@@ -104,6 +105,27 @@ var CFG := {
     "small_rate": 0.38, "big_rate": 0.09,
     "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.38, "grip": 1.0, "hit": 1.5},
     "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
+    # how the car and the crew handle in a run (scripts/run.gd)
+    "run": {
+        "steer_drag": 0.045,           # metres of lane change per pixel dragged
+        "steer_keys": 12.0,            # the same on the arrow keys, metres a second
+        "steer_spring": 9.0,           # how hard the car chases the spot you steered to
+        "ai_lateral": 4.5,             # top sideways speed of the AI driver, m/s
+        "aim_drag": [0.006, 0.004],    # gunner aim per pixel dragged, radians: sideways, up
+        "grab_drag": {"small": 0.05, "big": 0.1, "trailer": 0.04, "max": 0.45},      # share of top speed lost per zombie hanging on
+        "max_grabs": 8,                # zombies that fit on the car at once
+        "slow_down": 0.8, "coast_down": 0.22,      # speed lost per second: easing off after a hit; rolling to a stop out of gas
+        "boost_accel": 2.2,            # pickup is this many times quicker while the boost burns
+        "swerve_cargo": {"fragile": 4.0, "person": 3.0},      # condition lost per second of hard swerving
+        "ram_keep": {"small": 0.94, "big": 0.55},  # share of speed kept after running one down
+        "big_ram_cargo": 10.0,         # jolt to fragile cargo and passengers from running down a big one
+        "spawn_ramp": 0.5,             # zombies come this much thicker by the end of a run
+        "small_from": {"L": 0.36, "R": 0.36, "F": 0.16},      # where small ones come from; the rest come from behind
+        "big_front": 0.5,              # share of big ones that come from the front; the rest come from the gun side
+        "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
+        "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
+        "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
+        "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0}},      # seconds between the end of a run and its summary
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
@@ -664,6 +686,22 @@ func drops() -> Array:   # where your cargo has to go, nearest first
     out.sort_custom(func(a, b): return a.miles < b.miles)
     return out
 
+# ---------- cargo care: a depot restores some by itself on arrival; the rest can be paid for
+func cargo_fix_cost(j: Dictionary) -> float:
+    return ceilf(maxf(0.0, 100.0 - float(j.cond))) * float(CFG.cargo_fix_per_point)
+
+func fix_cargo(id: int) -> bool:
+    for j in state.cargo:
+        if int(j.id) == id:
+            var cost := cargo_fix_cost(j)
+            if cost <= 0.0 or float(state.cash) < cost:
+                return false
+            state.cash = float(state.cash) - cost
+            j.cond = 100.0
+            save_game()
+            return true
+    return false
+
 # ---------- money
 func fill_cost() -> Dictionary:
     var t: Dictionary = towns[state.at]
@@ -766,8 +804,12 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
 
 # ---------- save
 const SAVE_VERSION := 3
-func new_game(start: String = "FLG") -> void:
-    state = {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
+const SAVE_BACKUP := "user://save.bak"
+const SAVE_TEMP := "user://save.tmp"
+
+# A brand-new save, before the car is filled up.
+func _blank_state(start: String) -> Dictionary:
+    var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
@@ -775,40 +817,98 @@ func new_game(start: String = "FLG") -> void:
         "settings": {"sound": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
-            state.paints.append(i)
+            s.paints.append(i)
     for slot in CFG.slots:
-        state.owned[slot] = [0]
-        state.fit[slot] = 0
+        s.owned[slot] = [0]
+        s.fit[slot] = 0
+    return s
+
+# keep_settings: starting over from Settings keeps the sound switch and a remove-ads purchase.
+func new_game(start: String = "FLG", keep_settings := false) -> void:
+    var settings: Dictionary = state.get("settings", {}) if keep_settings else {}
+    state = _blank_state(start)
+    state.settings.merge(settings, true)
     state.health = max_health()
     state.gas = tank_gal()
     state.ammo = float(CFG.ammo_max)
     refresh_board()
     save_game()
 
+# Written to a temporary file first and swapped in, with the save before it kept as a backup,
+# so a crash or a kill half way through a write can never leave the player without a save.
 func save_game() -> void:
-    var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-    if f:
-        f.store_string(JSON.stringify(state))
+    var f := FileAccess.open(SAVE_TEMP, FileAccess.WRITE)
+    if f == null:
+        return
+    f.store_string(JSON.stringify(state))
+    f.close()
+    var dir := DirAccess.open("user://")
+    if dir == null:
+        return
+    if dir.file_exists("save.json"):
+        if dir.file_exists("save.bak"):
+            dir.remove("save.bak")
+        dir.rename("save.json", "save.bak")
+    dir.rename("save.tmp", "save.json")
 
 func load_game() -> bool:
-    if not FileAccess.file_exists(SAVE_PATH):
+    for path in [SAVE_PATH, SAVE_BACKUP, SAVE_TEMP]:      # newest first; the others only matter after a crash mid-save
+        if _load_from(path):
+            return true
+    return false
+
+func _load_from(path: String) -> bool:
+    if not FileAccess.file_exists(path):
         return false
-    var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-    if typeof(data) != TYPE_DICTIONARY or not data.has("at") or not towns.has(data.at):
+    var json := JSON.new()      # parse() reports a broken file by its return value instead of logging an error
+    if json.parse(FileAccess.get_file_as_string(path)) != OK:
+        return false
+    var data = json.data
+    if typeof(data) != TYPE_DICTIONARY or not data.has("at"):
         return false
     if int(data.get("v", 1)) == 2:
         data = _from_v2(data)
     if int(data.get("v", 1)) != SAVE_VERSION:      # an older build's save: start fresh rather than guess at missing fields
         return false
-    for key in ["dmg", "glass"]:                    # body damage arrived in milestone 4
-        if not data.has(key):
-            data[key] = {}
-    for slot in CFG.slots:                          # slots added by a newer build start at their first part
-        if not data.owned.has(slot):
-            data.owned[slot] = [0]
-            data.fit[slot] = 0
-    state = data
+    state = _repaired(data)
     return true
+
+# Fills in anything a save is missing (fields added by newer builds, or lost to a bad write) and drops what no
+# longer fits the world (a job to a town that is gone), so a damaged or old save loads instead of breaking a screen.
+func _repaired(data: Dictionary) -> Dictionary:
+    var fresh := _blank_state(start_town)
+    for key in fresh:
+        if not data.has(key) or typeof(data[key]) != typeof(fresh[key]):
+            if not (typeof(fresh[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(data.get(key)) in [TYPE_INT, TYPE_FLOAT]):
+                data[key] = fresh[key]
+    for group in ["stats", "settings"]:
+        for key in fresh[group]:
+            if not data[group].has(key):
+                data[group][key] = fresh[group][key]
+    for slot in CFG.slots:                          # slots added by a newer build start at their first part
+        if typeof(data.owned.get(slot)) != TYPE_ARRAY:
+            data.owned[slot] = [0]
+        if not data.fit.has(slot):
+            data.fit[slot] = 0
+    if not towns.has(data.at) or not towns[data.at].depot:
+        data.at = start_town
+    data.cargo = data.cargo.filter(_job_ok)
+    data.board = data.board.filter(_job_ok)
+    for j in data.cargo + data.board:
+        for key in ["trailer", "person", "from"]:
+            if not j.has(key): j[key] = ""
+        if not j.has("fragile"): j.fragile = false
+        if not j.has("miles"): j.miles = 0.0
+    state = data                                    # the sums below read the fitted parts from the save
+    data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())
+    data.gas = clampf(float(data.get("gas", tank_gal())), 0.0, tank_gal())
+    data.ammo = clampf(float(data.get("ammo", CFG.ammo_max)), 0.0, float(CFG.ammo_max))
+    return data
+
+func _job_ok(j) -> bool:      # a saved job this build and this map can still carry
+    if typeof(j) != TYPE_DICTIONARY or not j.has_all(["id", "name", "slot", "dest", "pay", "due", "cond"]):
+        return false
+    return SLOTS.has(j.slot) and towns.has(j.dest) and bool(towns[j.dest].depot)
 
 # Milestone 2 saves had three upgrade tracks (armor, engine, gun belt). Turn them into owned parts so nothing bought is lost.
 func _from_v2(d: Dictionary) -> Dictionary:

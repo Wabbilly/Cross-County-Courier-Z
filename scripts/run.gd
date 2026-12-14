@@ -66,6 +66,7 @@ var boost_cool := 0.0
 var paused_layer: CanvasLayer
 var test_cam := PackedFloat64Array()
 var cam_room := Vector2.ZERO    # x = sideways shift, y = pull back, eased toward what the raiders ask for
+var R: Dictionary = Game.CFG.run      # how the car handles: every number is in CFG.run
 
 func _ready() -> void:
     run = Game.pending_run
@@ -366,10 +367,10 @@ func _nearest_lane(x: float) -> int:
 func _unhandled_input(ev: InputEvent) -> void:
     if ev is InputEventScreenDrag:
         if mode == "drive":
-            car_tx = clampf(car_tx + ev.relative.x * 0.045, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+            car_tx = clampf(car_tx + ev.relative.x * float(R.steer_drag), -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
         else:
-            aim.x = clampf(aim.x - ev.relative.x * 0.006, -1.2, 1.2)
-            aim.y = clampf(aim.y - ev.relative.y * 0.004, -0.25, 0.3)
+            aim.x = clampf(aim.x - ev.relative.x * float(R.aim_drag[0]), -1.2, 1.2)
+            aim.y = clampf(aim.y - ev.relative.y * float(R.aim_drag[1]), -0.25, 0.3)
     elif ev is InputEventScreenTouch and mode == "gun":
         aim_down = ev.pressed
     elif ev is InputEventKey and ev.pressed and not ev.echo:
@@ -417,6 +418,8 @@ func _kill(z: Dictionary, mine := true) -> void:
     z.node.queue_free()
 
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
+    if over != "":      # the run is decided: nothing more is lost while the summary is up
+        return
     for j in Game.state.cargo.duplicate():
         if j.person != "":
             j.cond = float(j.cond) - dps_person
@@ -469,16 +472,16 @@ func _process(dt: float) -> void:
     for z in zs:
         if z.st == "grab":
             grabs += 1
-            drag += 0.1 if z.big else 0.05
+            drag += float(R.grab_drag.big if z.big else R.grab_drag.small)
         elif z.st == "grabT":
-            drag += 0.04
+            drag += float(R.grab_drag.trailer)
     boost_t -= dt
     boost_cool -= dt
-    var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(0.45, drag))
+    var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(float(R.grab_drag.max), drag))
     if absf(car_x) > ROAD_HALF - 0.3: target *= float(Game.stance().shoulder)
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
-    speed = move_toward(speed, target, ((Game.accel() * (2.2 if boost_t > 0.0 else 1.0)) if target > speed else (0.8 if over != "gas" else 0.22)) * dt)
+    speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else float(R.slow_down if over != "gas" else R.coast_down)) * dt)
     var v: float = float(C.world_speed) * speed
     var step_miles: float = mi_per_sec * speed * dt
     prog += step_miles
@@ -495,17 +498,17 @@ func _process(dt: float) -> void:
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
         if mode == "drive":
-            car_tx = clampf(car_tx + (Input.get_axis("ui_left", "ui_right")) * 12.0 * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+            car_tx = clampf(car_tx + (Input.get_axis("ui_left", "ui_right")) * float(R.steer_keys) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
         else:
             _ai_drive()
-        var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" else 4.5
-        car_vx = clampf((car_tx - car_x) * 9.0, -cap, cap)
+        var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" else float(R.ai_lateral)
+        car_vx = clampf((car_tx - car_x) * float(R.steer_spring), -cap, cap)
         car_x += car_vx * dt
     else:
         car_vx *= 0.9
     var swerving: bool = absf(car_vx) > float(C.swerve_speed)
     if swerving:
-        _hurt_cargo(4.0 * dt, 3.0 * dt)
+        _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
         Sfx.play("screech", 0.1, 0.5)
     rig.position.x = car_x
     rig.rotation.y = -car_vx * 0.012
@@ -520,16 +523,17 @@ func _process(dt: float) -> void:
         trailer.position.x = lerpf(trailer.position.x, car_x, minf(1.0, dt * 5.0))
     # ----- spawns
     if over == "":
-        var ramp := 1.0 + prog / miles * 0.5
+        var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
         spawn_small -= dt * float(C.small_rate) * ramp
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
             var r := randf()
-            _spawn(false, "L" if r < 0.36 else ("R" if r < 0.72 else ("F" if r < 0.88 else "B")))
+            var from: Dictionary = R.small_from
+            _spawn(false, "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B")))
         spawn_big -= dt * float(C.big_rate) * ramp
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
-            _spawn(true, "F" if randf() < 0.5 else "R")
+            _spawn(true, "F" if randf() < float(R.big_front) else "R")
     # ----- zombies
     var trailer_x: float = trailer.position.x if trailer else 0.0
     for z in zs:
@@ -571,11 +575,11 @@ func _process(dt: float) -> void:
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and z.z < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
                     _hurt(float(c.hit) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
-                    speed *= 0.55 if z.big else 0.94
-                    if z.big: _hurt_cargo(10.0, 10.0)
+                    speed *= float(R.ram_keep.big if z.big else R.ram_keep.small)
+                    if z.big: _hurt_cargo(float(R.big_ram_cargo), float(R.big_ram_cargo))
                     Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
                     _kill(z)
-                elif grabs < 8:
+                elif grabs < int(R.max_grabs):
                     z.st = "grab"
                     z.side = -1.0 if dx < 0.0 else 1.0
                     z.oz = clampf(z.z, -2.2, 2.4)
@@ -654,7 +658,7 @@ func _process(dt: float) -> void:
             _tracer(muzzle, Vector3(muzzle.x + lean * best, 1.0, -best), Color("ffd27a"))
             if hit != null: _damage(hit, Game.gun_damage())
     else:                         # AI gunner covers the passenger side
-        var tgt = _nearest(1.0, Game.gun_range() * 0.6, muzzle.x, false, true)
+        var tgt = _nearest(1.0, Game.gun_range() * float(R.ai_gunner_reach), muzzle.x, false, true)
         if tgt != null:
             deployed = true
             gun_swing = PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x - muzzle.x))
@@ -668,11 +672,11 @@ func _process(dt: float) -> void:
     if cool > 0.0:
         cool -= dt
         if cool <= 0.0: heat = 0.0
-    elif gun_t < -0.6:
-        heat = maxf(0.0, heat - Game.belt() * 0.3 * dt)
+    elif gun_t < -float(R.belt_rest):
+        heat = maxf(0.0, heat - Game.belt() * float(R.belt_recover) * dt)
     if gun_yaw: gun_yaw.rotation.y = lerp_angle(gun_yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
     if carriage: carriage.position.x = lerpf(carriage.position.x, 0.0 if (deployed and not out_of_ammo) else carriage_x, minf(1.0, dt * 6.0))
-    if win: win.position.y = lerpf(win.position.y, win_y - (0.37 if deployed else 0.0), minf(1.0, dt * 6.0))
+    if win: win.position.y = lerpf(win.position.y, win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
     if over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only. He has to get it out of the window first.
         var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
         if tgt != null and rig.crew.driver_gun(Vector3(tgt.x, 1.0, tgt.z)) and hand_t <= 0.0:
@@ -717,18 +721,20 @@ func _process(dt: float) -> void:
         if float(Game.state.health) <= 0.0:
             Game.state.health = 0.0
             over = "wreck"
-            over_t = 1.6
+            over_t = float(R.end_wait.wreck)
             _say("WRECKED", 3.0)
             Sfx.play("crash")
             Game.wreck_damage()
             rig.show_damage(self, 0.0)
         elif prog >= miles:
             over = "arrive"
-            over_t = 1.2
+            over_t = float(R.end_wait.arrive)
+            for z in zs:      # the depot's guns clear whatever is still hanging on
+                if z.st in ["grab", "grabT"]: _kill(z, false)
             _say("%s DEPOT" % Game.towns[run.to].name.to_upper(), 3.0)
         elif float(Game.state.gas) <= 0.0:
             over = "gas"
-            over_t = 4.0
+            over_t = float(R.end_wait.gas)
             _say("OUT OF GAS", 4.0)
     else:
         over_t -= dt
@@ -746,7 +752,7 @@ func _nearest(side: float, reach: float, from_x: float, small_only: bool, prefer
             continue
         if (side > 0.0 and z.x < car_x + 0.4) or (side < 0.0 and z.x > car_x - 0.4):
             continue
-        var d: float = Vector2(z.x - from_x, z.z).length() - (8.0 if prefer_grabbers and z.st in ["grab", "grabT"] else 0.0)
+        var d: float = Vector2(z.x - from_x, z.z).length() - (float(R.grabber_first) if prefer_grabbers and z.st in ["grab", "grabT"] else 0.0)
         if d < best:
             best = d
             tgt = z
@@ -786,6 +792,8 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
 # Every hit on the car goes through here: health comes off, the hit lands on a zone of the body, and anything
 # that just dented, tore off or cracked is drawn (torn parts fly off behind the car).
 func _hurt(amount: float, source: String, side: float) -> void:
+    if over != "":      # the run is decided: the car takes no more damage while the summary is up
+        return
     var head_on: bool = source in ["ram", "ram_big", "roadblock"]
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
@@ -807,6 +815,8 @@ func _side_source(along: float) -> String:
     return "side_rear"
 
 func _hurt_trailer(amount: float) -> void:
+    if over != "":
+        return
     for j in Game.state.cargo.duplicate():
         if j.slot != "trailer":
             continue
@@ -879,7 +889,7 @@ func _hud(dt: float) -> void:
     for s in sign_queue:
         next = "next: %s, %d mi" % [s.name, int(maxf(0.0, float(s.at) - prog))]
         break
-    hud.road.text = "%s to %s\n%s" % [run.legs[0].hwy, Game.towns[run.to].name, next]
+    hud.road.text = "%s to %s\n%s" % [_highway_now(), Game.towns[run.to].name, next]
     hud.left.text = "%d mi" % int(ceil(maxf(0.0, miles - prog)))
     var hf: float = float(Game.state.health) / Game.max_health()
     hud.health.value = hf
@@ -912,6 +922,19 @@ func _hud(dt: float) -> void:
             hud.msg.text = "SWERVE HARD TO SHAKE THEM OFF" if on_car else "THEY ARE ON THE TRAILER · SWERVE"
         else:
             hud.msg.text = "DRAG TO AIM, HOLD TO FIRE" if mode == "gun" and not aim_down else ""
+
+func _highway_now() -> String:      # a trip can change highways at a junction town
+    var at := 0.0
+    for leg in run.legs:
+        at += float(leg.miles)
+        if prog < at:
+            return String(leg.hwy)
+    return String(run.legs[-1].hwy)
+
+# The game pauses by itself when the app goes to the background or its window loses focus (a call, a notification).
+func _notification(what: int) -> void:
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and is_inside_tree() and not hud.is_empty():
+        _pause()
 
 func _summary() -> void:
     hud.done = true

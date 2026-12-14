@@ -98,8 +98,9 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    hyodotdev (4.6 or newer). Enable both in Project, Project Settings, Plugins. The AdMob plugin downloads its iOS
    library when it is enabled.
 3. In Project Settings, AdMob, General, iOS: tick Enabled and paste the AdMob App ID.
-4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID and the bundle identifier, and choose the
-   privacy manifest reasons Godot lists under Privacy. Apple emails a warning after upload if any are missing.
+4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID (the bundle identifier is already set), and
+   choose the privacy manifest reasons Godot lists under Privacy. Apple emails a warning after upload if any are
+   missing. They are not set in the preset yet: the right choices could not be confirmed without the editor.
 5. Set `CFG.store.mode` to `"live"` in `scripts/game.gd`.
 6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
    Capabilities, select your iPhone and press Run.

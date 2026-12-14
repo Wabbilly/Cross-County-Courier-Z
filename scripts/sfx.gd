@@ -53,7 +53,7 @@ func groan() -> void:
     play(GROANS[rng.randi() % GROANS.size()], 0.15, 0.9)
 
 # The engine loop: call every frame of a run with how hard the engine is working (0..1.3), and stop() when leaving.
-func engine(load: float) -> void:
+func engine(work: float) -> void:
     if not on():
         stop_engine()
         return
@@ -67,7 +67,7 @@ func engine(load: float) -> void:
         engine_player.stream = s
         engine_player.volume_db = float(Game.SOUND.engine)
         engine_player.play()
-    engine_player.pitch_scale = lerpf(engine_player.pitch_scale, 0.75 + 0.75 * clampf(load, 0.0, 1.4), 0.08)
+    engine_player.pitch_scale = lerpf(engine_player.pitch_scale, 0.75 + 0.75 * clampf(work, 0.0, 1.4), 0.08)
 
 func stop_engine() -> void:
     if engine_player.playing:

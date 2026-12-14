@@ -2,7 +2,7 @@ extends Node
 # Scripted full trip, for testing without a screen:  godot --headless --fixed-fps 30 --path . -- --trip-test [--seed=N]
 # It plays the way a person would: presses the real buttons in the garage, picks the drop on the map,
 # drives each leg with a simple bot (dodge what is ahead, swerve when grabbed, boost in a race) and checks the result.
-# Then it checks the systems around the trip: paint, parts, damage and repair, save and load.
+# Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run, cargo care and the save.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
 
 const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
@@ -71,6 +71,9 @@ func _go() -> void:
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
+    if error == "": error = await _check_run_end()
+    if error == "": error = await _check_cargo_care()
+    if error == "": error = _check_save()
     if error != "":
         return _fail(error)
     print("TRIP cash %d -> %d, %d runs, races won %d lost %d" % [int(cash0), int(Game.state.cash), runs, int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
@@ -506,4 +509,133 @@ func _check_store() -> String:
         return "reward ads stopped being offered after ads were removed"
     print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, reward paid $200 once, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
     Store.mode = "off"
+    return ""
+
+# ----- the end of a run: nothing more is lost while the summary is on screen, the HUD names the right highway, losing focus pauses
+func _check_run_end() -> String:
+    Game.state.cash = 99999.0
+    Game.repair()
+    var to := ""
+    var best := INF
+    for id in Game.towns:
+        if not Game.towns[id].depot or id == Game.state.at:
+            continue
+        var miles: float = float(Game.route(Game.state.at, id).miles)
+        if miles <= Game.full_range() and miles < best:
+            best = miles
+            to = id
+    if to == "":
+        return "no depot within a tank to end a run at"
+    var route: Dictionary = Game.route(Game.state.at, to)
+    Game.buy_gas(Game.gas_to_buy(route.miles), true)
+    route.gas_paid = 0.0
+    Game.pending_run = route
+    Game.state.cargo.append({"id": 990001, "name": "Test vase", "slot": "trunk", "trailer": "", "person": "", "fragile": true, "from": Game.state.at,
+        "dest": Game.start_town if to != Game.start_town else Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 80.0})
+    main.go("run")
+    await _frames(5)
+    var run: Node = main.current
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    var hwys := []
+    for leg in route.legs:
+        hwys.append(String(leg.hwy))
+    if run._highway_now() != hwys[0]:
+        return "the HUD does not start on the trip's first highway"
+    run.prog = run.miles - 0.01
+    if run._highway_now() != hwys[-1]:
+        return "the HUD does not end on the trip's last highway"
+    run.prog = 0.0
+    run._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    if not get_tree().paused:
+        return "the run did not pause when the app lost focus"
+    run._resume()
+    if get_tree().paused:
+        return "the run did not resume"
+    for i in range(3):      # three zombies hanging on as the car pulls into the depot
+        run._spawn(i == 0, "L")
+        var z: Dictionary = run.zs[-1]
+        z.st = "grab"
+        z.side = -1.0
+        z.oz = -1.5 + i
+        z.grip = 99.0
+    await _frames(10)
+    if float(Game.state.health) >= Game.max_health():
+        return "zombies hanging on the car did no damage during the run"
+    run.prog = run.miles - 0.05
+    var guard := 0
+    while not run.hud.has("done") and guard < 600:
+        await get_tree().process_frame
+        guard += 1
+    if not run.hud.has("done") or run.over != "arrive":
+        return "the run did not end by arriving"
+    var health: float = Game.state.health
+    var cond: float = Game.state.cargo[-1].cond
+    run._hurt(10.0, "ram", 0.0)
+    run._hurt_cargo(10.0, 10.0)
+    await _frames(90)
+    if float(Game.state.health) != health or float(Game.state.cargo[-1].cond) != cond:
+        return "the car or its cargo kept taking damage while the arrival summary was up"
+    Game.state.cargo.pop_back()
+    main.go("garage")
+    await _frames(3)
+    print("TRIP run end: HUD follows the highway, losing focus pauses, and nothing is lost while the summary is up")
+    return ""
+
+# ----- cargo care: the garage shows a worn load and patches it up for cash
+func _check_cargo_care() -> String:
+    var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",
+        "dest": Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 40.0}
+    var keep: Array = Game.state.cargo
+    Game.state.cargo = [job]
+    Game.state.cash = 1000.0
+    var cost: float = Game.cargo_fix_cost(job)
+    if cost != 60.0 * float(Game.CFG.cargo_fix_per_point):
+        return "the cargo patch-up price is wrong"
+    main.current._pick("seat")
+    await _frames(2)
+    if not _press("Patch them up"):
+        return "the garage does not offer to patch up a hurt passenger"
+    await _frames(2)
+    if float(job.cond) != 100.0 or float(Game.state.cash) != 1000.0 - cost:
+        return "patching up a passenger did not restore them or did not charge for it"
+    main.current._pick("")
+    Game.state.cargo = keep
+    print("TRIP cargo care: a passenger at 40%% patched up for $%d" % int(cost))
+    return ""
+
+# ----- the save: a backup is kept, a broken or half-written save falls back to it, an incomplete one is repaired, Start over keeps settings
+func _check_save() -> String:
+    var before: Dictionary = Game.state.duplicate(true)
+    Game.save_game()
+    Game.state.cash = 4242.0
+    Game.save_game()
+    for f in ["save.json", "save.bak"]:
+        if not FileAccess.file_exists("user://" + f):
+            return "no %s after two saves" % f
+    var w := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)      # a write cut off half way
+    w.store_string('{"v": 3, "at": "FLG", "cash": 12')
+    w.close()
+    if not Game.load_game() or float(Game.state.cash) != float(before.cash):
+        return "a broken save did not fall back to the backup"
+    var thin: Dictionary = before.duplicate(true)      # an older or damaged save: fields missing, a job to a town that is gone
+    for key in ["stats", "settings", "dmg", "paints", "health"]:
+        thin.erase(key)
+    thin.cargo = [{"id": 1, "name": "Ghost load", "slot": "trunk", "dest": "NOWHERE", "pay": 10, "due": 5, "cond": 100}]
+    w = FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+    w.store_string(JSON.stringify(thin))
+    w.close()
+    if not Game.load_game():
+        return "an incomplete save did not load"
+    if not Game.state.has("stats") or not Game.state.settings.has("sound") or not Game.state.cargo.is_empty() or float(Game.state.health) != Game.max_health():
+        return "an incomplete save was not repaired"
+    Game.state.settings["no_ads"] = true
+    Game.state.cash = 9.0
+    Game.new_game(Game.start_town, true)
+    if not Game.state.settings.get("no_ads", false) or float(Game.state.cash) != float(Game.CFG.start_cash) or Game.state.at != Game.start_town:
+        return "Start over did not reset the save or lost the settings"
+    Game.state = before
+    Game.save_game()
+    print("TRIP save: backup kept, a broken save falls back to it, an incomplete save is repaired, Start over keeps settings")
     return ""

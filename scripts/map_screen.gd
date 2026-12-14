@@ -135,7 +135,6 @@ func _clear(n: Node) -> void:
 
 func _fill_sheet() -> void:
     _clear(sheet)
-    var here: Dictionary = Game.towns[Game.state.at]
     if sel == "" or sel == Game.state.at:
         if drops.is_empty():
             sheet.add_child(UI.label("Nothing on board", 19))
@@ -180,12 +179,12 @@ func _leg_button(to: String, first_leg: bool, risky: bool) -> void:
     var secs: float = Game.run_seconds(r.miles) / Game.top_speed()
     var buy: float = Game.gas_to_buy(r.miles)
     var cost: float = buy * Game.gas_price()
-    var line := "%d mi on %s · about %d:%02d at the wheel · arrives %s" % [int(r.miles), ", ".join(hwys), int(secs) / 60, int(secs) % 60, UI.day(Game.state.day + Game.run_days(r.miles))]
+    var line := "%d mi on %s · about %d:%02d at the wheel · arrives %s" % [int(r.miles), ", ".join(hwys), floori(secs / 60.0), int(secs) % 60, UI.day(Game.state.day + Game.run_days(r.miles))]
     if risky:
         line = "Straight there: %d mi on a %d mi tank. You need gas cans off the road, or you get towed back for %s." % [int(r.miles), int(full_range), UI.money(Game.CFG.tow_fee)]
     sheet.add_child(UI.label(line, 13, UI.BAD if risky else UI.MUT))
-    var name: String = Game.towns[to].name
-    var text := ("Risk it to %s" if risky else ("Drive to %s (first leg)" if first_leg else "Drive to %s")) % name
+    var town: String = Game.towns[to].name
+    var text := ("Risk it to %s" if risky else ("Drive to %s (first leg)" if first_leg else "Drive to %s")) % town
     if cost >= 0.5:
         text += " · gas %s" % UI.money(cost)
     var go := UI.button(text, not risky, 18 if not risky else 15)

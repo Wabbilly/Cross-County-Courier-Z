@@ -270,7 +270,7 @@ func _throw_bottle(e: Dictionary) -> void:
     var n: MeshInstance3D = run._box(self, Vector3(0.12, 0.28, 0.12), from, Color("ffb347"), true)
     bottles.append({"node": n, "from": from, "to": Vector3(run.car_x - 0.7, 1.3, 0.2), "t": 0.0, "fly": float(e.c.bottle_fly), "dmg": float(e.c.bottle)})
 
-func _bottles(dt: float, v: float) -> void:
+func _bottles(dt: float, _v: float) -> void:
     for b in bottles:
         b.t = float(b.t) + dt
         var k: float = clampf(float(b.t) / float(b.fly), 0.0, 1.0)

@@ -49,6 +49,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   stand-in ads to try the flow (`-- --store=mock`); "live" uses AdMob and StoreKit 2 on a phone through two plugins that
   are not in this repo. Forced ads only when the garage opens after a run, capped; reward ads only from a button;
   Remove ads and Restore Purchases in the garage's Settings. `docs/ios-release.md` is the hand-off for the App Store.
+- Quality pass (Dec 14): the save is written to a temporary file and swapped in, with the save before it kept as
+  `save.bak`; a broken or incomplete save is repaired on load instead of starting over. A run pauses by itself when the
+  window or app loses focus, and nothing more is lost once a run has ended. The garage shows a worn load or a hurt
+  passenger and patches it up for cash (`CFG.cargo_fix_per_point`). Settings has Start over. The run's handling numbers
+  moved out of `scripts/run.gd` into `CFG.run`.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
   `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
 - Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
