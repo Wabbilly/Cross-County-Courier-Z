@@ -1,0 +1,40 @@
+who      piece            into               new mm old mm  worst clip (time, verts over 3 mm, clips affected)
+driver   left upper arm   driver seat            50     50  dgun @0.9s n=65 clips=1
+driver   left forearm     driver seat            50     50  dgun @0.9s n=92 clips=1
+driver   right upper arm  driver seat            40     40  swap @3.1s n=35 clips=2
+driver   right forearm    driver seat            38     38  swap @3.1s n=38 clips=2
+driver   torso            driver seat            33     33  shift @2.8s n=40 clips=25
+driver   legs             driver seat            32     32  steer @0.0s n=180 clips=25
+driver   right hand       shifter                22     20  shift @0.8s n=83 clips=1
+driver   left hand        steering wheel         15     15  dgun @0.5s n=22 clips=24
+driver   right hand       steering wheel         14     15  steer @3.3s n=92 clips=25
+driver   legs             steering wheel          4      0  steer @0.5s n=1 clips=25
+driver   right hand       dash                    0      5   @0.0s n=0 clips=0
+gunner   torso            gunner seat            50     50  sweep @1.3s n=478 clips=25
+gunner   right upper arm  gunner seat            50     50  sweep @1.5s n=54 clips=23
+gunner   right forearm    gunner seat            50     50  deploy @4.5s n=57 clips=19
+gunner   left forearm     gunner seat            50     50  deploy @1.1s n=51 clips=24
+gunner   left upper arm   gunner seat            50     50  deploy @1.1s n=76 clips=24
+gunner   right hand       gun                    50     50  heat @3.5s n=646 clips=5
+gunner   legs             gunner seat            28     28  steer @0.0s n=63 clips=25
+gunner   left hand        gun                    28     30  reload @4.3s n=122 clips=5
+gunner   head             gunner seat            27     27  shift @2.8s n=36 clips=1
+gunner   right forearm    gun                    25     25  reload @2.1s n=5 clips=2
+gunner   right hand       gun carriage           25     25  heat @4.0s n=221 clips=1
+gunner   left forearm     gun                    11     11  reload @0.5s n=1 clips=2
+gunner   left hand        gun feed cover         11     11  heat @3.5s n=54 clips=2
+gunner   right hand       gun feed cover         10     11  heat @3.5s n=40 clips=2
+gunner   left hand        gun charge handle       9      9  reload @3.3s n=12 clips=1
+gunner   right forearm    gun rail                7      7  deploy @4.1s n=3 clips=1
+gunner   left forearm     gun feed cover          5      5  heat @3.5s n=1 clips=1
+gunner   right upper arm  gun                     4      4  reload @2.1s n=1 clips=1
+gunner   right hand       gun mount               0      8   @0.0s n=0 clips=0
+gunner   left hand        gun rail                0      7   @0.0s n=0 clips=0
+
+extents over all clips (roof 1.342, floor 0.676, door inner faces z=+-0.716):
+  driver head        top 1.320 (swap)  low 1.062 (hit)  z -0.547..-0.270
+  driver legs        top 0.975 (steer)  low 0.678 (steer)  z -0.633..-0.225
+  driver torso       top 1.203 (idle)  low 0.760 (hit)  z -0.633..-0.167
+  gunner head        top 1.329 (idle)  low 1.012 (ggun)  z 0.192..0.907
+  gunner legs        top 0.930 (shift)  low 0.678 (shift)  z 0.191..0.609
+  gunner torso       top 1.208 (ggun)  low 0.758 (hit)  z 0.165..0.837

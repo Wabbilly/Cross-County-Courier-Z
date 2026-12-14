@@ -12,6 +12,11 @@ python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/car/road_runner_z
 
 Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer` and `playwright` (with Chrome), and Node for the `three` package.
 
+The crew: `garage.html` loads the two leads' seated look from `data/crew_seated.json` (made by `tools/crew_pipeline`) before it
+builds anything. Put that file in a `data/` folder beside `page.html` before `export_car.py`, and check that
+`window.__rrz.crewBaked` is true in the page; without the file the export quietly contains the simple stand-in crew.
+`tools/crew_pipeline/README.md` lists what `scripts/crew_rig.gd` needs before a car with the baked crew goes into the game.
+
 The scripts follow the garage page as it changes: `mkpage.py` exposes the page's own tables and helpers by name, so if the
 page renames one (the crew solver went from `poseCrew` to `solveAll`), add the new name there.
 
