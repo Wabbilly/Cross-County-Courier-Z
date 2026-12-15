@@ -9,7 +9,9 @@ const SLOT_NAME := {"trailer": "Trailer", "trunk": "Trunk", "seat": "Back seat"}
 var CFG := {
     "start_cash": 350, "mpg": 22.0, "trailer_burn": 1.25,
     # gas: a leg is safe inside your range; up to risk_factor times your range you may try it and hope for gas cans
-    "gas_risk_factor": 1.25, "gas_low_warn": 0.15,
+    # a job counts as out of range when its fuel stops make the drive more than job_detour times the direct miles
+    "job_detour": 1.25,
+    "gas_risk_factor": 1.25, "gas_low_warn": 0.15, "service_low": 0.5,
     "ammo_max": 600, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
@@ -868,7 +870,7 @@ func buy_part(slot: String, i: int) -> bool:
     return true
 
 func fit_part(slot: String, i: int) -> bool:
-    if not owns(slot, i):
+    if not owns(slot, i) or refit_strands(slot, i) != "":
         return false
     _refit(slot, i)
     save_game()
@@ -978,7 +980,8 @@ func hops(from: String, to: String, max_leg: float) -> Array:
     return chain
 
 # What the map offers for a destination: drive straight there, make the first leg, or (inside the risk margin) risk it.
-#   kind: "direct" | "leg" | "far" (no chain of depots reaches it on this tank size)
+#   kind: "direct" | "leg" | "far" (no chain of depots reaches it on this tank size; "after_trailer" names the trailer's
+#   drop when getting rid of the trailer there would put it in reach)
 func plan_trip(to: String) -> Dictionary:
     var miles := depot_miles(state.at, to)
     var full := full_range()
@@ -989,6 +992,9 @@ func plan_trip(to: String) -> Dictionary:
     var chain := hops(state.at, to, full)
     if chain.is_empty():
         out.kind = "far"
+        var tow = slot_job("trailer")      # too far while towing, but in reach once the trailer is dropped?
+        if tow != null and tow.dest != to and not hops(state.at, tow.dest, full).is_empty() and not hops(tow.dest, to, full * burn()).is_empty():
+            out.after_trailer = tow.dest
         return out
     out.kind = "leg"
     out.first = chain[1]
@@ -1070,7 +1076,7 @@ func make_job(from: String, dist: Dictionary) -> Dictionary:
     var options := []
     var leg: float = tank_gal() * float(CFG.mpg) / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
     for id in dist:
-        if id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= float(CFG.job_max_miles) and not hops(from, id, leg).is_empty():
+        if id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= float(CFG.job_max_miles) and not _fair_chain(from, id, leg).is_empty():
             options.append(id)
     if options.is_empty():
         return {}
@@ -1095,10 +1101,53 @@ func refresh_board() -> void:
 func board_for(slot: String) -> Array:
     return state.board.filter(func(j): return j.slot == slot)
 
+func chain_miles(chain: Array) -> float:
+    var total := 0.0
+    for i in range(1, chain.size()):
+        total += depot_miles(chain[i - 1], chain[i])
+    return total
+
+# Fuel stops on the way are fine, a tour of the country to find them is not (CFG.job_detour).
+func _fair_chain(from: String, to: String, max_leg: float) -> Array:
+    var chain := hops(from, to, max_leg)
+    return chain if chain_miles(chain) <= depot_miles(from, to) * float(CFG.job_detour) else []
+
+# Can this car finish this job from here? Counted on full tanks with this job on board: a trailer shortens the range until
+# it is dropped, so another load may have to wait until after the trailer's drop.
+#   {"ok": worth taking, "stops": depots to refuel at on the way, "after": the trailer's drop if that has to come first, or "",
+#    "miles": by way of the stops (0 when no chain of depots gets there at all)}
+func job_reach(j: Dictionary) -> Dictionary:
+    var tank := tank_gal() * float(CFG.mpg)
+    var towing := tank / float(CFG.trailer_burn)
+    var trailer = j if j.slot == "trailer" else slot_job("trailer")
+    var leg := tank if trailer == null else towing
+    var chain := _fair_chain(state.at, j.dest, leg)
+    if not chain.is_empty():
+        return {"ok": true, "stops": chain.slice(1, -1), "after": "", "miles": chain_miles(chain)}
+    if trailer != null and j.slot != "trailer":
+        var first := hops(state.at, trailer.dest, towing)
+        var then := _fair_chain(trailer.dest, j.dest, tank)
+        if not first.is_empty() and not then.is_empty():
+            chain = first + then.slice(1)
+            return {"ok": true, "stops": chain.slice(1, -1), "after": trailer.dest, "miles": chain_miles(chain)}
+    chain = hops(state.at, j.dest, leg)
+    return {"ok": false, "stops": chain.slice(1, -1), "after": "", "miles": chain_miles(chain)}
+
+# The load that could no longer be finished if this part were fitted (a smaller tank, fewer roof cans), or "".
+func refit_strands(slot: String, i: int) -> String:
+    if not slot in ["tank", "roof"] or state.cargo.is_empty():
+        return ""
+    var now: int = fitted(slot)
+    var could: Array = state.cargo.filter(func(j): return job_reach(j).ok)
+    state.fit[slot] = i
+    var lost: Array = could.filter(func(j): return not job_reach(j).ok)
+    state.fit[slot] = now
+    return "" if lost.is_empty() else String(lost[0].name)
+
 func take_job(id: int) -> bool:
     for j in state.board:
         if int(j.id) == id:
-            if slot_job(j.slot) != null:
+            if slot_job(j.slot) != null or not job_reach(j).ok:
                 return false
             state.board.erase(j)
             state.cargo.append(j)

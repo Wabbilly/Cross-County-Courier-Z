@@ -57,6 +57,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   The driver and gunner wear the two leads' look from the Dev Tool's People tab (`tools/crew_pipeline`). Each hand has a
   closed and an open shape, bare and gloved: closed round the wheel, the gun grips and a pistol, open on a lap or in the
   air. Driving gloves and sunglasses show on both of them when fitted.
+- Garage tabs (`scripts/garage.gd`): Jobs (trunk, back seat, trailer), Customize (upgrades and paint) and Service (fix, fuel,
+  reload). Each tab tags only its own spots on the car, in a row above and a row below it with a line to each spot.
+- Range rule (`Game.job_reach`): a job can be loaded only if the car can finish it from here. Fuel stops are fine as long as
+  they add no more than a quarter to the drive (`CFG.job_detour`). Each job card says how: one tank, which fuel stops, drop
+  the trailer first, or out of range. A bigger tank or roof cans cannot come off while a load on board needs them.
 - Ads and the remove-ads purchase (`scripts/store.gd`, switch and numbers in `CFG.store`): off by default. "mock" shows
   stand-in ads to try the flow (`-- --store=mock`); "live" uses AdMob and StoreKit 2 on a phone through two plugins that
   are not in this repo. Forced ads only when the garage opens after a run, capped; reward ads only from a button;

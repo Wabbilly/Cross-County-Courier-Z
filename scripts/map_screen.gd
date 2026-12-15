@@ -156,7 +156,13 @@ func _fill_sheet() -> void:
             var names := []
             for j in drops[sel].jobs: names.append("%s (%s)" % [j.name, UI.money(j.pay)])
             sheet.add_child(UI.label("Delivers " + ", ".join(names), 14, UI.WARN))
-        if plan.kind == "far":
+        if plan.kind == "far" and plan.has("after_trailer"):
+            var drop: String = plan.after_trailer
+            sheet.add_child(UI.label("%d mi away, too far while towing (a full tank is %d mi with the trailer). Drop the trailer in %s first, then you can make it." % [int(plan.miles), int(full_range), Game.towns[drop].name], 14, UI.WARN))
+            var first := UI.button("Show %s" % Game.towns[drop].name, true, 16)
+            first.pressed.connect(_select.bind(drop))
+            sheet.add_child(first)
+        elif plan.kind == "far":
             sheet.add_child(UI.label("%d mi away. No chain of depots gets you there on this tank (a full tank is %d mi). A bigger tank or roof gas cans would." % [int(plan.miles), int(full_range)], 14, UI.BAD))
         else:
             if plan.kind == "leg":

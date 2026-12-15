@@ -74,6 +74,8 @@ func _go() -> void:
         if not seen[k]:
             return _fail("the %s never happened in the test runs" % k)
     error = await _check_paint()
+    if error == "": error = await _check_tabs()
+    if error == "": error = await _check_range()
     if error == "": error = await _check_parts()
     if error == "": error = await _check_damage()
     if error == "": error = await _check_raiders()
@@ -147,7 +149,7 @@ func _trip() -> String:
         if main.screen != "garage":
             error = "did not return to the garage"
             return ""
-        main.current._pick("fuel")           # patch the car up like a player would, as far as the cash goes
+        main.current.open_tab("service")        # patch the car up like a player would, as far as the cash goes
         await _frames(3)
         _press("Fix, fuel and reload")
         await _frames(3)
@@ -238,6 +240,124 @@ func _check_paint() -> String:
     await _frames(3)
     main.current._pick("")
     return "" if int(Game.state.paint) == 1 else "could not fit a starter paint"
+
+# ----- garage tabs: each shows only its own tags, and no two tags touch (or leave the free part of the screen) from any side
+func _check_tabs() -> String:
+    var g = main.current
+    var turns := 0
+    for t in g.TABS:
+        g.open_tab(t[0])
+        await _frames(3)
+        for pitch in [0.12, 0.4, 0.8]:
+            for k in range(36):
+                g.goal.yaw = TAU * k / 36.0
+                g.goal.pitch = pitch
+                g._place_camera(1.0)
+                g._place_tags()
+                turns += 1
+                var shown := []
+                for s in g.SPOTS:
+                    if not g.pins.has(s[0]) or not g.pins[s[0]].visible:
+                        continue
+                    if s[5] != t[0]:
+                        return "the %s tag shows on the %s tab" % [s[1], t[1]]
+                    shown.append(Rect2(g.pins[s[0]].position, g.pins[s[0]].size))
+                if shown.size() != g.SPOTS.filter(func(s): return s[5] == t[0] and s[6] != 0).size():
+                    return "a tag is missing on the %s tab" % t[1]
+                var free := Rect2(0, g.strip_slot.get_global_rect().end.y, g.pin_root.size.x, g.bottom.get_global_rect().position.y - g.strip_slot.get_global_rect().end.y)
+                for i in range(shown.size()):
+                    if not free.encloses(shown[i]):
+                        return "a tag on the %s tab is off the free part of the screen (turn %d, pitch %.2f)" % [t[1], k, pitch]
+                    for j in range(i):
+                        if shown[i].intersects(shown[j]):
+                            return "two tags overlap on the %s tab (turn %d, pitch %.2f)" % [t[1], k, pitch]
+    g.open_tab("jobs")
+    await _frames(2)
+    print("TRIP tabs: three tabs, own tags only, none overlap in %d views" % turns)
+    return ""
+
+# ----- range: a job can be loaded only if this car can finish it, fuel stops counted
+func _test_job(slot: String, dest: String) -> Dictionary:
+    return {"id": 990100 + randi() % 1000, "name": "Test " + slot, "slot": slot, "trailer": "flatbed" if slot == "trailer" else "", "person": "", "fragile": false,
+        "from": Game.state.at, "dest": dest, "miles": Game.depot_miles(Game.state.at, dest), "pay": 100.0, "due": 99.0, "cond": 100.0}
+
+func _check_range() -> String:
+    var before: Dictionary = Game.state.duplicate(true)
+    var depots: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot)
+    var tank: float = Game.CFG.slots.tank.parts[0].gallons * Game.CFG.mpg
+    Game.state.fit["tank"] = 0
+    Game.state.fit["roof"] = 0
+    Game.state.cargo = []
+    Game.state.board = []
+    var towing: float = tank / Game.CFG.trailer_burn
+    # 1. a trailer drop only the biggest tank can tow to: refused on the stock tank, and the big tank cannot come off with it loaded
+    var found := false
+    for a in depots:
+        for b in depots:
+            if a == b or found or not Game._fair_chain(a, b, towing).is_empty() or Game._fair_chain(a, b, Game.CFG.slots.tank.parts[2].gallons * Game.CFG.mpg / Game.CFG.trailer_burn).is_empty():
+                continue
+            found = true
+            Game.state.at = a
+            var job := _test_job("trailer", b)
+            Game.state.board = [job]
+            main.current._pick("trailer")
+            await _frames(2)
+            if _press("Load") or Game.take_job(int(job.id)) or not Game.state.cargo.is_empty():
+                return "a job out of range could be loaded"
+            Game.state.owned["tank"] = [0, 1, 2]
+            Game.state.fit["tank"] = 2
+            main.current.refresh()
+            await _frames(2)
+            if not _press("Load") or Game.slot_job("trailer") == null:
+                return "a bigger tank did not open a job that was out of range"
+            if Game.fit_part("tank", 0) or Game.fitted("tank") != 2:
+                return "the big tank came off with a load on board that needs it"
+            print("TRIP range: a trailer from %s to %s refused on the stock tank, loaded on the big one, which then has to stay on" % [Game.towns[a].name, Game.towns[b].name])
+    # 2. a second load that is too far while towing: allowed, with the trailer's drop first
+    Game.state.fit["tank"] = 0
+    var paired := false
+    for a in depots:
+        if paired:
+            break
+        var near: Array = depots.filter(func(id): return id != a and not Game.hops(a, id, towing).is_empty())
+        var only_light: Array = depots.filter(func(id): return id != a and Game.hops(a, id, towing).is_empty() and near.any(func(t): return not Game._fair_chain(t, id, tank).is_empty()))
+        if near.is_empty() or only_light.is_empty():
+            continue
+        paired = true
+        Game.state.at = a
+        near = near.filter(func(t): return not Game._fair_chain(t, only_light[0], tank).is_empty())
+        Game.state.cargo = [_test_job("trailer", near[0])]
+        var job := _test_job("seat", only_light[0])
+        var r: Dictionary = Game.job_reach(job)
+        if not r.ok or r.after != near[0] or Game.plan_trip(job.dest).get("after_trailer", "") != near[0]:
+            return "a load that is in reach once the trailer is dropped does not say so"
+        print("TRIP range: towing out of %s, %s has to wait until the trailer is dropped in %s" % [Game.towns[a].name, Game.towns[job.dest].name, Game.towns[near[0]].name])
+    if not found or not paired:
+        return "no pair of depots to test the range rule on"
+    # 3. no tours of the country: Seattle to Sacramento is 720 miles, or over 2,000 by way of the stock tank's fuel stops
+    Game.state.at = "SEA"
+    Game.state.cargo = []
+    var tour := _test_job("trunk", "SAC")
+    Game.state.board = [tour]
+    if Game.job_reach(tour).ok or Game.take_job(int(tour.id)):
+        return "a job whose fuel stops go the long way round could be loaded"
+    print("TRIP range: Seattle to Sacramento refused, %d mi by way of its fuel stops" % int(Game.job_reach(tour).miles))
+    # 4. every job a depot offers can be finished on the car it was offered to
+    var offered := 0
+    Game.state.cargo = []
+    for a in depots:
+        Game.state.at = a
+        Game.refresh_board()
+        for j in Game.state.board:
+            offered += 1
+            if not Game.job_reach(j).ok:
+                return "%s offers a job to %s that is out of range" % [Game.towns[a].name, Game.towns[j.dest].name]
+    print("TRIP range: %d jobs offered across %d depots, all can be finished" % [offered, depots.size()])
+    Game.state = before
+    main.current._pick("")
+    main.current.refresh()
+    await _frames(2)
+    return ""
 
 # ----- parts: buy the next one in a slot, the one after stays locked, anything owned refits for free
 func _check_parts() -> String:
