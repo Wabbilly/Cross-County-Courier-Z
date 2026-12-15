@@ -38,5 +38,12 @@ page renames one (the crew solver went from `poseCrew` to `solveAll`), add the n
 - Untextured materials share a handful of vertex-coloured materials, so each node draws in far fewer calls.
 - Textures are halved, duplicates removed, and the four wheels share their meshes.
 - Error budgets per part are the `RULES` table at the top of the script.
+- The two leads (`Crew_Driver`, `Crew_Gunner` and everything under them; see `tools/crew_pipeline`) have their own rules:
+  error budgets in `crew_rule`, and every texture except the face, shirt, shoulder pad and bandana (`CREW_KEEP_TEX`) is
+  folded into vertex colours on one material, `crew_flat`. `--crew-textures` keeps all their textures. The crew's vertex
+  colours are stored sRGB-encoded, because the game's renderer (Compatibility) shows vertex colours as they are stored and
+  a hand in vertex colour has to match a face in a texture; `scripts/car_rig.gd` marks `crew_flat` as sRGB for the other
+  renderers. The rest of the car's vertex-coloured materials (`flat_m..`) still store the linear material colours, which
+  the Compatibility renderer shows darker and stronger than the Dev Tool does.
 
 Godot builds its own LODs and shadow meshes for every surface when it imports the file.

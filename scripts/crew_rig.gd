@@ -16,6 +16,8 @@ const TORSO_IN := Vector3(0.1, -0.84, 0.0)      # the Dev Tool's torso points ar
 const SHOULDER := Vector3(-0.075, 1.05, 0.17)   # z is mirrored for the left arm
 const HOLSTER_P := Vector3(0.03, 1.0, -0.215)
 const HOLSTER_D := Vector3(-0.2, -0.98, 0.0)
+const REL := 0.18                # share of a hand's move spent lifting off, or coming onto, something it holds
+const OFF := 0.04                # how far the hand stands off it meanwhile, away from its palm
 
 var rig: Node3D
 var body: Node3D
@@ -54,6 +56,8 @@ var player_drives := true
 var first_person := false        # the camera is in the gunner's seat: leave his handgun to the camera
 var brace := 0.0                 # 0..1: something big is about to hit
 var has_driver_gun := false
+var has_gloves := false          # driving gloves fitted: both leads show their gloved hands
+var has_shades := false          # sunglasses fitted
 
 # ----- its own state
 var wheel_a := 0.0
@@ -156,13 +160,16 @@ func _person(find: Callable, id: String) -> Dictionary:
         return {}
     u.rotation_order = EULER_ORDER_XYZ      # the Dev Tool adds its lean, turn and nod onto x, y and z in this order
     h.rotation_order = EULER_ORDER_XYZ
-    var person := {"P": p, "U": u, "H": h, "u0": u.rotation, "up0": u.position, "h0": h.rotation, "arms": []}
+    var person := {"P": p, "U": u, "H": h, "u0": u.rotation, "up0": u.position, "h0": h.rotation, "arms": [], "shades": find.call(id + "_Sunglasses")}
     for s in [-1.0, 1.0]:
         var tag := "L" if s < 0.0 else "R"
         var arm := {"s": s, "up": find.call("%s_Arm%s_Up" % [id, tag]), "lo": find.call("%s_Arm%s_Lo" % [id, tag]), "hand": find.call("%s_Arm%s_Hand" % [id, tag]),
-            "A": {"n": body, "p": Vector3.ZERO, "d": Vector3.RIGHT}, "B": {"n": body, "p": Vector3.ZERO, "d": Vector3.RIGHT},
+            "A": {"n": body, "p": Vector3.ZERO, "d": Vector3.RIGHT, "u": null, "g": 0}, "B": {"n": body, "p": Vector3.ZERO, "d": Vector3.RIGHT, "u": null, "g": 0},
             "mix": 0.0, "arc": 0.0, "gun": null, "follow": null, "pole": Vector3.DOWN,
-            "wrist": Vector3.ZERO, "el": Vector3.ZERO, "hdw": Vector3.RIGHT}
+            "wrist": Vector3.ZERO, "el": Vector3.ZERO, "hdw": Vector3.RIGHT, "pn": Vector3.RIGHT, "on": true, "short": 0.0,
+            # the baked leads' hands are a node holding four meshes, of which one shows: closed in a grip or open, bare or gloved
+            "bare": find.call("%s_Arm%s_Hand_Bare" % [id, tag]), "open": find.call("%s_Arm%s_Hand_Bare_Open" % [id, tag]),
+            "glove": find.call("%s_Arm%s_Hand_Gloved" % [id, tag]), "glove_open": find.call("%s_Arm%s_Hand_Gloved_Open" % [id, tag])}
         if arm.up == null or arm.lo == null or arm.hand == null:
             return {}
         arm.scale = [arm.up.scale, arm.lo.scale, arm.hand.scale]
@@ -186,6 +193,17 @@ func put(it: Dictionary, n: Node3D, p: Vector3, d: Vector3) -> void:
     it.n = n
     it.p = p
     it.d = d
+    it.u = null
+    it.g = 0
+
+# ...and, where it matters how the hand is turned about its own length, the way the palm faces, in the same node's space.
+func palm(it: Dictionary, u: Vector3) -> void:
+    it.u = u
+
+# Whether the hand closes on its target: 1 = a hold (closed, and the hand lifts clear of it, away from its palm, before it
+# travels, and comes onto it the same way), 2 = a closed hand with no lift-off (a fist on a button).
+func grip(it: Dictionary, kind: int) -> void:
+    it.g = kind
 
 # A point given in the Dev Tool's "torso" frame, on the torso node.
 func put_torso(it: Dictionary, who: Dictionary, p: Vector3, d: Vector3) -> void:
@@ -197,9 +215,13 @@ func on_wheel(it: Dictionary, phi: float, lift := 0.0, rr := 1.0) -> void:
     var c := cos(phi)
     var r := WHEEL_R * rr + 0.014
     put(it, wheel_base, Vector3(s * r, c * r, 0.045 + lift), Vector3(-s * 0.014, -c * 0.014, -0.045))
+    palm(it, Vector3(-s, -c, 0.0))      # the palm faces the hub: fingers over the front of the rim, thumb on the driver's side
+    grip(it, 0 if lift > 0.004 else 1)
 
 func on_grip(it: Dictionary, s: float) -> void:
     put(it, pitch, Vector3(-0.305, 0.005, s * 0.042), Vector3.RIGHT)
+    palm(it, Vector3(0.0, 0.0, -s))     # palms face each other across the two upright grips
+    grip(it, 1)
 
 func on_lap(it: Dictionary, p: Dictionary, s: float) -> void:
     put(it, p.P, Vector3(0.13, 0.948, s * 0.11), Vector3(1, -0.15, 0))
@@ -236,6 +258,8 @@ func update(dt: float) -> void:
     _gunner(dt)
     _back_seat(dt)
     _solve(dt)
+    for p in [DR, GN]:
+        if p.shades: (p.shades as Node3D).visible = has_shades
 
 # Everyone's resting pose.
 func _base() -> void:
@@ -345,7 +369,7 @@ func _hoh(a: Dictionary, ang: float, stroke: float, home: float) -> float:
         var tau: float = (u - (1.0 - blend / 2.0)) / blend if u > 0.5 else (u + blend / 2.0) / blend
         var k := sin(tau * PI)
         var e := tau * tau * (3.0 - 2.0 * tau)
-        on_wheel(a.A, lo + stroke * lerpf(1.0 - blend / 2.0, blend / 2.0, e), 0.09 * k, 1.0 - 0.4 * k)
+        on_wheel(a.A, lo + stroke * lerpf(1.0 - blend / 2.0, blend / 2.0, e), 0.07 * k, 1.0 + 0.28 * k)      # the free hand swings round the outside of the rim, open
         a.pole.y += 0.9 * k
         return k
     on_wheel(a.A, lo + stroke * u)
@@ -367,6 +391,7 @@ func _boost(dt: float, a: float) -> void:
     var right: Dictionary = DR.arms[1]
     if mb > 0.0:
         put(right.B, boost_btn, Vector3(-0.11 + 0.012 * press, 0, 0), Vector3.RIGHT)
+        grip(right.B, 2)
         right.mix = maxf(right.mix * (1.0 - mb), mb)
         right.arc = 0.04
         on_wheel(DR.arms[0].A, lerpf(-0.4, -THIRD, drive_mix) - 0.3 * mb + a)
@@ -748,12 +773,15 @@ func _solve(dt: float) -> void:
             continue
         var a: Dictionary = p.arms[0]
         var b: Dictionary = p.arms[1]
-        if a.follow != null:
-            _solve_arm(p, b)
-            _solve_arm(p, a)
-        else:
-            _solve_arm(p, a)
-            _solve_arm(p, b)
+        _solve_pair(p, a, b)
+        # the driver's shoulder follows a hand that cannot reach (the far side of the rim, hand over hand):
+        # his torso turns and leans, then his arms are solved again
+        for n in range(2):
+            if p != DR or (float(a.short) < 0.0001 and float(b.short) < 0.0001):
+                break
+            p.U.rotation.y += clampf((float(b.short) - float(a.short)) * 4.4, -0.2, 0.2)
+            p.U.rotation.z -= clampf(maxf(float(a.short), float(b.short)) * 2.4, 0.0, 0.15)
+            _solve_pair(p, a, b)
     for k in guns:
         var g: Dictionary = guns[k]
         g.k = float(g.k) * exp(-8.0 * dt)
@@ -767,32 +795,88 @@ func _solve(dt: float) -> void:
             var r := _resolve(g.rest)
             _gun_pose(g, r[0], r[1], 0.0)
 
+func _solve_pair(p: Dictionary, a: Dictionary, b: Dictionary) -> void:
+    if a.follow != null:
+        _solve_arm(p, b)
+        _solve_arm(p, a)
+    else:
+        _solve_arm(p, a)
+        _solve_arm(p, b)
+
+# With nothing said about the palm, a hand turns the shortest way from pointing straight up (what the capsule hands always did).
+func _palm_def(dir: Vector3) -> Vector3:
+    if dir.length_squared() < 0.00000001:
+        return Vector3.RIGHT
+    var along := dir.normalized()
+    var d := along.dot(Vector3.UP)
+    if d < -0.9999:
+        return Vector3.RIGHT
+    if d > 0.9999:
+        return Vector3.RIGHT
+    return Quaternion(Vector3.UP, along) * Vector3.RIGHT
+
+func _palm_of(it: Dictionary, dir: Vector3) -> Vector3:
+    if it.u == null:
+        return _palm_def(dir)
+    var g: Transform3D = to_body * (it.n as Node3D).global_transform
+    return (g.basis * (it.u as Vector3)).normalized()
+
 func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     var r := _resolve(a.A)
     var tgt: Vector3 = r[0]
     var hd: Vector3 = r[1]
-    if a.mix > 0.0:
+    var pn := _palm_of(a.A, hd)
+    var m: float = a.mix
+    var ga := int(a.A.g)
+    var on := ga > 0
+    if ga == 1 and m > 0.0:
+        tgt -= pn * OFF * sat(m / REL)
+    if m > 0.0:
         var p2: Vector3
         var d2: Vector3
+        var pn2: Vector3
+        var gb := 0
+        var hi := 1.0
         if a.follow != null:
             p2 = a.follow.wrist + a.follow.hdw * 0.015
             p2.y -= 0.03
             d2 = a.follow.hdw
+            pn2 = _palm_def(d2)
+            gb = 2
         else:
             var r2 := _resolve(a.B)
             p2 = r2[0]
             d2 = r2[1]
-        tgt = tgt.lerp(p2, a.mix)
-        hd = hd.lerp(d2, a.mix)
+            pn2 = _palm_of(a.B, d2)
+            gb = int(a.B.g)
+            if gb == 1:
+                p2 -= pn2 * OFF * sat((1.0 - m) / REL)
+                hi = 1.0 - REL
+        var lo := REL if ga == 1 else 0.0
+        var mm := sat((m - lo) / (hi - lo))
+        tgt = tgt.lerp(p2, mm)
+        hd = hd.lerp(d2, mm)
+        pn = pn.lerp(pn2, mm)
         if a.arc != 0.0:
-            tgt.y += float(a.arc) * maxf(0.0, sin(float(a.mix) * PI))
+            tgt.y += float(a.arc) * maxf(0.0, sin(m * PI))
+        # on the way between two things the hand is open, unless it is a fist at both ends
+        if m >= 0.98:
+            on = gb > 0
+        elif m > 0.02:
+            on = ga == 2 and gb == 2
     if a.gun != null:
         var k: float = a.gun.k
         tgt -= hd * 0.045 * k
         tgt.y += 0.03 * k
+        on = true
+        # a hand with a pistol in it closes round the grip: thumb side up the gun
+        var gp: Vector3 = hd.cross(a.gun.up as Vector3)
+        if float(a.s) > 0.0: gp = -gp
+        if gp.length_squared() > 0.0001: pn = gp.normalized()
     # two-bone reach: shoulder to wrist, elbow bent toward the pole, hand along hd
     var sh: Vector3 = to_body * ((p.U as Node3D).global_transform * (Vector3(SHOULDER.x, SHOULDER.y, SHOULDER.z * float(a.s)) + TORSO_IN))
     var rd: Vector3 = tgt - sh
+    a.short = maxf(0.0, rd.length() - (L1 + L2 - 0.003))
     var reach := clampf(rd.length(), 0.06, L1 + L2 - 0.003)
     rd = rd.normalized() if rd.length() > 0.0001 else Vector3.RIGHT
     var x := (L1 * L1 - L2 * L2 + reach * reach) / (2.0 * reach)
@@ -807,7 +891,29 @@ func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     a.hdw = hd.normalized() if hd.length_squared() > 0.0001 else (a.wrist - a.el).normalized()
     _seg(a.up, sh, a.el, a.scale[0])
     _seg(a.lo, a.el, a.wrist, a.scale[1])
-    _seg(a.hand, a.wrist, a.wrist + a.hdw * HAND, a.scale[2])
+    # the hand: its length along hdw, its palm facing pn (the side of the hand that closes on what it holds)
+    var hy: Vector3 = a.hdw
+    var hx: Vector3 = pn - hy * pn.dot(hy)
+    if hx.length_squared() < 0.000001:
+        hx = _palm_def(hy)
+        hx = hx - hy * hx.dot(hy)
+    hx = hx.normalized()
+    a.pn = hx
+    (a.hand as Node3D).transform = Transform3D(Basis(hx, hy, hx.cross(hy)) * Basis.from_scale(a.scale[2]), a.wrist + hy * (HAND * 0.5))
+    a.on = on and float(a.short) <= 0.06       # a hand that falls well short of what it reaches for stays open
+    _hand_shape(a)
+
+# Which of a hand's meshes shows: the grip only while the hand is on something it holds, gloved when the driving gloves are fitted.
+# The stand-in crew and the back-seat passengers have plain hands and none of these.
+func _hand_shape(a: Dictionary) -> void:
+    if a.bare == null:
+        return
+    var gl: bool = has_gloves and a.glove != null
+    var on: bool = bool(a.on) or a.open == null
+    (a.bare as Node3D).visible = not gl and on
+    if a.open: (a.open as Node3D).visible = not gl and not on
+    if a.glove: (a.glove as Node3D).visible = gl and (on or a.glove_open == null)
+    if a.glove_open: (a.glove_open as Node3D).visible = gl and not on
 
 func _seg(n: Node3D, from: Vector3, to: Vector3, scale: Vector3) -> void:
     var along := (to - from).normalized()

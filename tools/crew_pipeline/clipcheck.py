@@ -6,6 +6,7 @@ leads' bodies go into the seats, the steering wheel and column, the dash, the sh
 
 Without --data the page builds its simple stand-in crew, which is how the Dec 14 baseline was measured.
 --gear checks with the driving gloves and sunglasses fitted (gloved hands are a little thicker).
+Each hand holds several shapes (closed and open, bare and gloved); only the one showing on a frame is checked on that frame.
 
 How: each obstacle is turned into a 2.5 mm voxel solid in its own node's space (so the wheel can spin and the gun can swing);
 every vertex of every crew piece is looked up in those solids on every sampled frame. Depth = distance to the solid's surface.
@@ -43,21 +44,21 @@ SETUP = r"""()=>{const I=__int,T=I.T,R=__rrz,body=I.body,car=R.car;window.reques
   g.ms.forEach(m=>{const ge=m.geometry.index?m.geometry.toNonIndexed():m.geometry,P=ge.attributes.position,out=new Float32Array(P.count*3);m4.multiplyMatrices(inv,m.matrixWorld);
    for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m4);out[i*3]=v.x;out[i*3+1]=v.y;out[i*3+2]=v.z}meshes.push(b64(out))});
   obs.push({name:k,node:nid(g.ref),meshes})}
- const crew=[];[['driver',I.driver],['gunner',I.gunner]].forEach(([who,p])=>{const one=(pc,m)=>{if(m&&m.isMesh)crew.push({who,pc,node:nid(m),verts:b64(m.geometry.attributes.position.array)})};
+ const crew=[],cm=[];[['driver',I.driver],['gunner',I.gunner]].forEach(([who,p])=>{const one=(pc,m)=>{if(m&&m.isMesh){crew.push({who,pc,node:nid(m),verts:b64(m.geometry.attributes.position.array)});cm.push(m)}};
   const all=(root,stop)=>{const L=[];(function w(o){if(o===stop)return;if(o.isMesh&&o.visible)L.push(o);o.children.forEach(w)})(root);return L};
   all(p.P,p.U).forEach(m=>one('legs',m));all(p.I,p.H).forEach(m=>one('torso',m));all(p.H).forEach(m=>one('head',m));
-  p.arms.forEach(a=>{const s=a.s<0?'left ':'right ';one(s+'upper arm',a.up);one(s+'forearm',a.lo);(a.hand.isMesh?[a.hand]:a.hand.children.filter(c=>c.visible)).forEach(m=>one(s+'hand',m))})});   // a hand is a mesh, or a node holding the bare and the gloved hand
- window.__cc={nodes,b64};
+  p.arms.forEach(a=>{const s=a.s<0?'left ':'right ';one(s+'upper arm',a.up);one(s+'forearm',a.lo);(a.hand.isMesh?[a.hand]:a.hand.children).forEach(m=>one(s+'hand',m))})});   // a hand is a mesh, or a node holding several hand shapes of which one shows at a time
+ window.__cc={nodes,b64,cm};
  return {obs,crew,clips:R.CLIPS.map(c=>({id:c.id,g:c.g,n:c.n})),nn:nodes.length,baked:R.crewBaked}}"""
 
 RUN = r"""a=>{const I=__int,T=I.T,R=__rrz,body=I.body,C=__cc,id=a[0],fps=a[1];let L=8;
  const keepSpd=R.state.aspd,keepAp=R.state.ap&&R.state.ap[id];R.state.aspd=1;if(R.state.ap)delete R.state.ap[id];
  try{const s=R.sample(id,1);if(s&&s.seconds)L=s.seconds}catch(e){}
- R.startClip(id);R.pause(false);const sub=Math.round(60/fps),nf=Math.ceil(L*fps)+1,out=new Float32Array(nf*C.nodes.length*12),inv=new T.Matrix4(),m=new T.Matrix4();
+ R.startClip(id);R.pause(false);const sub=Math.round(60/fps),nf=Math.ceil(L*fps)+1,out=new Float32Array(nf*C.nodes.length*12),vis=new Uint8Array(nf*C.cm.length),inv=new T.Matrix4(),m=new T.Matrix4();
  for(let f=0;f<nf;f++){if(f)for(let k=0;k<sub;k++)R.frame(1/60,true);else R.frame(0,true);R.car.updateMatrixWorld(true);inv.copy(body.matrixWorld).invert();
-  C.nodes.forEach((n,j)=>{m.multiplyMatrices(inv,n.matrixWorld);const e=m.elements,o=(f*C.nodes.length+j)*12;for(let c=0;c<4;c++)for(let r=0;r<3;r++)out[o+c*3+r]=e[c*4+r]})}
+  C.cm.forEach((n,j)=>{vis[f*C.cm.length+j]=n.visible?1:0});C.nodes.forEach((n,j)=>{m.multiplyMatrices(inv,n.matrixWorld);const e=m.elements,o=(f*C.nodes.length+j)*12;for(let c=0;c<4;c++)for(let r=0;r<3;r++)out[o+c*3+r]=e[c*4+r]})}
  R.startClip('none');R.state.aspd=keepSpd;if(keepAp)R.state.ap[id]=keepAp;for(let i=0;i<30;i++)R.frame(.05,true);
- return {L,nf,data:C.b64(out)}}"""
+ return {L,nf,data:C.b64(out),vis:C.b64(vis)}}"""
 
 def voxelize(meshes):
     """meshes: list of (n,3,3) triangle arrays in one space -> origin, boolean solid, depth (m)."""
@@ -95,7 +96,7 @@ def main():
     common.prep(SRC, 'garage.html', hook=True, data=DATA)
     if not DATA and os.path.exists(os.path.join(common.SITE, 'data', 'crew_seated.json')): os.remove(os.path.join(common.SITE, 'data', 'crew_seated.json'))
     s = common.Session('garage.html', 'window.__rrz')
-    if '--gear' in sys.argv: s.ev("()=>{__rrz.state.gloves=1;__rrz.state.shades=1;__rrz.apply()}")
+    if '--gear' in sys.argv: s.ev("()=>{__rrz.state.gloves=1;__rrz.state.shades=1;__rrz.apply()}")      # check with the driving gloves and sunglasses on
     S = s.ev(SETUP); f32 = lambda b: np.frombuffer(base64.b64decode(b), np.float32)
     obs = []
     for o in S['obs']:
@@ -107,10 +108,11 @@ def main():
     res = []; nn = S['nn']
     for clip in S['clips']:
         if ONLY and clip['id'] not in ONLY: continue
-        r = s.ev(RUN, [clip['id'], FPS]); M = f32(r['data']).reshape(r['nf'], nn, 4, 3).astype(np.float64)       # per node: three axis columns then the origin
+        r = s.ev(RUN, [clip['id'], FPS]); M = f32(r['data']).reshape(r['nf'], nn, 4, 3).astype(np.float64); VIS = np.frombuffer(base64.b64decode(r['vis']), np.uint8).reshape(r['nf'], len(crew))       # per node: three axis columns then the origin
         worst = {}; plane = {}
         for f in range(r['nf']):
-            for c in crew:
+            for ci, c in enumerate(crew):
+                if not VIS[f, ci]: continue                # a hand shape or gear piece that is not showing on this frame
                 Mc = M[f, c['node']]; P = c['v'] @ Mc[:3] + Mc[3]                       # body space
                 key = (c['who'], c['pc'])
                 pl = plane.setdefault(key, dict(top=-9., low=9., zmin=9., zmax=-9.)); pl['top'] = max(pl['top'], P[:, 1].max()); pl['low'] = min(pl['low'], P[:, 1].min()); pl['zmin'] = min(pl['zmin'], P[:, 2].min()); pl['zmax'] = max(pl['zmax'], P[:, 2].max())

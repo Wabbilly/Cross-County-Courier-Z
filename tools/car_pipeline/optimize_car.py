@@ -46,8 +46,19 @@ TEX_MAX = 512            # longest side of any texture after shrinking
 TEX_SCALE = 0.5          # every texture is halved first (they were authored for a desktop browser)
 KEEP_SEPARATE = {"paint", "paintD", "stripe", "stripeD", "glass", "crack", "holeD", "holeR"}   # the game recolours or fades these
 
+# The two leads (Crew_Driver, Crew_Gunner and everything under them) get an error budget per piece: the legs are barely
+# seen and go furthest, the hands are what the eye lands on and go least.
+def crew_rule(name):
+    if "_Hand" in name or name.endswith("_Sunglasses"): return 0.002
+    if name.endswith("_Head"): return 0.003
+    if name.endswith("_Upper"): return 0.0035
+    if "_Arm" in name: return 0.003
+    return 0.006
+
 def rule_for(path):
     """The node's own rule if it has one, else its nearest ancestor's (without the floor, which is per panel)."""
+    if any(n.startswith(("Crew_Driver", "Crew_Gunner")) for n in path):
+        return crew_rule(path[-1]), 0, False
     for depth, name in enumerate(reversed(path)):
         for pre, err, floor, prune in RULES:
             if name == pre or (pre.endswith("_") and name.startswith(pre)):
@@ -97,7 +108,7 @@ def local_matrix(n):
 # ---------------------------------------------------------------- materials and images
 def mat_key(m):
     d = {k: v for k, v in m.items() if k != "name"}
-    return json.dumps(d, sort_keys=True) + ("|" + m["name"] if m.get("name") in KEEP_SEPARATE else "")
+    return json.dumps(d, sort_keys=True) + ("|" + m["name"] if (m.get("name") in KEEP_SEPARATE or (m.get("name") or "").startswith("crew_")) else "")
 
 mat_map, out_mats, seen = {}, [], {}
 for i, m in enumerate(g["materials"]):
@@ -106,9 +117,50 @@ for i, m in enumerate(g["materials"]):
         seen[k] = len(out_mats); out_mats.append(json.loads(json.dumps(m)))
     mat_map[i] = seen[k]
 AUTHORED = {"paint", "paintD", "stripe", "stripeD", "white", "whiteD", "plate", "grille", "glass", "crack", "holeD", "holeR", "gap", "tail", "lensD"}
+# The two leads' materials are named crew_<what> by the Dev Tool (data/crew_seated.json, tools/crew_pipeline). To keep their
+# draw calls down, only the textures that carry a picture stay textures: the painted faces, the 70s shirt print, the football
+# pad's stripes and the bandana's dots. Every other crew texture (leather, suede, denim with its wear, cords, hair, tee, tire
+# rubber) is read at each vertex, blurred, and becomes vertex colour, and all the crew's untextured and flattened surfaces in
+# a piece share one two-sided material. Seen from the chase camera the weave and grain are too fine to miss.
+CREW_KEEP_TEX = ("face", "shirt", "pad", "bandana")
+CREW_FLAT = ("crew",)       # the crew's own vertex-coloured material, "crew_flat"
+def to_srgb(c):
+    c = np.clip(np.asarray(c, np.float64), 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+def crew_name(mi):
+    n = out_mats[mi].get("name") or ""
+    return n[5:] if n.startswith("crew_") else None
+def crew_flatten(mi):
+    c = crew_name(mi)
+    return c is not None and has_tex(mi) and not c.startswith(CREW_KEEP_TEX) and "--crew-textures" not in sys.argv
+_crew_px = {}
+def crew_colors(mi, UV):
+    """Vertex colours (uint8 RGBA) for a crew surface from its texture.
+    The crew's vertex colours are stored sRGB-encoded, unlike the rest of the car's (which are the materials' linear factors):
+    Godot's Compatibility renderer shows vertex colours as they are stored, so linear ones come out too dark, and a hand in
+    vertex colour has to match a face in a texture. scripts/car_rig.gd marks crew_flat as sRGB for the other renderers."""
+    pbr = out_mats[mi]["pbrMetallicRoughness"]; ti = pbr["baseColorTexture"]
+    if mi not in _crew_px:
+        im = g["images"][g["textures"][ti["index"]]["source"]]; v = views[im["bufferView"]]; o = v.get("byteOffset", 0)
+        px = Image.open(io.BytesIO(BIN[o:o + v["byteLength"]])).convert("RGB")
+        px = px.resize((max(1, px.width // 8), max(1, px.height // 8)), Image.BOX)       # weave and grain average out, wear and stains stay
+        a = np.asarray(px, np.float64) / 255.0
+        _crew_px[mi] = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    lin = _crew_px[mi]; hgt, w = lin.shape[:2]
+    tt = ti.get("extensions", {}).get("KHR_texture_transform", {})
+    uv = UV.astype(np.float64) * np.array(tt.get("scale", [1, 1])) + np.array(tt.get("offset", [0, 0]))
+    x = (uv[:, 0] % 1.0) * w - 0.5; y = (uv[:, 1] % 1.0) * hgt - 0.5
+    x0 = np.floor(x).astype(int); y0 = np.floor(y).astype(int); fx = (x - x0)[:, None]; fy = (y - y0)[:, None]
+    at = lambda xi, yi: lin[yi % hgt, xi % w]
+    c = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+    c = to_srgb(c * np.array(pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]))
+    return np.concatenate([np.round(c * 255).astype(np.uint8), np.full((len(c), 1), 255, np.uint8)], 1)
+
 def authored(mi):
     """True when the surface must keep the UVs and normals it was built with (paint grime layout, decals, cut-out textures)."""
     m = out_mats[mi]
+    if (m.get("name") or "").startswith("crew_") and "baseColorTexture" in m.get("pbrMetallicRoughness", {}):
+        return True
     if m.get("name") in AUTHORED or m.get("alphaMode") in ("MASK", "BLEND") or "extensions" in m:
         return True
     tex = m.get("pbrMetallicRoughness", {}).get("baseColorTexture")
@@ -128,14 +180,19 @@ for i, m in enumerate(out_mats):
         continue
     mt = min(M_STEPS, key=lambda v: abs(v - pbr.get("metallicFactor", 1.0)))
     rg = min(R_STEPS, key=lambda v: abs(v - pbr.get("roughnessFactor", 1.0)))
-    flat_of[i] = (mt, rg, bool(m.get("doubleSided", False)))
+    flat_of[i] = CREW_FLAT if (m.get("name") or "").startswith("crew_") else (mt, rg, bool(m.get("doubleSided", False)))
     flat_color[i] = pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]
 flat_ids = {}
+if any((m.get("name") or "").startswith("crew_") for m in out_mats):
+    flat_ids[CREW_FLAT] = len(out_mats)
 for i, k in flat_of.items():
     if k not in flat_ids:
         flat_ids[k] = len(out_mats) + len(flat_ids)
 flat_mats = [None] * len(flat_ids)
 for k, idx in flat_ids.items():
+    if k == CREW_FLAT:
+        flat_mats[idx - len(out_mats)] = {"name": "crew_flat", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.7}, "doubleSided": True}
+        continue
     flat_mats[idx - len(out_mats)] = {"name": "flat_m%02d_r%02d%s" % (round(k[0] * 100), round(k[1] * 100), "_2s" if k[2] else ""),
         "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": k[0], "roughnessFactor": k[1]}, **({"doubleSided": True} if k[2] else {})}
 n_src_mats = len(out_mats)
@@ -332,8 +389,12 @@ for o in kept:
         N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
         after += len(idx) // 3
         if mi in flat_of:
-            col = np.tile(np.array([round(min(1.0, c) * 255) for c in flat_color[mi]] + [255], np.uint8), (len(P), 1))
+            fc = to_srgb(flat_color[mi]) if flat_of[mi] == CREW_FLAT else flat_color[mi]
+            col = np.tile(np.array([round(min(1.0, c) * 255) for c in fc] + [255], np.uint8), (len(P), 1))
             pending.setdefault(flat_ids[flat_of[mi]], []).append((P.astype(np.float32), N.astype(np.float32), col, idx))
+        elif crew_flatten(mi) or (crew_name(mi) is not None and use_uv and len(idx) < 180 and not crew_name(mi).startswith("face") and "--crew-textures" not in sys.argv):
+            # (a kept texture on a scrap of a piece, like the shirt's cuffs on the forearms, is not worth a draw call either)
+            pending.setdefault(flat_ids[CREW_FLAT], []).append((P.astype(np.float32), N.astype(np.float32), crew_colors(mi, UV), idx))
         else:
             o.surfaces.append((mi, P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32) if use_uv else None, idx, None))
         if "--mats" in sys.argv and o.name in sys.argv:
