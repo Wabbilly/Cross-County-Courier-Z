@@ -25,10 +25,18 @@ func setup(r: Node) -> void:
 func _wait(kind: String) -> float:      # seconds until the next one, around 60 / rate
     return 60.0 / maxf(0.01, float(Game.CFG.pickups[kind].rate)) * randf_range(0.6, 1.4)
 
+# A lane with nothing lying in it near the far end, so two things never share a spot.
+func _free_lane() -> float:
+    var lanes: Array = run.LANES.duplicate()
+    for it in items:
+        if it.kind != "" and it.node.position.z < -150.0:
+            lanes.erase(run.LANES[run._nearest_lane(it.node.position.x)])
+    return float(lanes.pick_random() if not lanes.is_empty() else run.LANES.pick_random())
+
 func _spawn(kind: String) -> void:
     var look: Dictionary = LOOK[kind]
     var n := Node3D.new()
-    n.position = Vector3(float(run.LANES.pick_random()), 0.0, -190.0)
+    n.position = Vector3(_free_lane(), 0.0, -190.0)
     add_child(n)
     var color: Color = look.color
     if kind == "paint":

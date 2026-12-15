@@ -3,7 +3,10 @@ extends Node3D
 # Road event: an ambush. Wrecks block every lane but one, the shoulders are blocked too, and zombies wait at the gap.
 # Hitting a wreck hurts the car and whatever it carries. Numbers are in Game.CFG.roadblock.
 
+const LANE_NAMES := ["FAR LEFT", "LEFT", "RIGHT", "FAR RIGHT"]
+
 var run: Node
+var mark: MeshInstance3D     # green strip on the road leading into the gap
 var state := "idle"         # idle -> warned -> live -> done
 var at_miles := -1.0
 var blockers := []
@@ -40,11 +43,14 @@ func tick(dt: float, v: float) -> void:
             run.events.append("Roadblock ambush")
             Sfx.play("horn", 0.0, 0.0, 0.6)
         return
+    if state == "done":
+        return
     if state == "warned":
         warn_t -= dt
-        run._say("ROADBLOCK AHEAD · LANE %d IS OPEN" % (open_lanes[0] + 1), 0.3)
+        run._say("ROADBLOCK · TAKE THE %s LANE" % LANE_NAMES[open_lanes[0]], 0.3)
         if warn_t <= 0.0:
             state = "live"
+    mark.position.z += v * dt
     var gone := true
     for b in blockers:
         var n: Node3D = b.node
@@ -67,6 +73,7 @@ func tick(dt: float, v: float) -> void:
         for b in blockers:
             b.node.queue_free()
         blockers = []
+        mark.queue_free()
         state = "done"
 
 func _build() -> void:
@@ -79,20 +86,31 @@ func _build() -> void:
     for lane in range(4):
         if open_lanes.has(lane):
             continue
-        _wreck(float(run.LANES[lane]), z0 + randf_range(-1.5, 1.5), lane)
+        _wreck(float(run.LANES[lane]), z0 + randf_range(-1.5, 1.5), lane, open_lanes.any(func(o): return absi(o - lane) == 1))
     for side in [-1.0, 1.0]:      # no sneaking round on the shoulder
-        _wreck(side * (run.ROAD_HALF + 1.6), z0, -1)
+        _wreck(side * (run.ROAD_HALF + 1.6), z0, -1, true)
     for i in range(roundi(randi_range(int(c.zombies[0]), int(c.zombies[1])) * run.threat_n)):
         var lane: int = open_lanes.pick_random()
-        run._spawn(i % 4 == 3, "W", float(run.LANES[lane]) + randf_range(-1.6, 1.6), z0 + randf_range(-9.0, 7.0))
+        if i % 4 == 3:      # a big one never plugs the only gap: it waits behind a wreck and comes for you from there
+            var shut := range(4).filter(func(l): return not open_lanes.has(l))
+            run._spawn(true, "W", float(run.LANES[shut.pick_random()]) + randf_range(-0.8, 0.8), z0 - randf_range(6.0, 12.0))
+        else:
+            run._spawn(false, "W", float(run.LANES[lane]) + randf_range(-1.6, 1.6), z0 + randf_range(-9.0, 7.0))
+    mark = run._box(self, Vector3(2.2, 0.02, 70.0), Vector3(float(run.LANES[open_lanes[0]]), 0.035, z0 + 35.0), Color("4fd17a"), true)
+    var m: StandardMaterial3D = mark.material_override.duplicate()
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.albedo_color.a = 0.4
+    mark.material_override = m
 
-func _wreck(x: float, z: float, lane: int) -> void:
+# straight = it stands along the road, so what you see is what you hit beside the gap. The others may lie across their lane.
+func _wreck(x: float, z: float, lane: int, straight: bool) -> void:
     var n := Node3D.new()
     n.position = Vector3(x, 0, z)
-    n.rotation.y = randf_range(-0.5, 0.5) + (PI / 2.0 if randf() < 0.5 else 0.0)
+    var across: bool = not straight and randf() < 0.6
+    n.rotation.y = randf_range(-0.1, 0.1) if straight else randf_range(-0.3, 0.3) + (PI / 2.0 if across else 0.0)
     add_child(n)
     var paint: Color = [Color("6b3a22"), Color("4a4f52"), Color("57482f"), Color("3d2b26")].pick_random()
     run._box(n, Vector3(1.9, 0.75, 4.4), Vector3(0, 0.6, 0), paint)
     run._box(n, Vector3(1.6, 0.6, 2.0), Vector3(0, 1.25, -0.2), paint.darkened(0.25))
     run._box(n, Vector3(2.0, 0.5, 0.3), Vector3(0, 0.45, 2.3), Color("2a2b2d"))
-    blockers.append({"node": n, "lane": lane, "hit": false, "fling": 0.0, "half": 1.2, "depth": 1.6})
+    blockers.append({"node": n, "lane": lane, "hit": false, "fling": 0.0, "half": 2.2 if across else 1.2, "depth": 1.0 if across else 2.2})

@@ -1,0 +1,147 @@
+extends Node
+# Plays many runs with a bot and prints one JSON line per run, for measuring balance:
+#   godot --headless --fixed-fps 30 --path . res://tools/playtest/balance.tscn -- --car=stock --play=all --runs=20 --to=LAX
+# car:  stock | mid | max        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
+# --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
+# buys the cheapest next part when it can, and prints a CAREER line per run.
+# Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
+
+const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
+const MILES := {"stock": 0.0, "mid": 1500.0, "max": 6000.0}
+var arg := {"car": "stock", "play": "all", "runs": "10", "to": "LAX", "seed": "1", "trailer": "0"}
+var swerve_t := 0.0
+var swerve_dir := 1.0
+
+func _ready() -> void:
+    for a in OS.get_cmdline_user_args():
+        var kv := a.trim_prefix("--").split("=")
+        if kv.size() == 2: arg[kv[0]] = kv[1]
+    _go.call_deferred()
+
+func go(_to: String) -> void:
+    pass
+
+func _prepare(sd: int) -> void:
+    seed(sd)
+    Game.new_game(Game.start_town)
+    var lv: float = LEVEL[arg.car]
+    for slot in Game.CFG.slots:
+        var top: int = Game.CFG.slots[slot].parts.size() - 1
+        Game.state.cash = 999999.0
+        for i in range(1, int(round(top * lv)) + 1): Game.buy_part(slot, i)
+    Game.state.cash = 500.0
+    Game.state.health = Game.max_health()
+    Game.state.gas = Game.tank_gal()
+    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.stats.miles = MILES[arg.car]
+    var base := {"from": Game.state.at, "dest": arg.to, "miles": 400.0, "pay": 300.0, "due": 99.0, "cond": 100.0}
+    Game.state.cargo = [base.merged({"id": 1, "name": "Crate", "slot": "trunk", "trailer": "", "person": "", "fragile": true}),
+        base.merged({"id": 2, "name": "Passenger", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false})]
+    if arg.trailer == "1":
+        Game.state.cargo.append(base.merged({"id": 3, "name": "Load", "slot": "trailer", "trailer": "Box", "person": "", "fragile": false}))
+    Game.pending_run = Game.route(Game.state.at, arg.to)
+
+func _career(n: int) -> void:
+    seed(int(arg.seed) * 77)
+    Game.new_game(Game.start_town)
+    var bought := []
+    for i in range(n):
+        var board: Array = Game.state.board.duplicate()
+        board.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
+        for j in board: Game.take_job(int(j.id))
+        var drops: Array = Game.drops()
+        var to: String = "PHX" if drops.is_empty() else String(drops[0].town)
+        var plan: Dictionary = Game.plan_trip(to)
+        var r: Dictionary = Game.route(Game.state.at, plan.first)
+        var cash0: float = Game.state.cash
+        Game.buy_gas(Game.gas_to_buy(r.miles), true)
+        r.gas_paid = cash0 - float(Game.state.cash)
+        Game.pending_run = r
+        var ammo0: float = Game.state.ammo
+        var hp0: float = float(Game.state.health) / Game.max_health()
+        var run = load("res://tools/playtest/probe_run.gd").new()
+        add_child(run)
+        var guard := 0
+        while run.over == "" and guard < 30 * 600:
+            _bot(run)
+            await get_tree().process_frame
+            guard += 1
+        var hp: float = float(Game.state.health) / Game.max_health()
+        var sum: Dictionary = Game.finish_run(run.over, {"driven": minf(run.prog, run.miles), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
+        run.over = "done"
+        var earned: float = float(Game.state.cash) - cash0
+        Game.repair()
+        Game.buy_ammo()
+        while true:      # the cheapest next part, as long as a little cash is left over
+            var best := ""
+            var cost := 1e9
+            for slot in Game.CFG.slots:
+                for k in range(Game.CFG.slots[slot].parts.size()):
+                    if Game.part_state(slot, k) == "buy" and float(Game.CFG.slots[slot].parts[k].cost) < cost:
+                        best = slot
+                        cost = float(Game.CFG.slots[slot].parts[k].cost)
+            if best == "" or cost > float(Game.state.cash) - 100.0: break
+            for k in range(Game.CFG.slots[best].parts.size()):
+                if Game.part_state(best, k) == "buy":
+                    Game.buy_part(best, k)
+                    break
+            bought.append(best)
+        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "secs": run.secs}))
+        run.queue_free()
+        await get_tree().process_frame
+        await get_tree().process_frame
+    get_tree().quit()
+
+func _go() -> void:
+    if arg.has("career"):
+        await _career(int(arg.career))
+        return
+    for i in range(int(arg.runs)):
+        _prepare(int(arg.seed) * 1000 + i)
+        var run = load("res://tools/playtest/probe_run.gd").new()
+        add_child(run)
+        if arg.play == "gunner": run._swap_seat()
+        var guard := 0
+        while run.over == "" and guard < 30 * 600:
+            _bot(run)
+            await get_tree().process_frame
+            guard += 1
+        var conds := {}
+        for j in Game.state.cargo: conds[j.name] = int(j.cond)
+        print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
+            "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": 600.0 - float(Game.state.ammo) + float(run.taken.ammo),
+            "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0}))
+        run.queue_free()
+        await get_tree().process_frame
+        await get_tree().process_frame
+    get_tree().quit()
+
+# A decent player: holds a safe lane, shakes grabbers off, shoots what is ahead, brakes for a rammer ahead, fights the bike.
+func _bot(run) -> void:
+    run.fire_held = false
+    run.brake = 0.0
+    if run.race.state == "offer": run.race.decline()
+    if arg.play == "idle": return
+    if arg.play == "gunner":      # in the gunner's seat: aims at the closest thing on the gun side and fires
+        var tgt = run._nearest(1.0, Game.gun_range(), run.car_x + 1.1, false, true)
+        run.aim_down = tgt != null
+        if tgt != null:
+            var dx: float = maxf(0.02, tgt.x - run.car_x - 1.12)
+            run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), dx), -1.3, 1.5)
+            run.aim.y = 0.0
+        return
+    var grabbed: bool = run.zs.any(func(z): return z.st in ["grab", "grabT"])
+    if grabbed and arg.play != "noswerve":
+        swerve_t -= 1.0 / 30.0
+        if swerve_t <= 0.0:
+            swerve_t = 0.28
+            swerve_dir = -swerve_dir
+        run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
+    elif run.raiders.cur.get("kind", "") == "bike" and run.raiders.cur.st != "arrive" and arg.play != "noswerve":
+        run.car_tx = clampf(run.raiders.cur.x - 1.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
+    else:
+        run._ai_drive()
+    if arg.play != "noshoot":
+        for z in run.zs:
+            if z.big and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
+    if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0

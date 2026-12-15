@@ -354,6 +354,7 @@ func _rammer_pass(e: Dictionary) -> void:
     e.st = "warn"
     e.at = float(c.warn)
     e.hit = false
+    e.erase("shove")
     e.committed = false
     e.x = run.car_x
     e.z = 300.0
@@ -378,7 +379,7 @@ func _mark_lane(e: Dictionary, rear: bool) -> void:
     lane_mark.material_override.albedo_color.a = 0.35 + 0.3 * absf(sin(e.t * (9.0 if e.committed else 5.0)))
 
 func _back_of_car() -> float:
-    return run.TRAILER_Z1 if run.trailer else HALF_CAR
+    return RunTrailer.Z1 if run.trailer else HALF_CAR
 
 func _rammer(e: Dictionary, dt: float, v: float) -> void:
     var c: Dictionary = e.c
@@ -419,7 +420,8 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
     if e.rig: e.rig.drive(dt, absf(float(e.own)) * dt)
     _mark_lane(e, rear)
     var dx: float = run.car_x - e.x
-    if not e.hit and absf(dx) < float(c.width):
+    var beside: bool = rear and e.z - half < _back_of_car() - 2.5 and e.z + half > -HALF_CAR      # its nose is past the car's tail: side by side
+    if not e.hit and absf(dx) < float(c.width) and not beside:
         if rear and e.z - half <= _back_of_car() and e.z > 0.0:
             e.hit = true
             if run.trailer:
@@ -433,6 +435,7 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
             Sfx.play("crash", 0.0, 0.0, 0.7)
         elif not rear and e.z + half >= -HALF_CAR and e.z - half <= HALF_CAR:
             e.hit = true
+            e.shove = (-1.0 if dx >= 0.0 else 1.0) * 9.0      # it glances off instead of driving through
             run._hurt(float(c.front_hit) * lerpf(1.0, Game.ram_factor(), 0.5), "ram_big", dx)
             run._hurt_cargo(float(c.cargo_jolt), float(c.cargo_jolt))
             run.speed *= float(c.front_slow)
@@ -442,14 +445,21 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
             if float(e.tg.hp) <= 0.0:
                 run._kill(e.tg)
                 return
-    elif rear and not e.hit and absf(e.z) < half + HALF_CAR and absf(dx) < float(c.width) + 0.5:
-        # it missed and is going by: it leans on the car as it passes
+    elif beside and not e.hit and absf(dx) < float(c.width) + 0.5:
+        # it missed and is going by: it leans on the car as it passes. It is solid: steering into it only costs you.
+        var away: float = 1.0 if dx >= 0.0 else -1.0
+        if absf(dx) < float(c.width):
+            run.car_x = e.x + away * float(c.width)
+            if (run.car_tx - e.x) * away < float(c.width): run.car_tx = run.car_x
         e.swipe_t = float(e.get("swipe_t", 0.0)) - dt
         if float(e.swipe_t) <= 0.0:
             e.swipe_t = 1.2
             run._hurt(float(c.swipe), "shove", -dx)
-            run.car_tx = clampf(run.car_tx + signf(dx) * 1.2, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
+            run.car_tx = clampf(run.car_x + away * 1.2, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
             Sfx.play("crash", 0.0, 0.0, 1.1)
+    if e.hit and e.has("shove"):
+        e.x += float(e.shove) * dt
+        e.shove = float(e.shove) * 0.97
     # the pass is over when it is out of sight again
     var done: bool = (e.z > 62.0 + _back_of_car() and (e.hit or not rear)) or (rear and e.z < -75.0)
     if done:

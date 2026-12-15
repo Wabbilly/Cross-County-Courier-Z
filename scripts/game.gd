@@ -13,6 +13,9 @@ var CFG := {
     "job_detour": 1.25,
     "gas_risk_factor": 1.25, "gas_low_warn": 0.15, "service_low": 0.5,
     "ammo_max": 600, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
+    # broke at a depot (less than "cash" in hand): it still sends you out able to fight. Without this one bad wreck was the end:
+    # no cash, so no ammo and no repairs, so another wreck. Health is a share of full, ammo is rounds; both only ever top up.
+    "broke": {"cash": 50.0, "health": 0.6, "ammo": 250.0},
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
@@ -124,18 +127,27 @@ var CFG := {
         "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
-        "ai_lateral": 4.5,             # top sideways speed of the AI driver, m/s
+        "ai_lateral": 7.5,             # top sideways speed of the AI driver, m/s
+        "aim_swing": [-1.3, 1.5],       # how far the gunner can swing, radians from straight out: back, and forward along the car
         "aim_drag": [0.006, 0.004],    # gunner aim per pixel dragged, radians: sideways, up
         "grab_drag": {"small": 0.05, "big": 0.1, "trailer": 0.04, "max": 0.45},      # share of top speed lost per zombie hanging on
         "max_grabs": 8,                # zombies that fit on the car at once
         "slow_down": 0.8, "coast_down": 0.22,      # speed lost per second: easing off after a hit; rolling to a stop out of gas
         "boost_accel": 2.2,            # pickup is this many times quicker while the boost burns
-        "swerve_cargo": {"fragile": 4.0, "person": 3.0},      # condition lost per second of hard swerving
+        "swerve_cargo": {"fragile": 4.0, "person": 3.0},      # condition lost per second of hard swerving, once sway_free is used up
+        "sway_free": 0.5, "sway_calm": 0.6, "sway_max": 1.0,      # seconds of swerving that cost nothing; how fast calm driving wins them back; the most that counts
         "ram_keep": {"small": 0.94, "big": 0.55},  # share of speed kept after running one down
         "big_ram_cargo": 10.0,         # jolt to fragile cargo and passengers from running down a big one
         "spawn_ramp": 0.5,             # zombies come this much thicker by the end of a run
         "small_from": {"L": 0.36, "R": 0.36, "F": 0.16},      # where small ones come from; the rest come from behind
         "big_front": 0.5,              # share of big ones that come from the front; the rest come from the gun side
+        "run_speed": 13.0,             # how fast a zombie sprints over the ground, m/s: only a slow car can be caught from behind
+        "lunge_reach": 2.8,            # a small one in front jumps for the car's side from this far off its centre line (metres); in the car's path it is run over
+        "ram_power": 110.0, "ram_weak": 0.35, "ram_slow": 0.4,      # what running a big one down takes off it at full speed on a stock bumper; share of its hit a nearly dead one still deals; share of any ram at walking pace
+        "stowed_cross": 18.0,          # FIRE from the driver's seat: the gun's line crosses the middle of the car's lane this far ahead
+        "big_commit": 14.0,            # a big one stops following the car this many metres out
+        "ai_shake_after": 1.2,         # you on the gun: the AI driver throws off whatever has hung on this long, seconds
+        "tow_camera": 5.0,             # the chase camera pulls back this far with a trailer on, so the car is not hidden behind it
         "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
@@ -144,7 +156,7 @@ var CFG := {
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
     # and how long (seconds) a screen edge glows red after a hit from that side
-    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [50.0, 25.0], "hit_glow": 0.45},
+    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [75.0, 50.0, 25.0], "hit_glow": 0.45},
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
     "pickups": {
@@ -157,6 +169,7 @@ var CFG := {
     "back_seat_gun": {"damage": 8.0, "rate": 0.9, "range": 10.0, "hit_chance": 0.7},
     # road events. each is rolled once per run; "at" is how far into the run it starts (0..1)
     "race": {"chance": 0.45, "at": [0.18, 0.5], "stake": [60, 140], "seconds": 26.0, "offer_seconds": 7.0,
+        "room": 1.5, "rub": 2.0,      # room: the road left must fit this many times the race, so a slow race still ends before the depot; rub: damage for leaning on the roadster
         "rival_pace": 0.985, "rival_surge": 0.035, "min_run_seconds": 70.0},
     "roadblock": {"chance": 0.5, "at": [0.55, 0.85], "warn_seconds": 5.0, "open_lanes": 1, "zombies": [4, 7],
         "hit_damage": 18.0, "hit_slow": 0.35, "cargo_jolt": 12.0},
@@ -1281,6 +1294,11 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         state.cash = float(state.cash) - float(CFG.tow_fee)
     state.health = maxf(1.0, float(state.health))
     state.gas = maxf(0.0, float(state.gas))
+    var broke: Dictionary = CFG.broke
+    if float(state.cash) < float(broke.cash) and (float(state.ammo) < float(broke.ammo) or float(state.health) < max_health() * float(broke.health)):
+        state.ammo = maxf(float(state.ammo), float(broke.ammo))
+        state.health = maxf(float(state.health), roundf(max_health() * float(broke.health)))
+        sum.events = sum.events + ["Short on cash: the depot patched you up and gave you some rounds"]
     for j in state.cargo:
         j.cond = minf(100.0, float(j.cond) + float(CFG.arrival_restore))
     sum.earned = check_liveries()

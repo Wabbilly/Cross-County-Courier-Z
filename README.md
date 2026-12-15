@@ -33,7 +33,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   trip line, and a bar with the car's side view (front, doors, rear go yellow, orange, red as they take damage),
   an ammo can and a trailer lamp (green down to red, flashing when the load is nearly gone, dark with no trailer).
   The thin red line under the bar is the car's health. A screen edge glows red when the car is hit from that side.
-  On a Mac: mouse drag on the wheel steers, arrow keys steer and brake, Space fires, Shift or B boosts,
+  On a Mac: mouse drag on the wheel steers, arrow keys or WASD steer and brake, Space fires, Shift or B boosts,
   Tab or G swaps seats, V changes the view, P or Esc pauses.
   The car picture is `data/hud_car.json`, traced from the car model by `tools/hud/make_hud_car.py`.
 - On the road: gas cans, ammo packs and paint cans to drive over; the street race against the roadster

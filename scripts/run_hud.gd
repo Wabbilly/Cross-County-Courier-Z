@@ -113,7 +113,7 @@ func widget_at(p: Vector2) -> String:
     if p.distance_to(_c_fire()) < 38 + 10: return "fire"
     if p.distance_to(_c_swap()) < 26 + 8: return "swap"
     if p.distance_to(_c_eye()) < 25 + 8: return "eye"
-    if not _gun() and _has_nos() and p.distance_to(_c_nos()) < 27 + 8: return "nos"
+    if not _gun() and p.distance_to(_c_nos()) < 27 + 8: return "nos"
     var slot: Control = run.hud.get("event_slot")
     if slot and slot.get_child_count() > 0 and slot.get_global_rect().has_point(p):      # a road event's own buttons
         return ""

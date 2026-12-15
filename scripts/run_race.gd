@@ -16,6 +16,7 @@ var rz := 30.0               # rival position along the road relative to the car
 var rx := 0.0
 var t := 0.0
 var surge_phase := 0.0
+var rub_t := 0.0
 var finish: Node3D
 var finish_z := 0.0
 var beeps := 0
@@ -114,7 +115,7 @@ func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.race
     match state:
         "idle":
-            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and run.miles - run.prog > run.mi_per_sec * (float(c.seconds) + 12.0):
+            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and run.miles - run.prog > run.mi_per_sec * (float(c.seconds) * float(c.room) + 12.0):
                 state = "offer"
                 t = 0.0
                 _spawn_rival()
@@ -146,7 +147,9 @@ func tick(dt: float, v: float) -> void:
             finish.position.z += v * dt
             finish_z = finish.position.z
             run.hud.race.text = "RACE · %d m to go · you are %s" % [int(maxf(0.0, -finish_z)), "AHEAD" if rz > 0.0 else "BEHIND"]
-            if run.over != "":
+            if run.over == "arrive":      # the depot came first: nobody won, nobody pays
+                _void()
+            elif run.over != "":
                 _end(false, "The race was cut short")
             elif rz <= finish_z:
                 _end(false, "")
@@ -165,11 +168,33 @@ func tick(dt: float, v: float) -> void:
                     finish = null
                 state = "done"
     if rival:
+        _rub(dt)
         rival.position = Vector3(rx, 0.0, rz)
         if state == "racing":       # the rival ploughs through whatever stands in its lane
             for z in run.zs:
                 if z.st == "walk" and absf(z.x - rx) < 1.1 and absf(z.z - rz) < 2.4:
                     run._kill(z, false)
+
+func _void() -> void:
+    state = "leaving"
+    result = "void"
+    run.hud.race.text = ""
+    run.events.append("Street race called off at the depot: bet returned")
+
+# The roadster is solid: lean on it and you both rub, it gives way a little, nobody drives through anybody.
+func _rub(dt: float) -> void:
+    rub_t -= dt
+    var dx: float = run.car_x - rx
+    if absf(rz) > 4.3 or absf(dx) >= 1.95:
+        return
+    var away := 1.0 if dx >= 0.0 else -1.0
+    rx = clampf(rx - away * 3.0 * dt, -run.ROAD_HALF + 1.0, run.ROAD_HALF - 1.0)
+    run.car_x = rx + away * 1.95
+    if (run.car_tx - rx) * away < 1.95: run.car_tx = run.car_x
+    if rub_t <= 0.0 and run.over == "":
+        rub_t = 0.8
+        run._hurt(float(Game.CFG.race.rub), "shove", -away)
+        Sfx.play("crash", 0.1, 0.0, 1.5)
 
 func _end(won: bool, why: String) -> void:
     state = "leaving"

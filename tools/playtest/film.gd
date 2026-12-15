@@ -1,0 +1,191 @@
+extends Node
+# Films a driving situation as a row of still frames, so motion can be judged without a Mac:
+#   xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/film.tscn -- --scene=swerve --out=/tmp/film
+# Writes <out>/<scene>_000.jpg and so on (every 3rd frame, 10 a second), and prints what the renderer drew.
+# Scenes are in _scene(). --list prints them. Each one is: set the game up, then call the player's hands every frame.
+
+const EVERY := 3
+var run
+var scene := "drive"
+var out := "/tmp/film"
+var car := 0.0
+var road := "FLG:ABQ"
+var f := 0
+var draws := []
+var tris := []
+
+const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
+    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
+    "start", "arrive", "wreck", "gas", "busy"]
+
+func go(_to: String) -> void: pass
+
+func _ready() -> void:
+    for a in OS.get_cmdline_user_args():
+        if a == "--list":
+            print(" ".join(SCENES))
+            get_tree().quit()
+            return
+        if a.begins_with("--scene="): scene = a.trim_prefix("--scene=")
+        if a.begins_with("--out="): out = a.trim_prefix("--out=")
+        if a.begins_with("--car="): car = float(a.trim_prefix("--car="))
+        if a.begins_with("--road="): road = a.trim_prefix("--road=")
+    DirAccess.make_dir_recursive_absolute(out)
+    _go.call_deferred()
+
+func _own(slot: String, i: int) -> void:
+    Game.state.cash = 999999.0
+    for k in range(1, i + 1): Game.buy_part(slot, k)
+
+func _job(slot: String, person := "", fragile := false) -> void:
+    Game.state.cargo.append({"id": 900 + Game.state.cargo.size(), "name": {"trailer": "Lumber", "trunk": "Medicine crate", "seat": "Passenger"}[slot], "slot": slot, "trailer": "Box" if slot == "trailer" else "",
+        "person": person, "fragile": fragile, "from": Game.state.at, "dest": "ABQ", "miles": 325.0, "pay": 300.0, "due": 99.0, "cond": 100.0})
+
+func _go() -> void:
+    seed(7)
+    Game.new_game("FLG")
+    if scene in ["trailer", "trailer_grab", "busy"]: _job("trailer")
+    if scene in ["busy"]: _job("seat", "armed")
+    if scene in ["boost", "busy"]: _own("boost", 1)
+    if scene in ["z_left", "bike", "busy"]: _own("handgun", 1)
+    if car > 0.0:
+        for s in Game.CFG.slots: _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
+    Game.state.cash = 500.0
+    Game.state.health = Game.max_health()
+    Game.state.gas = Game.tank_gal()
+    var ends := road.split(":")
+    if scene == "lookchange": ends = "ABQ:AMA".split(":")
+    Game.state.at = ends[0]
+    Game.pending_run = Game.route(ends[0], ends[1])
+    run = load("res://tools/playtest/probe_run.gd").new()
+    add_child(run)
+    run.calm = not scene in ["busy"]
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    for k in run.pickups.timers: run.pickups.timers[k] = 1e9
+    if scene != "start":
+        run.speed = Game.top_speed()
+        run.prog = run.miles * 0.3
+        if scene == "lookchange": run.prog = 230.4
+        run.scenery.jump()
+        run.signs.jump()
+        for i in range(20): await get_tree().process_frame
+    var frames: int = _scene()
+    for i in range(frames):
+        _hands(i)
+        RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
+        await get_tree().process_frame
+        if i % EVERY == 0:
+            await RenderingServer.frame_post_draw
+            draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+            tris.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+            get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, scene, i / EVERY], 0.85)
+    draws.sort()
+    tris.sort()
+    print("FILM %s: %d pictures, draw calls %d middle %d most, triangles %d middle %d most, health %d, kills %d, over '%s', zombies %s, hurt %s" % [scene, draws.size(), draws[draws.size() / 2], draws[-1],
+        tris[tris.size() / 2], tris[-1], int(Game.state.health), run.kills, run.over, str(run.log_out), str(run.log_hurt)])
+    get_tree().quit()
+
+func _z(big: bool, from: String, x: float, z: float) -> void:
+    run._spawn(big, from)
+    run.zs[-1].x = x
+    run.zs[-1].z = z
+
+# Sets the situation up; returns how many frames to film.
+func _scene() -> int:
+    var x: float = run.car_x
+    match scene:
+        "cam_close": run.cam_view = 1
+        "cam_high": run.cam_view = 2
+        "gunner":
+            run._swap_seat()
+            for i in range(4): _z(i == 2, "R", 12.0 + i, -20.0 - 12.0 * i)
+            return 120
+        "swap": return 110
+        "z_front":
+            for i in range(4): _z(false, "F", x + [0.0, 0.5, -2.5, 3.0][i], -50.0 - 22.0 * i)
+            return 120
+        "z_left":
+            for i in range(3): _z(false, "L", x - 8.0, -35.0 - 14.0 * i)
+            return 170
+        "z_right":
+            for i in range(3): _z(false, "R", x + 9.0, -60.0 - 18.0 * i)
+            return 170
+        "z_back":
+            for i in range(3): _z(false, "B", x - 2.0 + 2.0 * i, 14.0 + 3.0 * i)
+            return 200
+        "z_big", "z_big_shot":
+            _z(true, "F", x, -80.0)
+            return 110
+        "trailer": return 90
+        "trailer_grab":
+            for i in range(3): _z(false, "L", x - 3.0, -14.0 - 5.0 * i)
+            return 170
+        "bike", "bike_swerve":
+            run.raiders.force("bike")
+            return 300 if scene == "bike" else 200
+        "technical", "technical_wreck":
+            run.raiders.force("technical")
+            run.raiders.test_hp = 0.15 if scene == "technical_wreck" else 1.0
+            return 300
+        "rammer_rear", "rammer_front":
+            run.raiders.test_dir = scene.trim_prefix("rammer_")
+            run.raiders.force("rammer")
+            return 330
+        "race":
+            run.race.at_miles = run.prog
+            run.race.stake = 80.0
+            return 330
+        "roadblock", "roadblock_hit":
+            run.roadblock.at_miles = run.prog
+            return 300
+        "pickups":
+            for k in run.pickups.timers: run.pickups.timers[k] = 0.0
+            return 230
+        "noammo":
+            Game.state.ammo = 0.0
+            for i in range(3): _z(false, "R", x + 6.0, -50.0 - 18.0 * i)
+            return 200
+        "lowhealth":
+            Game.state.health = Game.max_health() * 0.12
+            run.rig.show_damage(run, 0.0)
+            return 60
+        "start": return 120
+        "arrive": run.prog = run.miles - run.mi_per_sec * 5.0
+        "wreck": Game.state.health = 4.0
+        "gas": Game.state.gas = 0.12
+        "busy":
+            run.raiders.plan.append({"at": 0.0, "kind": "technical"})
+            for i in range(7): _z(i % 3 == 2, ["L", "R", "F"][i % 3], x + [-7.0, 8.0, 0.0][i % 3], -30.0 - 9.0 * i)
+            return 240
+    if scene in ["arrive", "wreck", "gas"]:
+        if scene == "wreck": _z(true, "F", x, -70.0)
+        if scene == "gas": return 330
+        return 250
+    return 90
+
+# What the player does on frame i.
+func _hands(i: int) -> void:
+    match scene:
+        "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
+        "brake": run.brake = 1.0 if i > 15 and i < 60 else 0.0
+        "shoulder": run.car_tx = 8.0 if i > 10 else 1.85
+        "gunner":
+            var t = run._nearest(1.0, 40.0, run.car_x + 1.1, false, true)
+            run.aim_down = t != null and i > 30
+            if t != null: run.aim.x = lerpf(run.aim.x, clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x - run.car_x - 1.12)), -1.3, 1.5), 0.2)
+        "swap": if i == 10 or i == 70: run._swap_seat()
+        "z_left", "trailer_grab": if i > 90: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
+        "z_back": if i > 140: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
+        "z_big_shot": run.fire_held = i > 5
+        "trailer": run.car_tx = -5.0 if i > 20 else 1.85
+        "bike_swerve": if run.raiders.cur.get("st", "") in ["pace", "wind"]: run.car_tx = run.raiders.cur.x - 1.0
+        "technical_wreck": pass
+        "race": if i == 60: run.race.accept()
+        "roadblock": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[run.roadblock.open_lanes[0]]
+        "roadblock_hit": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[(run.roadblock.open_lanes[0] + 2) % 4]
+        "pickups": if not run.pickups.items.is_empty() and run.pickups.items[0].node.position.z < 0.0: run.car_tx = run.pickups.items[0].node.position.x
+        "boost": if i == 15: run._boost()
+        "tearing": if i in [15, 30, 45, 60]: run._hurt(22.0, "ram_big", 0.0)
+        "busy": if i % 60 < 30 and i > 60: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)

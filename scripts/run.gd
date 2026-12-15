@@ -6,8 +6,6 @@ extends Node3D
 
 const ROAD_HALF := 7.4
 const LANES := [-5.55, -1.85, 1.85, 5.55]
-const TRAILER_Z0 := 3.9        # the trailer's sides, along the road behind the car
-const TRAILER_Z1 := 9.3
 
 var rig: CarRig
 var cam: Camera3D
@@ -42,7 +40,13 @@ var spawn_big := 6.0
 var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded (CFG.threat)
 var threat_t := 1.0              # and are this much tougher
 var ai_lane := 2
-var trailer: Node3D
+var ai_shaking := false          # you are on the gun and the AI driver is throwing something off the car
+var ai_brake := 0.0
+var ai_shake_t := 0.0
+var ai_shake_dir := 1.0
+var sway := 0.0                  # seconds of hard swerving lately: past CFG.run.sway_free it hurts the load
+var sway_told := false
+var trailer: RunTrailer
 var gun_yaw: Node3D
 var carriage: Node3D
 var carriage_x := 0.5
@@ -97,11 +101,9 @@ func _ready() -> void:
     var seat_job = Game.slot_job("seat")
     armed_seat = seat_job != null and seat_job.person == "armed"
     if Game.slot_job("trailer") != null:
-        trailer = Node3D.new()
-        trailer.position = Vector3(car_x, 0, 3.2)
+        trailer = RunTrailer.new()
         add_child(trailer)
-        _box(trailer, Vector3(2.1, 1.7, 5.2), Vector3(0, 1.25, 3.4), Color("8a7a5a"))
-        _box(trailer, Vector3(0.12, 0.12, 1.2), Vector3(0, 0.45, 0.5), Color("2a2b2d"))
+        trailer.setup(self)
     cam = Camera3D.new()
     cam.keep_aspect = Camera3D.KEEP_WIDTH
     cam.fov = 54
@@ -186,7 +188,10 @@ func _build_hud() -> void:
 
 func _boost() -> void:
     var b: Dictionary = Game.part("boost")
-    if over != "" or float(b.power) <= 0.0 or boost_cool > 0.0:
+    if over != "" or boost_cool > 0.0:
+        return
+    if float(b.power) <= 0.0:      # the empty socket explains itself
+        _say("NO NITROUS FITTED · BUY IT UNDER ENGINE AT A DEPOT", 2.4)
         return
     boost_t = float(b.seconds)
     boost_cool = float(b.seconds) + float(b.cooldown)
@@ -215,7 +220,7 @@ func steer_by(dx: float) -> void:
 # Dragging the grips, or anywhere on the view from the gunner's seat: swings the gun.
 func aim_by(rel: Vector2) -> void:
     if mode == "gun":
-        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), -1.2, 1.2)
+        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), float(R.aim_swing[0]), float(R.aim_swing[1]))
         aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
 
 # The eye button: the next camera. Driving steps through the chase cameras; on the gun it swaps between
@@ -244,7 +249,12 @@ func _nearest_lane(x: float) -> int:
         if absf(LANES[i] - x) < absf(LANES[best] - x): best = i
     return best
 
-func _unhandled_input(ev: InputEvent) -> void:      # keys, for playing on a Mac: arrows steer and brake, Space fires
+# Keys held, for playing on a Mac: arrows or WASD. x = steer, y = brake.
+func _keys() -> Vector2:
+    var x := Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+    return Vector2(clampf(x, -1.0, 1.0), maxf(Input.get_action_strength("ui_down"), float(Input.is_physical_key_pressed(KEY_S))))
+
+func _unhandled_input(ev: InputEvent) -> void:      # the other keys: Space fires (held, see _process)
     if ev is InputEventKey and ev.pressed and not ev.echo:
         if ev.keycode == KEY_TAB or ev.keycode == KEY_G: hud_ctl.tap("swap")
         if ev.keycode == KEY_SHIFT or ev.keycode == KEY_B: _boost()
@@ -290,6 +300,32 @@ func _kill(z: Dictionary, mine := true) -> void:
     if mine:
         kills += 1
     z.node.queue_free()
+
+func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets hold of the car's side
+    z.st = "grab"
+    z.side = side
+    z.oz = clampf(z.z, -2.2, 2.4)
+    z.grip = float(c.grip)
+    z.node.rotation.z = side * 0.45
+    Sfx.play("grab", 0.1, 0.2)
+
+# The car runs one down. A small one always goes under. A big one takes what the front end and the speed give it: shot up
+# first it goes down and hits softer; a fresh one can live through it and hang on. Returns true if it is still there.
+func _ram(z: Dictionary, c: Dictionary) -> bool:
+    var share := clampf(float(z.hp) / (float(c.hp) * threat_t), 0.0, 1.0)
+    var soft := lerpf(float(R.ram_weak), 1.0, share) if z.big else 1.0      # a half-dead one is half the wall
+    var fast := lerpf(float(R.ram_slow), 1.0, clampf(speed, 0.0, 1.0))      # braking first softens it
+    _hurt(float(c.hit) * soft * fast * threat_t * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
+    if z.big:
+        z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - Game.ram_factor())
+        _hurt_cargo(float(R.big_ram_cargo) * soft, float(R.big_ram_cargo) * soft)
+    speed *= lerpf(1.0, float(R.ram_keep.big), soft) if z.big else float(R.ram_keep.small)
+    Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
+    if z.big and float(z.hp) > 0.0 and over == "":
+        _grab(z, c, -1.0 if z.x < car_x else 1.0)
+        return true
+    _kill(z)
+    return false
 
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
     if over != "":      # the run is decided: nothing more is lost while the summary is up
@@ -365,7 +401,7 @@ func _process(dt: float) -> void:
     if absf(car_x) > ROAD_HALF - 0.3: target *= float(Game.stance().shoulder)
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
-    var braking: float = maxf(brake, Input.get_action_strength("ui_down")) if (mode == "drive" and over == "") else 0.0
+    var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
     target *= lerpf(1.0, float(R.brake_min), braking)      # the wheel pulled back: slow down, to let something pass or pick a gap
     speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else (maxf(float(R.slow_down), float(R.brake_rate) * braking) if over != "gas" else float(R.coast_down))) * dt)
     var v: float = float(C.world_speed) * speed
@@ -382,18 +418,24 @@ func _process(dt: float) -> void:
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
         if mode == "drive":
-            car_tx = clampf(car_tx + (Input.get_axis("ui_left", "ui_right")) * float(R.steer_keys) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
         else:
             _ai_drive()
-        var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" else float(R.ai_lateral)
+        var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" or ai_shaking else float(R.ai_lateral)
         car_vx = clampf((car_tx - car_x) * float(R.steer_spring), -cap, cap)
         car_x += car_vx * dt
     else:
         car_vx *= 0.9
     var swerving: bool = absf(car_vx) > float(C.swerve_speed)
+    # one lane change or one quick shake is free; the load only suffers when the car keeps being thrown about
+    sway = minf(float(R.sway_max), sway + dt) if swerving else maxf(0.0, sway - dt * float(R.sway_calm))
     if swerving:
-        _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
         Sfx.play("screech", 0.1, 0.5)
+        if sway > float(R.sway_free):
+            if not sway_told and over == "" and Game.state.cargo.any(func(j): return j.fragile or j.person != ""):
+                sway_told = true
+                _say("EASY · HARD SWERVING HURTS WHAT YOU CARRY", 2.4)
+            _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
     rig.position.x = car_x
     rig.rotation.y = -car_vx * 0.012
     rig.rotation.z = -car_vx * 0.004
@@ -403,8 +445,7 @@ func _process(dt: float) -> void:
     rig.crew.first_person = view > 0.5
     rig.crew.brace = raiders.brace() if over == "" else 0.0
     rig.crew.roll(v * dt)
-    if trailer:
-        trailer.position.x = lerpf(trailer.position.x, car_x, minf(1.0, dt * 5.0))
+    if trailer: trailer.tick(dt, v)
     # ----- spawns
     if over == "" and not calm:
         var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
@@ -413,13 +454,14 @@ func _process(dt: float) -> void:
             spawn_small += randf_range(0.6, 1.4)
             var r := randf()
             var from: Dictionary = R.small_from
-            _spawn(false, "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B")))
+            var side := "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B"))
+            if side == "B" and v > float(R.run_speed) * 0.8: side = ["L", "R"].pick_random()      # nobody on foot catches a car at speed; they come from behind only when it is slow
+            _spawn(false, side)
         spawn_big -= dt * float(C.big_rate) * ramp * threat_n
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
             _spawn(true, "F" if randf() < float(R.big_front) else "R")
     # ----- zombies
-    var trailer_x: float = trailer.position.x if trailer else 0.0
     for z in zs:
         var c: Dictionary = C.big if z.big else C.small
         if z.st == "wait":
@@ -428,9 +470,10 @@ func _process(dt: float) -> void:
                 z.st = "walk"
         elif z.st == "walk":
             var side: float = -1.0 if z.x < car_x else 1.0
+            z.pz = z.z
             if z.from == "B":
-                z.x = move_toward(z.x, car_x + side * 1.35, z.sp * dt)
-                z.z = maxf(0.5, z.z - z.sp * 0.6 * dt)
+                z.x = move_toward(z.x, car_x + side * 1.2, z.sp * dt)
+                z.z = maxf(0.5, z.z - (float(R.run_speed) * z.sp / float(c.speed) - v) * dt)
             else:
                 var k: float = z.k
                 if z.from != "F" and z.z > -10.0: k = minf(k, 0.45)
@@ -438,41 +481,31 @@ func _process(dt: float) -> void:
                 var tx: float = z.x
                 var sp: float = z.sp
                 if z.from == "F":
-                    if z.big: tx = car_x
-                    elif absf(z.z) < 5.0:
-                        tx = car_x + side * 1.35
-                        sp *= 3.2
+                    if z.big: tx = car_x if z.z < -float(R.big_commit) else z.x      # close in it commits to its line: a late swerve beats it
+                    elif absf(z.z) < 6.0:      # in the car's path: it gets run over. Just beside it: it lunges for the side.
+                        var off := absf(z.x - car_x)
+                        if off > 1.2 and off < float(R.lunge_reach): tx = car_x + side * 1.2
+                        sp *= 2.4
                     else: sp *= 0.3
                 else:
-                    tx = car_x + side * 1.35
+                    tx = car_x + side * 1.2
                 z.x = move_toward(z.x, tx, sp * dt)
             var dx: float = z.x - car_x
             # the trailer: anything that reaches its sides hangs on there and goes for the load
-            if trailer and over != "arrive" and z.z > TRAILER_Z0 and z.z < TRAILER_Z1 and absf(z.x - trailer_x) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
+            if trailer and over != "arrive" and z.z > RunTrailer.Z0 and z.z < RunTrailer.Z1 and absf(z.x - trailer.x_at(z.z)) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
                 z.st = "grabT"
-                z.side = -1.0 if z.x < trailer_x else 1.0
-                z.oz = clampf(z.z, TRAILER_Z0 + 0.4, TRAILER_Z1 - 0.4)
+                z.side = -1.0 if z.x < trailer.x_at(z.z) else 1.0
+                z.oz = clampf(z.z, RunTrailer.Z0 + 0.4, RunTrailer.Z1 - 0.4)
                 z.grip = float(c.grip)
                 trailer_grabs += 1
                 z.node.rotation.z = z.side * 0.45
                 Sfx.play("grab", 0.1, 0.2)
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
-                if z.from != "B" and z.z < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
-                    _hurt(float(c.hit) * threat_t * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
-                    speed *= float(R.ram_keep.big if z.big else R.ram_keep.small)
-                    if z.big: _hurt_cargo(float(R.big_ram_cargo), float(R.big_ram_cargo))
-                    Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
-                    _kill(z)
-                elif grabs < int(R.max_grabs):
-                    z.st = "grab"
-                    z.side = -1.0 if dx < 0.0 else 1.0
-                    z.oz = clampf(z.z, -2.2, 2.4)
-                    z.grip = float(c.grip)
+                if z.from != "B" and float(z.pz) < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
+                    if _ram(z, c) and grabs < int(R.max_grabs): grabs += 1
+                elif grabs < int(R.max_grabs):      # (a car that is full has no room for another: it is left behind)
+                    _grab(z, c, -1.0 if dx < 0.0 else 1.0)
                     grabs += 1
-                    z.node.rotation.z = z.side * 0.45
-                    Sfx.play("grab", 0.1, 0.2)
-                else:
-                    _kill(z)
             elif z.z > 40.0:
                 z.st = "dead"
                 z.node.queue_free()
@@ -487,7 +520,7 @@ func _process(dt: float) -> void:
             if trailer == null:
                 _kill(z, false)
             else:
-                z.x = trailer_x + z.side * 1.28
+                z.x = trailer.x_at(z.oz) + z.side * 1.28
                 z.z = z.oz
                 _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * threat_t * dt)
                 if swerving:
@@ -509,7 +542,7 @@ func _process(dt: float) -> void:
     hand_t -= dt
     back_t -= dt
     var firing: bool = fire_held or (Input.is_key_pressed(KEY_SPACE) and over == "")      # the FIRE button, or Space
-    var muzzle := Vector3(car_x + 1.12, 1.18, -0.6)
+    var muzzle := Vector3(car_x + 1.12, 1.18, -carriage.position.x if mode == "gun" and carriage else -0.6)      # from the gunner's seat a round leaves along the line you look down
     var gun_swing := 0.0          # 0 = stowed pointing forward, PI/2 = straight out the window
     var deployed := false
     if out_of_ammo:
@@ -536,11 +569,13 @@ func _process(dt: float) -> void:
             var lean := randf_range(-0.05, 0.05)
             var hit = null
             var best := Game.gun_range() * float(C.stowed_range_mult)
+            # the gun sits on the side of the car but is set to cross in front of it, so what is dead ahead gets hit
+            var line := func(d: float) -> float: return lerpf(muzzle.x, car_x, minf(1.0, d / float(R.stowed_cross))) + lean * d
             for z in zs:
-                if z.z < -1.0 and -z.z < best and absf(z.x - (muzzle.x + lean * -z.z)) < z.r + 0.6:
+                if z.z < -1.0 and -z.z < best and (absf(z.x - line.call(-z.z)) < z.r + 0.6 or (z.z > -float(R.stowed_cross) and absf(z.x - car_x) < 1.0 + z.r * 0.5)):
                     best = -z.z
                     hit = z
-            _tracer(muzzle, Vector3(muzzle.x + lean * best, 1.0, -best), Color("ffd27a"))
+            _tracer(muzzle, Vector3(line.call(best) if hit == null else float(hit.x), 1.0, -best), Color("ffd27a"))
             if hit != null: _damage(hit, Game.gun_damage())
     else:                         # AI gunner covers the passenger side
         var tgt = _nearest(1.0, Game.gun_range() * float(R.ai_gunner_reach), muzzle.x, false, true)
@@ -560,7 +595,7 @@ func _process(dt: float) -> void:
     elif gun_t < -float(R.belt_rest):
         heat = maxf(0.0, heat - Game.belt() * float(R.belt_recover) * dt)
     if gun_yaw: gun_yaw.rotation.y = lerp_angle(gun_yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
-    if carriage: carriage.position.x = lerpf(carriage.position.x, 0.0 if (deployed and not out_of_ammo) else carriage_x, minf(1.0, dt * 6.0))
+    if carriage: carriage.position.x = lerpf(carriage.position.x, -_rail() if (deployed and not out_of_ammo) else carriage_x, minf(1.0, dt * (40.0 if mode == "gun" else 6.0)))      # in your hands it keeps up with your aim, so the view never drifts behind the window posts
     if win: win.position.y = lerpf(win.position.y, win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
     if over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only. He has to get it out of the window first.
         var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
@@ -705,11 +740,37 @@ func _hurt_trailer(amount: float) -> void:
                 trailer.queue_free()
                 trailer = null
 
+# You on the gun: it rides its rail toward where you aim (front or back), so you always look out through the open window
+# instead of through the pillars. Metres along the road from the middle of the rail, negative = forward.
+func _rail() -> float:
+    return clampf(-sin(aim.x) * 0.75, -0.6, 1.0) if mode == "gun" else 0.0
+
+# The AI driver, while you are on the gun: keeps to a clear lane, and throws off what is hanging on.
 func _ai_drive() -> void:
+    var held := 0.0
+    for z in zs:
+        if z.st in ["grab", "grabT"]:
+            z.held = float(z.get("held", 0.0)) + get_process_delta_time()
+            held = maxf(held, z.held)
+    ai_shaking = held > float(R.ai_shake_after) and mode == "gun"
+    if ai_shaking:
+        ai_shake_t -= get_process_delta_time()
+        if ai_shake_t <= 0.0:
+            ai_shake_t = 0.3
+            ai_shake_dir = -ai_shake_dir
+        if absf(car_x) > ROAD_HALF - 2.0: ai_shake_dir = -signf(car_x)
+        car_tx = clampf(car_x + ai_shake_dir * 5.0, -ROAD_HALF + 0.6, ROAD_HALF - 0.6)
+        ai_lane = _nearest_lane(car_x)
+        return
     var danger := [0.0, 0.0, 0.0, 0.0]
     for z in zs:
-        if z.st == "walk" and z.from == "F" and z.z < 0.0 and z.z > -45.0:
-            danger[_nearest_lane(z.x)] += 6.0 if z.big else 0.8
+        if z.st in ["walk", "wait"] and (z.from == "F" or z.big) and absf(z.x) < ROAD_HALF and z.z < 0.0 and z.z > (-70.0 if z.big else -45.0):
+            var l := _nearest_lane(z.x)
+            danger[l] += 6.0 if z.big else 0.8
+            if z.big and mode == "gun":      # he passes the big ones on the gun side, where you can shoot them
+                for i in range(4):
+                    if i > l: danger[i] += 1.0
+                    if absi(i - l) == 1: danger[i] += 2.0      # and gives them two lanes: they come sideways at you
     for lane in roadblock.blocked_lanes():
         danger[lane] += 100.0
     for lane in raiders.danger_lanes():
@@ -719,19 +780,22 @@ func _ai_drive() -> void:
         if danger[i] + absf(i - ai_lane) * 0.6 < danger[best] + absf(best - ai_lane) * 0.6 - 0.3: best = i
     ai_lane = best
     car_tx = LANES[ai_lane]
+    ai_brake = 1.0 if mode == "gun" and danger[ai_lane] >= 6.0 else 0.0      # nowhere clear to go: he lifts off, so it hurts less
 
 func _camera(k: float) -> void:
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
-    cam_room = cam_room.lerp(raiders.camera() if raiders else Vector2.ZERO, minf(1.0, k * 0.5))      # make room to see a raider
+    var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
+    if trailer: room.y = maxf(room.y, float(R.tow_camera))
+    cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
     var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
     var chase_pos := Vector3(car_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y)
     var chase_look := Vector3(car_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z))
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-    var seat := Vector3(car_x + 1.04, 1.17, 0.0) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
+    var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
         var crew := rig.part(id)
         if crew: crew.visible = view < 0.5
-    cam.position = chase_pos.lerp(seat, view)
+    cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI)      # changing seats, it swings round outside the gun side instead of through the roof
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
     cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
     if test_cam.size() == 6 and view < 0.5:

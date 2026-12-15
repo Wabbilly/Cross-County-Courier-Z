@@ -81,6 +81,7 @@ func _go() -> void:
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
+    if error == "": error = await _check_rules()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
@@ -777,8 +778,9 @@ func _check_hud() -> String:
     if not Game.owns("boost", 1):
         Game.buy_part("boost", 1)
     Game.fit_part("boost", 0)
-    if h.widget_at(h._c_nos()) == "nos":
-        return "the NOS button works with no boost fitted"
+    h.tap("nos")
+    if run.boost_t > 0.0 or not run.hud.msg.text.contains("NITROUS"):
+        return "the empty NOS socket boosts, or does not say what is missing"
     Game.fit_part("boost", 1)
     if h.widget_at(h._c_nos()) != "nos":
         return "the NOS button is missing with a boost fitted"
@@ -849,6 +851,197 @@ func _check_hud() -> String:
     return ""
 
 # ----- the end of a run: nothing more is lost while the summary is on screen, the HUD names the right highway, losing focus pauses
+# ----- the rules of the road, each staged on its own: one line per bug found in the Dec 15 audit (claude/gameplay-audit.md)
+func _stage() -> Node:      # a quiet run at full speed, nothing on the road, the gun held silent
+    Game.state.cash = 99999.0
+    Game.repair()
+    Game.state.gas = Game.tank_gal()
+    Game.state.cargo = []
+    Game.pending_run = Game.route(Game.state.at, "ABQ" if Game.state.at != "ABQ" else "FLG")
+    main.go("run")
+    await _frames(3)
+    var run: Node = main.current
+    run.calm = true
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    for k in run.pickups.timers: run.pickups.timers[k] = 1e9
+    run.speed = Game.top_speed()
+    run.cool = 1e9
+    return run
+
+func _put(run: Node, big: bool, from: String, x: float, z: float) -> Dictionary:
+    run._spawn(big, from)
+    run.zs[-1].x = x
+    run.zs[-1].z = z
+    return run.zs[-1]
+
+func _rule_job(id: int, slot: String, person: String, fragile: bool) -> void:
+    Game.state.cargo.append({"id": id, "name": "Test load", "slot": slot, "trailer": "Box" if slot == "trailer" else "", "person": person, "fragile": fragile,
+        "from": Game.state.at, "dest": "MIA", "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 100.0})
+
+func _check_rules() -> String:
+    var fitted: Dictionary = Game.state.fit.duplicate()      # stock parts for this check: the numbers below are a new car's
+    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    var run: Node = await _stage()
+    # a car that holds its lane is not safe: one running in from the side gets hold of it
+    for at in [1.85, -1.85, 5.55]:
+        run.car_x = at
+        run.car_tx = at
+        var z := _put(run, false, "L", at - 4.0, -24.0)
+        z.sp = 5.0
+        for i in range(150):
+            await _frames(1)
+            if z.st != "walk": break
+        if z.st != "grab":
+            return "a small zombie slid past a car holding still at %.2f" % at
+        run._kill(z)
+    # one standing in the car's path is run over, one well clear is left behind
+    run.car_tx = 1.85
+    await _frames(30)
+    var hp: float = Game.state.health
+    var front := _put(run, false, "F", run.car_x + 0.4, -40.0)
+    for i in range(90):
+        await _frames(1)
+        if front.st != "walk": break
+    if front.st != "dead" or float(Game.state.health) >= hp:
+        return "a small zombie dead ahead was not run over (it ended %s)" % front.st
+    front = _put(run, false, "F", run.car_x - 5.0, -40.0)
+    await _frames(90)
+    if front.st == "grab":
+        return "a small zombie five metres off the car's line still got hold of it"
+    # a big one fresh lives through the bumper and hangs on; shot up it goes down and hurts less
+    var cost := []
+    for share in [1.0, 0.2]:
+        run.speed = 1.0
+        var b := _put(run, true, "F", run.car_x, -20.0)
+        b.hp = float(b.hp) * share
+        hp = Game.state.health
+        for i in range(60):
+            await _frames(1)
+            if b.st != "walk": break
+        cost.append(hp - float(Game.state.health))
+        if b.st != ("grab" if share == 1.0 else "dead"):
+            return "a big zombie at %d%% health ended %s after the ram" % [int(share * 100), b.st]
+        if b.st == "grab": run._kill(b)
+    if cost[1] >= cost[0]:
+        return "shooting a big zombie first does not soften the ram"
+    # FIRE from the driver's seat hits what is right in front of the hood
+    run.cool = 0.0
+    run.heat = 0.0
+    Game.state.ammo = 600.0
+    var near := _put(run, false, "F", run.car_x, -9.0)
+    near.hp = 1e9
+    run.fire_held = true
+    for i in range(30):
+        near.z = -9.0
+        near.x = run.car_x
+        await _frames(1)
+    run.fire_held = false
+    if float(near.hp) > 1e9 - Game.gun_damage() * 8.0:
+        return "FIRE misses what is right in front of the hood"
+    run._kill(near)
+    # calm lane changes do not hurt the load; being thrown about for long does
+    run = await _stage()
+    _rule_job(990010, "seat", "helpless", false)
+    for k in range(6):
+        run.car_tx = run.LANES[1 + k % 2]
+        await _frames(45)
+    if float(Game.state.cargo[0].cond) < 100.0:
+        return "ordinary lane changes hurt the passenger"
+    for k in range(90):
+        run.car_tx = clampf(run.car_x + (6.0 if (k / 9) % 2 == 0 else -6.0), -7.0, 7.0)
+        await _frames(1)
+    if float(Game.state.cargo[0].cond) >= 100.0:
+        return "three seconds of hard swerving did not touch the passenger"
+    # you on the gun: the AI driver throws off what hangs on the driver's side
+    run = await _stage()
+    run._swap_seat()
+    var stuck := _put(run, false, "L", run.car_x - 1.1, 0.0)
+    for i in range(240):
+        await _frames(1)
+        if stuck.st == "dead": break
+    if stuck.st != "dead":
+        return "the AI driver never shook a zombie off the driver's side"
+    # the rammer and the roadster are solid
+    run = await _stage()
+    run.raiders.test_dir = "rear"
+    run.raiders.force("rammer")
+    var inside := 0
+    for i in range(700):
+        await _frames(1)
+        var e: Dictionary = run.raiders.cur
+        if e.is_empty(): break
+        if e.st != "charge": continue
+        if e.committed: run.car_tx = e.x + (3.7 if e.x < 0.0 else -3.7) if e.z > 6.0 else e.x
+        if not e.hit and absf(e.z) < 4.0 and absf(run.car_x - e.x) < 1.6: inside += 1
+        if e.z < -20.0: break
+    if inside > 1:
+        return "the car drove through the rammer for %d frames" % inside
+    run = await _stage()
+    run.race.at_miles = run.prog
+    run.race.stake = 10.0
+    await _frames(90)
+    run.race.accept()
+    inside = 0
+    for i in range(60):
+        run.car_tx = run.race.rx
+        await _frames(1)
+        if absf(run.race.rz) < 4.0 and absf(run.car_x - run.race.rx) < 1.6: inside += 1
+    if inside > 2:
+        return "the car drove through the street racer for %d frames" % inside
+    # the trailer's nose stays on the tow ball in the hardest swerve
+    Game.state.cargo = []
+    _rule_job(990011, "trailer", "", false)
+    Game.pending_run = Game.route(Game.state.at, "ABQ" if Game.state.at != "ABQ" else "FLG")
+    main.go("run")
+    await _frames(3)
+    run = main.current
+    run.calm = true
+    run.speed = 1.0
+    var off := 0.0
+    for k in range(120):
+        run.car_tx = 6.5 if (k / 20) % 2 == 0 else -6.5
+        await _frames(1)
+        off = maxf(off, absf(run.trailer.position.x - (run.car_x + RunTrailer.BALL * sin(run.rig.rotation.y))))
+    if off > 0.05:
+        return "the trailer came %.2f m off the tow ball" % off
+    # a roadblock leaves a gap that can be driven without touching a wreck, with no big one in it
+    run = await _stage()
+    run.speed = Game.top_speed()
+    run.roadblock.at_miles = run.prog
+    await _frames(2)
+    var lane: float = run.LANES[run.roadblock.open_lanes[0]]
+    if run.zs.any(func(q): return q.big and absf(q.x - lane) < 1.8):
+        return "a big zombie plugs the roadblock's only gap"
+    for i in range(400):
+        run.car_tx = lane
+        await _frames(1)
+        if run.roadblock.state == "done": break
+    if run.roadblock.blockers.any(func(q): return q.hit) or run.roadblock.state != "done":
+        return "the open lane of a roadblock is not clear"
+    # two things on the road never share a spot
+    for k in range(3): run.pickups._spawn(["gas", "ammo", "gas"][k])
+    var spots := {}
+    for it in run.pickups.items: spots[it.node.position.x] = true
+    if spots.size() < run.pickups.items.size():
+        return "two pickups lie on the same spot"
+    # broke after a wreck: the depot still sends the car out able to fight, so one bad run is not the end
+    var kept: Dictionary = Game.state.duplicate(true)
+    Game.state.cash = 0.0
+    Game.state.ammo = 0.0
+    Game.state.health = 0.0
+    Game.finish_run("wreck", {"driven": 10.0, "lost": [], "events": []})
+    if float(Game.state.ammo) < 200.0 or float(Game.state.health) < Game.max_health() * 0.5:
+        return "a wreck with no cash leaves %d rounds and %d health: no way back" % [int(Game.state.ammo), int(Game.state.health)]
+    Game.state = kept
+    Game.state.cargo = []
+    for slot in fitted: Game.fit_part(slot, int(fitted[slot]))
+    main.go("garage")
+    await _frames(5)
+    print("TRIP rules: holding still gets you grabbed, what is dead ahead is run over, a fresh big one hangs on (ram %.1f, shot up first %.1f), lane changes are free, the AI driver shakes them off, rammer and roadster are solid, the trailer stays hitched, the roadblock's gap is clear" % [cost[0], cost[1]])
+    return ""
+
 func _check_run_end() -> String:
     Game.state.cash = 99999.0
     Game.repair()
