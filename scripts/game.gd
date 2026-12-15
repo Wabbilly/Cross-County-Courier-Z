@@ -760,7 +760,8 @@ func look() -> Dictionary:
     return {"front": fitted("front"), "plate": fitted("plate"), "win": fitted("win"), "roof": fitted("roof"), "engine": fitted("engine") + 1,
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": String(state.livery), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
-        "driver_handgun": bool(part("handgun").on), "gunner_handgun": false}
+        "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
+        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0}
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)

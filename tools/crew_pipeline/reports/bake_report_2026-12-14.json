@@ -3,7 +3,7 @@
   "source": "greaser",
   "source_tris": 51017,
   "tris": 21780,
-  "gear_tris": 2380,
+  "gear_tris": 6624,
   "pieces": {
    "P": {
     "tris": 3589,
@@ -179,6 +179,17 @@
      ]
     }
    },
+   "ArmL_Open": {
+    "tris": 1012,
+    "before": 1152,
+    "materials": 1,
+    "by": {
+     "faceG": [
+      1152,
+      1012
+     ]
+    }
+   },
    "ArmR_Up": {
     "tris": 368,
     "before": 648,
@@ -220,6 +231,17 @@
      ]
     }
    },
+   "ArmR_Open": {
+    "tris": 1016,
+    "before": 1152,
+    "materials": 1,
+    "by": {
+     "faceG": [
+      1152,
+      1016
+     ]
+    }
+   },
    "ArmL_Glove": {
     "tris": 1150,
     "before": 1432,
@@ -231,6 +253,17 @@
      ]
     }
    },
+   "ArmL_GloveOpen": {
+    "tris": 1105,
+    "before": 1432,
+    "materials": 1,
+    "by": {
+     "gloveBk": [
+      1432,
+      1105
+     ]
+    }
+   },
    "ArmR_Glove": {
     "tris": 1146,
     "before": 1432,
@@ -239,6 +272,17 @@
      "gloveBk": [
       1432,
       1146
+     ]
+    }
+   },
+   "ArmR_GloveOpen": {
+    "tris": 1111,
+    "before": 1432,
+    "materials": 1,
+    "by": {
+     "gloveBk": [
+      1432,
+      1111
      ]
     }
    },
@@ -265,7 +309,7 @@
   "source": "seventies",
   "source_tris": 61269,
   "tris": 26692,
-  "gear_tris": 4257,
+  "gear_tris": 9514,
   "pieces": {
    "P": {
     "tris": 3075,
@@ -461,6 +505,17 @@
      ]
     }
    },
+   "ArmL_Open": {
+    "tris": 1250,
+    "before": 1952,
+    "materials": 1,
+    "by": {
+     "face7": [
+      1952,
+      1250
+     ]
+    }
+   },
    "ArmR_Up": {
     "tris": 370,
     "before": 684,
@@ -502,6 +557,17 @@
      ]
     }
    },
+   "ArmR_Open": {
+    "tris": 1260,
+    "before": 1952,
+    "materials": 1,
+    "by": {
+     "face7": [
+      1952,
+      1260
+     ]
+    }
+   },
    "ArmL_Glove": {
     "tris": 1660,
     "before": 2232,
@@ -517,6 +583,21 @@
      ]
     }
    },
+   "ArmL_GloveOpen": {
+    "tris": 1370,
+    "before": 2232,
+    "materials": 2,
+    "by": {
+     "gloveBr": [
+      1432,
+      892
+     ],
+     "face7": [
+      800,
+      478
+     ]
+    }
+   },
    "ArmR_Glove": {
     "tris": 1662,
     "before": 2232,
@@ -529,6 +610,21 @@
      "face7": [
       800,
       656
+     ]
+    }
+   },
+   "ArmR_GloveOpen": {
+    "tris": 1377,
+    "before": 2232,
+    "materials": 2,
+    "by": {
+     "gloveBr": [
+      1432,
+      891
+     ],
+     "face7": [
+      800,
+      486
      ]
     }
    },
@@ -551,7 +647,7 @@
   "head_top": 1.3206404252092632,
   "crown": 1.2729671363830566
  },
- "bytes": 1117947,
+ "bytes": 1302804,
  "textures": 13,
  "texture_bytes": 57576,
  "materials": 54

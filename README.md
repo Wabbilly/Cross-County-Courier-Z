@@ -13,7 +13,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 
 ## What is here
 - `assets/car/road_runner_z.glb`: the car from the Dev Tool garage, with every moving, swappable and breakable part as a
-  named node, optimized for phones (about 86,500 triangles in the whole file, about 40,000 on a stock build, 4 MB).
+  named node, optimized for phones (about 98,900 triangles in the whole file, about 47,400 on a stock build, 4.8 MB).
   `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
@@ -54,6 +54,9 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   down to draw, aim and fire his handgun. The gunner turns to the window with the gun, rides its recoil, and when it
   runs dry draws from his jacket and leans out. Back-seat passengers thrash (captive) or shoot and duck (armed).
   Everyone leans in turns, flinches at hits and braces for the rammer. Hands follow what they hold with two-bone IK.
+  The driver and gunner wear the two leads' look from the Dev Tool's People tab (`tools/crew_pipeline`). Each hand has a
+  closed and an open shape, bare and gloved: closed round the wheel, the gun grips and a pistol, open on a lap or in the
+  air. Driving gloves and sunglasses show on both of them when fitted.
 - Ads and the remove-ads purchase (`scripts/store.gd`, switch and numbers in `CFG.store`): off by default. "mock" shows
   stand-in ads to try the flow (`-- --store=mock`); "live" uses AdMob and StoreKit 2 on a phone through two plugins that
   are not in this repo. Forced ads only when the garage opens after a run, capped; reward ads only from a button;

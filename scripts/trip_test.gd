@@ -419,12 +419,20 @@ func _check_crew() -> String:
     var crew: CrewRig = rig.crew
     if crew == null or not crew.ok:
         return "the car has no crew rig"
+    Game.fit_part("gloves", 0)      # bare hands first; the gloves go on further down
+    Game.fit_part("shades", 0)
+    rig.apply()
     await _frames(5)
+    if rig.part("Crew_Driver_Sunglasses").is_visible_in_tree():
+        return "the driver wears sunglasses with none fitted"
     var rim: Vector3 = rig.part("Steering_Wheel").global_position
     for hand in ["Crew_Driver_ArmL_Hand", "Crew_Driver_ArmR_Hand"]:
         var d: float = rig.part(hand).global_position.distance_to(rim)
         if d < 0.08 or d > 0.26:
             return "the driver's hand %s is not on the steering wheel rim (%.2f m from its centre)" % [hand, d]
+    var shape := _hand_shapes(rig, "Crew_Driver", "_Hand_Bare")      # closed round the rim, and only that shape showing
+    if shape != "":
+        return shape
     var yaw: Node3D = rig.part("Gun_Yaw")
     yaw.rotation.y = -PI / 2.0      # swing the gun out of the window
     await _frames(20)
@@ -433,6 +441,24 @@ func _check_crew() -> String:
         var d: float = rig.part(hand).global_position.distance_to(grips)
         if d > 0.14:
             return "the gunner's hand %s is not on the spade grips with the gun out (%.2f m away)" % [hand, d]
+    shape = _hand_shapes(rig, "Crew_Gunner", "_Hand_Bare")
+    if shape != "":
+        return shape
+    Game.state.cash = 99999.0
+    for slot in ["gloves", "shades"]:      # gloves and sunglasses show when fitted
+        if not Game.owns(slot, 1):
+            Game.buy_part(slot, 1)
+        Game.fit_part(slot, 1)
+    rig.apply()
+    await _frames(3)
+    shape = _hand_shapes(rig, "Crew_Driver", "_Hand_Gloved")
+    if shape == "": shape = _hand_shapes(rig, "Crew_Gunner", "_Hand_Gloved")
+    if shape != "":
+        return shape
+    for who in ["Crew_Driver", "Crew_Gunner"]:
+        var glasses: Node3D = rig.part(who + "_Sunglasses")
+        if glasses == null or not glasses.is_visible_in_tree():
+            return "%s is not wearing the sunglasses that are fitted" % who
     yaw.rotation.y = 0.0
     if not Game.owns("handgun", 1):
         Game.state.cash = 99999.0
@@ -458,7 +484,19 @@ func _check_crew() -> String:
     out = crew.body.global_transform.affine_inverse() * pistol.global_position
     if aimed2 < 0 or not pistol.visible or out.z < 0.85:
         return "the gunner's handgun never came out of his window on aim"
-    print("TRIP crew: hands on the wheel and on the grips; driver's handgun on aim after %d frames, gunner's after %d" % [aimed, aimed2])
+    print("TRIP crew: closed hands on the wheel and on the grips, bare then gloved, sunglasses on when fitted; driver's handgun on aim after %d frames, gunner's after %d" % [aimed, aimed2])
+    return ""
+
+# Each hand of one of the crew shows exactly one of its four shapes, and it is the one named (a closed hand, bare or gloved).
+func _hand_shapes(rig: CarRig, who: String, want: String) -> String:
+    for side in ["L", "R"]:
+        var hand: Node3D = rig.part("%s_Arm%s_Hand" % [who, side])
+        var showing: Array = []
+        for c in hand.get_children():
+            if c is Node3D and c.visible:
+                showing.append(String(c.name))
+        if showing.size() != 1 or not String(showing[0]).ends_with(want):
+            return "%s's %s hand shows %s, not its one %s shape" % [who, side, showing, want]
     return ""
 
 # ----- ads and the remove-ads purchase, with stand-in ads: the rules hold (off by default, depot only, capped, opt-in rewards)

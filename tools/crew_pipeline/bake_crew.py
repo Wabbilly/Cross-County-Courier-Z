@@ -63,7 +63,7 @@ HAND = dict(c=.047, r=.016, y0=-.02,      # the palm's heel starts this far behi
             palm=.88,                     # palm length factor (a slightly shorter palm puts the bar nearer the base of the fingers)
             Rp=.0315, Rf=(.0275, .0250),   # how far the middle of the palm and of the fingers (knuckle, tip) stay from the bar's centre
             Rt=.0285, thumb_out=.020,     # the same for the thumb, and how far it moves out past the index finger before it wraps
-            heel=.2, wrist_len=1.4, wrist_thick=1.36, thumb_in=.007, thumb_root=.012, cuff=(-.016, .020))  # share of the palm's length that rounds off into the heel; where a glove's cuff sits along the hand, either side of the wrist
+            open_R=.075, heel=.2, wrist_len=1.4, wrist_thick=1.36, thumb_in=.007, thumb_root=.012, cuff=(-.016, .020))  # share of the palm's length that rounds off into the heel; where a glove's cuff sits along the hand, either side of the wrist
 WHO = {
     # place: gear that would sit inside the seat is moved: (material, body part, filter on triangle centres, where its middle goes in the person's space, turn in degrees about z)
     'Crew_Driver': dict(src='greaser', head_y=1.18, chin=1.108, hem_y=.937,
@@ -127,11 +127,11 @@ def fit_arm(q, a, b, L):
     along = np.where(t < 0, t * s, np.where(t > n, L + (t - n) * s, t * (L / n)))      # stretch between the joints only, so the rounded ends stay round
     return np.stack([l[:, 0] * s, along - L / 2, l[:, 2] * s], 1)
 
-def hand_curve():
+def hand_curve(H):
     """The line the middle of the palm and fingers follows, in the hand's own plane: a = out of the palm, s = along the hand from the rig's wrist.
     Straight from the heel to where it meets the bar, then round the bar. Returns sigma (distance along), points, tangents, normals (toward the bar)."""
-    H = HAND; P0 = np.array([0, H['y0']]); C = np.array([0, H['c']]); dist = H['c'] - H['y0']
-    th0 = -np.pi / 2 - np.arccos(H['Rp'] / dist); Lt = np.sqrt(dist ** 2 - H['Rp'] ** 2)
+    P0 = np.array([0, H['y0']]); C = np.array([H.get('ca', 0.), H['c']]); dist = np.linalg.norm(C - P0)
+    th0 = np.arctan2(P0[1] - C[1], P0[0] - C[0]) - np.arccos(H['Rp'] / dist); Lt = np.sqrt(dist ** 2 - H['Rp'] ** 2)
     d = (C + H['Rp'] * np.array([np.cos(th0), np.sin(th0)]) - P0) / Lt
     sig = np.linspace(-.08, .24, 1601); sk = H['knuckle']
     rho = H['Rp'] + (H['Rf'][0] - H['Rp']) * sstep(sk - .006, sk + .010, sig) + (H['Rf'][1] - H['Rf'][0]) * np.clip((sig - sk - .01) / .075, 0, 1)
@@ -141,16 +141,24 @@ def hand_curve():
     N = np.stack([T[:, 1], -T[:, 0]], 1)                     # toward the bar
     return sig, G, T, N
 
-def fit_hands(q, nrm0, uv, tris, wr, el, k):
+def open_hand():
+    """Numbers for the second hand shape, the open hand: the same palm as the grip (so it lies over a wheel rim or a gun grip without cutting it),
+    with the fingers arched loosely over instead of wrapped round, and the thumb lying beside the index finger. Shown whenever a hand is not holding."""
+    H = dict(HAND); P0 = np.array([0, H['y0']]); C = np.array([0, H['c']]); dist = np.linalg.norm(C - P0)
+    th0 = np.arctan2(P0[1] - C[1], P0[0] - C[0]) - np.arccos(H['Rp'] / dist); u = np.array([np.cos(th0), np.sin(th0)])
+    R = H['open_R']; Co = C + (H['Rp'] - R) * u                # a bigger circle touching the palm's line at the same place
+    H.update(ca=Co[0], c=Co[1], Rp=R, Rf=(R - .003, R - .007), thumb='along'); return H
+
+def fit_hands(q, nrm0, uv, tris, wr, el, k, H=None):
     """Shape one hand (all its triangles, any materials) into the grip. k = +1 left, -1 right.
     Out: positions for every vertex used, in the hand piece's space (Y along the hand, X out of the palm, Z toward the thumb on the left hand), and normals."""
-    S = CFG['S_hand']; H = HAND
+    S = CFG['S_hand']; H = dict(H or HAND)
     y = unit(wr - el); x = np.array([-k, 0, 0.]); x = unit(x - y * x.dot(y)); z = np.cross(x, y)
     vi = np.unique(tris); loc = {v: i for i, v in enumerate(vi)}; T = np.vectorize(loc.get)(tris)
     l = (q[vi] - wr) @ np.stack([x, y, z]).T * S
     a, s, w = l[:, 0], l[:, 1], l[:, 2] * k                  # w: toward the thumb on either hand
     H['knuckle'] = .0896 * S * H['palm']
-    sig, G, Tn, Nn = hand_curve()
+    sig, G, Tn, Nn = hand_curve(H)
     at = lambda v: (np.stack([np.interp(v, sig, G[:, 0]), np.interp(v, sig, G[:, 1])], 1), np.stack([np.interp(v, sig, Tn[:, 0]), np.interp(v, sig, Tn[:, 1])], 1),
                     np.stack([np.interp(v, sig, Nn[:, 0]), np.interp(v, sig, Nn[:, 1])], 1))
     # connected pieces: the palm, a glove's cuff, the thumb, and four fingers (each in one or two pieces)
@@ -205,13 +213,16 @@ def fit_hands(q, nrm0, uv, tris, wr, el, k):
             tg = np.gradient(mid, axis=0); tg /= np.linalg.norm(tg, axis=1, keepdims=True)
             bk = np.array([-1., 0, 0]) - tg * (-tg[:, :1]); bk /= np.linalg.norm(bk, axis=1, keepdims=True); cr = np.cross(tg, bk)
             o = np.stack([a[c], s[c], w[c]], 1) - mid[inv]; ot, ob, oc = (o * tg[inv]).sum(1), (o * bk[inv]).sum(1), (o * cr[inv]).sum(1)
-            C = np.array([0, H['c']]); g0, t0, n0 = at(np.array([m1[0, 1] * H['palm']])); E = g0[0] + m1[0, 0] * n0[0]
+            C = np.array([H.get('ca', 0.), H['c']]); g0, t0, n0 = at(np.array([m1[0, 1] * H['palm']])); E = g0[0] + m1[0, 0] * n0[0]
             # its middle line: straight from its root inside the palm to where it meets the bar, then round the bar the opposite way to the fingers
             dE = np.linalg.norm(E - C); phE = np.arctan2(E[1] - C[1], E[0] - C[0]); phT = phE + np.arccos(min(1, H['Rt'] / dE)); Lt = np.sqrt(max(dE ** 2 - H['Rt'] ** 2, 1e-8))
             Tp = C + H['Rt'] * np.array([np.cos(phT), np.sin(phT)]); E = E - (Tp - E) / Lt * H['thumb_in']; Lt += H['thumb_in']; L = np.linspace(0, (l1[-1] + .03) * 1.4 + .02, 600)
             ph = phT + np.maximum(L - Lt, 0) / H['Rt']
-            c2d = np.where((L < Lt)[:, None], E + (Tp - E) * (L / Lt)[:, None], C + H['Rt'] * np.stack([np.cos(ph), np.sin(ph)], 1))
-            ctr = np.concatenate([c2d, (m1[0, 2] + H['thumb_out'] * sstep(0, Lt, L))[:, None]], 1)
+            c2d = np.where((L < Lt)[:, None], E + (Tp - E) * (L / Lt)[:, None], C + H['Rt'] * np.stack([np.cos(ph), np.sin(ph)], 1)); tout = H['thumb_out']
+            if H.get('thumb') == 'along':                     # open hand: from its root out to the edge of the palm beside the first knuckle, then on along the index finger, in the palm's own plane so it stays clear of whatever the hand is over
+                sq = H['knuckle'] - .012; gq, tq, nq = at(np.array([sq])); Q = gq[0] + .004 * nq[0]; E = g0[0] + m1[0, 0] * n0[0]; E = E - unit(Q - E) * H['thumb_in']; Lt = np.linalg.norm(Q - E)
+                g2, t2, n2 = at(sq + np.maximum(L - Lt, 0)); c2d = np.where((L < Lt)[:, None], E + (Q - E) * (L / Lt)[:, None], g2 + .004 * n2); tout = H['thumb_out'] + .005
+            ctr = np.concatenate([c2d, (m1[0, 2] + tout * sstep(0, Lt, L))[:, None]], 1)
             tn = np.gradient(ctr, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
             b2 = np.concatenate([ctr[:, :2] - C, np.zeros((len(L), 1))], 1); b2 -= tn * (b2 * tn).sum(1, keepdims=True); b2 /= np.linalg.norm(b2, axis=1, keepdims=True); c2 = np.cross(tn, b2)
             cl = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ctr, axis=0), axis=1))])           # true distance along the new thumb line
@@ -413,10 +424,10 @@ def bake(name, w, pack, report):
             assert not np.isnan(g).any(), 'face grid changed in people.html'
             im = Image.fromarray((srgb(g) * 255 + .5).astype(np.uint8)).resize((256, 256), Image.BICUBIC)
             b = io.BytesIO(); im.save(b, 'PNG'); t = pack.texture(b.getvalue(), [1, 1])
-            return pack.material(color=[1, 1, 1], rough=m['rough'], metal=m['metal'], side=m['side'], vc=False, tex=t), True, False, None
+            return pack.material(name='face', color=[1, 1, 1], rough=m['rough'], metal=m['metal'], side=m['side'], vc=False, tex=t), True, False, None
         if m['name'] == 'denim':
             if fade_tex[0] is None: fade_tex[0] = denim_fade(pack, None)
-            return pack.material(color=[1, 1, 1], rough=m['rough'], metal=m['metal'], side=m['side'], vc=False, tex=fade_tex[0]), True, False, denim_uv
+            return pack.material(name='denim', color=[1, 1, 1], rough=m['rough'], metal=m['metal'], side=m['side'], vc=False, tex=fade_tex[0]), True, False, denim_uv
         t = -1
         if m['tex'] >= 0 and m['name'] in CFG['untextured']:       # fold the texture's average colour into the material
             px = np.asarray(Image.open(f"{RAW}/{src}_tex{m['tex']}.png").convert('RGB'), np.float64) / 255
@@ -427,7 +438,7 @@ def bake(name, w, pack, report):
         rough = m['rough']
         if t < 0 and m['metal'] < .2:            # plain materials: two finishes only (wet for the eyes, matte for the rest), so the game's
             rough = .3 if (m['type'] == 'MeshBasicMaterial' or rough < .4) else .7      # pipeline can fold each piece's plain parts into two draws
-        d = dict(color=[round(c, 5) for c in m['color']], rough=rough, metal=m['metal'], side=m['side'], vc=bool(m['vc']), tex=t)
+        d = dict(name=m['name'] if t >= 0 else 'plain', color=[round(c, 5) for c in m['color']], rough=rough, metal=m['metal'], side=m['side'], vc=bool(m['vc']), tex=t)      # the name tells the game's car pipeline which textures to keep (tools/car_pipeline/optimize_car.py)
         return pack.material(**d), t >= 0, bool(m['vc']), None
 
     def build(Kx, pc, tmask, extra=(), pre=None):
@@ -448,7 +459,7 @@ def bake(name, w, pack, report):
             for e in add:
                 T = np.concatenate([T, e[4] + len(Pn)]); Pn = np.concatenate([Pn, e[1]]); Nn = np.concatenate([Nn, e[2]])
                 UVn = np.concatenate([UVn, e[3] if len(e) > 5 else (np.tile([.5, .5], (len(e[1]), 1)) if uvf else e[3] * 2)]); Cn = np.concatenate([Cn, np.ones((len(e[1]), 3))])
-            before = len(T); key = pc.split('_')[-1]; key = 'Hand' if key == 'Glove' else key
+            before = len(T); key = pc.split('_')[-1]; key = 'Hand' if key in ('Glove', 'Open', 'GloveOpen') else key
             Pn, Nn, UVn, Cn, T = simplify(Pn, Nn, UVn, Cn, T, CFG['simplify_mat'].get(mn[i], CFG['simplify_mm'][key]) / 1000, use_uv, use_col)
             if len(T) == 0: continue
             subs.append(dict(mat=mid, P=Pn, N=Nn, UV=UVn, C=Cn, T=T, uv=use_uv, col=use_col, name=mn[i], before=before))
@@ -476,6 +487,8 @@ def bake(name, w, pack, report):
             Ls = pc[3]
             pre = fit_hands(q, nrm, uv, tri[piece == pc], R['wr' + Ls], R['el' + Ls], 1 if Ls == 'L' else -1)
         pieces[pc] = build(K, pc, piece == pc, extra, pre)
+        if pc.endswith('Hand'):     # the same hand again, open
+            po = 'Arm%s_Open' % pc[3]; pieces[po] = build(K, po, piece == pc, (), fit_hands(q, nrm, uv, tri[piece == pc], R['wr' + Ls], R['el' + Ls], 1 if Ls == 'L' else -1, open_hand()))
         if pc.endswith('_Lo'):      # the wrist: a rounded end in skin just inside the sleeve's opening, fixed to the forearm, that the hand's own wrist turns in
             Pa = np.concatenate([sb['P'] for sb in pieces[pc]]); top = Pa[:, 1].max(); ring = Pa[Pa[:, 1] > top - .006]; c0 = ring[:, [0, 2]].mean(0)
             e = lid(ring[:, [0, 2]] - c0, c0, top - .004)
@@ -485,14 +498,15 @@ def bake(name, w, pack, report):
     try:
         G = load(w['src'] + '_gloves'); S2 = load(w['src'] + '_shades')
         for s, Ls in ((4, 'L'), (6, 'R')):
-            tm = G['tseg'] == s; pc = 'Arm%s_Glove' % Ls
-            pieces[pc] = build(G, pc, tm, (), fit_hands(G['q'], G['nrm'], G['uv'], G['tri'][tm], R['wr' + Ls], R['el' + Ls], 1 if Ls == 'L' else -1))
+            tm = G['tseg'] == s; pc = 'Arm%s_Glove' % Ls; kk = 1 if Ls == 'L' else -1
+            pieces[pc] = build(G, pc, tm, (), fit_hands(G['q'], G['nrm'], G['uv'], G['tri'][tm], R['wr' + Ls], R['el' + Ls], kk))
+            pieces[pc + 'Open'] = build(G, pc + 'Open', tm, (), fit_hands(G['q'], G['nrm'], G['uv'], G['tri'][tm], R['wr' + Ls], R['el' + Ls], kk, open_hand()))
         pieces['Shades'] = build(S2, 'Shades', S2['tseg'] == 2)
     except FileNotFoundError:
         print('  no gear files for', w['src'], '(run extract.py again): gloves and sunglasses left out')
     for pc, subs in pieces.items():
         rep[pc] = dict(tris=int(sum(len(s['T']) for s in subs)), before=int(sum(s['before'] for s in subs)), materials=len(subs), by={s['name']: [int(s['before']), int(len(s['T']))] for s in subs})
-    base = [k for k in pieces if not k.endswith('Glove') and k != 'Shades']
+    base = [k for k in pieces if not k.endswith(('Glove', 'Open')) and k != 'Shades']
     report[name] = dict(source=w['src'], source_tris=int(len(tri)), tris=int(sum(rep[k]['tris'] for k in base)), gear_tris=int(sum(rep[k]['tris'] for k in pieces if k not in base)), pieces=rep,
                         head_top=float(max(s['P'][:, 1].max() for s in pieces['H']) + w['head_y']), crown=float(w['crown']))
     return pieces
@@ -517,7 +531,7 @@ def write(people, pack):
             d['uv'] = pack.add_blob(np.round((UV - umn) / uext * 65535).astype('<u2').tobytes())[0]
             if has_col: d['col'] = pack.add_blob(np.round(np.clip(C / 2, 0, 1) * 255).astype(np.uint8).tobytes())[0]
             d['idx'] = pack.add_blob(idx.astype('<u2').tobytes())[0]
-            if pc.startswith('Arm'): d['L'] = {'Up': RIG['l1'], 'Lo': RIG['l2'], 'Hand': RIG['hand'], 'Glove': RIG['hand']}[pc.split('_')[1]]
+            if pc.startswith('Arm'): d['L'] = {'Up': RIG['l1'], 'Lo': RIG['l2'], 'Hand': RIG['hand'], 'Glove': RIG['hand'], 'Open': RIG['hand'], 'GloveOpen': RIG['hand']}[pc.split('_')[1]]
             po[pc] = d
         out[name] = po
     head = dict(kind='ccz-seated-crew', version=1, baked=datetime.date.today().isoformat(),

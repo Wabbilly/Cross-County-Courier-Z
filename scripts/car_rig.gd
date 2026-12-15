@@ -67,13 +67,27 @@ func _ready() -> void:
     var gh := part("Gunner_Handgun")      # it was exported inside the gunner's arms, which hide in the gunner view; it must not hide with them
     if gh and body:
         gh.reparent(body)
+    _crew_colours(model)
     crew = CrewRig.new()
     if not crew.setup(self, part):
         push_warning("the car model has no crew rig; the crew will not be animated")
     apply()
 
+# The two leads' vertex colours are stored sRGB-encoded (tools/car_pipeline/optimize_car.py, crew_flat). The Compatibility
+# renderer shows them as stored; this flag makes the Mobile and Forward+ renderers read them the same way.
+func _crew_colours(n: Node) -> void:
+    if n is MeshInstance3D and String(n.name).begins_with("Crew_") and n.mesh != null:
+        for s in range(n.mesh.get_surface_count()):
+            var m := n.mesh.surface_get_material(s) as BaseMaterial3D
+            if m != null and m.resource_name == "crew_flat":
+                m.vertex_color_is_srgb = true
+    for c in n.get_children():
+        _crew_colours(c)
+
 func _process(dt: float) -> void:
     crew.has_driver_gun = bool(look.get("driver_handgun", false))
+    crew.has_gloves = bool(look.get("gloves", false))
+    crew.has_shades = bool(look.get("shades", false))
     crew.update(dt)
 
 func _index(n: Node) -> void:
