@@ -343,6 +343,17 @@ func _check_range() -> String:
     if Game.job_reach(tour).ok or Game.take_job(int(tour.id)):
         return "a job whose fuel stops go the long way round could be loaded"
     print("TRIP range: Seattle to Sacramento refused, %d mi by way of its fuel stops" % int(Game.job_reach(tour).miles))
+    # ... and the same limit when the trailer has to be dropped first: Albuquerque to Cheyenne by way of Dallas is four times the miles
+    Game.state.at = "ABQ"
+    Game.state.cargo = []
+    var north := _test_job("seat", "CHY")
+    if not Game.job_reach(north).ok:
+        return "Albuquerque to Cheyenne is out of range without a trailer"
+    Game.state.cargo = [_test_job("trailer", "DFW")]
+    Game.state.board = [north]
+    if Game.job_reach(north).ok or Game.take_job(int(north.id)):
+        return "a job that goes the long way round by the trailer's drop could be loaded"
+    print("TRIP range: Albuquerque to Cheyenne refused while towing to Dallas, %d mi by way of the drop" % int(Game.job_reach(north).miles))
     # 4. every job a depot offers can be finished on the car it was offered to
     var offered := 0
     Game.state.cargo = []

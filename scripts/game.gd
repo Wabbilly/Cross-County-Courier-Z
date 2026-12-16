@@ -1141,8 +1141,9 @@ func job_reach(j: Dictionary) -> Dictionary:
         var first := hops(state.at, trailer.dest, towing)
         var then := _fair_chain(trailer.dest, j.dest, tank)
         if not first.is_empty() and not then.is_empty():
-            chain = first + then.slice(1)
-            return {"ok": true, "stops": chain.slice(1, -1), "after": trailer.dest, "miles": chain_miles(chain)}
+            chain = first + then.slice(1)      # going by way of the trailer's drop is held to the same limit as fuel stops
+            var fair: bool = chain_miles(chain) <= depot_miles(state.at, j.dest) * float(CFG.job_detour)
+            return {"ok": fair, "stops": chain.slice(1, -1), "after": trailer.dest, "miles": chain_miles(chain)}
     chain = hops(state.at, j.dest, leg)
     return {"ok": false, "stops": chain.slice(1, -1), "after": "", "miles": chain_miles(chain)}
 

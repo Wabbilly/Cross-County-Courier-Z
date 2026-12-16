@@ -286,6 +286,8 @@ func _reach_line(j: Dictionary, loaded: bool) -> Array:
     var r: Dictionary = Game.job_reach(j)
     if float(r.miles) <= 0.0 and not r.ok:
         return ["Out of range, even with fuel stops", UI.BAD]
+    if not r.ok and not loaded and r.after != "":
+        return ["Too far with this trailer on: %d mi by way of %s" % [int(r.miles), Game.towns[r.after].name], UI.BAD]
     if not r.ok and not loaded:
         return ["Out of range: %d mi by way of the fuel stops" % int(r.miles), UI.BAD]
     var n: int = r.stops.size()
