@@ -3,6 +3,9 @@ extends CanvasLayer
 # The pause menu of a run: back to the road, what is on board, and the sound. run.gd adds it and calls open(); run._resume() takes it away.
 
 func open(run: Node3D) -> void:
+    if not is_inside_tree():      # the window lost focus while the run was still being set up: it could not be added yet
+        run.add_child.call_deferred(self)
+        await tree_entered
     Sfx.play("click")
     Sfx.stop_engine()
     get_tree().paused = true

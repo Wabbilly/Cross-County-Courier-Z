@@ -1101,6 +1101,12 @@ func _check_run_end() -> String:
     run._resume()
     if get_tree().paused:
         return "the run did not resume"
+    run.paused_layer = RunPause.new()      # focus lost while the run is still loading: the menu opens a moment later instead of breaking
+    run.paused_layer.open(run)
+    await _frames(3)
+    if not get_tree().paused or not run.paused_layer.is_inside_tree():
+        return "the pause menu did not open when focus was lost during loading"
+    run._resume()
     for i in range(3):      # three zombies hanging on as the car pulls into the depot
         run._spawn(i == 0, "L")
         var z: Dictionary = run.zs[-1]
