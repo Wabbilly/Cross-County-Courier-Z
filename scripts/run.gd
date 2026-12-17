@@ -16,6 +16,7 @@ var prog := 0.0
 var speed := 0.5
 var car_x := 1.85
 var car_tx := 1.85
+var thrown := 0.0               # how hard the car is throwing things sideways, as a speed: moving fast sideways and changing direction hard both count
 var car_vx := 0.0
 var mode := "drive"
 var view := 0.0                 # 0 = chase camera, 1 = gunner camera
@@ -37,6 +38,8 @@ var signs: RunSigns
 var tracers := []
 var tracer_pool := []
 var tracer_mesh: Mesh
+var feel: CarFeel               # lean, camera, shake, dust (scripts/car_feel.gd)
+var road: RunRoad               # posts and tar patches (scripts/run_road.gd)
 var crowd: ZombieCrowd          # what the zombies look like and how they fall
 var spawn_small := 1.5
 var spawn_big := 6.0
@@ -107,6 +110,12 @@ func _ready() -> void:
         trailer = RunTrailer.new()
         add_child(trailer)
         trailer.setup(self)
+    feel = CarFeel.new()
+    add_child(feel)
+    feel.setup(self)
+    road = RunRoad.new()
+    add_child(road)
+    road.setup(self)
     crowd = ZombieCrowd.new()
     add_child(crowd)
     cam = Camera3D.new()
@@ -202,6 +211,7 @@ func _boost() -> void:
     boost_t = float(b.seconds)
     boost_cool = float(b.seconds) + float(b.cooldown)
     rig.crew.boost(float(b.seconds))
+    feel.shake(float(Game.CFG.feel.knock.boost))
     Sfx.play("boost", 0.03)
     _say("BOOST", 1.0)
 
@@ -380,6 +390,7 @@ func _mg_shot() -> void:
     heat += 1.0
     gun_t = 1.0 / float(Game.CFG.gun_rate)
     rig.crew.mg_shot()
+    if mode == "gun": feel.shake(float(Game.CFG.feel.knock.mg))
     Sfx.play("mg", 0.07)
     if heat >= Game.belt():
         cool = float(Game.CFG.gun_cooldown)
@@ -429,11 +440,15 @@ func _process(dt: float) -> void:
         else:
             _ai_drive()
         var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" or ai_shaking else float(R.ai_lateral)
-        car_vx = clampf((car_tx - car_x) * float(R.steer_spring), -cap, cap)
+        cap = minf(cap, float(R.creep) + v * float(R.turn_in))      # a slow car cannot jump sideways
+        var was := car_vx
+        car_vx = _steer(car_tx - car_x, cap, dt)
+        thrown = maxf(absf(car_vx), absf(car_vx - was) / maxf(dt, 0.001) * float(R.throw))
         car_x += car_vx * dt
     else:
         car_vx *= 0.9
-    var swerving: bool = absf(car_vx) > float(C.swerve_speed)
+        thrown = 0.0
+    var swerving: bool = thrown > float(C.swerve_speed)
     # one lane change or one quick shake is free; the load only suffers when the car keeps being thrown about
     sway = minf(float(R.sway_max), sway + dt) if swerving else maxf(0.0, sway - dt * float(R.sway_calm))
     if swerving:
@@ -444,8 +459,8 @@ func _process(dt: float) -> void:
                 _say("EASY · HARD SWERVING HURTS WHAT YOU CARRY", 2.4)
             _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
     rig.position.x = car_x
-    rig.rotation.y = -car_vx * 0.012
-    rig.rotation.z = -car_vx * 0.004
+    feel.tick(dt, v, braking)
+    road.tick()
     rig.crew.steer = clampf(car_vx / float(C.max_lateral), -1.0, 1.0)
     rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7, -1.0, 1.0)
     rig.crew.player_drives = mode == "drive"
@@ -519,7 +534,7 @@ func _process(dt: float) -> void:
             z.z = z.oz
             _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
             if swerving:
-                z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
+                z.grip -= dt * thrown / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z, true, "shake", z.side)
         elif z.st == "grabT":
             if trailer == null:
@@ -529,7 +544,7 @@ func _process(dt: float) -> void:
                 z.z = z.oz
                 _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * threat_t * dt)
                 if swerving:
-                    z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
+                    z.grip -= dt * thrown / float(C.swerve_speed) * Game.shake()
                     if z.grip <= 0.0: _kill(z, true, "shake", z.side)
     zs = zs.filter(func(z): return z.st != "dead")
     groan_t -= dt
@@ -710,6 +725,7 @@ func _hurt(amount: float, source: String, side: float) -> void:
     if over != "":      # the run is decided: the car takes no more damage while the summary is up
         return
     var head_on: bool = source in ["ram", "ram_big", "roadblock"]
+    feel.hit(source, side)
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     hud_ctl.hit_from("front" if head_on else ("rear" if source == "rear" else ("left" if side < 0.0 else "right")))
     var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
@@ -749,6 +765,15 @@ func _hurt_trailer(amount: float) -> void:
 # instead of through the pillars. Metres along the road from the middle of the rail, negative = forward.
 func _rail() -> float:
     return clampf(-sin(aim.x) * 0.75, -0.6, 1.0) if mode == "gun" else 0.0
+
+# Sideways speed for this frame. The car has weight: it takes a moment to get going and it starts to straighten out before it is there,
+# so it neither snaps to your thumb nor swings past the spot you steered to. Tires, gloves and stance set how hard it can turn.
+func _steer(to_go: float, cap: float, dt: float) -> float:
+    var grip: float = float(R.grip) * Game.steer()
+    if absf(car_x) > ROAD_HALF - 0.3: grip *= float(R.grip_shoulder)
+    if trailer: grip *= float(R.grip_towing)
+    var want := minf(minf(cap, absf(to_go) * float(R.steer_spring)), sqrt(2.0 * grip * 0.8 * absf(to_go))) * signf(to_go)
+    return move_toward(car_vx, want, grip * dt)
 
 # The AI driver, while you are on the gun: keeps to a clear lane, and throws off what is hanging on.
 func _ai_drive() -> void:
@@ -793,8 +818,8 @@ func _camera(k: float) -> void:
     if trailer: room.y = maxf(room.y, float(R.tow_camera))
     cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
     var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
-    var chase_pos := Vector3(car_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y)
-    var chase_look := Vector3(car_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z))
+    var chase_pos := Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
+    var chase_look := Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z))
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
     var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
@@ -803,6 +828,7 @@ func _camera(k: float) -> void:
     cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI)      # changing seats, it swings round outside the gun side instead of through the roof
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
     cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
+    feel.camera(cam, view)
     if test_cam.size() == 6 and view < 0.5:
         cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))

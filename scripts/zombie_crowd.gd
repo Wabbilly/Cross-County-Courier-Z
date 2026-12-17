@@ -297,7 +297,12 @@ func _move(z: Dictionary, dt: float, v: float) -> void:
     if z.hang > 0.0 and want == "hang":
         var hold := Vector3(0.0, float(C.hang.hold), 0.0)      # it swings about its hands
         basis = Basis(Vector3.RIGHT, -lean * z.hang) * Basis(Vector3.BACK, -z.side * roll) * basis
-        z.xf = Transform3D(basis, Vector3(z.x, up * z.hang, z.z) + hold - basis * hold)
+        var at := Vector3(z.x, 0.0, z.z)
+        if z.st == "grab":      # it swings round with the car
+            at = run.rig.transform * Vector3(z.x - run.car_x, 0.0, z.z)
+            basis = Basis(Vector3.UP, run.rig.rotation.y) * basis
+        elif run.trailer: basis = Basis(Vector3.UP, run.trailer.rotation.y) * basis
+        z.xf = Transform3D(basis, at + Vector3(0, up * z.hang, 0) + hold - basis * hold)
     else:
         z.xf = Transform3D(basis, Vector3(z.x, 0.0, z.z))
 
@@ -330,7 +335,7 @@ func _blood() -> void:
     drops = MultiMesh.new()
     drops.transform_format = MultiMesh.TRANSFORM_3D
     var b := BoxMesh.new()
-    b.size = Vector3(0.045, 0.045, 0.045)
+    b.size = Vector3(0.032, 0.032, 0.032)
     drops.mesh = b
     drops.instance_count = int(C.blood)
     drops.visible_instance_count = 0

@@ -82,6 +82,7 @@ func _go() -> void:
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
+    if error == "": error = await _check_feel()
     if error == "": error = await _check_rules()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
@@ -898,6 +899,66 @@ func _put(run: Node, big: bool, from: String, x: float, z: float) -> Dictionary:
 func _rule_job(id: int, slot: String, person: String, fragile: bool) -> void:
     Game.state.cargo.append({"id": id, "name": "Test load", "slot": slot, "trailer": "Box" if slot == "trailer" else "", "person": person, "fragile": fragile,
         "from": Game.state.at, "dest": "MIA", "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 100.0})
+
+# The car has weight but goes where you point it; the body settles again; the shake obeys its switch; brakes light up.
+func _check_feel() -> String:
+    var run: Node = await _stage()
+    run.car_tx = -1.85
+    await _frames(60)
+    run.car_tx = 1.85
+    var first := 0
+    var there := 0
+    var far := 0.0
+    var lean := 0.0
+    for i in range(60):
+        await _frames(1)
+        if i == 0: first = int(absf(run.car_vx) * 100.0)
+        if there == 0 and absf(run.car_x - 1.85) < 0.3: there = i + 1
+        far = maxf(far, run.car_x - 1.85)
+        lean = maxf(lean, absf(run.rig.body.rotation.x))
+    if there == 0 or there > 33:
+        return "a lane change takes %d frames" % there
+    if first > 400:
+        return "the car snaps sideways at once (%d cm/s in the first frame)" % first
+    if far > 0.3:
+        return "the car swings %.2f m past the spot it was steered to" % far
+    if lean < 0.01 or absf(run.rig.body.rotation.x) > 0.01 or absf(run.rig.rotation.y) > 0.02:
+        return "the body leaned %.3f and stands at %.3f, nose %.3f" % [lean, run.rig.body.rotation.x, run.rig.rotation.y]
+    # a car that barely rolls cannot jump a lane
+    var keep: float = run.speed
+    run.speed = 0.02
+    run.car_tx = -5.0
+    await _frames(1)
+    run.speed = 0.02
+    await _frames(1)
+    if absf(run.car_vx) > 2.5:
+        return "a car at walking pace slides sideways at %.1f m/s" % run.car_vx
+    run.speed = keep
+    run.car_tx = 1.85
+    run.brake = 1.0
+    await _frames(5)
+    if not run.feel.lamps[0].visible:
+        return "the brake lights stay dark"
+    run.brake = 0.0
+    await _frames(40)
+    if run.feel.lamps[0].visible:
+        return "the brake lights stay on"
+    var moved := []
+    for on in [true, false]:
+        Game.state.settings.shake = on
+        var far_out := 0.0
+        for i in range(12):
+            run.feel.trauma = 1.0
+            await _frames(1)
+            far_out = maxf(far_out, absf(run.cam.position.y - float(Game.CFG.run.cams[run.cam_view].y)))
+        moved.append(far_out)
+    Game.state.settings.shake = true
+    if moved[0] < 0.02 or moved[1] > 0.02:
+        return "screen shake: the camera moves %.3f with it on and %.3f with it off" % moved
+    print("TRIP feel: a lane change takes %.2f s and stops %.2f m past at most, the body leans %.1f degrees and settles, brake lights work, shake on and off" % [there / 30.0, far, rad_to_deg(lean)])
+    main.go("garage")
+    await _frames(2)
+    return ""
 
 # Zombies share their meshes, the dead go limp and land on the road, and a long fight leaves nothing behind.
 func _check_crowd() -> String:

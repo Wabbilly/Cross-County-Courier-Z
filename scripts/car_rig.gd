@@ -68,6 +68,8 @@ func _ready() -> void:
     if gh and body:
         gh.reparent(body)
     _crew_colours(model)
+    for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # the car file puts the side windows a metre too low
+        if part(id): part(id).position = Vector3.ZERO
     crew = CrewRig.new()
     if not crew.setup(self, part):
         push_warning("the car model has no crew rig; the crew will not be animated")

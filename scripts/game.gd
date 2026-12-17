@@ -128,6 +128,9 @@ var CFG := {
         "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
+        "grip": 85.0, "grip_shoulder": 0.55, "grip_towing": 0.8,      # sideways pull of the tires, m/s2, times what wheels, gloves and stance add; share left on the shoulder and with a trailer
+        "throw": 0.13,                 # changing direction this hard (m/s2 times this) counts like moving sideways that fast: for shaking zombies off and for hurting the load
+        "creep": 1.0, "turn_in": 0.6,  # top sideways speed is at most creep + this share of the road speed: a car that barely rolls cannot jump a lane
         "ai_lateral": 7.5,             # top sideways speed of the AI driver, m/s
         "aim_swing": [-1.3, 1.5],       # how far the gunner can swing, radians from straight out: back, and forward along the car
         "aim_drag": [0.006, 0.004],    # gunner aim per pixel dragged, radians: sideways, up
@@ -136,7 +139,7 @@ var CFG := {
         "slow_down": 0.8, "coast_down": 0.22,      # speed lost per second: easing off after a hit; rolling to a stop out of gas
         "boost_accel": 2.2,            # pickup is this many times quicker while the boost burns
         "swerve_cargo": {"fragile": 4.0, "person": 3.0},      # condition lost per second of hard swerving, once sway_free is used up
-        "sway_free": 0.5, "sway_calm": 0.6, "sway_max": 1.0,      # seconds of swerving that cost nothing; how fast calm driving wins them back; the most that counts
+        "sway_free": 0.9, "sway_calm": 0.8, "sway_max": 1.4,      # seconds of swerving that cost nothing; how fast calm driving wins them back; the most that counts
         "ram_keep": {"small": 0.94, "big": 0.55},  # share of speed kept after running one down
         "big_ram_cargo": 10.0,         # jolt to fragile cargo and passengers from running down a big one
         "spawn_ramp": 0.5,             # zombies come this much thicker by the end of a run
@@ -154,6 +157,21 @@ var CFG := {
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
         "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0}},      # seconds between the end of a run and its summary
+    # how the car and the camera move, and what the tires throw up (scripts/car_feel.gd). None of it changes the rules.
+    "feel": {
+        "stiff": 95.0, "damp": 9.0,    # the body's springs: higher stiff = quicker, higher damp = fewer wobbles
+        "roll": 0.0017, "roll_max": 0.085, "pitch": 0.0016, "pitch_max": 0.05,      # lean and dive, radians per m/s2, and their limits
+        "yaw": 0.62, "yaw_lead": 0.0012, "yaw_max": 0.3, "yaw_quick": 13.0,      # how far the nose turns into a lane change, how much it leads, limit, how fast
+        "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
+        "cam": {"follow": 6.5, "tilt": 0.0035, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
+        "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
+        "knock": {"ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055},      # how hard each thing shakes the picture, 0..1
+        "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
+        "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
+        "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
+        "lamp": {"at": [-2.83, 0.71, 0.5], "size": [0.75, 0.3]}},      # brake lights, car space
+    # marker posts and tar on the road (scripts/run_road.gd)
+    "road_dressing": {"posts": 44, "post_gap": 12.0, "post_out": 2.1, "post": "b9b4a6", "reflector": "ffd27a", "tar": 40, "tar_gap": 6.0, "tar_dark": 0.24},
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
@@ -1337,7 +1355,7 @@ func _blank_state(start: String) -> Dictionary:
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true}}
+        "settings": {"sound": true, "shake": true, "vibrate": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)
