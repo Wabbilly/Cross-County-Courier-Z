@@ -28,6 +28,7 @@ var road: StaticBody3D          # the physics road: it runs backwards under the 
 var hull: StaticBody3D          # the car, as boxes
 var drops: MultiMesh            # blood
 var drop := []
+var warm := 3
 var rng := RandomNumberGenerator.new()      # its own dice, so how zombies look and fall never changes how a run plays out
 
 static func load_kit() -> Dictionary:
@@ -216,8 +217,12 @@ func tick(dt: float, v: float) -> void:
     hull.position.x = run.car_x
     hull.rotation.y = run.rig.rotation.y
     _tick_blood(dt, v)
+    warm -= 1
 
 func _show(m: MultiMesh, count: int) -> void:
+    if count == 0 and warm > 0:      # the first frames draw one of everything under the road, so the shader is ready before the first zombie is
+        m.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3(0, -4.0, -12.0)))
+        count = 1
     m.visible_instance_count = count
     node_of[m].visible = count > 0      # (the renderer draws an empty one all the same)
 
