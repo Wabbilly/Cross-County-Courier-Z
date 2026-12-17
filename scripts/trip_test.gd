@@ -39,7 +39,7 @@ func _press(text: String) -> bool:
     var all := []
     _buttons(main.current, all)
     for b in all:
-        if b.text.to_lower().contains(text.to_lower()):
+        if (b.text + " " + b.accessibility_name).to_lower().contains(text.to_lower()):      # buttons made of several labels carry their words there
             b.pressed.emit()
             return true
     return false
@@ -86,6 +86,7 @@ func _go() -> void:
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
     if error == "": error = await _check_cargo_care()
+    if error == "": error = await _check_screens()
     if error == "": error = _check_save()
     if error != "":
         return _fail(error)
@@ -260,12 +261,12 @@ func _check_tabs() -> String:
                 for s in g.SPOTS:
                     if not g.pins.has(s[0]) or not g.pins[s[0]].visible:
                         continue
-                    if s[5] != t[0]:
+                    if s[4] != t[0]:
                         return "the %s tag shows on the %s tab" % [s[1], t[1]]
                     shown.append(Rect2(g.pins[s[0]].position, g.pins[s[0]].size))
-                if shown.size() != g.SPOTS.filter(func(s): return s[5] == t[0] and s[6] != 0).size():
+                if shown.size() != g.SPOTS.filter(func(s): return s[4] == t[0] and s[5] != 0).size():
                     return "a tag is missing on the %s tab" % t[1]
-                var free := Rect2(0, g.strip_slot.get_global_rect().end.y, g.pin_root.size.x, g.bottom.get_global_rect().position.y - g.strip_slot.get_global_rect().end.y)
+                var free: Rect2 = g.frame.open_rect()
                 for i in range(shown.size()):
                     if not free.encloses(shown[i]):
                         return "a tag on the %s tab is off the free part of the screen (turn %d, pitch %.2f)" % [t[1], k, pitch]
@@ -389,7 +390,10 @@ func _check_parts() -> String:
     if Game.look().plate != 1 or not main.current.rig.part("Plate_T1").visible:
         return "the bought plating does not show on the car"
     var paid: float = Game.state.cash
-    if not _press("Fit · free"):
+    main.current.choice["plate"] = 0
+    main.current.refresh()
+    await _frames(2)
+    if not _press("Fit it"):
         return "no free Fit button for the stock plating"
     await _frames(3)
     if Game.fitted("plate") != 0 or Game.state.cash != paid or not Game.owns("plate", 1):
@@ -547,6 +551,9 @@ func _check_raiders() -> String:
 
 # ----- crew: hands on the wheel, the gunner's hands on the grips when the gun is out, and both handguns come out and aim
 func _check_crew() -> String:
+    main.current.crew_aboard = true
+    main.current.refresh()
+    await _frames(2)
     var rig: CarRig = main.current.rig
     var crew: CrewRig = rig.crew
     if crew == null or not crew.ok:
@@ -1261,6 +1268,106 @@ func _check_cargo_care() -> String:
     main.current._pick("")
     Game.state.cargo = keep
     print("TRIP cargo care: a passenger at 40%% patched up for $%d" % int(cost))
+    return ""
+
+# ----- every menu in every kind of trouble: broke, in debt, rich, nothing on board, everything on board, parts all bought.
+# On each one: a single next step, nothing off the side of the screen, everything a finger has to hit at least 44 high,
+# no text under 13, and enough of the garage or the map left to see.
+func _menu_ok(what: String, sheet: Control, open: Rect2) -> String:
+    var big := 0
+    for b in _all_buttons(sheet, []):
+        var r: Rect2 = b.get_global_rect()
+        if b.custom_minimum_size.y == 62.0: big += 1
+        if r.size.x < 43.9 and not b.accessibility_name == "Settings" or r.size.y < 43.9 and not b.accessibility_name == "Settings":
+            return "%s: the button \"%s\" is only %d by %d" % [what, b.text + b.accessibility_name, int(r.size.x), int(r.size.y)]
+    if big != 1 and not what.contains("settings") and not what.ends_with("parts"):
+        return "%s: %d next steps instead of one" % [what, big]
+    var small := _small_text(sheet)
+    if small != "":
+        return "%s: \"%s\" is too small to read" % [what, small]
+    if sheet.get_combined_minimum_size().x > open.size.x - 30.0:
+        return "%s: the drawer is wider than the screen (%d)" % [what, int(sheet.get_combined_minimum_size().x)]
+    if open.size.y < 190.0:
+        return "%s: only %d of the screen is left for the picture" % [what, int(open.size.y)]
+    return ""
+
+func _all_buttons(n: Node, out: Array) -> Array:
+    if n is Button and n.is_visible_in_tree(): out.append(n)
+    for c in n.get_children(): _all_buttons(c, out)
+    return out
+
+func _small_text(n: Node) -> String:
+    if n is Label and n.is_visible_in_tree() and n.get_theme_font_size("font_size") < 13: return n.text
+    for c in n.get_children():
+        var t := _small_text(c)
+        if t != "": return t
+    return ""
+
+func _check_screens() -> String:
+    var before: Dictionary = Game.state.duplicate(true)
+    var looked := 0
+    for mood in ["new", "broke", "debt", "rich", "loaded", "far", "no board"]:
+        Game.new_game("ABQ" if mood != "new" else Game.start_town)
+        match mood:
+            "broke": Game.state.merge({"cash": 12.0, "health": 20.0, "gas": 0.5, "ammo": 0.0}, true)
+            "debt": Game.state.merge({"cash": -320.0, "health": 9.0, "day": 112.5}, true)
+            "rich":
+                Game.state.cash = 123456.0
+                for slot in Game.CFG.slots:
+                    Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
+                    Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
+                Game.state.liveries = Game.CFG.liveries.map(func(l): return l.id)
+            "loaded": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("trunk", "ELP"), _test_job("seat", "OKC")]
+            "far": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("seat", "SEA")]
+            "no board": Game.state.board = []
+        if mood == "loaded":
+            Game.state.cargo[1].cond = 31.0
+            Game.state.cargo[2].merge({"due": 1.0, "cond": 60.0, "person": "armed", "name": "A passenger with a long name"}, true)
+        Game.state.dmg = {"hood": 1.0, "bumpF": 1.0, "fenL": 1.0, "dFL": 1.0, "dFR": 0.6, "qR": 0.5} if mood in ["broke", "debt"] else {}
+        Game.state.glass = {"ws": 1.0, "dw": 0.6, "gw": 0.6, "rw": 0.5} if mood in ["broke", "debt"] else {}
+        main.go("garage")
+        await _frames(4)
+        var g: Node = main.current
+        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "service", "custom"]:
+            if id in ["service", "custom"]: g.open_tab(id)
+            else:
+                g.sel = ""
+                g.paint_page = "livery" if id == "livery" else "color"
+                if id == "": g.open_tab("jobs")
+                else: g._pick("paint" if id == "livery" else id)
+            await _frames(2)
+            var bad := _menu_ok("%s, %s" % [mood, id if id != "" else "jobs"], g.frame.sheet, g.frame.open_rect())
+            if bad != "": return bad
+            looked += 1
+        for gr in Game.CFG.groups:
+            for slot in gr.slots + (["stance"] if gr.id == "wheels" else []):
+                var n: int = Game.CFG.slots[slot].parts.size() if slot != "stance" else 3
+                for i in range(n):
+                    g.sub[gr.id] = slot
+                    g.sel = ""
+                    g._pick(gr.id)
+                    g.choice[slot] = i
+                    g.refresh()
+                    await _frames(1)
+                    var bad := _menu_ok("%s, %s %d" % [mood, slot, i], g.frame.sheet, g.frame.open_rect())
+                    if bad != "": return bad
+                    looked += 1
+        main.go("map")
+        await _frames(4)
+        var m: Node = main.current
+        for id in [""] + (Game.towns.keys().filter(func(t): return Game.towns[t].depot) if mood in ["new", "loaded", "far"] else ["PHX"]):
+            m._select(id, false)
+            await _frames(3)
+            var bad := _menu_ok("%s, map to %s" % [mood, id], m.sheet, m.frame.open_rect())
+            if bad != "": return bad
+            if id != "" and id != Game.state.at and not m.sides.has(id): return "%s: the map does not name %s" % [mood, id]
+            for stop in m.chain:
+                if not m.frame.open_rect().grow(2.0).has_point(m._to_screen(m._town_pos(stop))): return "%s: the stop in %s is off the map on the way to %s" % [mood, stop, id]
+            looked += 1
+    Game.state = before
+    main.go("garage")
+    await _frames(3)
+    print("TRIP screens: %d menus looked at, each with one next step, nothing too small to hit or read" % looked)
     return ""
 
 # ----- the save: a backup is kept, a broken or half-written save falls back to it, an incomplete one is repaired, Start over keeps settings

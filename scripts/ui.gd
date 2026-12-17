@@ -1,20 +1,70 @@
 class_name UI
-# Small helpers so every screen builds its controls the same way.
+# The shared kit for every menu: one set of fonts, colours, metal and buttons, so no screen styles itself.
+# The look is a tool chest: steel plates, dark enamel, yellow paint for the one next step, chalk for results.
+# Yellow means "do this next" or "this is selected". Nothing else is yellow except the gauges.
 
-const INK := Color("efece6")
-const MUT := Color("a4a9ae")
-const ACC := Color("e8352b")
-const BG := Color("141517")
-const PAN := Color("1c1e21")
-const CHIP := Color("26292d")
-const LINE := Color("2e3135")
-const GOOD := Color("6fbf73")
-const WARN := Color("e3b341")
-const BAD := Color("ff6b5e")
+# on dark (enamel, chalk, the open garage)
+const INK := Color("efe5cb")
+const MUT := Color("c9bfa6")
+const GOOD := Color("7fd08a")
+const WARN := Color("f0b41c")
+const BAD := Color("ff8f78")
+# on steel and on yellow
+const DARK := Color("15171a")
+const DARK_MUT := Color("33383b")
+const DARK_GOOD := Color("0f4a27")
+const DARK_BAD := Color("8c1a0e")
+# surfaces
+const ACC := Color("f0b41c")
+const RED := Color("c23522")
+const BG := Color("0c0a08")
+const PAN := Color("171310")
+const CHIP := Color("221c17")
+const LINE := Color("4a4238")
 const AMMO := Color("8fb4d9")
-const SLOT_COLOR := {"trailer": Color("b9804c"), "trunk": Color("8296a6"), "seat": Color("8fb4d9")}
 
-static func box(color: Color, radius: int = 12, pad: int = 10, border: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+const WIDE := 480.0        # menus are a phone's width; in a wider window they stand in the middle
+const TOUCH := 44.0        # the smallest thing a finger has to hit
+const ART := "res://assets/ui/"
+const FONTS := {
+    "body": "barlow-condensed-latin-600-normal.woff", "bold": "barlow-condensed-latin-700-normal.woff", "heavy": "barlow-condensed-latin-800-normal.woff",
+    "stencil": "saira-stencil-one-latin-400-normal.woff", "chalk": "kalam-latin-400-normal.woff", "chalkb": "kalam-latin-700-normal.woff"}
+# picture: [pixels per layout unit, corners that keep their size, room inside (left, top, right, bottom)]
+const SKINS := {
+    "btn": [3.0, Vector4(12, 12, 12, 12), Vector4(14, 8, 14, 8)],
+    "plate": [3.0, Vector4(22, 22, 22, 22), Vector4(24, 12, 24, 12)],
+    "on": [4.0, Vector4(8, 8, 8, 8), Vector4(8, 6, 8, 6)],
+    "off": [4.0, Vector4(8, 8, 8, 8), Vector4(8, 6, 8, 6)],
+    "spot": [4.0, Vector4(8, 8, 8, 8), Vector4(10, 5, 10, 5)],
+    "drawer": [2.0, Vector4(2, 44, 2, 4), Vector4(0, 0, 0, 0)],
+    "chalkb": [2.0, Vector4(22, 22, 22, 22), Vector4(26, 20, 26, 20)],
+    "pegboard": [2.0, Vector4(0, 0, 0, 0), Vector4(0, 0, 0, 0)],
+}
+const ICONS := {      # outlines on a 16 by 16 grid, drawn by icon()
+    "heart": [[8, 13.8, 2.6, 8.6, 1.5, 6.2, 1.8, 3.9, 3.4, 2.5, 5.3, 2.4, 7.0, 3.2, 8, 4.5, 9.0, 3.2, 10.7, 2.4, 12.6, 2.5, 14.2, 3.9, 14.5, 6.2, 13.4, 8.6]],
+    "shell": [[3.0, 14, 3.0, 6.2, 3.7, 3.6, 4.8, 1.6, 5.9, 3.6, 6.6, 6.2, 6.6, 14], [9.5, 14, 9.5, 6.2, 10.2, 3.6, 11.3, 1.6, 12.4, 3.6, 13.1, 6.2, 13.1, 14]],
+}
+
+static var _fonts := {}
+static var _art := {}
+
+static func font(id: String) -> Font:
+    if not _fonts.has(id):
+        _fonts[id] = load("res://assets/fonts/" + String(FONTS[id]))
+    return _fonts[id]
+
+static func art(id: String) -> Texture2D:
+    if not _art.has(id):
+        var path := ART + id + ".webp"
+        _art[id] = load(path) if ResourceLoader.exists(path) else null
+    return _art[id]
+
+static func skin(id: String, tint := Color.WHITE) -> SkinBox:
+    var s: Array = SKINS[id]
+    return SkinBox.make(art(id), s[0], s[1], s[2], tint)
+
+# ---------- plain boxes and text (also used by the run's own pop-ups)
+static func box(color: Color, radius: int = 6, pad: int = 10, border: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
     var s := StyleBoxFlat.new()
     s.bg_color = color
     s.set_corner_radius_all(radius)
@@ -24,45 +74,153 @@ static func box(color: Color, radius: int = 12, pad: int = 10, border: Color = C
         s.set_border_width_all(1)
     return s
 
-static func label(text: String, size: int = 15, color: Color = INK) -> Label:
+static func label(text: String, size: int = 17, color: Color = INK, face := "body") -> Label:
     var l := Label.new()
     l.text = text
+    l.add_theme_font_override("font", font(face))
     l.add_theme_font_size_override("font_size", size)
     l.add_theme_color_override("font_color", color)
+    l.add_theme_constant_override("line_spacing", -1)
     l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     l.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return l
 
-static func button(text: String, primary: bool = false, size: int = 16) -> Button:
-    var b := Button.new()
-    b.text = text
-    b.focus_mode = Control.FOCUS_NONE
-    b.custom_minimum_size = Vector2(0, 46)
-    b.add_theme_font_size_override("font_size", size)
-    var base := ACC if primary else CHIP
-    b.add_theme_stylebox_override("normal", box(base, 12, 10, Color(0, 0, 0, 0) if primary else LINE))
-    b.add_theme_stylebox_override("hover", box(base.lightened(0.06), 12, 10))
-    b.add_theme_stylebox_override("pressed", box(base.darkened(0.15), 12, 10))
-    b.add_theme_stylebox_override("disabled", box(Color(CHIP, 0.6), 12, 10))
-    b.add_theme_color_override("font_color", Color.WHITE if primary else INK)
-    b.add_theme_color_override("font_disabled_color", Color(MUT, 0.6))
-    b.pressed.connect(func(): Sfx.play("click", 0.05, 0.03))
-    return b
+# One line that never wraps: it is cut with dots when there is no room.
+static func line(text: String, size: int = 17, color: Color = INK, face := "body", align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+    var l := label(text, size, color, face)
+    l.autowrap_mode = TextServer.AUTOWRAP_OFF
+    l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    l.clip_text = true
+    l.horizontal_alignment = align
+    l.custom_minimum_size.y = size * 1.12
+    return l
 
-static func panel(color: Color = PAN, radius: int = 16, pad: int = 12) -> PanelContainer:
+# Letters stamped into steel: dark with a lit lower edge.
+static func stamped(l: Label) -> Label:
+    l.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.28))
+    l.add_theme_constant_override("shadow_offset_x", 0)
+    l.add_theme_constant_override("shadow_offset_y", 1)
+    return l
+
+static func shaded(l: Label) -> Label:      # light letters over a picture
+    l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+    l.add_theme_constant_override("shadow_offset_x", 0)
+    l.add_theme_constant_override("shadow_offset_y", 2)
+    l.add_theme_constant_override("shadow_outline_size", 4)
+    return l
+
+static func text_width(text: String, size: int, face := "body") -> float:
+    return font(face).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+static func fit_size(text: String, width: float, size: int, smallest: int, face := "body") -> int:      # the biggest size that fits
+    while size > smallest and text_width(text, size, face) > width:
+        size -= 1
+    return size
+
+static func panel(color: Color = PAN, radius: int = 8, pad: int = 12) -> PanelContainer:
     var p := PanelContainer.new()
     p.add_theme_stylebox_override("panel", box(color, radius, pad, LINE))
+    return p
+
+static func skinned(id: String, tint := Color.WHITE) -> PanelContainer:
+    var p := PanelContainer.new()
+    p.add_theme_stylebox_override("panel", skin(id, tint))
     return p
 
 static func vbox(gap: int = 8) -> VBoxContainer:
     var v := VBoxContainer.new()
     v.add_theme_constant_override("separation", gap)
+    v.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return v
 
 static func hbox(gap: int = 8) -> HBoxContainer:
     var h := HBoxContainer.new()
     h.add_theme_constant_override("separation", gap)
+    h.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return h
+
+static func space(w := 0.0, h := 0.0) -> Control:
+    var c := Control.new()
+    c.custom_minimum_size = Vector2(w, h)
+    c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return c
+
+static func pad(inner: Control, left: int, top: int, right: int, bottom: int) -> MarginContainer:
+    var m := MarginContainer.new()
+    m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    for side in [["margin_left", left], ["margin_top", top], ["margin_right", right], ["margin_bottom", bottom]]:
+        m.add_theme_constant_override(side[0], side[1])
+    m.add_child(inner)
+    return m
+
+static func grow(c: Control) -> Control:
+    c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    return c
+
+static func middle(c: Control) -> Control:
+    c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    return c
+
+# ---------- buttons
+# A bare button wearing one of the skins. "says" is what a screen reader reads (and what the trip test presses by).
+static func skin_button(id: String, says := "", on := true) -> Button:
+    var b := Button.new()
+    b.focus_mode = Control.FOCUS_NONE
+    b.custom_minimum_size = Vector2(TOUCH, TOUCH)
+    b.accessibility_name = says
+    b.clip_contents = false
+    b.disabled = not on
+    b.add_theme_stylebox_override("normal", skin(id))
+    b.add_theme_stylebox_override("hover", skin(id, Color(1.06, 1.06, 1.06)))
+    b.add_theme_stylebox_override("pressed", skin(id, Color(0.74, 0.74, 0.74)))
+    b.add_theme_stylebox_override("disabled", skin(id))
+    b.pressed.connect(func(): Sfx.play("click", 0.05, 0.03))
+    return b
+
+static func _letters(b: Button, color: Color, size: int, face: String) -> void:
+    b.add_theme_font_override("font", font(face))
+    b.add_theme_font_size_override("font_size", size)
+    for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+        b.add_theme_color_override(c, color)
+    b.add_theme_color_override("font_disabled_color", Color(color, 0.5))
+
+# An ordinary button: dark enamel, or yellow when it is the main one in a pop-up.
+static func button(text: String, primary: bool = false, size: int = 18) -> Button:
+    var b := skin_button("btn" if primary else "spot")
+    b.text = text
+    b.custom_minimum_size = Vector2(0, 46)
+    _letters(b, DARK if primary else INK, size, "heavy" if primary else "bold")
+    b.add_theme_stylebox_override("disabled", skin("spot", Color(0.75, 0.75, 0.75)))
+    if primary:
+        b.add_theme_color_override("font_disabled_color", Color(INK, 0.55))
+    return b
+
+# The one next step of a screen: what it does, and under it what that costs or means.
+static func go_button(title: String, sub := "", on := true) -> Button:
+    var b := skin_button("btn" if on else "spot", title + (". " + sub if sub != "" else ""), on)
+    b.custom_minimum_size = Vector2(0, 62)
+    var ink := DARK if on else MUT
+    var v := vbox(-3)
+    v.alignment = BoxContainer.ALIGNMENT_CENTER
+    v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 0)
+    var a := line(title.to_upper(), 24, ink, "stencil", HORIZONTAL_ALIGNMENT_CENTER)
+    v.add_child(a)
+    a.resized.connect(func():
+        var s := fit_size(a.text, a.size.x - 24.0, 24, 15, "stencil")
+        if a.get_theme_font_size("font_size") != s: a.add_theme_font_size_override("font_size", s))
+    if sub != "":
+        v.add_child(line(sub, 18, ink, "bold", HORIZONTAL_ALIGNMENT_CENTER))
+    b.add_child(v)
+    return b
+
+# A label in a steel holder: lit card when it is the one showing.
+static func tab(text: String, on: bool, size := 19) -> Button:
+    var b := skin_button("on" if on else "off")
+    b.text = text
+    b.clip_text = true
+    b.custom_minimum_size = Vector2(0, 46)
+    _letters(b, DARK if on else INK, size, "heavy" if on else "body")
+    return b
 
 static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     var p := ProgressBar.new()
@@ -72,11 +230,56 @@ static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     p.show_percentage = false
     p.custom_minimum_size = Vector2(40, height)
     p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    p.add_theme_stylebox_override("background", box(Color("2c2f33"), 4, 0))
-    p.add_theme_stylebox_override("fill", box(color, 4, 0))
+    p.add_theme_stylebox_override("background", box(Color("0d0e0f"), 2, 0))
+    p.add_theme_stylebox_override("fill", box(color, 2, 0))
     p.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return p
 
+# ---------- small drawn signs. at = top left, s = size of the square they fill
+static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
+    var k := s / 16.0
+    match id:
+        "pump":      # body with a window, foot, hose and nozzle
+            var w := maxf(1.2, 1.5 * k)
+            c.draw_rect(Rect2(at + Vector2(1.6, 2) * k, Vector2(7.6, 12) * k), color, false, w)
+            c.draw_rect(Rect2(at + Vector2(2.6, 3.6) * k, Vector2(5.6, 3.4) * k), color)
+            c.draw_line(at + Vector2(0.6, 14.4) * k, at + Vector2(10.2, 14.4) * k, color, w)
+            var hose := PackedVector2Array()
+            for p in [[9.2, 8.4], [11.2, 8.4], [11.2, 11.8], [12.3, 12.8], [13.6, 11.8], [13.6, 5.6], [11.4, 3.2]]: hose.append(at + Vector2(p[0], p[1]) * k)
+            c.draw_polyline(hose, color, w * 0.85, true)
+        "check":
+            c.draw_polyline(PackedVector2Array([at + Vector2(2, 8.6) * k, at + Vector2(6.4, 13) * k, at + Vector2(14.4, 3) * k]), color, 3.0 * k, true)
+        "cross":
+            c.draw_line(at + Vector2(3, 3) * k, at + Vector2(13, 13) * k, color, 3.2 * k, true)
+            c.draw_line(at + Vector2(13, 3) * k, at + Vector2(3, 13) * k, color, 3.2 * k, true)
+        "ring":
+            c.draw_arc(at + Vector2(8, 8) * k, 5.6 * k, 0, TAU, 24, color, 2.4 * k, true)
+            c.draw_circle(at + Vector2(8, 8) * k, 2.2 * k, color)
+        "lock":
+            c.draw_arc(at + Vector2(8, 6.5) * k, 3.4 * k, PI, TAU, 14, color, 1.8 * k, true)
+            c.draw_rect(Rect2(at + Vector2(3, 7) * k, Vector2(10, 7.4) * k), color)
+        "star":
+            var pts := PackedVector2Array()
+            for i in range(10):
+                pts.append(at + (Vector2(8, 8.4) + Vector2.UP.rotated(TAU * i / 10.0) * (7.2 if i % 2 == 0 else 3.0)) * k)
+            c.draw_colored_polygon(pts, color)
+        "gear":
+            for i in range(8):
+                var d := Vector2.UP.rotated(TAU * i / 8.0)
+                c.draw_line(at + (Vector2(8, 8) + d * 4.0) * k, at + (Vector2(8, 8) + d * 7.2) * k, color, 2.6 * k)
+            c.draw_arc(at + Vector2(8, 8) * k, 4.0 * k, 0, TAU, 24, color, 2.6 * k, true)
+        _:
+            for ring in ICONS[id]:
+                var pts := PackedVector2Array()
+                for i in range(0, ring.size(), 2): pts.append(at + Vector2(ring[i], ring[i + 1]) * k)
+                c.draw_colored_polygon(pts, color)
+
+static func icon_box(id: String, s: float, color: Color) -> Control:
+    var c := space(s, s)
+    c.draw.connect(func(): icon(c, id, (c.size - Vector2(s, s)) / 2.0, s, color))
+    return c
+
+# ---------- words
 static func money(n: float) -> String:
     var v := int(round(absf(n)))
     var s := str(v)
@@ -84,48 +287,37 @@ static func money(n: float) -> String:
     while s.length() > 3:
         out = "," + s.substr(s.length() - 3) + out
         s = s.substr(0, s.length() - 3)
-    return ("-$" if n < 0 else "$") + s + out
+    return ("-$" if n < 0 and v > 0 else "$") + s + out
 
-static func day(d: float) -> String:
-    return "Day %d" % int(d) if is_equal_approx(d, floorf(d)) else "Day %.1f" % d
+static func miles(n: float) -> String: return money(n).trim_prefix("$")
 
-# The strip every screen shows on top: where you are, the day, cash and three gauges.
-static func status_strip() -> PanelContainer:
-    var p := panel(PAN, 0, 10)
-    var v := vbox(6)
-    p.add_child(v)
-    var top := hbox(8)
-    v.add_child(top)
-    var t: Dictionary = Game.towns[Game.state.at]
-    var where := label("%s, %s" % [t.name, t.st], 20)
-    where.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    where.autowrap_mode = TextServer.AUTOWRAP_OFF
-    top.add_child(where)
-    for extra in [label(day(Game.state.day), 13, MUT), label(money(Game.state.cash), 20, BAD if Game.state.cash < 0 else INK)]:
-        extra.autowrap_mode = TextServer.AUTOWRAP_OFF
-        top.add_child(extra)
-    var g := hbox(10)
-    v.add_child(g)
-    var hf: float = Game.state.health / Game.max_health()
-    for item in [["Health %d" % int(ceil(Game.state.health)), hf, GOOD if hf > 0.5 else (WARN if hf > 0.25 else BAD)],
-            ["Gas %d mi" % int(Game.range_miles()), float(Game.state.gas) / Game.tank_gal(), WARN],
-            ["Ammo %d" % int(Game.state.ammo), float(Game.state.ammo) / Game.CFG.ammo_max, AMMO]]:
-        var col := vbox(2)
-        col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        col.add_child(bar(item[1], item[2]))
-        col.add_child(label(item[0], 11, MUT))
-        g.add_child(col)
-    return p
+static func count(n: int, one: String, many := "") -> String:
+    return "%d %s" % [n, one if n == 1 else (many if many != "" else one + "s")]
 
-# On a phone, keep a full-screen layout clear of the notch and the home bar. Does nothing on a Mac or PC.
-# Call it on a control that fills the screen, after it has been added to the scene.
-static func fit_safe_area(c: Control) -> void:
+static func day(d: float) -> String:      # days run in halves: a whole number is a morning
+    return "Day %d" % int(d) if is_equal_approx(d, floorf(d)) else "Day %d, evening" % int(d)
+
+static func gauge_color(share: float) -> Color:
+    return Color("e9ae1e") if share >= 0.3 else Color("d8412a")
+
+# ---------- the phone's notch and home bar
+# How much of the top and bottom of the screen to keep clear, in layout units. A Mac or PC window has neither.
+static func safe_edges(c: Control) -> Vector2:
+    for a in OS.get_cmdline_user_args():      # testing:  -- --notch=59,34
+        if a.begins_with("--notch="):
+            var v := a.trim_prefix("--notch=").split_floats(",")
+            return Vector2(v[0], v[1])
     if not OS.has_feature("mobile"):
-        return
+        return Vector2.ZERO
     var win := DisplayServer.window_get_size()
     var safe := DisplayServer.get_display_safe_area()
     if win.y <= 0 or safe.size.y <= 0:
-        return
+        return Vector2.ZERO
     var k: float = c.get_viewport_rect().size.y / float(win.y)      # screen pixels to layout units
-    c.offset_top = maxf(0.0, float(safe.position.y)) * k
-    c.offset_bottom = -maxf(0.0, float(win.y - safe.end.y)) * k
+    return Vector2(maxf(0.0, float(safe.position.y)), maxf(0.0, float(win.y - safe.end.y))) * k
+
+# Keeps a full-screen layout clear of both. Call it on a control that fills the screen, after it has been added to the scene.
+static func fit_safe_area(c: Control) -> void:
+    var e := safe_edges(c)
+    c.offset_top = e.x
+    c.offset_bottom = -e.y

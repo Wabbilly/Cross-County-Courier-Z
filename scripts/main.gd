@@ -3,6 +3,7 @@ extends Node
 
 var current: Node
 var screen := ""
+var opening := {}      # what the next screen should open on: {"tab": "service"} for the garage, {"town": "AMA"} for the map
 
 func _ready() -> void:
     var want := "garage"
@@ -38,7 +39,8 @@ func _ready() -> void:
         if a.begins_with("--shot="):
             _shot(a.trim_prefix("--shot="))
 
-func go(to: String) -> void:
+func go(to: String, open := {}) -> void:
+    opening = open
     if current:
         current.queue_free()
     screen = to

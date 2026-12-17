@@ -11,6 +11,7 @@ var CFG := {
     # gas: a leg is safe inside your range; up to risk_factor times your range you may try it and hope for gas cans
     # a job counts as out of range when its fuel stops make the drive more than job_detour times the direct miles
     "job_detour": 1.25,
+    "garage_people": true,      # the two leads stand in the garage (about 110,000 triangles between them before level of detail)
     "gas_risk_factor": 1.25, "gas_low_warn": 0.15, "service_low": 0.5,
     "ammo_max": 600, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
     # broke at a depot (less than "cash" in hand): it still sends you out able to fight. Without this one bad wreck was the end:
