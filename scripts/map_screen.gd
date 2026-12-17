@@ -1,13 +1,25 @@
 extends Control
-# The map: the lower 48 as a plate of steel, the interstates cut into it and a nail for every depot. What one tank reaches is
-# polished, what needs fuel stops is dull, the rest is rust. It opens on the way to your nearest drop; tap any depot to see the way there.
+# The map: a fold-out road map from before GPS. Pastel states, blue highways and the creases it was folded on are printed; the
+# yellow highlighter shows how far the car gets (strong on one tank, faint with fuel stops), and the red marker is the way to your
+# drop. It opens on the way to the nearest one; tap any depot to see the way there.
 
-const SHADE := preload("res://assets/ui/map_land.gdshader")
+const RANGE := preload("res://assets/ui/map_range.gdshader")
+const PAPER := preload("res://assets/ui/map_paper.gdshader")
+const PRINT := "res://data/map_print.json"      # state shapes, coast, neighbours, lakes (tools/menu_art/print_map.py)
+const SHEET := Rect2(-320, -330, 1620, 1280)      # the printed sheet, map units; it lies on a dark table
+const TINTS := [Color("f3e7c6"), Color("dfe8c8"), Color("f5dcc4"), Color("e9dcd8"), Color("f1ebb9")]
+const WATER := Color("b7d0d1")
+const ABROAD := Color("ded4b6")
+const PEN := Color("221c17")             # printed lettering
+const HALO := Color(0.975, 0.945, 0.86, 0.92)
+const MARKER := Color("c8261b")
+const ROAD_EDGE := Color("38598f")
+const ROAD_FILL := Color("aec3de")
+const AWAY := [["CANADA", 430, -70, 0], ["MEXICO", 330, 660, 0], ["PACIFIC OCEAN", -60, 420, 1], ["GULF OF MEXICO", 660, 655, 1], ["ATLANTIC OCEAN", 960, 470, 1]]      # name, place, 1 for water
 const AREA := Rect2(-25, -25, 1025, 700)      # the part of the map the range picture covers
 const SHARP := 1.5                             # its pixels per map unit
 const FADE := 20.0                             # how far from a road the range picture fades out, map units
 const ZOOM_MAX := 6.0
-const CREAM := Color("efe5cb")
 
 var zoom := 1.0            # layout units per map unit
 var pan := Vector2.ZERO
@@ -22,15 +34,18 @@ var range_now := {}        # MapRange.reach()
 var drops := {}
 var touches := {}
 var travel := 0.0
-var rings := []
 var frame: ScreenFrame
 var sheet: VBoxContainer
-var sea: ColorRect
+var printed := {}          # the sheet: PRINT
+var state_names := []      # [name, place, size] for this zoom
+var wide_font: FontVariation
 var land: Node2D
-var ink: Control           # roads, route, nails and names
+var under: Control         # printed: state lines and names, highways, road numbers
+var ink: Control           # yours: the route, the stops and the names that matter
 var card: PanelContainer   # the note pinned to a stop
 var legend: PanelContainer
-var metal: ShaderMaterial
+var highlighter: ShaderMaterial
+var paper: ShaderMaterial
 var sides := {}            # depot -> where its name goes, worked out per zoom step
 var shields := []          # roads whose number is shown
 var sides_for := -1.0
@@ -60,60 +75,81 @@ func _ready() -> void:
     _select(first, false)
     Store.at_depot()
 
-# ---------- the plate
+# ---------- the sheet
+static func _points(flat: Array) -> PackedVector2Array:
+    var out := PackedVector2Array()
+    for p in flat: out.append(Vector2(p[0], p[1]))
+    return out
+
 func _build_map() -> void:
-    sea = ColorRect.new()
-    sea.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    sea.color = Color("17181a")
-    add_child(sea)
-    var enamel := TextureRect.new()
-    enamel.texture = UI.art("map_sea")
-    enamel.stretch_mode = TextureRect.STRETCH_TILE
-    enamel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    enamel.modulate = Color(0.62, 0.62, 0.64)
-    enamel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    add_child(enamel)
-    var fills := []
-    for ring in Game.map.rings:
-        var pts := PackedVector2Array()
-        for p in ring:
-            pts.append(Vector2(p[0], p[1]))
-        for poly in Geometry2D.merge_polygons(pts, PackedVector2Array()):      # cleans up any kinks left by simplifying the coastline
-            if not Geometry2D.is_polygon_clockwise(poly) and not Geometry2D.triangulate_polygon(poly).is_empty():
-                fills.append(poly)
-        pts.append(pts[0])
-        rings.append(pts)
+    printed = JSON.parse_string(FileAccess.get_file_as_string(PRINT))
+    wide_font = FontVariation.new()
+    wide_font.base_font = UI.font("bold")
+    wide_font.spacing_glyph = 4
+    var table := ColorRect.new()
+    table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    table.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    table.color = Color("19130f")
+    add_child(table)
     land = Node2D.new()
     add_child(land)
-    for q in [[7.0, 0.22], [4.0, 0.3], [2.0, 0.4]]:      # its shadow on the sea
-        var under := Node2D.new()
-        under.draw.connect(func():
-            for poly in fills: under.draw_colored_polygon(poly, Color(0, 0, 0, q[1])))
-        under.set_meta("drop", q[0])
-        land.add_child(under)
-    metal = ShaderMaterial.new()
-    metal.shader = SHADE
-    for id in ["rust", "dull", "pol"]: metal.set_shader_parameter(id, UI.art("map_" + id))
-    metal.set_shader_parameter("zone", _range_picture())
-    metal.set_shader_parameter("area", Vector4(AREA.position.x, AREA.position.y, AREA.size.x, AREA.size.y))
-    metal.set_shader_parameter("fade", FADE)
-    var top := Node2D.new()
-    top.material = metal
-    top.draw.connect(func():
-        for poly in fills: top.draw_colored_polygon(poly, Color.WHITE))
-    land.add_child(top)
-    ink = Control.new()
-    ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    ink.draw.connect(_draw_ink)
-    add_child(ink)
+    var sheet_ := Node2D.new()
+    sheet_.draw.connect(func():
+        for i in range(5): sheet_.draw_rect(SHEET.grow(2.0 + i * 2.5), Color(0, 0, 0, 0.16))
+        sheet_.draw_rect(SHEET, WATER)
+        for p in printed.land: _fill(sheet_, p, ABROAD)
+        for p in printed.lakes: _fill(sheet_, p, WATER)
+        for l in printed.coast: sheet_.draw_polyline(_points(l), WATER.lightened(0.45), 5.0)      # the pale band a printer puts along a coast
+        for s in printed.states:
+            for p in s.polys: _fill(sheet_, p, TINTS[int(s.tint)]))
+    land.add_child(sheet_)
+    highlighter = ShaderMaterial.new()
+    highlighter.shader = RANGE
+    highlighter.set_shader_parameter("zone", _range_picture())
+    highlighter.set_shader_parameter("area", Vector4(AREA.position.x, AREA.position.y, AREA.size.x, AREA.size.y))
+    highlighter.set_shader_parameter("fade", FADE)
+    var glow := Node2D.new()
+    glow.material = highlighter
+    glow.draw.connect(func(): glow.draw_rect(AREA, Color.WHITE))
+    land.add_child(glow)
+    under = _layer(_draw_print)
+    var over := ColorRect.new()
+    over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    paper = ShaderMaterial.new()
+    paper.shader = PAPER
+    paper.set_shader_parameter("grain", UI.art("map_paper"))
+    paper.set_shader_parameter("sheet", Vector4(SHEET.position.x, SHEET.position.y, SHEET.end.x, SHEET.end.y))
+    over.material = paper
+    add_child(over)
+    ink = _layer(_draw_ink)
     card = PanelContainer.new()
-    card.add_theme_stylebox_override("panel", UI.box(CREAM, 4, 8))
+    var note := UI.box(Color("fffaf0"), 3, 9, Color(PEN, 0.7))
+    note.shadow_color = Color(0, 0, 0, 0.35)
+    note.shadow_size = 5
+    note.shadow_offset = Vector2(1, 3)
+    card.add_theme_stylebox_override("panel", note)
     card.mouse_filter = Control.MOUSE_FILTER_IGNORE
     ink.add_child(card)
 
-# Draws how close every spot is to a road in reach, once, for the shader: one tank above, with fuel stops below.
+func _layer(paint: Callable) -> Control:
+    var c := Control.new()
+    c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    c.draw.connect(paint)
+    add_child(c)
+    return c
+
+static func _fill(on: CanvasItem, flat: Array, color: Color) -> void:
+    var pts := _points(flat)
+    var cut := Geometry2D.triangulate_polygon(pts)
+    if cut.is_empty():      # an outline that touches itself: clean it up first
+        for poly in Geometry2D.offset_polygon(pts, 0.05):
+            if not Geometry2D.is_polygon_clockwise(poly) and not Geometry2D.triangulate_polygon(poly).is_empty(): on.draw_colored_polygon(poly, color)
+    else:
+        on.draw_colored_polygon(pts, color)
+
+# Draws how close every spot is to a road in reach, once, for the highlighter: one tank above, with fuel stops below.
 func _range_picture() -> ViewportTexture:
     var view := SubViewport.new()
     view.size = Vector2i(int(AREA.size.x * SHARP), int(AREA.size.y * 2.0 * SHARP))
@@ -149,12 +185,14 @@ func _to_screen(p: Vector2) -> Vector2:
 func _moved() -> void:      # the view changed
     land.position = pan
     land.scale = Vector2(zoom, zoom)
-    for c in land.get_children():
-        if c.has_meta("drop"): c.position = Vector2(0.35, 1.0) * float(c.get_meta("drop")) / zoom
-    metal.set_shader_parameter("zoom", zoom)
-    metal.set_shader_parameter("reach", clampf(11.5 / zoom, 5.0, 15.0))
+    highlighter.set_shader_parameter("zoom", zoom)
+    highlighter.set_shader_parameter("reach", clampf(12.0 / zoom, 5.0, 15.0))
+    paper.set_shader_parameter("zoom", zoom)
+    paper.set_shader_parameter("pan", pan)
+    paper.set_shader_parameter("screen", size)
     if sides_for < 0.0 or absf(log(zoom / sides_for)) > 0.07:
         _place_names()
+    under.queue_redraw()
     ink.queue_redraw()
     _place_card()
 
@@ -168,6 +206,7 @@ func _place_names() -> void:
     for way in ways:
         for i in range(1, way.size()): lines.append([_town_pos(way[i - 1]) * zoom, _town_pos(way[i]) * zoom])
     var open := frame.open_rect().grow_individual(-4, -10, -4, -4) if frame else Rect2(Vector2.ZERO, size)
+    open = Rect2(4.0, open.position.y, size.x - 8.0, open.size.y)      # a wide window shows map beside the drawer too
     var off: Vector2 = aim.get("pan", pan)      # where the view is heading: the names that matter keep inside it
     var order := []
     for id in Game.towns:
@@ -188,14 +227,15 @@ func _place_names() -> void:
         var id: String = o[1]
         var key: bool = o[0] >= 800.0
         var fs := _name_size(id)
-        var face := "bold" if key else "body"
+        var face := "heavy" if key else "bold"
         var w := UI.text_width(String(Game.towns[id].name), fs, face)
         var p := _town_pos(id) * zoom
         var gap := 19.0 if key else 10.0
         var best := Vector2.INF
         for pass_ in (3 if key else 1):      # off the route and inside the view; then inside the view; then anywhere free
             if best != Vector2.INF: break
-            for at in [Vector2(gap, fs * 0.34), Vector2(-gap - w, fs * 0.34), Vector2(-w / 2.0, gap + fs * 0.75), Vector2(-w / 2.0, -gap + fs * 0.1), Vector2(gap * 0.6, -gap * 0.7), Vector2(-gap * 0.6 - w, -gap * 0.7), Vector2(gap * 0.6, gap + fs * 0.6), Vector2(-gap * 0.6 - w, gap + fs * 0.6)]:
+            for at in [Vector2(gap, fs * 0.34), Vector2(-gap - w, fs * 0.34), Vector2(-w / 2.0, gap + fs * 0.75), Vector2(-w / 2.0, -gap + fs * 0.1), Vector2(gap * 0.6, -gap * 0.7), Vector2(-gap * 0.6 - w, -gap * 0.7), Vector2(gap * 0.6, gap + fs * 0.6), Vector2(-gap * 0.6 - w, gap + fs * 0.6), Vector2(gap * 0.4, gap + fs * 1.0), Vector2(-w * 0.3, gap + fs * 1.15)]:
+                if not key and at.y > gap + fs * 0.8: continue      # the two lowest spots are for your own stops
                 var r := Rect2(p + at + Vector2(-2, -fs * 0.8), Vector2(w + 4, fs))
                 if taken.any(func(t): return t.intersects(r)): continue
                 if key and pass_ < 2 and open.has_point(p + off) and not open.encloses(Rect2(r.position + off, r.size)): continue
@@ -207,6 +247,7 @@ func _place_names() -> void:
             best = Vector2(gap, fs * 0.34) if not open.has_point(p + off) or p.x + off.x + gap + w < open.end.x else Vector2(-gap - w, fs * 0.34)
             taken.append(Rect2(p + best + Vector2(-2, -fs * 0.8), Vector2(w + 4, fs)))
         if best != Vector2.INF: sides[id] = best
+    _place_state_names(taken)
     if zoom < 0.75: return
     for i in range(Game.roads.size()):      # road numbers, where there is room
         var r: Dictionary = Game.roads[i]
@@ -223,6 +264,30 @@ func _place_names() -> void:
         taken.append(box)
         shields.append([m / zoom, n])
 
+# State names are printed large and faint, but only where they fit inside the state and clear of everything else.
+func _place_state_names(taken: Array) -> void:
+    state_names = []
+    if zoom < 0.7: return
+    var roads := []
+    for r in Game.roads: roads.append([_town_pos(r.a) * zoom, _town_pos(r.b) * zoom])
+    for s in printed.states:
+        var fs := clampi(int(float(s.room) * zoom * 0.34), 0, 24)
+        if fs < 13: continue
+        var text := String(s.name).to_upper()
+        var w := wide_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+        if w > float(s.room) * zoom * 2.6: continue
+        var c := Vector2(s.at[0], s.at[1]) * zoom
+        var near := float(s.room) * zoom
+        var spots := [Vector2.ZERO]
+        for k in [0.25, 0.45, 0.65, 0.85]:
+            for way in [Vector2(0, 1), Vector2(0, -1), Vector2(0.5, 0.8), Vector2(-0.5, 0.8), Vector2(0.5, -0.8), Vector2(-0.5, -0.8)]: spots.append(way * near * k)
+        for off in spots:
+            var r := Rect2(c + off - Vector2(w / 2.0, fs * 0.6), Vector2(w, fs * 1.1))
+            if taken.any(func(t): return t.intersects(r)) or roads.any(func(l): return _cuts(l[0], l[1], r)): continue      # clear of the highways too
+            taken.append(r)
+            state_names.append([text, (c + off - Vector2(w / 2.0, -fs * 0.35)) / zoom, fs])
+            break
+
 func _name_size(id: String) -> int:
     return 23 if id == sel and sel != Game.state.at else (19 if id == Game.state.at or chain.has(id) or drops.has(id) else 17)
 
@@ -233,112 +298,115 @@ static func _cuts(a: Vector2, b: Vector2, r: Rect2) -> bool:
         if Geometry2D.segment_intersects_segment(a, b, c[i], c[(i + 1) % 4]) != null: return true
     return false
 
-# ---------- drawing over the plate
-func _draw_ink() -> void:
-    var view := Rect2(Vector2.ZERO, size).grow(40.0)
-    var coast := PackedVector2Array()      # as loose pieces, so the whole line goes to the renderer in one go
-    var rim := PackedVector2Array()
-    for ring in rings:
-        for i in range(1, ring.size()):
-            var a := _to_screen(ring[i - 1])
-            var b := _to_screen(ring[i])
-            if not view.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(2.0)): continue
-            coast.append_array([a, b])
-            rim.append_array([a - Vector2(0.8, 1.0), b - Vector2(0.8, 1.0)])
-    if not coast.is_empty():
-        ink.draw_multiline(coast, Color("0b0806"), 3.0)
-        ink.draw_multiline(rim, Color(1, 0.9, 0.75, 0.22), 1.0)
-    var states := PackedVector2Array()
-    for b in Game.map.borders:
-        for i in range(1, b.size()): states.append_array([_to_screen(Vector2(b[i - 1][0], b[i - 1][1])), _to_screen(Vector2(b[i][0], b[i][1]))])
-    ink.draw_multiline(states, Color(0.02, 0.015, 0.01, 0.28), 1.0)
-    var cuts := PackedVector2Array()
+# ---------- what is printed
+func _draw_print() -> void:
+    var view := Rect2(Vector2.ZERO, size).grow(30.0)
+    var coast := PackedVector2Array()
+    for l in printed.coast: _pieces(l, view, coast)
+    if not coast.is_empty(): under.draw_multiline(coast, Color("5d8797"), 1.3)
+    var lines := PackedVector2Array()
+    for l in printed.lines: _pieces(l, view, lines)
+    if not lines.is_empty():
+        under.draw_multiline(lines, Color(0.98, 0.95, 0.86, 0.9), 3.4)
+        under.draw_multiline(lines, Color(0.45, 0.34, 0.26, 0.75), 1.1)
+    for s in state_names: under.draw_string(wide_font, _to_screen(s[1]), s[0], HORIZONTAL_ALIGNMENT_LEFT, -1, s[2], Color(0.45, 0.33, 0.22, 0.5))
+    for a in AWAY: under.draw_string(wide_font, _to_screen(Vector2(a[1], a[2])) - Vector2(90, 0), a[0], HORIZONTAL_ALIGNMENT_CENTER, 180, 17, Color("55808f") if a[3] == 1 else Color(0.45, 0.36, 0.25, 0.6))
+    var roads := PackedVector2Array()
     for r in Game.roads:
         var a := _to_screen(_town_pos(r.a))
         var b := _to_screen(_town_pos(r.b))
-        if view.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(2.0)):
-            cuts.append(a)
-            cuts.append(b)
-    if not cuts.is_empty():      # engraved: a dark cut with a lit lower lip
-        var wide := clampf(2.2 + zoom * 0.9, 2.4, 4.6)
-        var lip := PackedVector2Array()
-        for p in cuts: lip.append(p + Vector2(0.6, 1.3))
-        ink.draw_multiline(lip, Color(1, 0.95, 0.85, 0.26), wide)
-        ink.draw_multiline(cuts, Color("100c09"), wide)
-    for leg in range(ways.size() - 1, -1, -1):
-        var pts := PackedVector2Array()
-        for id in ways[leg]: pts.append(_to_screen(_town_pos(id)))
-        ink.draw_set_transform(Vector2(2, 4))
-        ink.draw_polyline(pts, Color(0, 0, 0, 0.5), 8.0 if leg == 0 else 5.0)
-        ink.draw_set_transform(Vector2.ZERO)
-        if leg == 0:
-            ink.draw_polyline(pts, Color("6d4500"), 10.0)
-            ink.draw_polyline(pts, UI.ACC, 6.5, true)
-        else:
-            ink.draw_polyline(pts, Color("5c130b"), 6.0)
-            for i in range(1, pts.size()): ink.draw_dashed_line(pts[i - 1], pts[i], Color("e2604a"), 4.0, 5.0)
-    var nail := UI.art("nail")
-    var rusty := UI.art("naild")
+        if view.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(2.0)): roads.append_array([a, b])
+    if not roads.is_empty():
+        var wide := clampf(2.4 + zoom * 1.5, 2.8, 6.0)
+        under.draw_multiline(roads, ROAD_EDGE, wide)
+        for p in roads: under.draw_circle(p, wide / 2.0, ROAD_EDGE)
+        if wide > 3.6: under.draw_multiline(roads, ROAD_FILL, wide - 2.6)
+    for s in shields: _shield(_to_screen(s[0]), s[1])
+
+func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
+    var last := _to_screen(Vector2(flat[0][0], flat[0][1]))
+    for i in range(1, flat.size()):
+        var p := _to_screen(Vector2(flat[i][0], flat[i][1]))
+        if view.has_point(p) or view.has_point(last):
+            out.append(last)
+            out.append(p)
+        last = p
+
+func _shield(p: Vector2, n: int) -> void:      # a plain five-sided plate, not the Interstate badge
+    var o := PackedVector2Array()
+    for q in [[-10, -9], [-5, -7.5], [0, -10], [5, -7.5], [10, -9], [12, -3], [10.5, 3.5], [6, 9], [0, 12], [-6, 9], [-10.5, 3.5], [-12, -3]]: o.append(p + Vector2(q[0], q[1]))
+    under.draw_colored_polygon(o, Color("fffaf0"))
+    o.append(o[0])
+    under.draw_polyline(o, ROAD_EDGE, 1.6, true)
+    under.draw_string(UI.font("heavy"), p + Vector2(-12, 5.5), str(n), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, PEN)
+
+# ---------- what you drew on it
+func _draw_ink() -> void:
+    var view := Rect2(Vector2.ZERO, size).grow(40.0)
     for id in Game.towns:
         var p := _to_screen(_town_pos(id))
-        if not view.has_point(p): continue
-        if not Game.towns[id].depot:
-            if zoom > 1.6: ink.draw_circle(p, 2.2, Color(0, 0, 0, 0.6))
-            continue
+        if not view.has_point(p) or not Game.towns[id].depot: continue
         if id == Game.state.at or id == sel or chain.has(id) or drops.has(id): continue
         var ok: bool = range_now.far.has(id)
-        var s := clampf((7.5 if ok else 6.0) + zoom * 3.2, 8.0, 17.0) * (1.0 if ok else 0.8)
-        ink.draw_circle(p + Vector2(1, 2), s * 0.52, Color(0, 0, 0, 0.5))
-        ink.draw_texture_rect(nail if ok else rusty, Rect2(p - Vector2(s, s) / 2.0, Vector2(s, s)), false)
+        var s := clampf(3.2 + zoom * 1.1, 3.6, 5.6) * (1.0 if ok else 0.8)
+        ink.draw_circle(p, s + 1.4, PEN if ok else Color("8a7d6b"))
+        ink.draw_circle(p, s - 0.6, Color("fffaf0"))
+    for leg in range(ways.size() - 1, -1, -1):      # red marker: the next drive solid, the ones after it dashed
+        var pts := PackedVector2Array()
+        for id in ways[leg]: pts.append(_to_screen(_town_pos(id)))
+        if leg == 0:
+            var hand := PackedVector2Array([pts[0]])      # not quite straight, like a line drawn over a steering wheel
+            for i in range(1, pts.size()):
+                var n := maxi(1, int(pts[i - 1].distance_to(pts[i]) / 34.0))
+                for k in range(1, n + 1):
+                    var side := (pts[i] - pts[i - 1]).orthogonal().normalized()
+                    hand.append(pts[i - 1].lerp(pts[i], float(k) / n) + (side * sin(k * 2.4 + i) * 1.1 if k < n else Vector2.ZERO))
+            ink.draw_polyline(hand, Color(MARKER, 0.93), 6.5, true)
+        else:
+            for i in range(1, pts.size()): ink.draw_dashed_line(pts[i - 1], pts[i], Color(MARKER, 0.9), 4.2, 9.0)
     for id in drops:
         if not chain.has(id): _stop(id, "cross", false)
     for i in range(chain.size() - 1, 0, -1):
         _stop(chain[i], "cross" if drops.has(chain[i]) else ("pump" if i < chain.size() - 1 or chain[i] != sel else "ring"), i == 1)
     if sel != "" and not chain.has(sel): _stop(sel, "cross" if drops.has(sel) else "ring", false)
     _stop(Game.state.at, "star", false)
-    for s in shields: _shield(_to_screen(s[0]), s[1])
-    for edge in [true, false]:      # every name's dark edge first, then the letters
+    for edge in [true, false]:      # every name's pale edge first, then the letters
         for id in sides:
             var key: bool = id == Game.state.at or id == sel or chain.has(id) or drops.has(id)
             if id == _card_town() and card.visible: continue      # its card says the name
             var at: Vector2 = _to_screen(_town_pos(id)) + sides[id]
-            var f := UI.font("bold" if key else "body")
+            var f := UI.font("heavy" if key else "bold")
             var wide := f.get_string_size(Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id)).x
             if at.x < 3.0 or at.x + wide > size.x - 3.0 or at.y < 0.0 or at.y > size.y: continue      # half a name is worse than none
-            if card.visible and Rect2(card.position, card.size).intersects(Rect2(at - Vector2(0, 14), Vector2(wide, 18))): continue
-            if edge: ink.draw_string_outline(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), 7, Color("0d0906"))
-            else: ink.draw_string(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), Color("f8f2e2") if key or range_now.far.has(id) else Color("cdbfa8"))
+            var box := Rect2(at - Vector2(0, 14), Vector2(wide, 18))
+            if card.visible and Rect2(card.position, card.size).intersects(box): continue
+            if legend.visible and Rect2(legend.position, legend.size).intersects(box): continue
+            if edge: ink.draw_string_outline(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), 7, HALO)
+            else: ink.draw_string(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), PEN if key or range_now.far.has(id) else Color("6d6152"))
 
-func _stop(id: String, sign_: String, next: bool) -> void:      # a riveted disc with what happens there
+func _stop(id: String, sign_: String, next: bool) -> void:      # a place that matters, ringed, with what happens there
     var p := _to_screen(_town_pos(id))
-    ink.draw_circle(p + Vector2(1, 3), 15.0, Color(0, 0, 0, 0.5))
-    ink.draw_texture_rect(UI.art("stopn" if next else "stop"), Rect2(p - Vector2(17, 17), Vector2(34, 34)), false)
-    UI.icon(ink, sign_, p - Vector2(8, 8), 16, UI.DARK if next else (UI.BAD if sign_ == "cross" else UI.INK))
-
-func _shield(p: Vector2, n: int) -> void:      # a plain five-sided plate, not the Interstate badge
-    var o := PackedVector2Array()
-    for q in [[-10, -9], [-5, -7.5], [0, -10], [5, -7.5], [10, -9], [12, -3], [10.5, 3.5], [6, 9], [0, 12], [-6, 9], [-10.5, 3.5], [-12, -3]]: o.append(p + Vector2(q[0], q[1]))
-    ink.draw_colored_polygon(Transform2D(0, Vector2(1, 2)) * o, Color(0, 0, 0, 0.45))
-    ink.draw_colored_polygon(o, Color("e9e6da"))
-    o.append(o[0])
-    ink.draw_polyline(o, UI.DARK, 1.6, true)
-    ink.draw_string(UI.font("heavy"), p + Vector2(-12, 5.5), str(n), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, UI.DARK)
+    var here := sign_ == "star"
+    ink.draw_circle(p + Vector2(0.5, 1.5), 14.5, Color(0.2, 0.12, 0.04, 0.35))
+    ink.draw_circle(p, 13.5, MARKER if next else PEN)
+    ink.draw_circle(p, 10.8 if next else 11.3, PEN if here else Color("fffaf0"))
+    UI.icon(ink, sign_, p - Vector2(7.5, 7.5), 15, Color("fffaf0") if here else (MARKER if sign_ == "cross" else PEN))
 
 func _make_legend() -> PanelContainer:
     var p := PanelContainer.new()
-    p.add_theme_stylebox_override("panel", UI.box(Color(0.04, 0.03, 0.025, 0.93), 4, 7))
+    p.add_theme_stylebox_override("panel", UI.box(Color("fffaf0"), 3, 7, Color(PEN, 0.6)))
     p.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var v := UI.hbox(14)
     p.add_child(v)
     var tow := " towing" if Game.slot_job("trailer") != null else ""
-    for r in [["pol", "One tank%s" % tow], ["dull", "With stops"], ["rust", "Too far"]]:
+    for r in [[Color("f4cf3f"), "One tank%s" % tow], [Color("f3e49c"), "With stops"], [Color("e9dfc6"), "Too far"]]:
         var h := UI.hbox(8)
         var chip := UI.space(22, 15)
         chip.draw.connect(func():
-            chip.draw_texture_rect_region(UI.art("map_" + r[0]), Rect2(0, 0, 22, 15), Rect2(200, 200, 88, 60), {"pol": Color(1.3, 1.3, 1.3), "dull": Color(0.8, 0.8, 0.8), "rust": Color(1.25, 1.2, 1.2)}[r[0]])
+            chip.draw_rect(Rect2(0, 0, 22, 15), r[0])
             chip.draw_rect(Rect2(0, 0, 22, 15), Color(0, 0, 0, 0.6), false, 1.5))
         h.add_child(UI.middle(chip))
-        var l := UI.label(r[1], 17)
+        var l := UI.label(r[1], 17, PEN, "bold")
         l.autowrap_mode = TextServer.AUTOWRAP_OFF
         h.add_child(l)
         v.add_child(h)
@@ -412,7 +480,7 @@ func _place_card() -> void:
             var x := clampf(q.x, 16.0, card.size.x - 16.0)
             var below := q.y > card.size.y / 2.0
             var y := card.size.y - 1.0 if below else 1.0
-            card.draw_colored_polygon(PackedVector2Array([Vector2(x - 11, y), Vector2(x + 11, y), Vector2(x, y + (11.0 if below else -11.0))]), CREAM))
+            card.draw_colored_polygon(PackedVector2Array([Vector2(x - 11, y), Vector2(x + 11, y), Vector2(x, y + (11.0 if below else -11.0))]), Color("fffaf0")))
 
 # ---------- the way there
 func _select(id: String, glide := true) -> void:
