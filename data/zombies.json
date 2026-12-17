@@ -1,0 +1,783 @@
+{
+ "made": "tools/people_pipeline (README there)",
+ "palette": {
+  "skin": [
+   "#9aa286",
+   "#8d9a7a",
+   "#a8a58c",
+   "#7f8f7c",
+   "#b0a48c",
+   "#86897f",
+   "#8a7a66",
+   "#6f6350",
+   "#5c5142",
+   "#a39a94"
+  ],
+  "shirt": [
+   "#8a8676",
+   "#a8402e",
+   "#4f6a86",
+   "#5d7350",
+   "#c9b98e",
+   "#b5762e",
+   "#6b5a72",
+   "#d6d0c0",
+   "#3f4a52",
+   "#a3855a",
+   "#7c2f36",
+   "#587a78"
+  ],
+  "pants": [
+   "#4a4a44",
+   "#3d4d66",
+   "#5a4a38",
+   "#6b6450",
+   "#2f3338",
+   "#4d5640",
+   "#73604a"
+  ],
+  "hair": [
+   "#3a332b",
+   "#1f1a17",
+   "#6b4a2c",
+   "#8a8478",
+   "#8a6a3a",
+   "#55301f"
+  ],
+  "boot": [
+   "#3a261c",
+   "#22201e",
+   "#5a4630",
+   "#6a6a66"
+  ],
+  "cap": [
+   "#a8402e",
+   "#2f4a6a",
+   "#c9a23c",
+   "#3c4a38",
+   "#d0c8b4"
+  ],
+  "fixed": {
+   "eye": "#c9c3a0",
+   "wound": "#4a1410",
+   "bone": "#cfc6ae",
+   "socket": "#332a28",
+   "blood": "#57130e",
+   "dust": "#8c7856"
+  }
+ },
+ "zones": [
+  "skin",
+  "shirt",
+  "pants",
+  "hair",
+  "boot",
+  "eye",
+  "wound",
+  "bone",
+  "socket",
+  "cap",
+  "sleeveL",
+  "sleeveR",
+  "shinL",
+  "shinR",
+  "belly",
+  "footR"
+ ],
+ "pieces": [
+  "",
+  "HairThin",
+  "HairLong",
+  "Cap",
+  "ForeL",
+  "ForeR"
+ ],
+ "wounds": [
+  "mouth and chest",
+  "belly",
+  "back bite",
+  "right forearm",
+  "left shoulder",
+  "right thigh",
+  "side of the head",
+  "left arm"
+ ],
+ "bodies": [
+  {
+   "name": "small",
+   "triangles": [
+    4088,
+    1201,
+    550
+   ],
+   "clips": {
+    "idle": {
+     "start": 0,
+     "frames": 24,
+     "seconds": 3.2,
+     "loop": true
+    },
+    "shamble": {
+     "start": 24,
+     "frames": 28,
+     "seconds": 1.5,
+     "loop": true
+    },
+    "run": {
+     "start": 52,
+     "frames": 20,
+     "seconds": 0.64,
+     "loop": true
+    },
+    "reach": {
+     "start": 72,
+     "frames": 20,
+     "seconds": 0.64,
+     "loop": true
+    },
+    "hang": {
+     "start": 92,
+     "frames": 28,
+     "seconds": 1.3,
+     "loop": true
+    },
+    "hit": {
+     "start": 120,
+     "frames": 12,
+     "seconds": 0.5,
+     "loop": false
+    }
+   },
+   "joints": {
+    "hipL": [
+     0.091,
+     0.921,
+     0.0
+    ],
+    "hipR": [
+     -0.091,
+     0.921,
+     0.0
+    ],
+    "pelvisF": [
+     0.0,
+     0.941,
+     0.109
+    ],
+    "spine": [
+     0.0,
+     1.119,
+     -0.01
+    ],
+    "chestF": [
+     0.0,
+     1.317,
+     0.104
+    ],
+    "shL": [
+     0.183,
+     1.431,
+     -0.02
+    ],
+    "shR": [
+     -0.183,
+     1.431,
+     -0.02
+    ],
+    "neck": [
+     0.0,
+     1.49,
+     -0.015
+    ],
+    "headTop": [
+     0.0,
+     1.772,
+     0.0
+    ],
+    "nose": [
+     0.0,
+     1.629,
+     0.104
+    ],
+    "elL": [
+     0.19,
+     1.148,
+     -0.03
+    ],
+    "elR": [
+     -0.19,
+     1.148,
+     -0.03
+    ],
+    "wrL": [
+     0.19,
+     0.896,
+     -0.005
+    ],
+    "wrR": [
+     -0.19,
+     0.896,
+     -0.005
+    ],
+    "kneeL": [
+     0.097,
+     0.505,
+     0.012
+    ],
+    "kneeR": [
+     -0.097,
+     0.505,
+     0.012
+    ],
+    "ankleL": [
+     0.099,
+     0.084,
+     -0.02
+    ],
+    "ankleR": [
+     -0.099,
+     0.084,
+     -0.02
+    ]
+   },
+   "bodies": [
+    {
+     "bone": "Hips",
+     "part": "Pelvis",
+     "shape": "capsule",
+     "radius": 0.15,
+     "height": 0.31,
+     "center": [
+      0.0,
+      0.921,
+      0.0
+     ],
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mass": 11.0
+    },
+    {
+     "bone": "Chest",
+     "part": "Chest",
+     "shape": "capsule",
+     "radius": 0.15,
+     "height": 0.371,
+     "center": [
+      0.0,
+      1.304,
+      -0.002
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      -0.013
+     ],
+     "mass": 25.0
+    },
+    {
+     "bone": "Head",
+     "part": "Head",
+     "shape": "capsule",
+     "radius": 0.105,
+     "height": 0.22,
+     "center": [
+      0.0,
+      1.666,
+      -0.006
+     ],
+     "axis": [
+      0.0,
+      0.999,
+      0.053
+     ],
+     "mass": 5.5
+    },
+    {
+     "bone": "LeftUpperArm",
+     "part": "Left upper arm",
+     "shape": "capsule",
+     "radius": 0.055,
+     "height": 0.282,
+     "center": [
+      0.187,
+      1.289,
+      -0.025
+     ],
+     "axis": [
+      0.025,
+      -0.999,
+      -0.035
+     ],
+     "mass": 2.3
+    },
+    {
+     "bone": "LeftLowerArm",
+     "part": "Left forearm and hand",
+     "shape": "capsule",
+     "radius": 0.048,
+     "height": 0.414,
+     "center": [
+      0.19,
+      0.943,
+      -0.01
+     ],
+     "axis": [
+      0.0,
+      -0.995,
+      0.098
+     ],
+     "mass": 1.8
+    },
+    {
+     "bone": "RightUpperArm",
+     "part": "Right upper arm",
+     "shape": "capsule",
+     "radius": 0.055,
+     "height": 0.282,
+     "center": [
+      -0.187,
+      1.289,
+      -0.025
+     ],
+     "axis": [
+      -0.025,
+      -0.999,
+      -0.035
+     ],
+     "mass": 2.3
+    },
+    {
+     "bone": "RightLowerArm",
+     "part": "Right forearm and hand",
+     "shape": "capsule",
+     "radius": 0.048,
+     "height": 0.414,
+     "center": [
+      -0.19,
+      0.943,
+      -0.01
+     ],
+     "axis": [
+      0.0,
+      -0.995,
+      0.098
+     ],
+     "mass": 1.8
+    },
+    {
+     "bone": "LeftUpperLeg",
+     "part": "Left thigh",
+     "shape": "capsule",
+     "radius": 0.08,
+     "height": 0.416,
+     "center": [
+      0.094,
+      0.713,
+      0.006
+     ],
+     "axis": [
+      0.014,
+      -0.999,
+      0.029
+     ],
+     "mass": 9.0
+    },
+    {
+     "bone": "LeftLowerLeg",
+     "part": "Left shin and foot",
+     "shape": "capsule",
+     "radius": 0.06,
+     "height": 0.482,
+     "center": [
+      0.098,
+      0.265,
+      -0.006
+     ],
+     "axis": [
+      0.005,
+      -0.997,
+      -0.075
+     ],
+     "mass": 4.3
+    },
+    {
+     "bone": "RightUpperLeg",
+     "part": "Right thigh",
+     "shape": "capsule",
+     "radius": 0.08,
+     "height": 0.416,
+     "center": [
+      -0.094,
+      0.713,
+      0.006
+     ],
+     "axis": [
+      -0.014,
+      -0.999,
+      0.029
+     ],
+     "mass": 9.0
+    },
+    {
+     "bone": "RightLowerLeg",
+     "part": "Right shin and foot",
+     "shape": "capsule",
+     "radius": 0.06,
+     "height": 0.482,
+     "center": [
+      -0.098,
+      0.265,
+      -0.006
+     ],
+     "axis": [
+      -0.005,
+      -0.997,
+      -0.075
+     ],
+     "mass": 4.3
+    }
+   ]
+  },
+  {
+   "name": "big",
+   "triangles": [
+    4089,
+    1203,
+    550
+   ],
+   "clips": {
+    "idle": {
+     "start": 132,
+     "frames": 24,
+     "seconds": 3.2,
+     "loop": true
+    },
+    "shamble": {
+     "start": 156,
+     "frames": 28,
+     "seconds": 1.5,
+     "loop": true
+    },
+    "run": {
+     "start": 184,
+     "frames": 20,
+     "seconds": 0.64,
+     "loop": true
+    },
+    "reach": {
+     "start": 204,
+     "frames": 20,
+     "seconds": 0.64,
+     "loop": true
+    },
+    "hang": {
+     "start": 224,
+     "frames": 28,
+     "seconds": 1.3,
+     "loop": true
+    },
+    "hit": {
+     "start": 252,
+     "frames": 12,
+     "seconds": 0.5,
+     "loop": false
+    }
+   },
+   "joints": {
+    "hipL": [
+     0.181,
+     1.209,
+     0.0
+    ],
+    "hipR": [
+     -0.181,
+     1.209,
+     0.0
+    ],
+    "pelvisF": [
+     0.0,
+     1.235,
+     0.314
+    ],
+    "spine": [
+     0.0,
+     1.469,
+     -0.02
+    ],
+    "chestF": [
+     0.0,
+     1.729,
+     0.224
+    ],
+    "shL": [
+     0.366,
+     1.879,
+     -0.04
+    ],
+    "shR": [
+     -0.366,
+     1.879,
+     -0.04
+    ],
+    "neck": [
+     0.0,
+     1.946,
+     -0.03
+    ],
+    "headTop": [
+     0.0,
+     2.262,
+     0.0
+    ],
+    "nose": [
+     0.0,
+     2.074,
+     0.156
+    ],
+    "elL": [
+     0.379,
+     1.508,
+     -0.06
+    ],
+    "elR": [
+     -0.379,
+     1.508,
+     -0.06
+    ],
+    "wrL": [
+     0.376,
+     1.177,
+     -0.01
+    ],
+    "wrR": [
+     -0.376,
+     1.177,
+     -0.01
+    ],
+    "kneeL": [
+     0.171,
+     0.663,
+     0.021
+    ],
+    "kneeR": [
+     -0.171,
+     0.663,
+     0.021
+    ],
+    "ankleL": [
+     0.174,
+     0.111,
+     -0.035
+    ],
+    "ankleR": [
+     -0.174,
+     0.111,
+     -0.035
+    ]
+   },
+   "bodies": [
+    {
+     "bone": "Hips",
+     "part": "Pelvis",
+     "shape": "capsule",
+     "radius": 0.192,
+     "height": 0.394,
+     "center": [
+      0.0,
+      1.209,
+      0.0
+     ],
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "mass": 11.0
+    },
+    {
+     "bone": "Chest",
+     "part": "Chest",
+     "shape": "capsule",
+     "radius": 0.192,
+     "height": 0.477,
+     "center": [
+      0.0,
+      1.708,
+      -0.015
+     ],
+     "axis": [
+      0.0,
+      1.0,
+      -0.021
+     ],
+     "mass": 25.0
+    },
+    {
+     "bone": "Head",
+     "part": "Head",
+     "shape": "capsule",
+     "radius": 0.134,
+     "height": 0.279,
+     "center": [
+      0.0,
+      2.139,
+      -0.012
+     ],
+     "axis": [
+      0.0,
+      0.995,
+      0.095
+     ],
+     "mass": 5.5
+    },
+    {
+     "bone": "LeftUpperArm",
+     "part": "Left upper arm",
+     "shape": "capsule",
+     "radius": 0.07,
+     "height": 0.371,
+     "center": [
+      0.372,
+      1.693,
+      -0.05
+     ],
+     "axis": [
+      0.037,
+      -0.998,
+      -0.054
+     ],
+     "mass": 2.3
+    },
+    {
+     "bone": "LeftLowerArm",
+     "part": "Left forearm and hand",
+     "shape": "capsule",
+     "radius": 0.061,
+     "height": 0.495,
+     "center": [
+      0.377,
+      1.263,
+      -0.023
+     ],
+     "axis": [
+      -0.011,
+      -0.989,
+      0.151
+     ],
+     "mass": 1.8
+    },
+    {
+     "bone": "RightUpperArm",
+     "part": "Right upper arm",
+     "shape": "capsule",
+     "radius": 0.07,
+     "height": 0.371,
+     "center": [
+      -0.372,
+      1.693,
+      -0.05
+     ],
+     "axis": [
+      -0.037,
+      -0.998,
+      -0.054
+     ],
+     "mass": 2.3
+    },
+    {
+     "bone": "RightLowerArm",
+     "part": "Right forearm and hand",
+     "shape": "capsule",
+     "radius": 0.061,
+     "height": 0.495,
+     "center": [
+      -0.377,
+      1.263,
+      -0.023
+     ],
+     "axis": [
+      0.011,
+      -0.989,
+      0.151
+     ],
+     "mass": 1.8
+    },
+    {
+     "bone": "LeftUpperLeg",
+     "part": "Left thigh",
+     "shape": "capsule",
+     "radius": 0.102,
+     "height": 0.547,
+     "center": [
+      0.176,
+      0.936,
+      0.011
+     ],
+     "axis": [
+      -0.02,
+      -0.999,
+      0.039
+     ],
+     "mass": 9.0
+    },
+    {
+     "bone": "LeftLowerLeg",
+     "part": "Left shin and foot",
+     "shape": "capsule",
+     "radius": 0.077,
+     "height": 0.615,
+     "center": [
+      0.173,
+      0.357,
+      -0.01
+     ],
+     "axis": [
+      0.006,
+      -0.995,
+      -0.102
+     ],
+     "mass": 4.3
+    },
+    {
+     "bone": "RightUpperLeg",
+     "part": "Right thigh",
+     "shape": "capsule",
+     "radius": 0.102,
+     "height": 0.547,
+     "center": [
+      -0.176,
+      0.936,
+      0.011
+     ],
+     "axis": [
+      0.02,
+      -0.999,
+      0.039
+     ],
+     "mass": 9.0
+    },
+    {
+     "bone": "RightLowerLeg",
+     "part": "Right shin and foot",
+     "shape": "capsule",
+     "radius": 0.077,
+     "height": 0.615,
+     "center": [
+      -0.173,
+      0.357,
+      -0.01
+     ],
+     "axis": [
+      -0.006,
+      -0.995,
+      -0.102
+     ],
+     "mass": 4.3
+    }
+   ]
+  }
+ ]
+}

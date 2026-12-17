@@ -81,6 +81,7 @@ func _go() -> void:
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
+    if error == "": error = await _check_crowd()
     if error == "": error = await _check_rules()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
@@ -897,6 +898,53 @@ func _put(run: Node, big: bool, from: String, x: float, z: float) -> Dictionary:
 func _rule_job(id: int, slot: String, person: String, fragile: bool) -> void:
     Game.state.cargo.append({"id": id, "name": "Test load", "slot": slot, "trailer": "Box" if slot == "trailer" else "", "person": person, "fragile": fragile,
         "from": Game.state.at, "dest": "MIA", "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 100.0})
+
+# Zombies share their meshes, the dead go limp and land on the road, and a long fight leaves nothing behind.
+func _check_crowd() -> String:
+    var run: Node = await _stage()
+    var C: Dictionary = Game.CFG.zombies
+    var crowd: ZombieCrowd = run.crowd
+    var looks := {}
+    for i in range(24):
+        looks[_put(run, i % 4 == 3, "L" if i % 2 == 0 else "R", run.car_x + (-7.0 if i % 2 == 0 else 7.0), -12.0 - 5.0 * i).look] = true
+    if looks.size() < 10:
+        return "24 zombies share only %d looks" % looks.size()
+    await _frames(2)
+    var nodes := 0
+    var most := 0
+    var low := 99.0
+    var high := -99.0
+    for wave in range(8):
+        for i in range(6):
+            var z := _put(run, i == 5, "F", run.car_x + randf_range(-2.0, 2.0), -12.0 - 2.0 * i)
+            z.row = float(ZombieCrowd.kit.bodies[z.b].clips.run.start)
+            crowd.add(z)
+            run._kill(z, true, ["ram", "shot", "shake"][i % 3], [-1.0, 1.0][i % 2])
+        for i in range(45):
+            run._tracer(Vector3(run.car_x, 1.0, 0.0), Vector3(run.car_x, 1.0, -20.0), Color.YELLOW)
+            await _frames(1)
+            var on := crowd.dolls.filter(func(d): return d.on)
+            most = maxi(most, on.size())
+            for d in on:
+                for part in d.parts:
+                    low = minf(low, part.global_position.y)
+                    high = maxf(high, part.global_position.y)
+        if wave == 1: nodes = get_tree().get_node_count()
+    if most > int(C.ragdolls):
+        return "%d ragdolls at once, the cap is %d" % [most, int(C.ragdolls)]
+    if most < 4 or not is_finite(low) or not is_finite(high) or low < -0.6 or high > 12.0:
+        return "ragdolls misbehave: %d at once, between %.1f and %.1f m up" % [most, low, high]
+    if get_tree().get_node_count() > nodes + 8:
+        return "a long fight piles up nodes: %d, then %d" % [nodes, get_tree().get_node_count()]
+    run.zs = run.zs.filter(func(z): return z.st == "grab")
+    for z in run.zs: run._kill(z, false, "drop")
+    await _frames(240)
+    if crowd.dolls.any(func(d): return d.on):
+        return "ragdolls are still about 8 seconds after the last kill"
+    print("TRIP crowd: %d looks in a crowd of 24, %d ragdolls at most, thrown up to %.1f m, all gone again, %d nodes before and %d after 48 kills" % [looks.size(), most, high, nodes, get_tree().get_node_count()])
+    main.go("garage")
+    await _frames(2)
+    return ""
 
 func _check_rules() -> String:
     var fitted: Dictionary = Game.state.fit.duplicate()      # stock parts for this check: the numbers below are a new car's

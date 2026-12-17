@@ -35,6 +35,9 @@ var track := {}                 # what the trip passes, mile by mile: towns, sta
 var scenery: RunScenery
 var signs: RunSigns
 var tracers := []
+var tracer_pool := []
+var tracer_mesh: Mesh
+var crowd: ZombieCrowd          # what the zombies look like and how they fall
 var spawn_small := 1.5
 var spawn_big := 6.0
 var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded (CFG.threat)
@@ -104,6 +107,8 @@ func _ready() -> void:
         trailer = RunTrailer.new()
         add_child(trailer)
         trailer.setup(self)
+    crowd = ZombieCrowd.new()
+    add_child(crowd)
     cam = Camera3D.new()
     cam.keep_aspect = Camera3D.KEEP_WIDTH
     cam.fov = 54
@@ -122,6 +127,7 @@ func _ready() -> void:
         add_child(m)
         m.setup(self)
     _camera(1.0)
+    crowd.setup(self)
 
 func _exit_tree() -> void:
     Sfx.stop_engine()
@@ -269,27 +275,22 @@ func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     match from:
         "L": z.x = -randf_range(ROAD_HALF + 1.0, ROAD_HALF + 7.0); z.k = randf_range(0.5, 0.75)
         "R": z.x = randf_range(ROAD_HALF + 1.0, ROAD_HALF + 7.0); z.k = randf_range(0.5, 0.75)
-        "F": z.x = float(LANES.pick_random()) + randf_range(-0.8, 0.8); z.k = randf_range(0.85, 1.0)
+        "F": z.x = float(LANES.pick_random()) + randf_range(-0.8, 0.8)      # on its feet in the road, coming at the car
         "B": z.x = car_x + randf_range(-6.0, 6.0); z.z = 22.0
         "W":      # stands at a roadblock until the car is close, then comes at it like one from the front
             z.x = at_x
             z.z = at_z
             z.st = "wait"
             z.from = "F"
-    var n := MeshInstance3D.new()
-    var cap := CapsuleMesh.new()
-    cap.radius = 0.5 if big else 0.3
-    cap.height = 2.5 if big else 1.75
-    cap.radial_segments = 8
-    cap.rings = 3
-    n.mesh = cap
-    n.material_override = _mat(Color("75628a") if big else Color("86a370"))
-    n.position = Vector3(z.x, cap.height / 2.0, z.z)
-    add_child(n)
-    z.node = n
+    crowd.add(z)
     zs.append(z)
 
-func _kill(z: Dictionary, mine := true) -> void:
+# How fast the road goes by, metres a second.
+func road_v() -> float:
+    return float(Game.CFG.world_speed) * speed
+
+# how = what killed it, for how the body falls: shot, ram, shake (thrown off by a swerve) or drop. side = which way it is thrown.
+func _kill(z: Dictionary, mine := true, how := "shot", side := 0.0) -> void:
     if z.st == "dead": return
     if z.has("veh"):      # a raider vehicle: it wrecks instead of vanishing
         raiders.on_kill(z)
@@ -299,14 +300,13 @@ func _kill(z: Dictionary, mine := true) -> void:
     z.st = "dead"
     if mine:
         kills += 1
-    z.node.queue_free()
+    crowd.fall(z, how, side)
 
 func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets hold of the car's side
     z.st = "grab"
     z.side = side
     z.oz = clampf(z.z, -2.2, 2.4)
     z.grip = float(c.grip)
-    z.node.rotation.z = side * 0.45
     Sfx.play("grab", 0.1, 0.2)
 
 # The car runs one down. A small one always goes under. A big one takes what the front end and the speed give it: shot up
@@ -324,7 +324,7 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
     if z.big and float(z.hp) > 0.0 and over == "":
         _grab(z, c, -1.0 if z.x < car_x else 1.0)
         return true
-    _kill(z)
+    _kill(z, true, "ram", z.x - car_x)
     return false
 
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
@@ -360,10 +360,16 @@ func _say(text: String, secs := 2.0) -> void:
     hud.msg.text = text
     msg_t = secs
 
+# Tracers share one stretched box and are used again, so a burst makes nothing new.
 func _tracer(a: Vector3, b: Vector3, color: Color) -> void:
-    var m := _box(self, Vector3(0.05, 0.05, 1.0), (a + b) / 2.0, color, true)
+    var m: MeshInstance3D = tracer_pool.pop_back() if not tracer_pool.is_empty() else _box(self, Vector3(0.05, 0.05, 1.0), Vector3.ZERO, color, true)
+    if tracer_mesh == null: tracer_mesh = m.mesh
+    m.mesh = tracer_mesh
+    m.material_override = _mat(color, 0.9, true)
+    m.scale = Vector3.ONE
     m.look_at_from_position((a + b) / 2.0, b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
     m.scale.z = a.distance_to(b)
+    m.visible = true
     tracers.append({"node": m, "life": 0.06})
 
 func _mg_ready() -> bool:
@@ -381,6 +387,7 @@ func _mg_shot() -> void:
 func _damage(z: Dictionary, dmg: float) -> void:
     z.hp = float(z.hp) - dmg
     if z.hp <= 0.0: _kill(z)
+    else: crowd.hit(z)
 
 func _process(dt: float) -> void:
     dt = minf(dt, 0.05)
@@ -477,7 +484,7 @@ func _process(dt: float) -> void:
             else:
                 var k: float = z.k
                 if z.from != "F" and z.z > -10.0: k = minf(k, 0.45)
-                z.z += k * v * dt + (1.0 - minf(1.0, speed)) * z.sp * 0.7 * dt
+                z.z += k * v * dt + maxf(1.0 - minf(1.0, speed), float(R.front_walk) if z.from == "F" else 0.0) * z.sp * 0.7 * dt
                 var tx: float = z.x
                 var sp: float = z.sp
                 if z.from == "F":
@@ -498,7 +505,6 @@ func _process(dt: float) -> void:
                 z.oz = clampf(z.z, RunTrailer.Z0 + 0.4, RunTrailer.Z1 - 0.4)
                 z.grip = float(c.grip)
                 trailer_grabs += 1
-                z.node.rotation.z = z.side * 0.45
                 Sfx.play("grab", 0.1, 0.2)
             elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and float(z.pz) < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
@@ -508,27 +514,23 @@ func _process(dt: float) -> void:
                     grabs += 1
             elif z.z > 40.0:
                 z.st = "dead"
-                z.node.queue_free()
         elif z.st == "grab":
             z.x = car_x + z.side * 1.22
             z.z = z.oz
             _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
             if swerving:
                 z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
-                if z.grip <= 0.0: _kill(z)
+                if z.grip <= 0.0: _kill(z, true, "shake", z.side)
         elif z.st == "grabT":
             if trailer == null:
-                _kill(z, false)
+                _kill(z, false, "drop")
             else:
                 z.x = trailer.x_at(z.oz) + z.side * 1.28
                 z.z = z.oz
                 _hurt_trailer(float(C.trailer_grab_dps.big if z.big else C.trailer_grab_dps.small) * threat_t * dt)
                 if swerving:
                     z.grip -= dt * absf(car_vx) / float(C.swerve_speed) * Game.shake()
-                    if z.grip <= 0.0: _kill(z)
-        if z.st != "dead":
-            z.node.position.x = z.x
-            z.node.position.z = z.z
+                    if z.grip <= 0.0: _kill(z, true, "shake", z.side)
     zs = zs.filter(func(z): return z.st != "dead")
     groan_t -= dt
     if groan_t <= 0.0 and over == "":
@@ -616,7 +618,9 @@ func _process(dt: float) -> void:
             if randf() < float(b.hit_chance) + Game.aim_bonus(): _damage(tgt, float(b.damage))
     for t in tracers:
         t.life -= dt
-        if t.life <= 0.0: t.node.queue_free()
+        if t.life <= 0.0:
+            t.node.visible = false
+            tracer_pool.append(t.node)
     tracers = tracers.filter(func(t): return t.life > 0.0)
     # ----- road events and pickups
     pickups.tick(dt, v)
@@ -640,7 +644,7 @@ func _process(dt: float) -> void:
             over = "arrive"
             over_t = float(R.end_wait.arrive)
             for z in zs:      # the depot's guns clear whatever is still hanging on
-                if z.st in ["grab", "grabT"]: _kill(z, false)
+                if z.st in ["grab", "grabT"]: _kill(z, false, "drop")
             _say("%s DEPOT" % Game.towns[run.to].name.to_upper(), 3.0)
         elif float(Game.state.gas) <= 0.0:
             over = "gas"
@@ -651,6 +655,7 @@ func _process(dt: float) -> void:
         if over_t <= 0.0 and not hud.has("done"):
             _summary()
     _camera(1.0 - pow(0.001, dt))
+    crowd.tick(dt, v)
     _hud(dt)
 
 # The closest zombie on one side of the car (side -1 = driver side, +1 = gun side) within reach, or null.
@@ -848,7 +853,6 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             signs.jump()
         if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
             calm = true
-            for z in zs: z.node.queue_free()
             zs.clear()
             race.at_miles = -1.0
             roadblock.at_miles = -1.0

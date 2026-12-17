@@ -25,3 +25,25 @@ What the export does for each lead:
 `check_people.gd` loads both files in Godot and checks every bone is where the export put it (within 2 mm), every mesh is
 skinned to the skeleton, and the gear meshes are there. Checked with Godot 4.6: both pass, and the posed render bends cleanly
 at the hips, knees and shoulders.
+
+## Zombies
+
+The two zombies (People tab: Zombie and Big zombie) take another road, because a run can have 26 of them on screen. Nothing is
+skinned on the processor: the game draws the whole crowd from six shared meshes, and a shader poses and colours each one.
+
+```
+export THREE_JS=path/to/node_modules/three/build/three.min.js                   # three.js r128
+node export_zombies.js path/to/people.html /tmp/zfull.json                      # both bodies, the 6 moves, the rig, the palette
+python3 lod_zombies.py /tmp/zfull.json /tmp/zlods.json                          # about 31,000 triangles down to 4,100 / 1,200 / 550
+godot --headless --path ../.. -s tools/people_pipeline/bake_zombies.gd -- /tmp/zlods.json
+xvfb-run godot --path ../.. --rendering-driver opengl3 --resolution 1300x760 res://tools/playtest/zombies.tscn -- --out=/tmp/zombies     # pictures: levels, moves, looks
+```
+
+`lod_zombies.py` needs `pip install numpy scipy fast-simplification`. Out come `assets/zombies/` (six meshes and `poses.res`, every
+frame of every move as a row of bone matrices) and `data/zombies.json` (palette, zones, clips, joints, ragdoll capsules).
+
+- A look is rolled in the game (`ZombieCrowd._roll_looks`) from the page's own palette with the odds in `CFG.zombies.odds`: skin,
+  clothes, hair, cap, torn sleeves, shorts, a missing forearm, eight wounds. Change a colour in `ZPAL` in people.html and export again.
+- Changed a move (`PAZ` in people.html)? Export again; nothing else needs touching as long as its id stays the same.
+- `scripts/zombie_crowd.gd` draws and moves them, `scripts/zombie_ragdoll.gd` is the limp body, `scripts/zombie.gdshader` poses them.
+- The trip test's "crowd" check covers looks, the ragdoll cap, bodies landing on the road, and that a long fight leaves nothing behind.

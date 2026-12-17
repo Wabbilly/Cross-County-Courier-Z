@@ -141,6 +141,7 @@ var CFG := {
         "big_ram_cargo": 10.0,         # jolt to fragile cargo and passengers from running down a big one
         "spawn_ramp": 0.5,             # zombies come this much thicker by the end of a run
         "small_from": {"L": 0.36, "R": 0.36, "F": 0.16},      # where small ones come from; the rest come from behind
+        "front_walk": 0.45,            # one ahead comes at the car at no less than this share of its walk, however fast the car is
         "big_front": 0.5,              # share of big ones that come from the front; the rest come from the gun side
         "run_speed": 13.0,             # how fast a zombie sprints over the ground, m/s: only a slow car can be caught from behind
         "lunge_reach": 2.8,            # a small one in front jumps for the car's side from this far off its centre line (metres); in the car's path it is run over
@@ -164,6 +165,20 @@ var CFG := {
         "gas": {"rate": 1.1, "gallons": 2.5}, "ammo": {"rate": 0.9, "rounds": 90}, "paint": {"rate": 0.35},
         "reach": 1.5, "first_after": 6.0},
     # zombies hanging on the trailer hurt what it carries instead of the car
+    # How zombies look, move and fall (scripts/zombie_crowd.gd). Their colours are in data/zombies.json, made in the Dev Tool's People tab.
+    "zombies": {
+        "ragdolls": 7,                 # limp bodies at once; the oldest is used again when there are more
+        "lod": [6.5, 32.0],            # metres from the camera: full detail up to the first, middle up to the second, far after that
+        "shadow_far": 45.0,
+        "lift": 1.45,                  # how much brighter than their palette, so they stand out from the road
+        "blend": 0.16,                 # seconds from one move into the next
+        "pace": {"small": 4.2, "big": 3.6},      # faster than this over the ground (m/s) they run, and their legs speed up with it
+        "hang": {"hold": 1.25, "trail": 0.75, "up": -0.3, "big_up": -0.55},      # hanging on: height of the hands, how far the legs trail (radians), how far the body is let down
+        "over_roof": 0.45,             # share of small ones hit square on that go over the car instead of off to the side
+        "grip": 0.6, "bounce": 0.18, "stiff": 1.2, "wind": 30.0,      # ragdolls: how the road holds and bounces them, how much their joints resist, how hard the wind pulls them off the roof
+        "settle": 2.5, "gone_behind": 34.0,      # seconds lying still before one sinks away; metres behind the car where it is dropped
+        "blood": 90,                   # drops in the air and on the road at once
+        "odds": {"shirtless": 0.12, "torn_sleeve": 0.35, "shorts": 0.18, "stump": 0.09, "wound": 0.36, "hair": {"HairThin": 0.4, "HairLong": 0.25, "Cap": 0.15, "bald": 0.2}}},
     "trailer_grab_dps": {"small": 0.5, "big": 1.6}, "trailer_max_grabs": 3,
     # out of machine gun ammo: the gunner fires a handgun out the passenger window
     "gunner_handgun": {"damage": 9.0, "rate": 1.6, "range": 13.0, "hit_chance": 0.8},

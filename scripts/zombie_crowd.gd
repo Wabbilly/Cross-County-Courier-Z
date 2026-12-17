@@ -1,0 +1,356 @@
+class_name ZombieCrowd
+extends Node3D
+# Draws every zombie in a run, moves their bodies and throws them about when they die. The run (scripts/run.gd) decides where each one is
+# and what state it is in; this decides what that looks like. Nothing here changes the game.
+# - No zombie owns a mesh. There are two bodies (small, big) at three levels of detail, so the whole crowd is at most six draws plus
+#   shadows, however many there are. scripts/zombie.gdshader poses and colours each one.
+# - Looks are rolled once per run from data/zombies.json (the colours come from the Dev Tool's People tab) and handed out at random.
+# - Clips are baked; the dead go to a small pool of ragdolls (scripts/zombie_ragdoll.gd), CFG.zombies.ragdolls at once at most.
+
+const MAX := 64                 # instances per mesh: far more than a run puts on screen
+const LOOKS := 64
+const COLS := 18
+const LIVE := 1000              # pose rows from here up are ragdolls
+
+static var kit := {}            # meshes, poses and the JSON, loaded once and kept
+
+var run: Node
+var C: Dictionary
+var mm := []                    # [body][level] -> MultiMesh
+var shade := []                 # [body] -> MultiMesh that only casts shadows, from the far mesh
+var node_of := {}               # MultiMesh -> the node that draws it
+var mat: ShaderMaterial
+var live_img: Image
+var live_tex: ImageTexture
+var live_data := PackedFloat32Array()
+var dolls: Array[ZombieRagdoll] = []
+var road: StaticBody3D          # the physics road: it runs backwards under the bodies, as the real one does
+var hull: StaticBody3D          # the car, as boxes
+var drops: MultiMesh            # blood
+var drop := []
+var rng := RandomNumberGenerator.new()      # its own dice, so how zombies look and fall never changes how a run plays out
+
+static func load_kit() -> Dictionary:
+    if kit.is_empty():
+        kit = JSON.parse_string(FileAccess.get_file_as_string("res://data/zombies.json"))
+        kit.mesh = kit.bodies.map(func(b): return range(3).map(func(l): return load("res://assets/zombies/zombie_%s_%d.res" % [b.name, l])))
+        kit.poses = load("res://assets/zombies/poses.res")
+        kit.tex = ImageTexture.create_from_image(kit.poses)
+    return kit
+
+func setup(r: Node) -> void:
+    run = r
+    C = Game.CFG.zombies
+    rng.randomize()
+    load_kit()
+    mat = ShaderMaterial.new()
+    mat.shader = load("res://scripts/zombie.gdshader")
+    mat.set_shader_parameter("poses", kit.tex)
+    mat.set_shader_parameter("lift", float(C.lift))
+    mat.set_shader_parameter("looks", _roll_looks())
+    live_data.resize(33 * 4 * int(C.ragdolls))
+    live_img = Image.create_from_data(33, int(C.ragdolls), false, Image.FORMAT_RGBAF, live_data.to_byte_array())
+    live_tex = ImageTexture.create_from_image(live_img)
+    mat.set_shader_parameter("live", live_tex)
+    for b in range(2):
+        mm.append([])
+        for l in range(3): mm[b].append(_multi(kit.mesh[b][l], false))
+        shade.append(_multi(kit.mesh[b][2], true))
+    _physics()
+    _blood()
+
+func _multi(mesh: Mesh, shadow: bool) -> MultiMesh:
+    var m := MultiMesh.new()
+    m.transform_format = MultiMesh.TRANSFORM_3D
+    m.use_colors = true          # (the Compatibility renderer paints the mesh black if it has custom data and no colours)
+    m.use_custom_data = true
+    m.mesh = mesh
+    m.instance_count = MAX
+    for i in range(MAX): m.set_instance_color(i, Color.WHITE)
+    m.visible_instance_count = 0
+    var n := MultiMeshInstance3D.new()
+    n.multimesh = m
+    n.material_override = mat
+    n.custom_aabb = AABB(Vector3(-60, -5, -220), Vector3(120, 20, 300))
+    n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.visible = false
+    add_child(n)
+    node_of[m] = n
+    return m
+
+# ---------- looks: the same rules as zLook() in the Dev Tool's people.html
+func _roll_looks() -> ImageTexture:
+    var p: Dictionary = kit.palette
+    var of := func(a): return Color(String(a[rng.randi() % a.size()])).srgb_to_linear()
+    var img := Image.create(COLS, LOOKS, false, Image.FORMAT_RGBAF)
+    for y in range(LOOKS):
+        var big := y % 2 == 1      # odd rows are cut for the big body
+        var skin: Color = of.call(p.skin)
+        var shirt: Color = of.call(p.shirt) if rng.randf() > float(C.odds.shirtless) else skin
+        var pants: Color = of.call(p.pants)
+        var boot: Color = of.call(p.boot)
+        var shorts: bool = rng.randf() < float(C.odds.shorts)
+        var zone := {"skin": skin, "shirt": shirt, "pants": pants, "hair": of.call(p.hair), "boot": boot, "cap": of.call(p.cap), "belly": skin, "footR": boot if big else skin,
+            "sleeveL": skin if rng.randf() < float(C.odds.torn_sleeve) else shirt, "sleeveR": skin if rng.randf() < float(C.odds.torn_sleeve) else shirt, "shinL": skin if shorts else pants, "shinR": skin if shorts else pants}
+        for k in ["eye", "wound", "bone", "socket"]: zone[k] = Color(String(p.fixed[k])).srgb_to_linear()
+        for i in range(kit.zones.size()): img.set_pixel(i, y, zone[kit.zones[i]])
+        var show := 1
+        var h := rng.randf()
+        var kinds: Dictionary = C.odds.hair
+        for k in kinds:
+            h -= float(kinds[k])
+            if h < 0.0:
+                if k in kit.pieces: show |= 1 << kit.pieces.find(k)
+                break
+        var stump := 0.0
+        for side in ["ForeL", "ForeR"]:
+            if stump == 0.0 and rng.randf() < float(C.odds.stump):
+                stump = 1.0 if side == "ForeL" else -1.0
+            else: show |= 1 << kit.pieces.find(side)
+        var wounds := 0
+        for i in range(kit.wounds.size()):
+            if rng.randf() < float(C.odds.wound): wounds |= 1 << i
+        var el: Array = kit.bodies[1 if big else 0].joints[("elL" if stump > 0.0 else "elR")]
+        img.set_pixel(16, y, Color(show, wounds, float(el[0]) if stump != 0.0 else 0.0, float(el[1])))
+        img.set_pixel(17, y, Color(String(p.fixed.blood)).srgb_to_linear())
+    return ImageTexture.create_from_image(img)
+
+# ---------- one zombie
+func add(z: Dictionary) -> void:
+    z.b = 1 if z.big else 0
+    z.look = (rng.randi_range(0, LOOKS / 2 - 1)) * 2 + z.b
+    z.ph = rng.randf()
+    z.yaw = 0.0
+    z.lx = z.x
+    z.lz = z.z
+    z.row = 0.0
+    z.row2 = 0.0
+    z.mix = 0.0
+    z.clip = ""
+    z.from_row = 0.0
+    z.fade = 0.0
+    z.hit_t = 0.0
+    z.hang = 0.0
+    z.xf = Transform3D(Basis.IDENTITY, Vector3(z.x, 0.0, z.z))
+
+# A round that does not kill it: it snaps back and bleeds.
+func hit(z: Dictionary) -> void:
+    if z.has("veh"): return
+    if z.hit_t <= 0.0 or not z.big: z.hit_t = float(_clip(z, "hit").seconds) * 0.8
+    splat(z.xf.origin + Vector3(0, 1.75 if z.big else 1.35, 0), 5, Vector3(0, 1.2, 0))
+
+# It dies: the body goes over to the physics with the speed it had plus what killed it. how = ram, shot, shake or drop.
+func fall(z: Dictionary, how: String, side := 0.0) -> void:
+    var v: float = run.road_v()
+    var big: bool = z.big
+    var k := 0.75 if big else 1.0
+    var vel := Vector3(0.0, 0.0, float(z.get("rel", v)))
+    var spin := Vector3.ZERO
+    var push := Vector3.ZERO
+    match how:
+        "ram":
+            var s: float = side if absf(side) > 0.25 else (-0.4 if rng.randf() < 0.5 else 0.4)
+            var over := not big and absf(side) < 0.7 and rng.randf() < float(C.over_roof)
+            vel = Vector3(signf(s) * rng.randf_range(1.0, 2.5), rng.randf_range(5.6, 7.0), rng.randf_range(9.0, 13.0)) if over else Vector3(signf(s) * rng.randf_range(5.0, 8.5) * k, rng.randf_range(2.6, 4.8) * k, rng.randf_range(-5.0, 2.0))
+            vel *= clampf(run.speed, 0.35, 1.2)
+            spin = Vector3(rng.randf_range(3.0, 8.0), rng.randf_range(-5.0, 5.0), -signf(s) * rng.randf_range(1.0, 5.0)) * k
+            splat(Vector3(z.x, 1.1, z.z), 16, vel * 0.6)
+        "shot":
+            push = Vector3(signf(z.x - run.car_x) * 2.4, 1.2, -1.0 if z.z < 0.0 else 1.0) * k
+            splat(Vector3(z.x, 1.8 if big else 1.4, z.z), 12, push)
+        "shake":
+            vel = Vector3(side * (rng.randf_range(4.0, 6.0) * k + maxf(0.0, run.car_vx * side)), rng.randf_range(1.5, 3.0) * k, rng.randf_range(3.0, 7.0))
+            spin = Vector3(rng.randf_range(1.0, 4.0), rng.randf_range(-3.0, 3.0), -side * 4.0)
+    var doll := _doll(z.b)
+    if doll == null: return
+    doll.go(z.xf, kit.poses, int(z.row), vel, spin, push, z.look, rng)
+
+# A free ragdoll of this body, or the oldest one when all are in use.
+func _doll(body: int) -> ZombieRagdoll:
+    var mine := dolls.filter(func(d): return d.body == body)
+    for d in mine:
+        if not d.on: return d
+    if dolls.size() < int(C.ragdolls):
+        var d := ZombieRagdoll.new()
+        add_child(d)
+        d.build(kit.bodies[body], body, C)
+        dolls.append(d)
+        return d
+    mine.sort_custom(func(a, b): return a.age > b.age)
+    if mine.is_empty():      # every one built so far is the other size: retire one of those
+        for i in range(dolls.size()):
+            if not dolls[i].on or i == dolls.size() - 1:
+                dolls[i].queue_free()
+                dolls.remove_at(i)
+                return _doll(body)
+    return mine[0]
+
+# ---------- every frame, after the run has moved everything
+func tick(dt: float, v: float) -> void:
+    var eye: Vector3 = run.cam.global_position
+    var n := [[0, 0, 0], [0, 0, 0]]
+    var ns := [0, 0]
+    for z in run.zs:
+        if z.has("veh") or z.st == "dead": continue
+        _move(z, dt, v)
+        var d: float = eye.distance_to(z.xf.origin)
+        var l := 0 if d < float(C.lod[0]) else (1 if d < float(C.lod[1]) else 2)
+        if d < 5.0 or run.cam.is_position_in_frustum(z.xf * Vector3(0, 1.0, 0)): _put(mm[z.b][l], n[z.b], l, z.xf, Color(z.row, z.row2, z.mix, z.look))
+        if d < float(C.shadow_far): _put(shade[z.b], ns, z.b, z.xf, Color(z.row, z.row2, z.mix, z.look))
+    var i := 0
+    for doll in dolls:
+        if doll.on and doll.tick(dt, v, run.car_x):
+            doll.write(live_data, i * 132)
+            var l := 0 if eye.distance_to(doll.middle()) < float(C.lod[0]) else 1
+            var who := Color(LIVE + i, LIVE + i, 0.0, doll.look)
+            _put(mm[doll.body][l], n[doll.body], l, Transform3D.IDENTITY, who)
+            _put(shade[doll.body], ns, doll.body, Transform3D.IDENTITY, who)
+        i += 1
+    if not dolls.is_empty():
+        live_img.set_data(33, int(C.ragdolls), false, Image.FORMAT_RGBAF, live_data.to_byte_array())
+        live_tex.update(live_img)
+    for b in range(2):
+        for l in range(3): _show(mm[b][l], n[b][l])
+        _show(shade[b], ns[b])
+    road.constant_linear_velocity = Vector3(0, 0, v)
+    hull.position.x = run.car_x
+    hull.rotation.y = run.rig.rotation.y
+    _tick_blood(dt, v)
+
+func _show(m: MultiMesh, count: int) -> void:
+    m.visible_instance_count = count
+    node_of[m].visible = count > 0      # (the renderer draws an empty one all the same)
+
+func _put(m: MultiMesh, count: Array, i: int, xf: Transform3D, data: Color) -> void:
+    if count[i] >= MAX: return
+    m.set_instance_transform(count[i], xf)
+    m.set_instance_custom_data(count[i], data)
+    count[i] += 1
+
+func _clip(z: Dictionary, name: String) -> Dictionary:
+    return kit.bodies[z.b].clips[name]
+
+# Which clip, how fast, which way it faces. Feet match the ground: how fast it really runs over the road sets the pace of its legs.
+func _move(z: Dictionary, dt: float, v: float) -> void:
+    var vx: float = (z.x - z.lx) / maxf(dt, 0.001)
+    var rel: float = (z.z - z.lz) / maxf(dt, 0.001)
+    z.lx = z.x
+    z.lz = z.z
+    z.rel = clampf(rel, -40.0, 60.0)
+    var want := "shamble"
+    var rate := 1.0
+    var face: float = z.yaw
+    var up := 0.0
+    var lean := 0.0
+    var roll := 0.0
+    if z.st == "wait":
+        want = "idle"
+        face = 0.0
+    elif z.st == "grab" or z.st == "grabT":
+        want = "hang"
+        z.hang = minf(1.0, z.hang + dt * 5.0)
+        face = -z.side * PI / 2.0
+        var h: Dictionary = C.hang
+        var loose: float = 1.0 - clampf(z.grip / float((Game.CFG.big if z.big else Game.CFG.small).grip), 0.0, 1.0)
+        lean = float(h.trail) * clampf(v / 25.0, 0.25, 1.1) + 0.08 * sin(z.ph * TAU)
+        roll = clampf(run.car_vx * z.side * -0.03, -0.1, 0.6) + loose * 0.35      # swerving swings it away from the car
+        up = float(h.big_up if z.big else h.up)
+    else:
+        var ground := Vector2(clampf(vx, -8.0, 8.0), rel - v)      # over the road, not past the car
+        var g := ground.length()
+        var near: bool = absf(z.z) < 9.0 and absf(z.x - run.car_x) < 4.5
+        if g > 0.6: face = atan2(ground.x, ground.y)
+        if near and z.from != "F": face = lerp_angle(face, atan2(run.car_x - z.x, -z.z * 0.35), 0.6)
+        var pace := float(C.pace.big if z.big else C.pace.small)
+        if g > pace: want = "reach" if near else "run"
+        elif near and z.from == "F": want = "reach"
+        rate = clampf(g / pace, 0.75, 1.6) if want != "shamble" else clampf(g / (pace * 0.45), 0.6, 1.8)
+    z.yaw = lerp_angle(z.yaw, face, minf(1.0, dt * 9.0))
+    if z.hit_t > 0.0 and z.st == "walk":
+        z.hit_t -= dt
+        var ch := _clip(z, "hit")
+        want = "hit"
+        z.ph = clampf(1.0 - z.hit_t / float(ch.seconds), 0.0, 0.999)
+        rate = 0.0
+    if want != z.clip:      # a short blend from wherever the body was
+        z.from_row = z.row
+        z.fade = 1.0 if z.clip != "" else 0.0
+        z.clip = want
+    var c := _clip(z, want)
+    z.ph = fposmod(z.ph + dt * rate / float(c.seconds), 1.0)
+    var f: float = z.ph * float(c.frames)
+    var a := int(f) % int(c.frames)
+    z.row = float(int(c.start) + a)
+    if z.fade > 0.0:
+        z.fade = maxf(0.0, z.fade - dt / float(C.blend))
+        z.row2 = z.from_row
+        z.mix = z.fade
+    else:
+        z.row2 = float(int(c.start) + (a + 1) % int(c.frames))
+        z.mix = f - floorf(f)
+    var basis := Basis(Vector3.UP, z.yaw)
+    if z.hang > 0.0 and want == "hang":
+        var hold := Vector3(0.0, float(C.hang.hold), 0.0)      # it swings about its hands
+        basis = Basis(Vector3.RIGHT, -lean * z.hang) * Basis(Vector3.BACK, -z.side * roll) * basis
+        z.xf = Transform3D(basis, Vector3(z.x, up * z.hang, z.z) + hold - basis * hold)
+    else:
+        z.xf = Transform3D(basis, Vector3(z.x, 0.0, z.z))
+
+# ---------- what the ragdolls land on
+func _physics() -> void:
+    road = StaticBody3D.new()
+    var rs := CollisionShape3D.new()
+    rs.shape = WorldBoundaryShape3D.new()
+    road.add_child(rs)
+    road.physics_material_override = PhysicsMaterial.new()
+    road.physics_material_override.friction = float(C.grip)
+    road.physics_material_override.bounce = float(C.bounce)
+    add_child(road)
+    hull = StaticBody3D.new()
+    var boxes := [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]]
+    if run.trailer: boxes.append([Vector3(2.1, 1.7, 5.2), Vector3(0, 1.4, 6.6)])
+    for b in boxes:
+        var s := CollisionShape3D.new()
+        var box := BoxShape3D.new()
+        box.size = b[0]
+        s.shape = box
+        s.position = b[1]
+        hull.add_child(s)
+    hull.physics_material_override = PhysicsMaterial.new()
+    hull.physics_material_override.friction = 0.05
+    add_child(hull)
+
+# ---------- blood: one draw for every drop in the air
+func _blood() -> void:
+    drops = MultiMesh.new()
+    drops.transform_format = MultiMesh.TRANSFORM_3D
+    var b := BoxMesh.new()
+    b.size = Vector3(0.045, 0.045, 0.045)
+    drops.mesh = b
+    drops.instance_count = int(C.blood)
+    drops.visible_instance_count = 0
+    var n := MultiMeshInstance3D.new()
+    n.multimesh = drops
+    n.material_override = run._mat(Color(String(kit.palette.fixed.blood)).darkened(0.35), 0.6)
+    n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.custom_aabb = AABB(Vector3(-60, -5, -220), Vector3(120, 20, 300))
+    add_child(n)
+    node_of[drops] = n
+
+func splat(at: Vector3, count: int, vel: Vector3) -> void:
+    for i in range(count):
+        if drop.size() >= int(C.blood): drop.pop_front()
+        drop.append([at, vel * rng.randf_range(0.5, 1.0) + Vector3(rng.randf_range(-1.6, 1.6), rng.randf_range(0.0, 2.6), rng.randf_range(-1.6, 1.6)), rng.randf_range(0.5, 1.5)])
+
+func _tick_blood(dt: float, v: float) -> void:
+    for d in drop:
+        d[1].y -= 9.8 * dt
+        if d[0].y <= 0.03: d[1] = Vector3(0, 0, v)      # on the road it goes where the road goes
+        else: d[1].z = move_toward(d[1].z, v, 30.0 * dt)
+        d[0] += d[1] * dt
+        d[0].y = maxf(0.02, d[0].y)
+    drop = drop.filter(func(d): return d[0].z < 18.0)
+    for i in range(drop.size()):
+        var flat: bool = drop[i][0].y <= 0.03
+        drops.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(2.4, 0.15, 2.4) * drop[i][2] if flat else Vector3.ONE * drop[i][2]), drop[i][0]))
+    _show(drops, drop.size())

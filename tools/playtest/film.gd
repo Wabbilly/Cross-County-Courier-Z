@@ -16,7 +16,7 @@ var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
     "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
-    "start", "arrive", "wreck", "gas", "busy"]
+    "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun"]
 
 func go(_to: String) -> void: pass
 
@@ -81,6 +81,12 @@ func _go() -> void:
             draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
             tris.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
             get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, scene, i / EVERY], 0.85)
+    if scene.begins_with("crowd") and run.get("crowd") != null:      # what the crowd costs the processor, with every ragdoll in use
+        for i in range(7): run._kill(run.zs[i], false, "ram", 1.0)
+        await get_tree().process_frame
+        var t0 := Time.get_ticks_usec()
+        for i in range(200): run.crowd.tick(0.0, 30.0)
+        print("FILM crowd upkeep: %.2f ms a frame for %d zombies and %d ragdolls; physics %.2f ms a step" % [(Time.get_ticks_usec() - t0) / 200000.0, run.zs.size(), run.crowd.dolls.size(), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
     draws.sort()
     tris.sort()
     print("FILM %s: %d pictures, draw calls %d middle %d most, triangles %d middle %d most, health %d, kills %d, over '%s', zombies %s, hurt %s" % [scene, draws.size(), draws[draws.size() / 2], draws[-1],
@@ -152,6 +158,13 @@ func _scene() -> int:
             run.rig.show_damage(run, 0.0)
             return 60
         "start": return 120
+        "crowd", "crowd_gun":      # the most zombies a run can put on screen: 8 hanging on, 18 more round the car and up the road
+            run.cool = 1e9
+            Game.state.health = 1e6
+            if scene == "crowd_gun": run._swap_seat()
+            for i in range(26):
+                _z(i % 4 == 3, "L" if i % 2 == 0 else "R", x + (-1.0 if i % 2 == 0 else 1.0) * (1.15 if i < 8 else 2.4 + (i % 5) * 1.3), -1.6 + (i / 2) * 1.1 if i < 8 else -6.0 - (i - 8) * 3.0)
+            return 60
         "arrive": run.prog = run.miles - run.mi_per_sec * 5.0
         "wreck": Game.state.health = 4.0
         "gas": Game.state.gas = 0.12
@@ -188,4 +201,7 @@ func _hands(i: int) -> void:
         "pickups": if not run.pickups.items.is_empty() and run.pickups.items[0].node.position.z < 0.0: run.car_tx = run.pickups.items[0].node.position.x
         "boost": if i == 15: run._boost()
         "tearing": if i in [15, 30, 45, 60]: run._hurt(22.0, "ram_big", 0.0)
+        "crowd", "crowd_gun":
+            for z in run.zs:
+                if z.st == "walk": z.k = 0.12      # they keep up, so the crowd stays in the picture
         "busy": if i % 60 < 30 and i > 60: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)

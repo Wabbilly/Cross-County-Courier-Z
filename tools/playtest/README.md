@@ -7,3 +7,6 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
 - `proofs.tscn`: small staged situations that show whether a suspected rule problem is real.
 
 Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.
+
+`zombies.tscn` takes close-up pictures of the game's zombies (levels of detail, every move, a row of looks). `film.tscn`'s `crowd` and
+`crowd_gun` scenes show the most zombies a run can have and print what they cost.
