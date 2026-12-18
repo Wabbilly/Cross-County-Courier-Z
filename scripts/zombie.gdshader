@@ -2,6 +2,7 @@
 // its look (a row of colours). scripts/zombie_crowd.gd fills the rows in; tools/people_pipeline/bake_zombies.gd made the mesh.
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#include "res://scripts/road_bend.gdshaderinc"
 
 uniform sampler2D poses : filter_nearest, repeat_disable;      // 3 pixels per bone, a row per frame
 uniform sampler2D live : filter_nearest, repeat_disable;       // the same for ragdolls, rewritten every frame; rows from 1000 up mean this one
@@ -41,6 +42,8 @@ void vertex() {
     vec3 at = VERTEX;
     VERTEX = (m * vec4(at, 1.0)).xyz;
     NORMAL = normalize(mat3(m) * NORMAL);
+    vec3 road = road_bend((MODEL_MATRIX * vec4(VERTEX, 1.0)).z);
+    VERTEX += transpose(mat3(MODEL_MATRIX)) * vec3(road.xy, 0.0);      // onto the bends and hills
     if (((int(bits.x + 0.5) >> piece) & 1) == 0) VERTEX = vec3(0.0);      // a piece this one does not have: folded away to nothing
     vec3 zone = texelFetch(looks, ivec2(int(CUSTOM0.w + 0.5), look), 0).rgb;
     tone = lift * zone * pow(COLOR.rgb * 2.0, vec3(2.2));

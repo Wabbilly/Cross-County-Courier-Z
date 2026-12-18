@@ -28,6 +28,7 @@ var metres_per_mile := 15.0
 var road: Node3D
 var queue := []                  # signs still to come, nearest first
 var standing := []               # sign nodes on the road now
+var ramps := []                  # exit ramps: [mesh, where its far end is, metres down the road]
 var built := []                  # every sign stood up so far (what it says), for the tests
 var rng := RandomNumberGenerator.new()
 var font: Font                   # the lettering of place names and legends
@@ -145,11 +146,16 @@ func tick(_dt: float) -> void:
         if n.position.z + car > 30.0:
             n.queue_free()
     standing = standing.filter(func(n): return n.position.z + car <= 30.0)
+    for r in ramps:
+        if float(r[1]) < car - 20.0: r[0].queue_free()
+    ramps = ramps.filter(func(r): return float(r[1]) >= car - 20.0)
 
 func jump() -> void:      # a test moved the car down the road: forget what is behind it
     for n in standing:
         n.queue_free()
     standing.clear()
+    for r in ramps: r[0].queue_free()
+    ramps.clear()
     var car_mile := float(run.prog)
     queue = plan(run.run, track).filter(func(s): return float(s.at) > car_mile - 1.0)
     tick(0.0)
@@ -158,6 +164,7 @@ func _stand(s: Dictionary) -> void:
     var g := Node3D.new()
     g.position = Vector3(0, 0, -float(s.at) * metres_per_mile)
     road.add_child(g)
+    run.bend.hold(g)
     var parts := []
     match String(s.kind):
         "shield": _shield(g, parts, s)
@@ -283,19 +290,89 @@ func _exit(g: Node3D, parts: Array, s: Dictionary) -> void:
     _text(g, String(s.name), _t("exit"), Vector3(m.x - 1.1, m.y, 0.24), _c("text"), 5.9)
     parts.append(["box", [m.x + 3.05, m.y - 0.3, 0.26], [1.8, 0.34, 0.04], _c("text"), [0, 0, 45]])
     parts.append(["poly", [m.x + 3.7, m.y + 0.35, 0.26], [[0.7, 0], [-0.32, 0.56], [-0.32, -0.56]], _c("text"), 0.04, [0, 0, 45]])
-    var R: Dictionary = C.ramp
-    var turn := -float(R.angle)      # degrees about the upright: the far end swings out to the gun side
-    var length := float(R.length)
-    var out := sin(deg_to_rad(float(R.angle))) * length / 2.0
-    var start := ROAD_HALF + float(R.width) / 2.0 - 0.6
-    parts.append(["box", [start + out, -0.052, -length / 2.0 - 8.0], [float(R.width), 0.1, length], String(Game.CFG.scenery.road.asphalt), [0, turn, 0]])
-    parts.append(["box", [start + out + float(R.width) / 2.0 - 0.3, 0.0, -length / 2.0 - 8.0], [0.16, 0.02, length], _c("ramp_line"), [0, turn, 0]])
+    _ramp(float(s.at) * metres_per_mile)
     var gore := ROAD_HALF + 2.6      # the little sign in the fork
     parts.append(["box", [gore, 1.3, -30.0], [0.16, 2.6, 0.16], _c("post")])
     _face(parts, gore, 3.3, 2.4, 1.9, "guide", "border", -29.9)
     _text(g, "EXIT", _t("marker_small") * 1.2, Vector3(gore, 3.72, -29.72), _c("text"), 2.0)
     parts.append(["box", [gore, 2.92, -29.74], [0.9, 0.16, 0.04], _c("text"), [0, 0, 45]])
     parts.append(["poly", [gore + 0.32, 3.24, -29.74], [[0.34, 0], [-0.16, 0.28], [-0.16, -0.28]], _c("text"), 0.04, [0, 0, 45]])
+
+# The way off at an exit, all one mesh: a lane opens beside the road over a long taper, splits off round a painted fork with white
+# chevrons in it, and curves away until it is lost in the country (its last stretch fades into the ground). Its first part is the
+# road's own surface, so there is no seam. It follows the bends in its shader, so it stands apart from the sign, which is held.
+func _ramp(at: float) -> void:
+    var R: Dictionary = C.ramp
+    var long := float(R.length)
+    var wide := float(R.width)
+    var taper := float(R.taper)          # metres over which the lane opens, up to where it leaves the road
+    var asphalt := Color(String(Game.CFG.scenery.road.asphalt))
+    var white := Color(_c("ramp_line"))
+    var edge := ROAD_HALF - 0.1
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var lane := func(d: float) -> Vector2:      # its left and right edge, d metres past the start of the taper
+        var off := maxf(0.0, d - taper)
+        var drift := off * off / (2.0 * float(R.radius))
+        return Vector2(edge + drift, edge + drift + wide * smoothstep(0.0, 1.0, minf(1.0, d / taper)))
+    var fade := func(c: Color, d: float) -> Color:      # the end melts into the ground there
+        return c.lerp(run.scenery.ground_at(at - taper + d), smoothstep(long - float(R.fade), long - 4.0, d))
+    var step := 4.0
+    var n := int(long / step)
+    var shoulder: Color = run.scenery.shoulder_at(at)
+    for i in range(n):
+        var d0 := i * step
+        var d1 := d0 + step
+        var e0: Vector2 = lane.call(d0)
+        var e1: Vector2 = lane.call(d1)
+        var z0 := taper - d0
+        var z1 := taper - d1
+        # gravel along both sides, then the surface, then its lines; each a little above the last so nothing flickers
+        _strip(st, Vector2(e0.x - 1.3, e0.y + 1.5), Vector2(e1.x - 1.3, e1.y + 1.5), z0, z1, -0.022, fade.call(shoulder, d0), fade.call(shoulder, d1))
+        _strip(st, e0, e1, z0, z1, -0.008, fade.call(asphalt, d0), fade.call(asphalt, d1))
+        if e0.y - edge > 0.5: _strip(st, Vector2(e0.y - 0.5, e0.y - 0.28), Vector2(e1.y - 0.5, e1.y - 0.28), z0, z1, 0.012, fade.call(white, d0), fade.call(white, d1))
+        if d0 > taper: _strip(st, Vector2(e0.x + 0.15, e0.x + 0.37), Vector2(e1.x + 0.15, e1.x + 0.37), z0, z1, 0.012, fade.call(white, d0), fade.call(white, d1))
+    # the fork: surface between the two, as long as it is narrow, with chevrons pointing at the traffic
+    var d := taper
+    while d < taper + float(R.gore):
+        var e0: Vector2 = lane.call(d)
+        var e1: Vector2 = lane.call(d + step)
+        _strip(st, Vector2(edge, e0.x + 0.1), Vector2(edge, e1.x + 0.1), taper - d, taper - d - step, -0.01, asphalt, asphalt)
+        d += step
+    d = taper + 16.0
+    while d < taper + float(R.gore) - 3.0:
+        var e: Vector2 = lane.call(d)
+        var l := edge + 0.1
+        var r := e.x - 0.05
+        var m := (l + r) / 2.0
+        var z := taper - d
+        var deep := (r - l) * 0.55
+        for q in [[l, m], [r, m]]:      # two slanting bars that meet nearest the traffic
+            _bar(st, Vector3(q[0], 0.014, z - deep), Vector3(q[1], 0.014, z), 1.3, white)
+        d += 8.0
+    var mi := MeshInstance3D.new()
+    mi.mesh = st.commit()
+    mi.material_override = RunBend.paint()
+    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mi.extra_cull_margin = 200.0
+    mi.position.z = -at
+    road.add_child(mi)
+    ramps.append([mi, at - taper + long])
+
+func _strip(st: SurfaceTool, a: Vector2, b: Vector2, z0: float, z1: float, y: float, ca: Color, cb: Color) -> void:
+    for v in [[a.x, z0, ca], [b.x, z1, cb], [b.y, z1, cb], [a.x, z0, ca], [b.y, z1, cb], [a.y, z0, ca]]:
+        st.set_normal(Vector3.UP)
+        st.set_color(v[2])
+        st.add_vertex(Vector3(v[0], y, v[1]))
+
+func _bar(st: SurfaceTool, a: Vector3, b: Vector3, thick: float, color: Color) -> void:      # a painted bar, thick along the road
+    var t := Vector3(0, 0, thick)
+    var q := [a, a - t, b - t, b]
+    if a.x > b.x: q.reverse()
+    for i in [0, 1, 2, 0, 2, 3]:
+        st.set_normal(Vector3.UP)
+        st.set_color(color)
+        st.add_vertex(q[i])
 
 func _mileage(g: Node3D, parts: Array, s: Dictionary) -> void:
     var rows: Array = s.rows

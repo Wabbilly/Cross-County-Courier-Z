@@ -128,11 +128,7 @@ func _flat(count: int, size: Vector2, mat: Material, aabb: AABB) -> MultiMeshIns
     return n
 
 func _skids() -> void:
-    var m := StandardMaterial3D.new()
-    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    m.albedo_color = Color(0.05, 0.05, 0.06, float(F.skid.dark))
-    skid_node = _flat(int(F.skid.count), Vector2(0.24, 1.0), m, AABB(Vector3(-20, -1, -20000), Vector3(40, 2, 21000)))
+    skid_node = _flat(int(F.skid.count), Vector2(0.24, 1.0), RunBend.paint(Color(0.05, 0.05, 0.06, float(F.skid.dark)), true, true), AABB(Vector3(-300, -200, -20000), Vector3(600, 400, 21000)))
     skids = skid_node.multimesh
 
 # Thin streaks of air rushing past while the nitrous burns.
@@ -186,9 +182,10 @@ func tick(dt: float, v: float, braking: float) -> void:
     var fast := clampf(v / float(Game.CFG.world_speed), 0.0, 1.5)
     var off: bool = absf(run.car_x) > run.ROAD_HALF - 0.3      # wheels on the shoulder
     # ----- the body
+    var pull: float = run.bend.curve * v * v * float(F.bend)      # held in a bend it leans out of it all the way round
     var bump := (noise.get_noise_1d(clock * 9.0) * float(F.bump.road) + (noise.get_noise_1d(clock * 23.0 + 50.0) * float(F.bump.shoulder) if off else 0.0)) * fast
     for i in range(2):      # two small steps: stiff springs stay calm at 30 frames a second
-        _spring(roll, clampf(-side_g * float(F.roll), -float(F.roll_max), float(F.roll_max)), float(F.stiff), float(F.damp), dt / 2.0)
+        _spring(roll, clampf(-(side_g + pull) * float(F.roll), -float(F.roll_max), float(F.roll_max)), float(F.stiff), float(F.damp), dt / 2.0)
         _spring(pitch, clampf(along_g * float(F.pitch), -float(F.pitch_max), float(F.pitch_max)), float(F.stiff), float(F.damp), dt / 2.0)
         _spring(heave, bump, float(F.stiff) * 1.6, float(F.damp), dt / 2.0)
     var body: Node3D = run.rig.body
@@ -223,7 +220,7 @@ func tick(dt: float, v: float, braking: float) -> void:
         skid_at = metres
         for side in [-1.0, 1.0]:
             var x: float = run.car_x + yaw * 1.45 + side * 0.84
-            skids.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, -atan2(vx, maxf(v, 1.0))) * Basis.from_scale(Vector3(1, 1, long)), Vector3(x, 0.018, 1.45 - metres)))
+            skids.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, -atan2(vx, maxf(v, 1.0))) * Basis.from_scale(Vector3(1, 1, long)), Vector3(x, 0.016, 1.45 - metres)))
             skid_i = (skid_i + 1) % skids.instance_count
         skid_node.visible = true
     # ----- lamps, flames, air
@@ -244,7 +241,7 @@ func _wind(p: CPUParticles3D, v: float) -> void:      # puffs stay behind on the
 func camera(cam: Camera3D, view: float) -> void:
     var drive := 1.0 - view
     cam.fov = clampf(cam.fov + fov * drive, 30.0, 100.0)
-    cam.rotate_object_local(Vector3.BACK, -run.car_vx * float(F.cam.tilt) * drive)
+    cam.rotate_object_local(Vector3.BACK, (-run.car_vx * float(F.cam.tilt) - run.bend.curve * float(F.cam.tilt_bend)) * drive)
     if not bool(Game.state.get("settings", {}).get("shake", true)): return
     var rumble := 0.0
     if run.over == "":

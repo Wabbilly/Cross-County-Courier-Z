@@ -83,6 +83,7 @@ func _go() -> void:
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
     if error == "": error = await _check_feel()
+    if error == "": error = await _check_shape()
     if error == "": error = await _check_rules()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
@@ -888,6 +889,7 @@ func _stage() -> Node:      # a quiet run at full speed, nothing on the road, th
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.speed = Game.top_speed()
     run.cool = 1e9
+    run.bend.flat = true      # the rules are checked on a straight road; _check_shape turns the bends back on
     return run
 
 func _put(run: Node, big: bool, from: String, x: float, z: float) -> Dictionary:
@@ -899,6 +901,90 @@ func _put(run: Node, big: bool, from: String, x: float, z: float) -> Dictionary:
 func _rule_job(id: int, slot: String, person: String, fragile: bool) -> void:
     Game.state.cargo.append({"id": id, "name": "Test load", "slot": slot, "trailer": "Box" if slot == "trailer" else "", "person": person, "fragile": fragile,
         "from": Game.state.at, "dest": "MIA", "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 100.0})
+
+# Curves and hills: the trip has some, they never reach the rules, the car runs wide unless it is held, the AI driver holds it, and the
+# gunner hits what he sees. Bodies come down fast.
+func _check_shape() -> String:
+    var run: Node = await _stage()
+    var b: RunBend = run.bend
+    b.flat = false
+    var S: Dictionary = Game.CFG.road_shape
+    var mpm: float = run.scenery.metres_per_mile
+    if b.bends.size() < 3:
+        return "the trip has only %d bends" % b.bends.size()
+    var most := 0.0
+    var steep := 0.0
+    for i in range(b.turn.size()):
+        most = maxf(most, absf(b.turn[i]))
+        steep = maxf(steep, absf(b.slope[i]))
+    if most > float(S.bend.most) + 0.01 or steep > float(S.hill.most) + 0.005 or steep < 0.01:
+        return "the road turns %.2f and climbs %.3f at most" % [most, steep]
+    var tight: Dictionary = b.bends[0]
+    for q in b.bends:
+        if absf(q.r) < absf(tight.r): tight = q
+    # in the middle of the tightest bend
+    run.prog = (float(tight.from) + float(tight.to)) / 2.0 / mpm - 1.5
+    run.scenery.jump()
+    run.signs.jump()
+    run.car_x = 0.0
+    run.car_tx = 0.0
+    var n := Node3D.new()
+    run.add_child(n)
+    n.position = Vector3(1.0, 0.0, -100.0)
+    b.hold(n)
+    await _frames(2)
+    if n.position != Vector3(1.0, 0.0, -100.0):
+        return "a thing on a bent road is not where the rules put it: %s" % str(n.position)
+    if b.at(0.0).length() > 0.01 or absf(b.at(-100.0).x) < 1.0 or signf(b.at(-100.0).x) != signf(tight.r):
+        return "the bend is drawn wrong: %s at the car, %s 100 m on, radius %.0f" % [str(b.at(0.0)), str(b.at(-100.0)), float(tight.r)]
+    n.queue_free()
+    await _frames(30)
+    var wide: float = run.car_x * -signf(tight.r)
+    if wide < 0.1 or wide > 2.5:
+        return "left alone in a bend the car runs %.2f m wide in a second" % wide
+    # the AI driver holds it in, and the gunner's rounds go where he looks
+    run._swap_seat()
+    run.zs.clear()
+    await _frames(40)
+    if absf(run.car_x - run.LANES[run.ai_lane]) > 0.5:
+        return "the AI driver is %.2f m off his lane in a bend" % (run.car_x - run.LANES[run.ai_lane])
+    run.cool = 0.0
+    run.heat = 0.0
+    Game.state.ammo = 600.0
+    var z := _put(run, false, "R", run.car_x + 7.0, -26.0)
+    z.hp = 1e9
+    run.aim_down = true
+    for i in range(40):
+        z.z = -26.0
+        z.x = run.car_x + 7.0
+        var seen := b.point(Vector3(z.x, 1.0, z.z))
+        var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x)
+        run.aim = Vector2(atan2(-(seen.z - from.z), seen.x - from.x), asin((seen - from).normalized().y))
+        await _frames(1)
+    run.aim_down = false
+    if float(z.hp) > 1e9 - Game.gun_damage() * 8.0:
+        return "in a bend the gunner misses what he looks at"
+    run._kill(z)
+    run._swap_seat()
+    # bodies: thrown, and down again at once
+    await _frames(60)
+    var longest := 0
+    for how in ["ram", "shake", "shot"]:
+        var d := _put(run, false, "F", run.car_x + 0.8, -3.0)
+        await _frames(2)
+        run._kill(d, true, how, 1.0)
+        var t := 0
+        for i in range(60):
+            await _frames(1)
+            for doll in run.crowd.dolls:
+                if doll.on and doll.age < i / 30.0 + 0.1 and doll.middle().y > 0.75: t = i
+        longest = maxi(longest, t)
+    if longest > 30:
+        return "a body hangs in the air for %.1f s" % (longest / 30.0)
+    print("TRIP shape: %d bends, the tightest %.0f m, the road turns %.0f degrees and climbs %.0f%% at most; left alone the car runs %.1f m wide in a second, the AI driver holds it, the gunner hits what he sees, bodies are down within %.1f s" % [b.bends.size(), absf(tight.r), rad_to_deg(most), steep * 100.0, wide, longest / 30.0])
+    main.go("garage")
+    await _frames(2)
+    return ""
 
 # The car has weight but goes where you point it; the body settles again; the shake obeys its switch; brakes light up.
 func _check_feel() -> String:

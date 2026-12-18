@@ -96,11 +96,12 @@ func _build() -> void:
             run._spawn(true, "W", float(run.LANES[shut.pick_random()]) + randf_range(-0.8, 0.8), z0 - randf_range(6.0, 12.0))
         else:
             run._spawn(false, "W", float(run.LANES[lane]) + randf_range(-1.6, 1.6), z0 + randf_range(-9.0, 7.0))
-    mark = run._box(self, Vector3(2.2, 0.02, 70.0), Vector3(float(run.LANES[open_lanes[0]]), 0.035, z0 + 35.0), Color("4fd17a"), true)
-    var m: StandardMaterial3D = mark.material_override.duplicate()
-    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    m.albedo_color.a = 0.4
-    mark.material_override = m
+    mark = MeshInstance3D.new()
+    mark.mesh = RunBend.strip(2.2, 70.0)
+    mark.material_override = RunBend.paint(Color(Color("4fd17a"), 0.4), true, true)
+    mark.position = Vector3(float(run.LANES[open_lanes[0]]), 0.035, z0 + 35.0)
+    mark.extra_cull_margin = 60.0
+    add_child(mark)
 
 # straight = it stands along the road, so what you see is what you hit beside the gap. The others may lie across their lane.
 func _wreck(x: float, z: float, lane: int, straight: bool) -> void:
@@ -109,6 +110,7 @@ func _wreck(x: float, z: float, lane: int, straight: bool) -> void:
     var across: bool = not straight and randf() < 0.6
     n.rotation.y = randf_range(-0.1, 0.1) if straight else randf_range(-0.3, 0.3) + (PI / 2.0 if across else 0.0)
     add_child(n)
+    run.bend.hold(n)
     var paint: Color = [Color("6b3a22"), Color("4a4f52"), Color("57482f"), Color("3d2b26")].pick_random()
     run._box(n, Vector3(1.9, 0.75, 4.4), Vector3(0, 0.6, 0), paint)
     run._box(n, Vector3(1.6, 0.6, 2.0), Vector3(0, 1.25, -0.2), paint.darkened(0.25))

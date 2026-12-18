@@ -36,6 +36,7 @@ func busy() -> bool:
 func _spawn_rival() -> void:
     rival = Node3D.new()
     add_child(rival)
+    run.bend.hold(rival)
     if ResourceLoader.exists(MODEL_PATH):
         var m: Node3D = load(MODEL_PATH).instantiate()
         m.rotation.y = PI / 2.0
@@ -105,6 +106,7 @@ func _finish_line() -> void:
     finish_z = -float(Game.CFG.world_speed) * Game.top_speed() * float(c.seconds)
     finish.position = Vector3(0, 0, finish_z)
     add_child(finish)
+    run.bend.hold(finish)
     for side in [-1.0, 1.0]:
         run._box(finish, Vector3(0.4, 7.5, 0.4), Vector3(side * (run.ROAD_HALF + 1.2), 3.75, 0), Color("d9d6cc"))
     for i in range(16):          # checkered banner

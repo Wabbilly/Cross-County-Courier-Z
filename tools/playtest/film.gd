@@ -11,12 +11,16 @@ var out := "/tmp/film"
 var car := 0.0
 var road := "FLG:ABQ"
 var f := 0
+var at := -1.0      # --at=miles  start there
+var in_bend := false      # --bend  start any scene in the tightest bend of the trip
+var flat := false   # --flat  a straight, level road
 var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
     "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
-    "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun"]
+    "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
+    "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner"]
 
 func go(_to: String) -> void: pass
 
@@ -30,6 +34,9 @@ func _ready() -> void:
         if a.begins_with("--out="): out = a.trim_prefix("--out=")
         if a.begins_with("--car="): car = float(a.trim_prefix("--car="))
         if a.begins_with("--road="): road = a.trim_prefix("--road=")
+        if a.begins_with("--at="): at = float(a.trim_prefix("--at="))
+        if a == "--flat": flat = true
+        if a == "--bend": in_bend = true
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
 
@@ -55,6 +62,7 @@ func _go() -> void:
     Game.state.gas = Game.tank_gal()
     var ends := road.split(":")
     if scene == "lookchange": ends = "ABQ:AMA".split(":")
+    if ends.size() < 2: ends = ["FLG", "ABQ"]
     Game.state.at = ends[0]
     Game.pending_run = Game.route(ends[0], ends[1])
     run = load("res://tools/playtest/probe_run.gd").new()
@@ -68,6 +76,9 @@ func _go() -> void:
         run.speed = Game.top_speed()
         run.prog = run.miles * 0.3
         if scene == "lookchange": run.prog = 230.4
+        if at >= 0.0: run.prog = at
+        _find()
+        if flat: run.bend.flat = true
         run.scenery.jump()
         run.signs.jump()
         for i in range(20): await get_tree().process_frame
@@ -93,6 +104,26 @@ func _go() -> void:
         tris[tris.size() / 2], tris[-1], int(Game.state.health), run.kills, run.over, str(run.log_out), str(run.log_hurt)])
     get_tree().quit()
 
+# The scenes about the road's shape start just before the strongest bend, rise or dip of the trip, or an exit.
+func _find() -> void:
+    var mpm: float = run.scenery.metres_per_mile
+    var b = run.bend
+    if scene in ["bend_right", "bend_left", "bend_gunner"] or in_bend:
+        var want := -1.0 if scene == "bend_left" else 1.0
+        var best = null
+        for q in b.bends:
+            if float(q.r) * want > 0.0 and float(q.from) > 250.0 and (best == null or absf(q.r) < absf(best.r)): best = q
+        if best: run.prog = (float(best.from) + (20.0 if in_bend else -30.0)) / mpm
+    elif scene in ["crest", "dip"]:
+        var most := 0.0
+        for i in range(150, b.slope.size() - 500):
+            var k: float = (b.slope[i + 40] - b.slope[i - 40]) * (-1.0 if scene == "crest" else 1.0)
+            if k > most:
+                most = k
+                run.prog = maxf(0.0, (i * b.GRAIN - 170.0) / mpm)
+    elif scene == "exit" and not run.track.exits.is_empty():
+        run.prog = float(run.track.exits[0].at) - 150.0 / mpm
+
 func _z(big: bool, from: String, x: float, z: float) -> void:
     run._spawn(big, from)
     run.zs[-1].x = x
@@ -109,6 +140,13 @@ func _scene() -> int:
             for i in range(4): _z(i == 2, "R", 12.0 + i, -20.0 - 12.0 * i)
             return 120
         "swap": return 110
+        "bend_gunner":
+            run._swap_seat()
+            for i in range(5): _z(i == 2, "R", 10.0 + i, -50.0 - 14.0 * i)
+            return 180
+        "bend_right", "bend_left", "crest", "dip", "exit":
+            for i in range(5): _z(i == 3, "F", [-5.5, 5.5, -1.85, 1.85, 5.5][i], -70.0 - 22.0 * i)
+            return 270
         "z_front":
             for i in range(4): _z(false, "F", x + [0.0, 0.5, -2.5, 3.0][i], -50.0 - 22.0 * i)
             return 120
@@ -181,13 +219,14 @@ func _scene() -> int:
 # What the player does on frame i.
 func _hands(i: int) -> void:
     match scene:
+        "bend_right", "bend_left", "crest", "dip", "exit": run.car_tx = 1.85      # held in its lane
         "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
         "brake": run.brake = 1.0 if i > 15 and i < 60 else 0.0
         "shoulder": run.car_tx = 8.0 if i > 10 else 1.85
-        "gunner":
+        "gunner", "bend_gunner":
             var t = run._nearest(1.0, 40.0, run.car_x + 1.1, false, true)
             run.aim_down = t != null and i > 30
-            if t != null: run.aim.x = lerpf(run.aim.x, clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x - run.car_x - 1.12)), -1.3, 1.5), 0.2)
+            if t != null: run.aim.x = lerpf(run.aim.x, clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x + run.bend.at(t.z).x - run.car_x - 1.12)), -1.3, 1.5), 0.2)
         "swap": if i == 10 or i == 70: run._swap_seat()
         "z_left", "trailer_grab": if i > 90: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
         "z_back": if i > 140: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)

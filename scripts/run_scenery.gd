@@ -37,7 +37,7 @@ var sky: ProceduralSkyMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
 var ramp_length: float = Game.CFG.signs.ramp.length
-var ramp_clear := 46.0            # props on the gun side closer to the road than this make way for an exit ramp
+var ramp_clear := 60.0            # props on the gun side closer to the road than this make way for an exit ramp
 
 func setup(r: Node) -> void:
     run = r
@@ -53,7 +53,6 @@ func setup(r: Node) -> void:
     layers = [{"node": near, "drift": 1.0, "to": 0.0, "ahead": float(S.see_ahead_near)}, {"node": far, "drift": float(S.far_drift), "to": 0.0, "ahead": float(S.see_ahead)}]
     _build_ground()
     _build_pools()
-    jump()
 
 # ---------- which look is where
 # The look at a mile of the trip: [look, the look it is turning into, how far along that change (0..1)].
@@ -115,6 +114,7 @@ func _weather() -> void:
     env.fog_light_color = _blend(m, "fog")
     env.fog_density = _blend_num(m, "fog_density")
     env.ambient_light_energy = _blend_num(m, "ambient")
+    sun.rotation.y = float(S.sun_angle[1]) + run.bend.heading
     sun.light_color = _blend(m, "sun")
     sun.light_energy = _blend_num(m, "sun_energy")
     var steps := maxf(1.0, float(S.sky_steps))      # the sky itself changes in a few steps, not every frame
@@ -128,21 +128,21 @@ func _weather() -> void:
         sky.ground_bottom_color = _blend(stepped, "ground")
 
 # ---------- the road itself (the same everywhere)
-func _slab(size: Vector3, pos: Vector3, color: String) -> void:
+func _slab(wide: float, pos: Vector3, color: String, relief := 0.0) -> void:      # its edges fall exactly on the points the bend is known at, so nothing painted on it sinks in
     var mi := MeshInstance3D.new()
-    var bm := BoxMesh.new()
-    bm.size = size
-    mi.mesh = bm
-    mi.material_override = run._mat(Color(color))
-    mi.position = pos
+    mi.mesh = RunBend.strip(wide, RunBend.STEP * (RunBend.N - 1))
+    mi.material_override = RunBend.paint(Color(color), false, false, 1.0, relief)
+    mi.position = pos + Vector3(0, 0, RunBend.BACK - RunBend.STEP * (RunBend.N - 1) / 2.0)
+    mi.custom_aabb = AABB(Vector3(-300, -200, -450), Vector3(600, 400, 900))
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(mi)
 
 func _build_road() -> void:
     var c: Dictionary = S.road
-    _slab(Vector3(ROAD_HALF * 2, 0.1, 900), Vector3(0, -0.05, -300), c.asphalt)
-    _slab(Vector3(0.18, 0.02, 900), Vector3(-ROAD_HALF + 0.35, 0.01, -300), c.line_left)
-    _slab(Vector3(0.18, 0.02, 900), Vector3(ROAD_HALF - 0.35, 0.01, -300), c.line_right)
+    var relief := float(Game.CFG.road_shape.relief)
+    _slab(ROAD_HALF * 2, Vector3.ZERO, c.asphalt, relief)
+    _slab(0.18, Vector3(-ROAD_HALF + 0.35, 0.02, 0), c.line_left)
+    _slab(0.18, Vector3(ROAD_HALF - 0.35, 0.02, 0), c.line_right)
     dashes = Node3D.new()
     add_child(dashes)
     var mm := MultiMesh.new()
@@ -156,7 +156,8 @@ func _build_road() -> void:
             mm.set_instance_transform(i * 3 + l, Transform3D(Basis(), Vector3(-3.7 + 3.7 * l, 0.012, -620.0 + i * DASH_GAP)))
     var mmi := MultiMeshInstance3D.new()
     mmi.multimesh = mm
-    mmi.material_override = run._mat(Color(String(c.dashes)))
+    mmi.material_override = RunBend.paint(Color(String(c.dashes)))
+    mm.custom_aabb = AABB(Vector3(-300, -200, -700), Vector3(600, 400, 900))
     mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     dashes.add_child(mmi)
 
@@ -172,7 +173,7 @@ func _multimesh(mesh: Mesh, count: int, parent: Node3D) -> MultiMeshInstance3D:
         mm.set_instance_transform(i, hidden)
         mm.set_instance_color(i, Color.WHITE)
     var length := float(Game.CFG.world_speed) * float(Game.CFG.run_max_sec) * 1.3 + float(S.see_ahead)      # the longest a run's road can get
-    mm.custom_aabb = AABB(Vector3(-float(S.ground_width), -30, -length), Vector3(float(S.ground_width) * 2.0, 400, length + 200.0))
+    mm.custom_aabb = AABB(Vector3(-float(S.ground_width), -200, -length), Vector3(float(S.ground_width) * 2.0, 600, length + 200.0))
     var mmi := MultiMeshInstance3D.new()
     mmi.multimesh = mm
     mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -182,9 +183,10 @@ func _multimesh(mesh: Mesh, count: int, parent: Node3D) -> MultiMeshInstance3D:
 func _build_ground() -> void:
     var unit := BoxMesh.new()
     unit.size = Vector3(1, 0.1, 1)
-    unit.material = RunShapes.material()
     ground_rows = int(ceil((float(S.see_ahead) + float(S.see_behind)) / float(S.row))) + 3
-    ground = _multimesh(unit, ground_rows * 3, near).multimesh
+    var node := _multimesh(unit, ground_rows * 3, near)
+    node.material_override = RunBend.paint(Color.WHITE, false, false, 1.0, float(Game.CFG.road_shape.relief))
+    ground = node.multimesh
     row_colors.resize(ground_rows)
 
 func _lay_row(k: int) -> void:
@@ -237,6 +239,7 @@ func _build_pools() -> void:
         var cap := int(ceil(float(most[shape]) * 1.15)) + 4      # a little spare: the count per stretch is random
         var layer: Dictionary = layers[int(where[shape])]
         var node := _multimesh(RunShapes.build(S.shapes[shape]), cap, layer.node)
+        node.material_override = RunBend.paint() if int(where[shape]) == 0 else RunBend.paint(Color.WHITE, false, false, 0.0)
         pools[shape] = {"mm": node.multimesh, "node": node, "next": 0, "cap": cap, "layer": int(where[shape]), "live_to": -INF}
 
 func _place(p: Dictionary, layer: Dictionary, d: float, look: Dictionary) -> void:
@@ -249,7 +252,7 @@ func _place(p: Dictionary, layer: Dictionary, d: float, look: Dictionary) -> voi
     if side > 0.0 and x < ramp_clear:      # keep the exit ramps clear
         for e in track.exits:
             var off := d - float(e.at) * metres_per_mile
-            if off > -12.0 and off < ramp_length + 20.0:
+            if off > -float(Game.CFG.signs.ramp.taper) - 8.0 and off < ramp_length + 20.0:
                 return
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
     var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
@@ -304,6 +307,8 @@ func tick(_dt: float) -> void:
         var layer: Dictionary = layers[li]
         var at := car * float(layer.drift)
         layer.node.position.z = at
+        if li == 1:      # the horizon swings round as the road turns
+            layer.node.transform = Transform3D(Basis(Vector3.UP, run.bend.heading), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, at))
         layer.to = maxf(float(layer.to), at - behind)
         while float(layer.to) < at + float(layer.ahead):
             _build_cell(li, float(layer.to))
@@ -316,6 +321,7 @@ func tick(_dt: float) -> void:
 # Start again from where the car is now (the start of a run, or a test that jumps down the road).
 func jump() -> void:
     var car := float(run.prog) * metres_per_mile
+    run.bend.tick(car)
     row0 = -float(S.see_behind) - float(S.row)
     rows_laid = 0
     var hidden := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
@@ -329,6 +335,12 @@ func jump() -> void:
         layer.to = car * float(layer.drift) - float(S.see_behind)
     sky_key = ""
     tick(0.0)
+
+func ground_at(d: float) -> Color:      # the country's colours at a metre of the road (exit ramps blend into them)
+    return _blend(mix_at(d / metres_per_mile), "ground")
+
+func shoulder_at(d: float) -> Color:
+    return _blend(mix_at(d / metres_per_mile), "shoulder")
 
 func ground_under_car() -> Color:      # the colour of the ground strip the car is on
     var k := int(floor((float(run.prog) * metres_per_mile - row0) / float(S.row)))

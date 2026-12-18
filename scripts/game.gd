@@ -130,6 +130,9 @@ var CFG := {
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
         "grip": 85.0, "grip_shoulder": 0.55, "grip_towing": 0.8,      # sideways pull of the tires, m/s2, times what wheels, gloves and stance add; share left on the shoulder and with a trailer
         "throw": 0.13,                 # changing direction this hard (m/s2 times this) counts like moving sideways that fast: for shaking zombies off and for hurting the load
+        "bend_pull": 0.24,             # how hard a bend pulls the car wide (share of the real sideways force, as metres a second the car drifts)
+        "bend_wheel": 110.0,           # how far the wheel is turned to follow a bend
+        "look_into": 55.0, "look_share": 0.3,      # the chase camera looks this many metres up the road, and follows this share of the bend there
         "creep": 1.0, "turn_in": 0.6,  # top sideways speed is at most creep + this share of the road speed: a car that barely rolls cannot jump a lane
         "ai_lateral": 7.5,             # top sideways speed of the AI driver, m/s
         "aim_swing": [-1.3, 1.5],       # how far the gunner can swing, radians from straight out: back, and forward along the car
@@ -161,15 +164,24 @@ var CFG := {
     "feel": {
         "stiff": 95.0, "damp": 9.0,    # the body's springs: higher stiff = quicker, higher damp = fewer wobbles
         "roll": 0.0017, "roll_max": 0.085, "pitch": 0.0016, "pitch_max": 0.05,      # lean and dive, radians per m/s2, and their limits
+        "bend": 1.6,                   # how much it leans while it is held in a bend
         "yaw": 0.62, "yaw_lead": 0.0012, "yaw_max": 0.3, "yaw_quick": 13.0,      # how far the nose turns into a lane change, how much it leads, limit, how fast
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
-        "cam": {"follow": 6.5, "tilt": 0.0035, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
+        "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
         "knock": {"ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
         "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
         "lamp": {"at": [-2.83, 0.71, 0.5], "size": [0.75, 0.3]}},      # brake lights, car space
+    # curves and hills (scripts/run_bend.gd). They bend the picture, not the rules: lanes, distances and hits work as on a straight road.
+    "road_shape": {
+        "first_after": 90.0, "last_before": 130.0,      # metres left straight after the start and before the depot
+        "bend": {"long": [170.0, 340.0], "gap": [30.0, 190.0], "radius": [250.0, 460.0], "most": 0.48, "back": 0.75},      # a bend's length, the straight after it, its radius at strength 1 (metres); the furthest the road turns from where it started (radians); how often the next one goes the other way
+        "hill": {"long": [140.0, 300.0], "gap": [0.0, 120.0], "radius": [480.0, 850.0], "most": 0.11, "back": 0.85},      # the same for rises and dips; most is how steep it gets (0.11 = 11%)
+        "relief": 4.0,                 # how strongly slopes catch the light (1 = real)
+        # strength of [bends, hills] by the look of the country; 0 = straight or flat
+        "looks": {"mountain": [1.15, 1.25], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "other": [0.7, 0.6]}},
     # marker posts and tar on the road (scripts/run_road.gd)
     "road_dressing": {"posts": 44, "post_gap": 12.0, "post_out": 2.1, "post": "b9b4a6", "reflector": "ffd27a", "tar": 40, "tar_gap": 6.0, "tar_dark": 0.24},
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
@@ -193,8 +205,9 @@ var CFG := {
         "pace": {"small": 4.2, "big": 3.6},      # faster than this over the ground (m/s) they run, and their legs speed up with it
         "hang": {"hold": 1.25, "trail": 0.75, "up": -0.3, "big_up": -0.55},      # hanging on: height of the hands, how far the legs trail (radians), how far the body is let down
         "over_roof": 0.45,             # share of small ones hit square on that go over the car instead of off to the side
-        "grip": 0.6, "bounce": 0.18, "stiff": 1.2, "wind": 30.0,      # ragdolls: how the road holds and bounces them, how much their joints resist, how hard the wind pulls them off the roof
-        "settle": 2.5, "gone_behind": 34.0,      # seconds lying still before one sinks away; metres behind the car where it is dropped
+        "fall": 2.6, "throw_up": 1.0, "throw_on": 1.0,      # how hard bodies drop (times real gravity: on a small screen real gravity reads as floating), and how hard a hit throws them up and along
+        "grip": 0.75, "bounce": 0.06, "stiff": 0.5, "wind": 30.0,      # ragdolls: how the road holds and bounces them, how much their joints resist, how hard the wind pulls them off the roof
+        "settle": 1.2, "gone_behind": 34.0,      # seconds lying still before one sinks away; metres behind the car where it is dropped
         "blood": 90,                   # drops in the air and on the road at once
         "odds": {"shirtless": 0.12, "torn_sleeve": 0.35, "shorts": 0.18, "stump": 0.09, "wound": 0.36, "hair": {"HairThin": 0.4, "HairLong": 0.25, "Cap": 0.15, "bald": 0.2}}},
     "trailer_grab_dps": {"small": 0.5, "big": 1.6}, "trailer_max_grabs": 3,
@@ -518,7 +531,7 @@ var CFG := {
         "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
         "speed": {"city": 55, "desert": 75, "high_desert": 75, "plains": 75, "mountain": 75},      # by scenery look
         "speed_default": 70,
-        "ramp": {"length": 120.0, "width": 6.0, "angle": 9.0},      # the exit ramp that peels off at an exit sign: metres, metres, degrees
+        "ramp": {"length": 230.0, "width": 4.6, "taper": 60.0, "radius": 330.0, "gore": 52.0, "fade": 70.0},      # the exit that peels off at an exit sign, metres: how long it is drawn, its lane, the run over which the lane opens, how tightly it curves away, the painted fork, the stretch that melts into the country
         # The standard sign colours (guide green, service blue, white, black), darkened so they come out right under the game's sun.
         "colors": {"post": "55585c", "border": "c9c9c4", "guide": "073c2e", "service": "0a2c62", "white": "c9c9c4", "black": "151618",
             "text": "f4f4f0", "text_dark": "101113", "shield": "c9c9c4", "shield_band": "1a1b1e", "ramp_line": "c9c9c4"},

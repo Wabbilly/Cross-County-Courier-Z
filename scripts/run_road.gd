@@ -16,14 +16,11 @@ func setup(r: Node) -> void:
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     _block(st, Vector3(0.1, 1.0, 0.06), Vector3(0, 0.5, 0), Color(C.post))
     _block(st, Vector3(0.11, 0.16, 0.08), Vector3(0, 0.84, 0), Color(C.reflector))
-    posts = _many(st.commit(), int(C.posts), RunShapes.material())
+    posts = _many(st.commit(), int(C.posts), RunBend.paint())
     var q := PlaneMesh.new()
     q.size = Vector2.ONE
-    var m := StandardMaterial3D.new()
-    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    m.albedo_color = Color(0.1, 0.1, 0.11, float(C.tar_dark))
-    m.roughness = 1.0
-    tar = _many(q, int(C.tar), m)
+    q.subdivide_depth = 3
+    tar = _many(q, int(C.tar), RunBend.paint(Color(0.1, 0.1, 0.11, float(C.tar_dark)), true))
 
 func _block(st: SurfaceTool, size: Vector3, at: Vector3, color: Color) -> void:
     var b := BoxMesh.new()
@@ -39,7 +36,7 @@ func _many(mesh: Mesh, count: int, mat: Material) -> MultiMesh:
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.mesh = mesh
     mm.instance_count = count
-    mm.custom_aabb = AABB(Vector3(-20, -1, -20000), Vector3(40, 3, 21000))
+    mm.custom_aabb = AABB(Vector3(-300, -200, -20000), Vector3(600, 400, 21000))
     var n := MultiMeshInstance3D.new()
     n.multimesh = mm
     n.material_override = mat
@@ -65,7 +62,7 @@ func tick() -> void:
             if side > 0.0:      # none across an exit ramp
                 for e in run.track.exits:
                     var o: float = d - float(e.at) * run.scenery.metres_per_mile
-                    if o > -14.0 and o < run.scenery.ramp_length + 22.0: show = false
+                    if o > -float(Game.CFG.signs.ramp.taper) - 8.0 and o < run.scenery.ramp_length + 22.0: show = false
             posts.set_instance_transform(i, Transform3D(Basis.IDENTITY if show else Basis.from_scale(Vector3.ZERO), Vector3(side * (run.ROAD_HALF + float(C.post_out)), 0.0, -d)))
     gap = float(C.tar_gap)
     first = int(floor((at - 16.0) / gap))
@@ -83,4 +80,4 @@ func tick() -> void:
             elif kind < 0.8:      # a crack running along
                 size = Vector3(0.06 + 0.05 * _dice(k, 3), 1.0, 4.0 + 7.0 * _dice(k, 4))
                 x = (_dice(k, 5) - 0.5) * (run.ROAD_HALF * 2.0 - 2.0)
-            tar.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (_dice(k, 6) - 0.5) * (0.05 if kind < 0.3 or kind >= 0.8 else 0.4)) * Basis.from_scale(size), Vector3(x, 0.006, -d)))
+            tar.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (_dice(k, 6) - 0.5) * (0.05 if kind < 0.3 or kind >= 0.8 else 0.4)) * Basis.from_scale(size), Vector3(x, 0.012, -d)))

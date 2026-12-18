@@ -34,6 +34,7 @@ var lost := []
 var zs := []
 var track := {}                 # what the trip passes, mile by mile: towns, states, state lines, exits, scenery (Game.trip_track)
 var scenery: RunScenery
+var bend := RunBend.new()       # curves and hills: where the straight road of the rules is drawn (scripts/run_bend.gd)
 var signs: RunSigns
 var tracers := []
 var tracer_pool := []
@@ -97,6 +98,9 @@ func _ready() -> void:
     scenery = RunScenery.new()
     add_child(scenery)
     scenery.setup(self)
+    bend.setup(self)
+    scenery.jump()
+    get_tree().process_frame.connect(bend.straighten)      # (before anything else looks at the run this frame)
     rig = CarRig.new()
     add_child(rig)
     gun_yaw = rig.part("Gun_Yaw")
@@ -140,6 +144,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
     Sfx.stop_engine()
+    bend.done()
     get_tree().paused = false
 
 func _mat(color: Color, rough := 0.9, glow := false) -> StandardMaterial3D:
@@ -371,7 +376,11 @@ func _say(text: String, secs := 2.0) -> void:
     msg_t = secs
 
 # Tracers share one stretched box and are used again, so a burst makes nothing new.
-func _tracer(a: Vector3, b: Vector3, color: Color) -> void:
+# a and b are on the straight road of the rules, unless seen = true: then they are where the player sees them.
+func _tracer(a: Vector3, b: Vector3, color: Color, seen := false) -> void:
+    if not seen:
+        a = bend.point(a)
+        b = bend.point(b)
     var m: MeshInstance3D = tracer_pool.pop_back() if not tracer_pool.is_empty() else _box(self, Vector3(0.05, 0.05, 1.0), Vector3.ZERO, color, true)
     if tracer_mesh == null: tracer_mesh = m.mesh
     m.mesh = tracer_mesh
@@ -425,6 +434,8 @@ func _process(dt: float) -> void:
     var v: float = float(C.world_speed) * speed
     var step_miles: float = mi_per_sec * speed * dt
     prog += step_miles
+    bend.straighten()
+    bend.tick(prog * scenery.metres_per_mile)
     # ----- gas
     if over == "":
         Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles))
@@ -436,7 +447,8 @@ func _process(dt: float) -> void:
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
         if mode == "drive":
-            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+            # in a bend the car runs wide unless it is held in
+            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt - bend.curve * v * v * float(R.bend_pull) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
         else:
             _ai_drive()
         var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" or ai_shaking else float(R.ai_lateral)
@@ -461,8 +473,9 @@ func _process(dt: float) -> void:
     rig.position.x = car_x
     feel.tick(dt, v, braking)
     road.tick()
-    rig.crew.steer = clampf(car_vx / float(C.max_lateral), -1.0, 1.0)
-    rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7, -1.0, 1.0)
+    var held_in := bend.curve * float(R.bend_wheel)
+    rig.crew.steer = clampf(car_vx / float(C.max_lateral) + held_in, -1.0, 1.0)
+    rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7 + held_in, -1.0, 1.0)
     rig.crew.player_drives = mode == "drive"
     rig.crew.first_person = view > 0.5
     rig.crew.brace = raiders.brace() if over == "" else 0.0
@@ -573,12 +586,12 @@ func _process(dt: float) -> void:
             var hit = null
             var best := Game.gun_range()
             for z in zs:
-                var center := Vector3(z.x, 1.0, z.z)
+                var center := bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
                 var t := (center - muzzle).dot(dir)
                 if t > 0.0 and t < best and (muzzle + dir * t).distance_to(center) < z.r + 0.55:
                     best = t
                     hit = z
-            _tracer(muzzle, muzzle + dir * best, Color("ffd27a"))
+            _tracer(muzzle, muzzle + dir * best, Color("ffd27a"), true)
             if hit != null: _damage(hit, Game.gun_damage())
     elif firing:
         if _mg_ready():
@@ -598,7 +611,7 @@ func _process(dt: float) -> void:
         var tgt = _nearest(1.0, Game.gun_range() * float(R.ai_gunner_reach), muzzle.x, false, true)
         if tgt != null:
             deployed = true
-            gun_swing = PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x - muzzle.x))
+            gun_swing = PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + bend.at(tgt.z).x - muzzle.x))
             if _mg_ready():
                 _mg_shot()
                 _tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
@@ -616,7 +629,7 @@ func _process(dt: float) -> void:
     if win: win.position.y = lerpf(win.position.y, win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
     if over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only. He has to get it out of the window first.
         var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
-        if tgt != null and rig.crew.driver_gun(Vector3(tgt.x, 1.0, tgt.z)) and hand_t <= 0.0:
+        if tgt != null and rig.crew.driver_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and hand_t <= 0.0:
             hand_t = 1.0 / float(C.handgun_rate)
             rig.crew.shot("driver")
             _tracer(rig.crew.muzzle("driver"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
@@ -625,7 +638,7 @@ func _process(dt: float) -> void:
     if armed_seat and over == "":      # an armed passenger shoots out the rear driver-side window
         var b: Dictionary = C.back_seat_gun
         var tgt = _nearest(-1.0, float(b.range), car_x, true, false)
-        if tgt != null and rig.crew.armed_gun(Vector3(tgt.x, 1.0, tgt.z)) and back_t <= 0.0:
+        if tgt != null and rig.crew.armed_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and back_t <= 0.0:
             back_t = 1.0 / float(b.rate)
             rig.crew.shot("armed")
             _tracer(rig.crew.muzzle("armed"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
@@ -671,6 +684,7 @@ func _process(dt: float) -> void:
             _summary()
     _camera(1.0 - pow(0.001, dt))
     crowd.tick(dt, v)
+    bend.lay()
     _hud(dt)
 
 # The closest zombie on one side of the car (side -1 = driver side, +1 = gun side) within reach, or null.
@@ -699,19 +713,19 @@ func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
             var hit = null
             var best := float(g.range)
             for z in zs:
-                var center := Vector3(z.x, 1.0, z.z)
+                var center := bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
                 var t := (center - from).dot(dir)
                 if t > 0.0 and t < best and (from + dir * t).distance_to(center) < z.r + 0.5:
                     best = t
                     hit = z
-            _tracer(from, from + dir * best, Color("fff3c4"))
+            _tracer(from, from + dir * best, Color("fff3c4"), true)
             Sfx.play("pistol", 0.08)
             if hit != null: _damage(hit, float(g.damage))
         return true
     var tgt = _nearest(1.0, float(g.range), muzzle.x, false, true)
     if tgt == null:
         return rig.crew.gg > 0.0      # the window stays down until he is back inside
-    if rig.crew.gunner_gun(Vector3(tgt.x, 1.0, tgt.z)) and gun_t <= 0.0 and over == "":      # he has to draw and lean out first
+    if rig.crew.gunner_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and gun_t <= 0.0 and over == "":      # he has to draw and lean out first
         gun_t = 1.0 / float(g.rate)
         rig.crew.shot("gunner")
         _tracer(rig.crew.muzzle("gunner"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
@@ -819,7 +833,7 @@ func _camera(k: float) -> void:
     cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
     var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
     var chase_pos := Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
-    var chase_look := Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z))
+    var chase_look := Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
     var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
@@ -877,6 +891,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             prog = clampf(float(where.trim_suffix("x")) * (miles if where.ends_with("x") else 1.0), 0.0, miles - 0.5)
             scenery.jump()
             signs.jump()
+        if a == "--flat": bend.flat = true      # a straight, level road
         if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
             calm = true
             zs.clear()

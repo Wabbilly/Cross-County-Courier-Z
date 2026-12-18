@@ -125,6 +125,7 @@ func _start(kind: String, v: float) -> void:
         node = Node3D.new()
         run._box(node, Vector3(float(c.r) * 1.4, 1.4, float(c.r) * 3.0), Vector3(0, 0.8, 0), Color("6b5a3a"))
     add_child(node)
+    run.bend.hold(node)
     var tg := {"veh": true, "big": kind != "bike", "hp": float(c.hp), "st": "veh", "x": 0.0, "z": 300.0, "r": float(c.r), "node": node, "from": "V"}
     run.zs.append(tg)
     cur = {"kind": kind, "c": c, "rig": rig, "node": node, "tg": tg, "x": run.car_x, "z": 300.0, "st": "arrive", "t": 0.0, "next": 0.0, "own": v, "passes": 0}
@@ -288,6 +289,7 @@ func _bottles(dt: float, _v: float) -> void:
             else:      # missed: it burns on the road and is left behind
                 var spot := Node3D.new()
                 add_child(spot)
+                run.bend.hold(spot)
                 spot.position = Vector3(b.to.x, 0.1, b.to.z)
                 Fx.fire(spot, Vector3.ZERO, 0.9)
                 husks.append({"node": spot, "own": 0.0, "to": 0.0, "brake": 0.0, "vx": 0.0, "life": 4.0})
@@ -364,10 +366,12 @@ func _rammer_pass(e: Dictionary) -> void:
 # A red strip on the road in the rammer's lane while it is still coming, so you can see which lane to leave.
 func _mark_lane(e: Dictionary, rear: bool) -> void:
     if lane_mark == null:
-        lane_mark = run._box(self, Vector3(1.9, 0.02, 1.0), Vector3.ZERO, Color("ff3b30"), true)
-        var m: StandardMaterial3D = lane_mark.material_override.duplicate()
-        m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-        lane_mark.material_override = m
+        lane_mark = MeshInstance3D.new()
+        lane_mark.mesh = RunBend.strip(1.9, 1.0)
+        lane_mark.mesh.subdivide_depth = 15
+        lane_mark.material_override = RunBend.paint(Color("ff3b30"), true, true).duplicate()
+        lane_mark.extra_cull_margin = 60.0
+        add_child(lane_mark)
     var coming: bool = e.st == "charge" and not e.hit and (e.z > _back_of_car() if rear else e.z < -HALF_CAR)
     lane_mark.visible = coming
     if not coming:
@@ -376,7 +380,7 @@ func _mark_lane(e: Dictionary, rear: bool) -> void:
     var far: float = minf(e.z - float(e.c.half_length), near + 16.0) if rear else maxf(e.z + float(e.c.half_length), near - 42.0)
     lane_mark.position = Vector3(e.x, 0.04, (near + far) * 0.5)
     lane_mark.scale.z = maxf(0.5, absf(far - near))
-    lane_mark.material_override.albedo_color.a = 0.35 + 0.3 * absf(sin(e.t * (9.0 if e.committed else 5.0)))
+    lane_mark.material_override.set_shader_parameter("albedo", Color(Color("ff3b30"), 0.35 + 0.3 * absf(sin(e.t * (9.0 if e.committed else 5.0)))))
 
 func _back_of_car() -> float:
     return RunTrailer.Z1 if run.trailer else HALF_CAR

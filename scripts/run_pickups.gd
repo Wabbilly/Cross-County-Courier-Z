@@ -38,6 +38,7 @@ func _spawn(kind: String) -> void:
     var n := Node3D.new()
     n.position = Vector3(_free_lane(), 0.0, -190.0)
     add_child(n)
+    run.bend.hold(n)
     var color: Color = look.color
     if kind == "paint":
         color = Color(String(Game.CFG.paints[paint_index].color))

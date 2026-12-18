@@ -48,6 +48,7 @@ func setup(r: Node) -> void:
     mat.shader = load("res://scripts/zombie.gdshader")
     mat.set_shader_parameter("poses", kit.tex)
     mat.set_shader_parameter("lift", float(C.lift))
+    mat.set_shader_parameter("bend_map", RunBend.texture())
     mat.set_shader_parameter("looks", _roll_looks())
     live_data.resize(33 * 4 * int(C.ragdolls))
     live_img = Image.create_from_data(33, int(C.ragdolls), false, Image.FORMAT_RGBAF, live_data.to_byte_array())
@@ -148,11 +149,13 @@ func fall(z: Dictionary, how: String, side := 0.0) -> void:
     var vel := Vector3(0.0, 0.0, float(z.get("rel", v)))
     var spin := Vector3.ZERO
     var push := Vector3.ZERO
+    var up := float(C.throw_up)
+    var on := float(C.throw_on)
     match how:
         "ram":
             var s: float = side if absf(side) > 0.25 else (-0.4 if rng.randf() < 0.5 else 0.4)
             var over := not big and absf(side) < 0.7 and rng.randf() < float(C.over_roof)
-            vel = Vector3(signf(s) * rng.randf_range(1.0, 2.5), rng.randf_range(5.6, 7.0), rng.randf_range(9.0, 13.0)) if over else Vector3(signf(s) * rng.randf_range(5.0, 8.5) * k, rng.randf_range(2.6, 4.8) * k, rng.randf_range(-5.0, 2.0))
+            vel = Vector3(signf(s) * rng.randf_range(1.0, 2.5), rng.randf_range(8.6, 10.0) * up, rng.randf_range(12.0, 16.0) * on) if over else Vector3(signf(s) * rng.randf_range(7.0, 11.0) * k * on, rng.randf_range(3.2, 5.6) * k * up, rng.randf_range(-7.0, 1.0) * on)
             vel *= clampf(run.speed, 0.35, 1.2)
             spin = Vector3(rng.randf_range(3.0, 8.0), rng.randf_range(-5.0, 5.0), -signf(s) * rng.randf_range(1.0, 5.0)) * k
             splat(Vector3(z.x, 1.1, z.z), 16, vel * 0.6)
@@ -160,7 +163,7 @@ func fall(z: Dictionary, how: String, side := 0.0) -> void:
             push = Vector3(signf(z.x - run.car_x) * 2.4, 1.2, -1.0 if z.z < 0.0 else 1.0) * k
             splat(Vector3(z.x, 1.8 if big else 1.4, z.z), 12, push)
         "shake":
-            vel = Vector3(side * (rng.randf_range(4.0, 6.0) * k + maxf(0.0, run.car_vx * side)), rng.randf_range(1.5, 3.0) * k, rng.randf_range(3.0, 7.0))
+            vel = Vector3(side * (rng.randf_range(4.0, 6.0) * k + maxf(0.0, run.car_vx * side)), rng.randf_range(1.2, 2.6) * k * up, rng.randf_range(3.0, 7.0) * on)
             spin = Vector3(rng.randf_range(1.0, 4.0), rng.randf_range(-3.0, 3.0), -side * 4.0)
     var doll := _doll(z.b)
     if doll == null: return
@@ -196,7 +199,7 @@ func tick(dt: float, v: float) -> void:
         _move(z, dt, v)
         var d: float = eye.distance_to(z.xf.origin)
         var l := 0 if d < float(C.lod[0]) else (1 if d < float(C.lod[1]) else 2)
-        if d < 5.0 or run.cam.is_position_in_frustum(z.xf * Vector3(0, 1.0, 0)): _put(mm[z.b][l], n[z.b], l, z.xf, Color(z.row, z.row2, z.mix, z.look))
+        if d < 5.0 or run.cam.is_position_in_frustum(run.bend.point(z.xf * Vector3(0, 1.0, 0))): _put(mm[z.b][l], n[z.b], l, z.xf, Color(z.row, z.row2, z.mix, z.look))
         if d < float(C.shadow_far): _put(shade[z.b], ns, z.b, z.xf, Color(z.row, z.row2, z.mix, z.look))
     var i := 0
     for doll in dolls:
@@ -341,7 +344,7 @@ func _blood() -> void:
     drops.visible_instance_count = 0
     var n := MultiMeshInstance3D.new()
     n.multimesh = drops
-    n.material_override = run._mat(Color(String(kit.palette.fixed.blood)).darkened(0.35), 0.6)
+    n.material_override = RunBend.paint(Color(String(kit.palette.fixed.blood)).darkened(0.35))
     n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     n.custom_aabb = AABB(Vector3(-60, -5, -220), Vector3(120, 20, 300))
     add_child(n)

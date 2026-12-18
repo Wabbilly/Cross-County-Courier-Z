@@ -36,8 +36,11 @@ func build(def: Dictionary, which: int, cfg: Dictionary) -> void:
         b.position = c
         b.collision_layer = 0
         b.collision_mask = 1
-        b.linear_damp = 0.05
+        b.linear_damp = 0.0
         b.angular_damp = float(C.stiff)
+        b.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE      # nothing but its own weight slows it: air drag made bodies hang
+        b.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+        b.gravity_scale = float(C.fall)
         b.physics_material_override = skin
         b.can_sleep = false
         var s := CollisionShape3D.new()

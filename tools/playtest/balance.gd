@@ -127,7 +127,7 @@ func _bot(run) -> void:
         run.aim_down = tgt != null
         if tgt != null:
             var dx: float = maxf(0.02, tgt.x - run.car_x - 1.12)
-            run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), dx), -1.3, 1.5)
+            run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), dx + run.bend.at(tgt.z).x), -1.3, 1.5)
             run.aim.y = 0.0
         return
     var grabbed: bool = run.zs.any(func(z): return z.st in ["grab", "grabT"])
