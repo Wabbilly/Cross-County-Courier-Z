@@ -11,6 +11,10 @@ extends RefCounted
 #   EnemyParts.face(rig, which, "right")             a rifleman on the flatbed crosses to that side of the deck and faces out (he starts on the left)
 #   EnemyParts.pose(rig, "Crew_RiflemanA", "kneel")  his stance: stand, kneel, brace or lean_out (the rig's poses list)
 #   EnemyParts.flash(rig, which, on)                 the muzzle flash of a gun in the aim list
+#   EnemyParts.run_legs(rig, phase)                  a foot raider's legs: add metres / rig.def.run.metres_per_cycle * TAU to phase; pose() puts him back
+#   EnemyParts.weak(rig, "Mine_Dropper", "damaged")  a weak spot of the boss: ok, damaged or destroyed (the rig's weak_spots list)
+#   EnemyParts.move(rig, "Ramp", k)                  a door, hatch, ramp or arm of the boss from shut (0) to open (1) (the rig's motions list)
+#   EnemyParts.bend(rig, angle)                      the trailer on its hitch, in radians, + = its tail swings to the rig's right
 #   EnemyParts.refresh(rig)                          call after rig.set_state() on a vehicle that already lost a part this way
 
 static func knock_off(r: EnemyRig, piece: String, debris_parent: Node = null, drift := 0.0) -> bool:
@@ -147,6 +151,8 @@ static func pose(r: EnemyRig, who: String, to: String) -> void:
                     limb.target.position = Vector3(s.feet[i][0], s.feet[i][1], s.feet[i][2])
                     limb.pole = Vector3(s.knee[i][0], s.knee[i][1], s.knee[i][2])
         if not r.get_meta("unseated_" + who, false):
+            for n in c.seated.instead_of:
+                r.part(n).visible = false
             for k in c.seated.poses:
                 r.part(c.seated.poses[k]).visible = k == to
 
@@ -173,3 +179,50 @@ static func _aim_rifle(r: EnemyRig, a: Dictionary, at: Vector3) -> Vector3:
     turned = float(r.get_meta("face_" + who, r.part(who).rotation.y))
     _turn(r.part(a.head.node), [0.0, turn * 0.3 - turned * 0.8, lean * 0.8])
     return r.part(a.muzzle).global_position
+
+static func run_legs(r: EnemyRig, phase: float, which := 0) -> void:
+    var d: Dictionary = r.def.run
+    var who := String(_gun(r, which).who)
+    r.set_meta("lean_" + who, d.lean)
+    r.set_meta("face_" + who, float(d.face) + 0.18 * sin(phase))
+    r.part(who).transform = Transform3D(Basis(Vector3.UP, float(d.face) + 0.18 * sin(phase)), Vector3(d.hip[0], float(d.hip[1]) + float(d.bob) * cos(phase * 2.0), d.hip[2]))
+    for c in r.def.crew:
+        if c.node != who:
+            continue
+        for k in c.seated.poses:
+            r.part(c.seated.poses[k]).visible = false
+        for n in c.seated.instead_of:
+            r.part(n).visible = true
+        for l in c.limbs:
+            if String(l.id).begins_with("Arm"):
+                continue
+            var right := String(l.id).ends_with("R")
+            var a := phase + (PI if right else 0.0)
+            for limb in r.limbs:
+                if limb.up == r.part(l.nodes[0]):
+                    limb.target.position = Vector3(-float(d.stride) * cos(a), 0.09 + float(d.lift) * maxf(0.0, sin(a)) * (1.0 + 0.35 * cos(a)), float(d.width) * (1.0 if right else -1.0))
+                    limb.pole = Vector3(1.0, 0.2, 0.15 if right else -0.15)
+
+static func weak(r: EnemyRig, spot: String, look: String) -> void:
+    for w in r.def.weak_spots:
+        if w.node == spot:
+            for k in ["ok", "damaged", "destroyed"]:
+                r.part(w[k]).visible = k == look
+    if spot == "Mine_Dropper":
+        r.part("Mine_Arm").visible = look != "destroyed"
+
+static func move(r: EnemyRig, node: String, k: float) -> void:
+    var m: Dictionary = r.def.motions[node]
+    k = clampf(k, 0.0, 1.0)
+    var slide := k
+    var tip := k
+    if node == "Ramp":      # it runs straight out first, then its far end drops to the road
+        var s := float(r.def.ramp_slides_first)
+        slide = minf(1.0, k / s)
+        tip = maxf(0.0, (k - s) / (1.0 - s))
+    var n := r.part(node)
+    n.position = Vector3(lerpf(m.from.at[0], m.to.at[0], slide), lerpf(m.from.at[1], m.to.at[1], tip), lerpf(m.from.at[2], m.to.at[2], slide))
+    _turn(n, [lerpf(m.from.turn[0], m.to.turn[0], tip), lerpf(m.from.turn[1], m.to.turn[1], tip), lerpf(m.from.turn[2], m.to.turn[2], tip)])
+
+static func bend(r: EnemyRig, angle: float) -> void:
+    r.part(r.def.hitch.node).rotation.y = clampf(angle, float(r.def.hitch.limits[0]), float(r.def.hitch.limits[1]))

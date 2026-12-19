@@ -4,7 +4,7 @@ extends RefCounted
 # where the rig says, the looks can be switched, only the shared materials are used, and each vehicle stays cheap enough to draw.
 
 # the most surfaces and triangles a vehicle may put on screen, in its OK and in its damaged look
-const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "flatbed": [45, 21000], "rammer": [40, 20000]}
+const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "flatbed": [45, 21000], "rammer": [40, 20000], "boss": [80, 45000], "foot_a": [14, 3500], "foot_b": [14, 3500]}
 const SHARED := "res://assets/enemies/enemy"
 
 static func run(parent: Node) -> String:
@@ -21,7 +21,7 @@ static func run(parent: Node) -> String:
         if bad != "":
             return "%s: %s" % [kind, bad]
     var props: Node = load("res://assets/enemies/raider_props.glb").instantiate()
-    for n in ["Prop_Caltrops", "Prop_Caltrop", "Prop_OilSlick", "Prop_OilCan", "Prop_FireBottle"]:
+    for n in ["Prop_Caltrops", "Prop_Caltrop", "Prop_OilSlick", "Prop_OilCan", "Prop_FireBottle", "Prop_Mine"]:
         if props.find_child(n, true, false) == null:
             return "the prop %s is missing" % n
     props.free()
@@ -52,6 +52,25 @@ static func _one(kind: String, r: EnemyRig, told: Array) -> String:
         var bad := _arms(r)
         if bad != "":
             return bad
+    if r.def.has("run"):
+        for i in range(12):
+            EnemyParts.run_legs(r, i * TAU / 12.0)
+            var bad := _reach(r, "running")
+            if bad != "":
+                return bad
+            for l in r.limbs:      # a foot on the ground goes back, a lifted one comes forward, or he runs backwards
+                if l.arm: continue
+                var at: Vector3 = l.target.position
+                EnemyParts.run_legs(r, i * TAU / 12.0 + 0.05)
+                var lifted: bool = at.y > 0.15 and l.target.position.y > 0.15
+                if (l.target.position.x - at.x > 0.002) != lifted and absf(l.target.position.x - at.x) > 0.002 and (lifted or at.y < 0.1):
+                    return "his feet move the wrong way"
+                EnemyParts.run_legs(r, i * TAU / 12.0)
+        EnemyParts.pose(r, r.def.aim[0].who, "stand")
+    if r.def.has("weak_spots"):
+        var bad := _boss(r)
+        if bad != "":
+            return bad
     for g in r.def.glass:
         for k in ["ok", "cracked"]:
             if String(g[k]) != "" and r.part(g[k]) == null:
@@ -66,6 +85,42 @@ static func _one(kind: String, r: EnemyRig, told: Array) -> String:
             return "%d surfaces and %d triangles when %s, more than the %s allowed" % [c.surfaces, c.triangles, look, str(MOST[kind])]
         if look == "ok": line = "%s %d surfaces and %d triangles" % [kind, c.surfaces, c.triangles]
     told.append(line)
+    return ""
+
+# The boss: every weak spot shows one look at a time, every moving part gets to its open place, the trailer turns on its hitch, and
+# things come out where there is room: the spawn points and the ramp's end are behind or beside the trailer, the ramp meets the road.
+static func _boss(r: EnemyRig) -> String:
+    var top := r.part(String(r.def.node))
+    for w in r.def.weak_spots:
+        if r.part(w.hit) == null:
+            return "no hit point on " + w.node
+        for look in ["destroyed", "damaged", "ok"]:
+            EnemyParts.weak(r, w.node, look)
+            var on := 0
+            for k in ["ok", "damaged", "destroyed"]:
+                if r.part(w[k]).visible: on += 1
+            if on != 1 or not r.part(w[look]).visible:
+                return "%s does not show its %s look alone" % [w.node, look]
+    for n in r.def.motions:
+        EnemyParts.move(r, n, 1.0)
+        var to: Array = r.def.motions[n].to.at
+        if r.part(n).position.distance_to(Vector3(to[0], to[1], to[2])) > 0.01:
+            return "%s does not open" % n
+    var ramp: Vector3 = top.global_transform.affine_inverse() * r.part("Ramp").global_position
+    if absf(ramp.y) > 0.2:
+        return "the ramp ends %.2f m off the road" % ramp.y
+    for n in r.def.motions:
+        EnemyParts.move(r, n, 0.0)
+    for list in [r.def.spawns.zombies, r.def.spawns.gunmen, [r.def.spawns.bike, r.def.spawns.bike_out, r.def.spawns.mine, r.def.spawns.hatch]]:
+        for n in list:
+            if r.part(n) == null:
+                return "spawn point %s is missing" % n
+    var tail := r.part("Hit_Trailer_Door_L")
+    var before := tail.global_position
+    EnemyParts.bend(r, 0.5)
+    if tail.global_position.distance_to(before) < 4.0:
+        return "the trailer does not turn on its hitch"
+    EnemyParts.bend(r, 0.0)
     return ""
 
 # The ragdoll data: 11 bodies a person, on nodes that exist, whose joints meet in the pose the model is in.
@@ -130,6 +185,8 @@ static func _reach(r: EnemyRig, doing: String) -> String:
 
 # Every part can be knocked off one by one, in the OK and in the damaged look, and people can be unseated, without losing anything else.
 static func _apart(kind: String) -> String:
+    if EnemyRig.rig_data()[kind].breakables.is_empty():
+        return ""      # a man on foot
     for look in ["ok", "damaged"]:
         var r := EnemyRig.make(kind)
         Engine.get_main_loop().root.add_child(r)

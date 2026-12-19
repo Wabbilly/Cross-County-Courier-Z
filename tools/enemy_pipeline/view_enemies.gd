@@ -2,7 +2,8 @@ extends SceneTree
 # Pictures of one enemy as the game shows it (EnemyRig, the game's renderer), in its three damage looks from a few sides:
 #   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 720x480 -s tools/enemy_pipeline/view_enemies.gd -- <kind> <out.png> [yaws] [distance] [states] [look height]
 # yaws: comma list in degrees (0 = from behind). states: comma list of ok, damaged, wrecked, far, limp (the crew lying beside it, folded by the
-# rig's ragdoll data), apart (every loose part pulled away), aim_left, aim_right, hit_left, hit_right, pose_<name>.
+# rig's ragdoll data), apart (every loose part pulled away), aim_left, aim_right, hit_left, hit_right, pose_<name>,
+# and for the boss: open (doors, ramp, hatch, trailer bent), weak_damaged, weak_destroyed; for men on foot: run.
 
 func _init() -> void:
     _go.call_deferred()
@@ -50,6 +51,7 @@ func _go() -> void:
         if st == "damaged" or st == "wrecked":
             rig.set_state("damaged", null)
         if st == "wrecked":
+            for w in rig.def.get("weak_spots", []): load("res://scripts/enemy_parts.gd").weak(rig, w.node, "destroyed")
             rig.set_state("wrecked", null)
         _act(rig, st)
         for y in yaws:
@@ -88,6 +90,13 @@ func _act(rig, st: String) -> void:
     elif st.begins_with("pose_"):
         for i in range(rig.def.poses.size()):
             parts.pose(rig, rig.def.poses.keys()[i], st.trim_prefix("pose_"))
+    elif st == "open":
+        for n in rig.def.motions: parts.move(rig, n, 1.0)
+        parts.bend(rig, 0.35)
+    elif st.begins_with("weak_"):
+        for w in rig.def.weak_spots: parts.weak(rig, w.node, st.trim_prefix("weak_"))
+    elif st == "run":
+        parts.run_legs(rig, 0.9)
     elif st == "apart":
         for b in rig.def.breakables:
             parts.loosen(rig, b.node)

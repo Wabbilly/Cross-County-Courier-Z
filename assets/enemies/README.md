@@ -5,11 +5,14 @@ All original designs: no real make, model, badge or logo.
 
 | File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
 |---|---|---|---|---|---|---|
-| `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 18,880 | 8 / 12,283 | 1 / 898 | 2.5 MB |
-| `raider_flatbed.glb` | `RaiderFlatbed` | 35 / 17,399 | 34 / 19,177 | 6 / 9,904 | 1 / 987 | 2.3 MB |
-| `raider_bike.glb` | `RaiderBike` | 19 / 6,861 | 19 / 6,789 | 5 / 3,674 | 1 / 590 | 0.8 MB |
-| `raider_bike_smg.glb` | `RaiderBikeSmg` | 19 / 6,906 | 19 / 6,834 | 5 / 3,719 | 1 / 582 | 0.8 MB |
-| `rammer.glb` | `Rammer` | 24 / 14,953 | 23 / 18,155 | 10 / 11,410 | 1 / 999 | 2.5 MB |
+| `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 19,003 | 8 / 12,284 | 1 / 898 | 2.5 MB |
+| `raider_flatbed.glb` | `RaiderFlatbed` | 35 / 17,399 | 34 / 19,237 | 6 / 9,861 | 1 / 998 | 2.3 MB |
+| `raider_bike.glb` | `RaiderBike` | 19 / 6,845 | 19 / 6,766 | 5 / 3,653 | 1 / 590 | 0.8 MB |
+| `raider_bike_smg.glb` | `RaiderBikeSmg` | 19 / 6,906 | 19 / 6,827 | 5 / 3,714 | 1 / 582 | 0.8 MB |
+| `rammer.glb` | `Rammer` | 24 / 14,953 | 23 / 18,068 | 10 / 11,390 | 1 / 999 | 2.5 MB |
+| `boss_hauler.glb` | `BossHauler` | 37 / 27,531 | 37 / 30,046 | 22 / 23,759 | 1 / 2,778 | 4.3 MB |
+| `raider_foot_a.glb` | `RaiderFootA` | 8 / 2,528 | 8 / 2,528 | 0 / 0 | 1 / 219 | 0.2 MB |
+| `raider_foot_b.glb` | `RaiderFootB` | 8 / 2,466 | 8 / 2,466 | 0 / 0 | 1 / 219 | 0.2 MB |
 
 `enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle: `hidden`, `pieces` (pivot positions),
 `breakables`, `sag_when_damaged`, `wreck_pose`, `dents`, `glass`, `overlays_when_damaged`, `fx`, `crew` (IK limbs), `looks`, `far`, `drawn`,
@@ -63,6 +66,18 @@ The limbs are exported in their rest pose. To pose them, solve two-bone IK each 
 from the joint (`crew[].limbs[].joint`, in the space of `from`) to the target node, bending toward `pole` (in the crew node's space),
 with the given upper and lower lengths. Targets are empty `IK_` nodes parented to whatever the hand or foot holds, so they move with it.
 
+**Ragdolls:** `crew[].ragdoll` lists the 11 bodies of `data/people_rig.json` for every person: `node` (what carries the body), `pieces` (the meshes that go along), `mass`,
+a capsule (`radius`, `height`, `center`, `axis`, in the node's space), `joint` (in its own node's space) and `joint_in_parent` (in the parent body's node's space), `neutral` (its turn when he
+stands straight) and `bend` (the hinge for elbows and knees, positive = the way they fold). `foot_on_shin` is where a foot sits once the leg is limp. Call `EnemyParts.unseat()` first.
+
+## `scripts/enemy_parts.gd`: the moves that need more than one node
+Parts and people off one at a time, bat swings to both sides, hand-held guns, stances, a runner's legs, the boss's weak spots, doors and trailer. The list is at the top of that file;
+every number it uses is in the rig file (`swing`, `aim`, `poses`, `run`, `weak_spots`, `motions`, `hitch`).
+
+## Props (`raider_props.glb`)
+Each is a node at its own origin, sitting on the road: `Prop_Caltrops` (a patch of 20, about 1.9 by 1.3 m), `Prop_Caltrop`, `Prop_OilCan`, `Prop_OilSlick` (about 2.2 by 1.5 m), `Prop_FireBottle`, `Prop_Mine` (0.68 m across).
+Take the node you want out of an instance. In the file they stand apart from each other, so set its position. No rig entry.
+
 
 ## Raider technical (`raider_technical.glb`)
 Paces the car on the gun side and trades fire. The medium threat.
@@ -85,22 +100,22 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 ### Breakable parts
 | Node | Default states drop it | Centre | Box size |
 |---|---|---|---|
-| `Tailgate` | damaged | [-2.5106, 0.8603, 0] | [0.1108, 0.4895, 1.5055] |
+| `Tailgate` | damaged | [-2.5072, 0.86, 0] | [0.1176, 0.4901, 1.5055] |
 | `Armor_Bed_L` | wrecked | [-1.4826, 1.4186, -0.7585] | [1.8798, 0.6228, 0.082] |
 | `Armor_Bed_R` | never | [-1.4826, 1.4898, 0.7585] | [1.8798, 0.7196, 0.082] |
-| `BedSide_L` | never | [-1.5008, 0.8046, -0.7635] | [2.0896, 0.6609, 0.1805] |
-| `BedSide_R` | never | [-1.5003, 0.8056, 0.765] | [2.0854, 0.6588, 0.1399] |
+| `BedSide_L` | never | [-1.5008, 0.8046, -0.7532] | [2.0896, 0.6609, 0.1546] |
+| `BedSide_R` | never | [-1.5003, 0.8047, 0.777] | [2.0854, 0.6607, 0.1639] |
 | `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.0239] | [0.3722, 0.4938, 1.3122] |
-| `Hood` | wrecked | [1.4538, 1.0582, 0] | [1.3311, 0.1872, 1.142] |
+| `Hood` | wrecked | [1.4546, 1.0753, 0] | [1.3325, 0.2172, 1.142] |
 | `Door_L` | wrecked | [0.1872, 1.0804, -0.8424] | [1.1545, 1.1702, 0.2929] |
-| `Fender_FL` | wrecked | [1.4625, 0.8108, -0.6784] | [1.3832, 0.6813, 0.2732] |
+| `Fender_FL` | wrecked | [1.4625, 0.8102, -0.6795] | [1.3832, 0.6824, 0.2709] |
 | `Bumper_Front` | wrecked | [2.195, 0.7473, 0] | [0.35, 0.7174, 1.62] |
 | `Armor_Door_R` | wrecked | [0.18, 1.0424, 0.7814] | [0.8492, 1.0298, 0.1032] |
 | `Wheel_FR` | wrecked | [1.4, 0.4, 0.7] | [0.838, 0.838, 0.26] |
-| `Fender_FR` | never | [1.4422, 0.8109, 0.6796] | [1.4253, 0.6827, 0.2707] |
+| `Fender_FR` | never | [1.4549, 0.8109, 0.6796] | [1.3998, 0.6827, 0.2707] |
 | `Door_R` | never | [0.1872, 1.0804, 0.7645] | [1.1545, 1.1702, 0.137] |
 | `Armor_Door_L` | never | [0.18, 0.7, -0.819] | [0.8492, 0.3451, 0.028] |
-| `Roof` | never | [-0.03, 1.692, 0] | [1.0294, 0.0669, 1.4632] |
+| `Roof` | never | [-0.03, 1.6683, 0.0001] | [1.0294, 0.1143, 1.4631] |
 | `Bumper_Rear` | never | [-2.548, 0.5, 0] | [0.296, 0.11, 1.52] |
 
 ### Damage-state nodes
@@ -136,8 +151,15 @@ The technical's cousin: two riflemen on a flat deck, shooting from different sta
 ### Moving parts
 | Node | Pivot (x, y, z) | How to move it |
 |---|---|---|
+| `Steer_FL / Steer_FR` | [1.4, 0.4, -0.7] | rotate about Y to steer (about 0.45 rad each way) |
+| `Wheel_FL, FR, RL, RR` | [1.4, 0.4, -0.7] | spin about Z (rolling forward is negative Z) |
+| `SteeringWheel` | [0.36, 1.13, -0.36] | rotate about its own X. Its parent SteeringAxis is the fixed column tilt; do not animate that |
+| `Spot_A / Spot_B` | [-1.25, 1, -0.42] | where each rifleman stands and the way he faces: `aim[].sides` in the rig, or `EnemyParts.face()` |
+| `RifleA_Yaw / RifleB_Yaw` | [-1.0709, 2.3606, -0.4567] | on his chest, about Y. `EnemyParts.aim()` turns chest, head and rifle together |
+| `RifleA_Pitch / RifleB_Pitch` | [-1.0709, 2.3606, -0.4567] | about Z; slide along its own -X for recoil |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
 
-Other pivots (breakable or hinged, at rest): `Steer_FR` [1.4, 0.4, 0.7], `Wheel_FR` [1.4, 0.4, 0.7], `Steer_FL` [1.4, 0.4, -0.7], `Wheel_FL` [1.4, 0.4, -0.7], `Wheel_RR` [-1.4, 0.4, 0.7], `Wheel_RL` [-1.4, 0.4, -0.7], `Fender_FR` [1.5, 0.9, 0.67], `Fender_FL` [1.5, 0.9, -0.67], `Hood` [0.8, 1.13, 0], `Bumper_Front` [2.2, 0.6, 0], `Roof` [-0.03, 1.69, 0], `SteeringWheel` [0.36, 1.13, -0.36], `Door_R` [0.76, 0.84, 0.79], `Armor_Door_R` [0.18, 0.72, 0.81], `Door_L` [0.76, 0.84, -0.79], `Armor_Door_L` [0.18, 0.72, -0.81], `Armor_Windshield` [0.62, 1.41, 0], `Headboard` [-0.54, 1, 0], `Headboard_Plate` [-0.58, 1.72, 0.4], `Rail_R` [-1.6, 1, 0.93], `Rail_L` [-1.6, 1, -0.93], `Tail_Board` [-2.62, 1, 0], `Deck_Drum` [-0.84, 1, 0.1], `Spot_A` [-1.25, 1, -0.42], `RifleA_Yaw` [-1.0709, 2.3606, -0.4567], `RifleA_Pitch` [-1.0709, 2.3606, -0.4567], `Spot_B` [-2.2, 1, -0.42], `RifleB_Yaw` [-1.9963, 1.9848, -0.4014], `RifleB_Pitch` [-1.9963, 1.9848, -0.4014], `Bumper_Rear` [-2.6, 0.5, 0]
+Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_RR` [-1.4, 0.4, 0.7], `Wheel_RL` [-1.4, 0.4, -0.7], `Fender_FR` [1.5, 0.9, 0.67], `Fender_FL` [1.5, 0.9, -0.67], `Hood` [0.8, 1.13, 0], `Bumper_Front` [2.2, 0.6, 0], `Roof` [-0.03, 1.69, 0], `Door_R` [0.76, 0.84, 0.79], `Armor_Door_R` [0.18, 0.72, 0.81], `Door_L` [0.76, 0.84, -0.79], `Armor_Door_L` [0.18, 0.72, -0.81], `Armor_Windshield` [0.62, 1.41, 0], `Headboard` [-0.54, 1, 0], `Headboard_Plate` [-0.58, 1.72, 0.4], `Rail_R` [-1.6, 1, 0.93], `Rail_L` [-1.6, 1, -0.93], `Tail_Board` [-2.62, 1, 0], `Deck_Drum` [-0.84, 1, 0.1], `Bumper_Rear` [-2.6, 0.5, 0]
 
 ### Breakable parts
 | Node | Default states drop it | Centre | Box size |
@@ -149,16 +171,16 @@ Other pivots (breakable or hinged, at rest): `Steer_FR` [1.4, 0.4, 0.7], `Wheel_
 | `Rail_R` | never | [-1.735, 1.2074, 0.8243] | [1.85, 0.4441, 0.2833] |
 | `Headboard` | never | [-0.545, 1.488, 0] | [0.12, 1.016, 1.9] |
 | `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.0239] | [0.3722, 0.4938, 1.3122] |
-| `Hood` | wrecked | [1.4538, 1.0582, 0] | [1.3311, 0.1872, 1.142] |
+| `Hood` | wrecked | [1.4546, 1.0753, 0] | [1.3325, 0.2172, 1.142] |
 | `Door_L` | wrecked | [0.1872, 1.0804, -0.8424] | [1.1545, 1.1702, 0.2929] |
-| `Fender_FL` | wrecked | [1.4625, 0.8108, -0.6784] | [1.3832, 0.6813, 0.2732] |
+| `Fender_FL` | wrecked | [1.4625, 0.8102, -0.6795] | [1.3832, 0.6824, 0.2709] |
 | `Bumper_Front` | wrecked | [2.195, 0.7473, 0] | [0.35, 0.7174, 1.62] |
 | `Armor_Door_R` | wrecked | [0.18, 1.0424, 0.7814] | [0.8492, 1.0298, 0.1032] |
 | `Wheel_FR` | wrecked | [1.4, 0.4, 0.7] | [0.838, 0.838, 0.26] |
-| `Fender_FR` | never | [1.4422, 0.8109, 0.6796] | [1.4253, 0.6827, 0.2707] |
+| `Fender_FR` | never | [1.4549, 0.8109, 0.6796] | [1.3998, 0.6827, 0.2707] |
 | `Door_R` | never | [0.1872, 1.0804, 0.7645] | [1.1545, 1.1702, 0.137] |
 | `Armor_Door_L` | never | [0.18, 0.7, -0.819] | [0.8492, 0.3451, 0.028] |
-| `Roof` | never | [-0.03, 1.692, 0] | [1.0294, 0.0669, 1.4632] |
+| `Roof` | never | [-0.03, 1.6683, 0.0001] | [1.0294, 0.1143, 1.4631] |
 | `Bumper_Rear` | never | [-2.548, 0.5, 0] | [0.296, 0.11, 1.52] |
 
 ### Damage-state nodes
@@ -216,7 +238,7 @@ Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank
 | `Headlight` | wrecked | [0.609, 0.9483, 0] | [0.1689, 0.1931, 0.18] |
 | `Mirror_L` | damaged | [0.3338, 1.1918, -0.3077] | [0.1329, 0.215, 0.1486] |
 | `Mirror_R` | wrecked | [0.3339, 1.1916, 0.3083] | [0.1331, 0.2155, 0.1473] |
-| `Tank` | never | [0.1424, 0.9386, 0] | [0.6675, 0.3595, 0.3085] |
+| `Tank` | never | [0.147, 0.9382, 0] | [0.6662, 0.3586, 0.3085] |
 | `Shield` | never | [0.5293, 1.0967, 0] | [0.1446, 0.174, 0.3] |
 | `Fender_Rear` | never | [-0.7015, 0.5933, 0] | [0.7622, 0.2926, 0.2] |
 | `Wheel_Front` | never | [0.7802, 0.3397, 0] | [0.9515, 0.9515, 0.11] |
@@ -256,8 +278,14 @@ The same bike, but the pillion sprays a machine pistol at the car, from either s
 ### Moving parts
 | Node | Pivot (x, y, z) | How to move it |
 |---|---|---|
+| `Body` | [0.0, 0.0, 0.0] | rotate about X to lean (positive leans right). The whole bike and both riders are inside it |
+| `Fork` | [0.515, 0.92, 0] | rotate about its own Y to steer. Its parent Fork_Axis is the fixed rake; do not animate that. The front wheel, bars, lamp and the rider's hand targets ride in it |
+| `Wheel_Front / Wheel_Rear` | [0.7802, 0.3397, 0] | spin about Z |
+| `Swingarm` | [-0.22, 0.46, 0] | pivot at the frame, rotate about Z for rear suspension |
+| `Gun_Yaw` | [-0.42, 1.42, 0] | the machine pistol, about Y: 0 = forward, +PI/2 = left, -PI/2 = right (its rest pose). `EnemyParts.aim()` turns the pillion with it |
+| `Gun_Pitch` | [-0.42, 1.42, 0] | about Z |
 
-Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank` [0.14, 0.92, 0], `Seat` [-0.5, 0.87, 0], `Fender_Rear` [-0.8, 0.74, 0], `Saddlebag` [-0.62, 0.74, -0.2], `Swingarm` [-0.22, 0.46, 0], `Wheel_Rear` [-0.67, 0.33, 0], `Fork` [0.515, 0.92, 0], `Headlight` [0.6101, 0.9525, 0], `Shield` [0.5122, 1.0946, 0], `Mirror_R` [0.3913, 1.0944, 0.24], `Mirror_L` [0.3913, 1.0944, -0.24], `Fender_Front` [0.6527, 0.763, 0], `Wheel_Front` [0.7802, 0.3397, 0], `Gun_Yaw` [-0.42, 1.42, 0], `Gun_Pitch` [-0.42, 1.42, 0]
+Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank` [0.14, 0.92, 0], `Seat` [-0.5, 0.87, 0], `Fender_Rear` [-0.8, 0.74, 0], `Saddlebag` [-0.62, 0.74, -0.2], `Headlight` [0.6101, 0.9525, 0], `Shield` [0.5122, 1.0946, 0], `Mirror_R` [0.3913, 1.0944, 0.24], `Mirror_L` [0.3913, 1.0944, -0.24], `Fender_Front` [0.6527, 0.763, 0]
 
 ### Breakable parts
 | Node | Default states drop it | Centre | Box size |
@@ -269,7 +297,7 @@ Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank
 | `Headlight` | wrecked | [0.609, 0.9483, 0] | [0.1689, 0.1931, 0.18] |
 | `Mirror_L` | damaged | [0.3338, 1.1918, -0.3077] | [0.1329, 0.215, 0.1486] |
 | `Mirror_R` | wrecked | [0.3339, 1.1916, 0.3083] | [0.1331, 0.2155, 0.1473] |
-| `Tank` | never | [0.1424, 0.9386, 0] | [0.6675, 0.3595, 0.3085] |
+| `Tank` | never | [0.147, 0.9382, 0] | [0.6662, 0.3586, 0.3085] |
 | `Shield` | never | [0.5293, 1.0967, 0] | [0.1446, 0.174, 0.3] |
 | `Fender_Rear` | never | [-0.7015, 0.5933, 0] | [0.7622, 0.2926, 0.2] |
 | `Wheel_Front` | never | [0.7802, 0.3397, 0] | [0.9515, 0.9515, 0.11] |
@@ -322,20 +350,20 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 |---|---|---|---|
 | `LightBar` | damaged | [1.3322, 3.0626, 0] | [0.1077, 0.2651, 1.9] |
 | `Ram_Teeth` | damaged | [4.0574, 1.7097, 0] | [0.8901, 0.1823, 2.8235] |
-| `Ram` | wrecked | [3.8835, 1.015, 0.0024] | [1.4325, 1.59, 3.1273] |
-| `Skirt_L` | wrecked | [-2.1732, 0.9009, -1.2983] | [2.5545, 0.8421, 0.2966] |
-| `Door_L` | wrecked | [1.115, 1.9892, -1.2828] | [1.44, 1.6816, 0.4745] |
+| `Ram` | wrecked | [3.9208, 1.015, -0.0211] | [1.507, 1.59, 3.1842] |
+| `Skirt_L` | wrecked | [-2.1732, 0.9009, -1.2575] | [2.5545, 0.8421, 0.215] |
+| `Door_L` | wrecked | [1.115, 1.9895, -1.3174] | [1.44, 1.681, 0.4053] |
 | `Box_Wall_L` | wrecked | [-1.8264, 2.0726, -1.196] | [3.5566, 1.4052, 0.192] |
-| `Hood` | wrecked | [2.4988, 1.9968, 0] | [1.5336, 0.2044, 1.7665] |
+| `Hood` | wrecked | [2.5004, 2.043, -0.0001] | [1.5339, 0.2032, 1.7662] |
 | `Stack_R` | wrecked | [0.1676, 2.3989, 1.02] | [0.2447, 2.2978, 0.21] |
 | `Cage_Windshield` | wrecked | [1.845, 2.41, 0] | [0.0751, 0.87, 2.21] |
-| `Fender_FL` | wrecked | [2.2112, 1.3572, -1.04] | [1.6736, 0.7657, 0.4518] |
+| `Fender_FL` | wrecked | [2.2114, 1.3583, -1.04] | [1.6732, 0.7634, 0.4518] |
 | `Skirt_R` | never | [-2.173, 0.9025, 1.2575] | [2.5554, 0.845, 0.215] |
-| `Door_R` | never | [1.115, 1.9892, 1.3108] | [1.44, 1.6816, 0.4183] |
+| `Door_R` | never | [1.115, 1.9892, 1.281] | [1.44, 1.6816, 0.478] |
 | `Box_Wall_R` | never | [-1.8264, 2.0726, 1.1978] | [3.5566, 1.4052, 0.1955] |
 | `Stack_L` | never | [0.1676, 2.3989, -1.02] | [0.2447, 2.2978, 0.21] |
 | `Tail_Plate` | never | [-3.61, 1.9, 0] | [0.05, 1.0517, 2.3] |
-| `Fender_FR` | never | [2.2122, 1.3573, 1.04] | [1.6716, 0.7654, 0.4519] |
+| `Fender_FR` | never | [2.2115, 1.3573, 1.04] | [1.673, 0.7654, 0.4519] |
 | `Cage_Door_L` | never | [1.06, 2.39, -1.1935] | [1.2704, 0.8504, 0.0289] |
 | `Cage_Door_R` | never | [1.06, 2.39, 1.1965] | [1.2704, 0.8504, 0.0289] |
 | `Armor_Grille` | never | [3.31, 1.56, 0] | [0.0836, 0.96, 1.74] |
@@ -363,6 +391,173 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 - `r_charge` Attack: charge and ram: It drops back, lowers the plow, squats and charges. On impact the nose dives, sparks fly, and it keeps shoving before backing off.
 - `r_hit` Getting hit: Rounds ring off the armor: ricochet sparks and barely a shudder. It takes a lot of hits before it shows damage, then starts over.
 - `r_wreck` Wrecking: It finally dies: two blasts, the plow, a skirt, a door and a wall torn off, the driver gone, and a burning hulk settling on its axles. Then it resets.
+
+## Boss hauler (`boss_hauler.glb`)
+Guards the road into a tougher region. Lays mines and lets out zombies, bikes and gunmen. Shoot out the hazard-striped weak spots, then the driver.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Trailer` | [2.35, 1.25, 0] | a root of its own, sitting on the hitch. Rotate about Y to bend the rig (up to 1.25 rad), about X to lean it |
+| `Steer_FL / Steer_FR` | [6.55, 0.56, -1.08] | rotate about Y to steer |
+| `Wheel_FL, FR, ML, MR, RL, RR` | [6.55, 0.56, -1.08] | the cab's wheels, spin about Z |
+| `Wheel_T1L, T1R, T2L, T2R` | [-5.7, 0.56, -0.98] | the trailer's wheels, spin about Z; each is also a weak spot |
+| `SteeringWheel` | [4.92, 2.42, -0.5] | about its own X |
+| `Trailer_Door_L / Trailer_Door_R` | [-8.1, 2.7, -1.25] | weak spots, hinged at the outer edge |
+| `Ramp` | [-8.05, 1.34, 0.5] | slides out from under the floor, then tips |
+| `Roof_Hatch` | [0.55, 4.08, 0] | front hinge |
+| `SideDoor_L / SideDoor_R` | [-2.3, 1.5, -1.355] | slide forward |
+| `Mine_Arm` | [-8.5, 1.5, -0.72] | from up (its rest pose) to down at the road; `Mine_Held` is the mine it carries |
+| `Body` | [0.0, 0.0, 0.0] | the cab's sprung mass |
+
+Other pivots (breakable or hinged, at rest): `Wheel_FR` [6.55, 0.56, 1.08], `Wheel_MR` [3.05, 0.56, 0.98], `Wheel_ML` [3.05, 0.56, -0.98], `Wheel_RR` [1.72, 0.56, 0.98], `Wheel_RL` [1.72, 0.56, -0.98], `Hood` [5.4, 2.4, 0], `Grille` [7.7, 1.8, 0], `Headlight_R` [7.5, 1.75, 1.12], `Headlight_L` [7.5, 1.75, -1.12], `Ram_Front` [7.7, 0.8, 0], `Fender_FR` [6.55, 1.3, 1.12], `Fender_FL` [6.55, 1.3, -1.12], `Armor_Cab_Front` [5.5, 3.05, 0], `Armor_Cab_R` [4.76, 3, 1.22], `Armor_Cab_L` [4.76, 3, -1.22], `LightBar` [4.9, 3.7, 0], `Stack_R` [3.6, 1.6, 1.3], `Stack_L` [3.6, 1.6, -1.3], `Release_Hatch` [-8.2, 4.3, 0], `Mine_Dropper` [-8.3, 1, -0.72], `Wheel_T1R` [-5.7, 0.56, 0.98], `Wheel_T2R` [-7.05, 0.56, 0.98], `Wheel_T2L` [-7.05, 0.56, -0.98], `Armor_Trailer_R1` [1.4, 2.5, 1.36], `Armor_Trailer_R2` [-3.9, 2.1, 1.36], `Armor_Trailer_R3` [-7.4, 2.9, 1.36], `Armor_Trailer_L1` [1.4, 2.5, -1.36], `Armor_Trailer_L2` [-3.9, 2.1, -1.36], `Armor_Trailer_L3` [-7.4, 2.9, -1.36]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `LightBar` | damaged | [4.828, 3.8621, 0] | [0.956, 0.3641, 2] |
+| `Armor_Trailer_L1` | damaged | [1.4, 2.5, -1.3743] | [0.9373, 0.9852, 0.0437] |
+| `Armor_Trailer_R2` | damaged | [-3.9, 2.1, 1.3743] | [1, 0.8, 0.0437] |
+| `Hood` | wrecked | [6.4802, 2.3549, 0.0001] | [2.208, 0.3197, 1.7276] |
+| `Ram_Front` | wrecked | [8.065, 0.7, 0] | [1.4299, 0.95, 2.7642] |
+| `Fender_FL` | wrecked | [6.5243, 1.3762, -1.122] | [2.0094, 0.6296, 0.5259] |
+| `Door_L` | wrecked | [4.76, 2.461, -1.1478] | [1.1119, 2.208, 0.1345] |
+| `Stack_R` | wrecked | [3.4234, 3.0857, 1.29] | [0.6214, 3.1715, 0.26] |
+| `Armor_Cab_Front` | wrecked | [5.6275, 3.015, 0] | [0.275, 1.21, 2.23] |
+| `Armor_Cab_L` | wrecked | [4.76, 3.0107, -1.2444] | [1.1814, 1.1215, 0.0449] |
+| `Armor_Cab_R` | wrecked | [4.76, 3.0107, 1.2444] | [1.1814, 1.1215, 0.0449] |
+| `Headlight_R` | wrecked | [7.46, 1.841, 1.1] | [0.42, 0.6821, 0.5939] |
+| `Armor_Trailer_R1` | wrecked | [1.4, 2.5, 1.3743] | [0.9373, 0.9852, 0.0437] |
+| `Armor_Trailer_L3` | wrecked | [-7.4, 2.9, -1.3743] | [0.8433, 1.1311, 0.0437] |
+| `Roof_Hatch` | wrecked | [0, 4.1198, 0] | [1.12, 0.0696, 1.02] |
+| `SideDoor_L` | wrecked | [-2.3, 2.48, -1.37] | [1.5, 1.95, 0.08] |
+| `Grille` | never | [7.8285, 1.835, 0] | [0.3769, 1.59, 1.78] |
+| `Fender_FR` | never | [6.5243, 1.3755, 1.1221] | [2.0104, 0.6311, 0.5257] |
+| `Door_R` | never | [4.76, 2.4611, 1.1828] | [1.1119, 2.2078, 0.1808] |
+| `Stack_L` | never | [3.4234, 3.0857, -1.29] | [0.6214, 3.1715, 0.26] |
+| `Headlight_L` | never | [7.46, 1.841, -1.1] | [0.42, 0.6821, 0.5939] |
+| `Armor_Trailer_L2` | never | [-3.9, 2.1, -1.3743] | [1, 0.8, 0.0437] |
+| `Armor_Trailer_R3` | never | [-7.4, 2.9, 1.3743] | [0.8433, 1.1311, 0.0437] |
+| `SideDoor_R` | never | [-2.3, 2.48, 1.37] | [1.5, 1.95, 0.08] |
+| `Ramp` | never | [-6.5, 1.3675, 0.5] | [3.1, 0.105, 1.1] |
+| `Mine_Arm` | never | [-8.7096, 2.0391, -0.72] | [0.6353, 1.2215, 0.646] |
+
+### Damage-state nodes
+- Dented twins: `Hood_R_Dented`, `Hood_L_Dented`, `Fender_FR_Dented`, `Fender_FL_Dented`, `Door_R_Skin_Dented`, `Door_L_Skin_Dented` (each beside its `_OK` mesh)
+- Glass: `Glass_Windshield_R` (ok / cracked / gone), `Glass_Windshield_L` (ok / cracked / gone), `Glass_Door_R` (ok / cracked / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `LightBar` (gone / cracked / cracked), `Hood` (gone / gone / cracked), `Ram_Front` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Stack_R` (gone / gone / cracked), `Armor_Cab_Front` (gone / gone / cracked), `Armor_Cab_L` (gone / gone / cracked), `Armor_Cab_R` (gone / gone / cracked), `Headlight_R` (gone / gone / cracked), `Trailer` (ok / cracked / gone), `Trailer` (gone / gone / ok), `Armor_Trailer_L1` (gone / cracked / cracked), `Armor_Trailer_R2` (gone / cracked / cracked), `Armor_Trailer_R1` (gone / gone / cracked), `Armor_Trailer_L3` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone), `Trailer` (gone / gone / cracked), `Trailer` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Holes_Trailer`, `Dmg_Soot`
+- Sag when damaged: `Hood` [0, 0, 0.06], `Stack_R` [0.12, 0, 0.08], `Armor_Trailer_L3` [0, 0, 0.3], `Armor_Trailer_R1` [0, 0, -0.24], `Headlight_R` [0, 0, -0.25]
+- Wreck pose for `Body`: {"y": -0.18, "rx": 0.07, "rz": -0.03}
+- Effect nodes: `FX_Exhaust_R` on `Stack_R`, `FX_Exhaust_L` on `Stack_L`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Cab` on `Body`, `FX_Fire_Box` on `Trailer`, `FX_Fire_Rear` on `Trailer`, `FX_Sparks_Ram` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (87)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_Driver` | `Body` | ArmL | `IK_Driver_HandL` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | ArmR | `IK_Driver_HandR` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | LegL | `IK_Driver_FootL` | `Body` |
+| `Crew_Driver` | `Body` | LegR | `IK_Driver_FootR` | `Body` |
+
+### Weak spots
+Each has three looks, one shown at a time: `EnemyParts.weak(rig, node, "ok" | "damaged" | "destroyed")`. They do not follow the three damage states: set them all to destroyed before the rig wrecks.
+| Node | What | Shuts down | Aim at | Size (x, y, z) |
+|---|---|---|---|---|
+| `Trailer_Door_R` | Trailer door, right | zombies, bikes | `Hit_Trailer_Door_R` | [0.2, 2.3, 1.22] |
+| `Trailer_Door_L` | Trailer door, left | zombies, bikes | `Hit_Trailer_Door_L` | [0.2, 2.3, 1.22] |
+| `Release_Hatch` | Release hatch | zombies, bikes, gunmen | `Hit_Release_Hatch` | [0.5, 0.55, 1] |
+| `Mine_Dropper` | Mine dropper | mines | `Hit_Mine_Dropper` | [0.62, 0.95, 0.95] |
+| `Wheel_T1R` | Trailer tire, front right | speed | `Hit_Wheel_T1R` | [1.12, 1.12, 0.62] |
+| `Wheel_T1L` | Trailer tire, front left | speed | `Hit_Wheel_T1L` | [1.12, 1.12, 0.62] |
+| `Wheel_T2R` | Trailer tire, rear right | speed | `Hit_Wheel_T2R` | [1.12, 1.12, 0.62] |
+| `Wheel_T2L` | Trailer tire, rear left | speed | `Hit_Wheel_T2L` | [1.12, 1.12, 0.62] |
+
+Cab armor, to drop with `EnemyParts.knock_off()` once they are gone: `Armor_Cab_Front`, `Armor_Cab_L`, `Armor_Cab_R`. Behind it sits `Crew_Driver`.
+
+Where things come out (empty nodes, +x is the way they head out): zombies `Spawn_Zombie_1`, `Spawn_Zombie_2`, `Spawn_Zombie_3`, bike `Spawn_Bike`, bike_out `Spawn_Bike_Out`, gunmen `Spawn_Gunman_Door_L`, `Spawn_Gunman_Door_R`, `Spawn_Gunman_Roof_1`, `Spawn_Gunman_Roof_2`, hatch `Spawn_Gunman_Hatch`, mine `Spawn_Mine`, held_mine `Mine_Held`. `foot_a` and `foot_b` fit the gunmen's places.
+
+Hitch at [2.35, 1.25, 0], 8.8 m ahead of the middle of the trailer's axles. Default wreck: bend 0.42, lean -0.1.
+
+### Animations in the Dev Tool
+- `x_drive` Driving: Rolling heavy, the trailer swaying on its hitch, four stacks smoking.
+- `x_mines` Attack: laying mines: The arm takes a mine from the rack and sets it on the road behind the trailer, one after the other. The car has to steer round them.
+- `x_zombies` Release: zombies: The rear doors swing open and zombies spill out of the back onto the road.
+- `x_bikes` Release: bikes: The doors open, the ramp slides out and drops to the road, and a raider bike rides down it.
+- `x_gunmen` Release: gunmen: The side doors slide open and the roof hatch lifts: foot raiders shoot from the doors and the roof.
+- `x_weak` Weak spots breaking: Each weak spot takes hits, shows damage, then blows: the two rear doors, the release hatch, the mine dropper and the tires. What it shuts down is in the Damage tab.
+- `x_expose` Driver exposed: With the weak spots gone the armor drops off the cab glass, window by window, and the driver can be hit.
+- `x_hit` Getting hit: Rounds ring off the armor. It takes a great many before it shows damage, then starts over.
+- `x_crash` The crash: The driver is dead: the cab snaps round, the trailer swings wide and jackknifes, the rig blows and burns across the road. Then it resets.
+
+## Foot raider, hood (`raider_foot_a.glb`)
+One man with a rifle. The boss lets him out at the trailer doors and on the roof; on the road he runs, stops and shoots.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Spot_C` | [0, 0, 0] | his place and the way he faces |
+| `RifleC_Yaw` | [0.0367, 1.3606, 0.1791] | on his chest, about Y |
+| `RifleC_Pitch` | [0.0367, 1.3606, 0.1791] | about Z |
+
+Other pivots (breakable or hinged, at rest): 
+
+### Damage-state nodes
+- Dented twins:  (each beside its `_OK` mesh)
+- Glass: `Body` (ok / ok / gone)
+- Overlays from damaged: 
+- Sag when damaged: 
+- Wreck pose for `Body`: {}
+- Effect nodes: `FX_Muzzle_C` on `RifleC_Pitch`
+- Hidden by default: every node in the rig's `hidden` list (12)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_RiflemanC` | `Spot_C` | ArmL | `IK_RiflemanC_HandL` | `RifleC_Pitch` |
+| `Crew_RiflemanC` | `Spot_C` | ArmR | `IK_RiflemanC_HandR` | `RifleC_Pitch` |
+| `Crew_RiflemanC` | `Spot_C` | LegL | `IK_RiflemanC_FootL` | `Spot_C` |
+| `Crew_RiflemanC` | `Spot_C` | LegR | `IK_RiflemanC_FootR` | `Spot_C` |
+
+### Animations in the Dev Tool
+- `g_run` Running: Running with the rifle up. Feet follow the ground at the speed you set.
+- `g_fire` Attack: firing: Bursts from each stance in turn: standing, kneeling, one foot up, leaning out with one hand on a bar.
+- `g_hit` Getting hit: A round lands: he jerks back and steadies himself.
+- `g_down` Going down: He drops: the pose he ends in, folded by the ragdoll data. In the game the ragdoll does the falling.
+
+## Foot raider, mohawk (`raider_foot_b.glb`)
+One man with a rifle. The boss lets him out at the trailer doors and on the roof; on the road he runs, stops and shoots.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Spot_D` | [0, 0, 0] | his place and the way he faces |
+| `RifleD_Yaw` | [0.0367, 1.3606, 0.1791] | on his chest, about Y |
+| `RifleD_Pitch` | [0.0367, 1.3606, 0.1791] | about Z |
+
+Other pivots (breakable or hinged, at rest): 
+
+### Damage-state nodes
+- Dented twins:  (each beside its `_OK` mesh)
+- Glass: `Body` (ok / ok / gone)
+- Overlays from damaged: 
+- Sag when damaged: 
+- Wreck pose for `Body`: {}
+- Effect nodes: `FX_Muzzle_D` on `RifleD_Pitch`
+- Hidden by default: every node in the rig's `hidden` list (12)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_RiflemanD` | `Spot_D` | ArmL | `IK_RiflemanD_HandL` | `RifleD_Pitch` |
+| `Crew_RiflemanD` | `Spot_D` | ArmR | `IK_RiflemanD_HandR` | `RifleD_Pitch` |
+| `Crew_RiflemanD` | `Spot_D` | LegL | `IK_RiflemanD_FootL` | `Spot_D` |
+| `Crew_RiflemanD` | `Spot_D` | LegR | `IK_RiflemanD_FootR` | `Spot_D` |
+
+### Animations in the Dev Tool
+- `h_run` Running: Running with the rifle up. Feet follow the ground at the speed you set.
+- `h_fire` Attack: firing: Bursts from each stance in turn: standing, kneeling, one foot up, leaning out with one hand on a bar.
+- `h_hit` Getting hit: A round lands: he jerks back and steadies himself.
+- `h_down` Going down: He drops: the pose he ends in, folded by the ragdoll data. In the game the ragdoll does the falling.
 
 ## Rebuilding these files
 `tools/enemy_pipeline/build.sh <enemies.html> <godot>` does all of it, this README included. See the README there.

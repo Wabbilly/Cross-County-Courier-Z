@@ -5,6 +5,12 @@ MOVE={
  'technical':{'Steer_FL / Steer_FR':'rotate about Y to steer (about 0.45 rad each way)','Wheel_FL, FR, RL, RR':'spin about Z (rolling forward is negative Z)','SteeringWheel':'rotate about its own X. Its parent SteeringAxis is the fixed column tilt; do not animate that','Gun_Yaw':'rotate about Y. 0 = barrel forward, +PI/2 = barrel out the left side (its rest pose). The gunner rides it','Gun_Pitch':'rotate about Z for elevation; slide along its own -X a few cm for recoil','Door_L / Door_R':'front hinge, rotate about Y','Hood':'hinge at the cowl, rotate about Z (+ opens)','Tailgate':'hinge at the bottom, rotate about Z (+ drops it open)','Body':'the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put'},
  'bike':{'Body':'rotate about X to lean (positive leans right). The whole bike and both riders are inside it','Fork':'rotate about its own Y to steer. Its parent Fork_Axis is the fixed rake; do not animate that. The front wheel, bars, lamp and the rider\'s hand targets ride in it','Wheel_Front / Wheel_Rear':'spin about Z','Swingarm':'pivot at the frame, rotate about Z for rear suspension','Pillion_Swing':'sits at the pillion\'s right shoulder. Rotate it to swing: rest (0.55, 0, 0.3), wound back (-0.5, 0.2, 0.75), hit (1.85, -0.5, -0.25) as XYZ Euler. Weapon_Bat, Weapon_Bottle and IK_Pillion_HandR ride in it'},
  'rammer':{'Steer_FL / Steer_FR':'rotate about Y to steer','Wheel_FL, FR, ML, MR, RL, RR':'spin about Z. WheelCover_FL / FR ride on the front wheels','SteeringWheel':'rotate about its own X (parent SteeringAxis is the fixed tilt)','Ram':'pivot at the frame mounts, rotate about Z: 0 = carried, -0.1 = dropped for the charge','Door_L / Door_R':'front hinge, rotate about Y','Hood':'hinge at the cab, rotate about Z','Body':'the sprung mass, as on the technical. Axle_Front, Axle_Mid and Axle_Rear stay put'}}
+TRUCK={k:MOVE['technical'][k] for k in ('Steer_FL / Steer_FR','Wheel_FL, FR, RL, RR','SteeringWheel')}
+MOVE['flatbed']={**TRUCK,'Spot_A / Spot_B':'where each rifleman stands and the way he faces: `aim[].sides` in the rig, or `EnemyParts.face()`','RifleA_Yaw / RifleB_Yaw':'on his chest, about Y. `EnemyParts.aim()` turns chest, head and rifle together','RifleA_Pitch / RifleB_Pitch':'about Z; slide along its own -X for recoil','Body':MOVE['technical']['Body']}
+MOVE['bike_smg']={**{k:v for k,v in MOVE['bike'].items() if k!='Pillion_Swing'},'Gun_Yaw':'the machine pistol, about Y: 0 = forward, +PI/2 = left, -PI/2 = right (its rest pose). `EnemyParts.aim()` turns the pillion with it','Gun_Pitch':'about Z'}
+MOVE['boss']={'Trailer':'a root of its own, sitting on the hitch. Rotate about Y to bend the rig (up to 1.25 rad), about X to lean it','Steer_FL / Steer_FR':'rotate about Y to steer','Wheel_FL, FR, ML, MR, RL, RR':'the cab\'s wheels, spin about Z','Wheel_T1L, T1R, T2L, T2R':'the trailer\'s wheels, spin about Z; each is also a weak spot','SteeringWheel':'about its own X','Trailer_Door_L / Trailer_Door_R':'weak spots, hinged at the outer edge','Ramp':'slides out from under the floor, then tips','Roof_Hatch':'front hinge','SideDoor_L / SideDoor_R':'slide forward','Mine_Arm':'from up (its rest pose) to down at the road; `Mine_Held` is the mine it carries','Body':'the cab\'s sprung mass'}
+for f in ('foot_a','foot_b'):
+    n='C' if f=='foot_a' else 'D'; MOVE[f]={'Spot_'+n:'his place and the way he faces','Rifle'+n+'_Yaw':'on his chest, about Y','Rifle'+n+'_Pitch':'about Z'}
 o=[]
 o.append('''# Enemy vehicles
 
@@ -68,6 +74,18 @@ When someone comes off the vehicle, hide `seated.node` and show everything in `s
 The limbs are exported in their rest pose. To pose them, solve two-bone IK each frame, the way `enemies.html` does (`solve()`):
 from the joint (`crew[].limbs[].joint`, in the space of `from`) to the target node, bending toward `pole` (in the crew node's space),
 with the given upper and lower lengths. Targets are empty `IK_` nodes parented to whatever the hand or foot holds, so they move with it.
+
+**Ragdolls:** `crew[].ragdoll` lists the 11 bodies of `data/people_rig.json` for every person: `node` (what carries the body), `pieces` (the meshes that go along), `mass`,
+a capsule (`radius`, `height`, `center`, `axis`, in the node's space), `joint` (in its own node's space) and `joint_in_parent` (in the parent body's node's space), `neutral` (its turn when he
+stands straight) and `bend` (the hinge for elbows and knees, positive = the way they fold). `foot_on_shin` is where a foot sits once the leg is limp. Call `EnemyParts.unseat()` first.
+
+## `scripts/enemy_parts.gd`: the moves that need more than one node
+Parts and people off one at a time, bat swings to both sides, hand-held guns, stances, a runner's legs, the boss's weak spots, doors and trailer. The list is at the top of that file;
+every number it uses is in the rig file (`swing`, `aim`, `poses`, `run`, `weak_spots`, `motions`, `hitch`).
+
+## Props (`raider_props.glb`)
+Each is a node at its own origin, sitting on the road: `Prop_Caltrops` (a patch of 20, about 1.9 by 1.3 m), `Prop_Caltrop`, `Prop_OilCan`, `Prop_OilSlick` (about 2.2 by 1.5 m), `Prop_FireBottle`, `Prop_Mine` (0.68 m across).
+Take the node you want out of an instance. In the file they stand apart from each other, so set its position. No rig entry.
 ''')
 for k,v in rig.items():
     o.append(f"\n## {v['name']} (`{v['file']}`)\n{v['role']}\n")
@@ -79,7 +97,7 @@ for k,v in rig.items():
         o.append(f"| `{label}` | {pos if pos else ''} | {how} |")
     rest=', '.join(f"`{n}` {p}" for n,p in P.items() if not any(n in l for l in MOVE.get(k,{})))
     o.append(f"\nOther pivots (breakable or hinged, at rest): {rest}")
-    o.append('\n### Breakable parts\n| Node | Default states drop it | Centre | Box size |\n|---|---|---|---|')
+    if v['breakables']: o.append('\n### Breakable parts\n| Node | Default states drop it | Centre | Box size |\n|---|---|---|---|')
     for b in v['breakables']: o.append(f"| `{b['node']}` | {b['at']} | {b['c0']} | {b['size']} |")
     o.append('\n### Damage-state nodes')
     o.append('- Dented twins: '+', '.join(f"`{d['dented']}`" for d in v['dents'])+' (each beside its `_OK` mesh)')
@@ -92,7 +110,13 @@ for k,v in rig.items():
     o.append('\n### Crew and IK targets\n| Crew node | Rides on | Limb | Target node | Target rides on |\n|---|---|---|---|---|')
     for c in v['crew']:
         for l in c['limbs']: o.append(f"| `{c['node']}` | `{c['parent']}` | {l['id']} | `{l['target']}` | `{l['target_parent']}` |")
-    o.append('\n### Animations in the Dev Tool\n'+'\n'.join(f"- `{c['id']}` {c['name']}: {c['about']}" for c in v['clips']))
+    if 'weak_spots' in v:
+        o.append('\n### Weak spots\nEach has three looks, one shown at a time: `EnemyParts.weak(rig, node, "ok" | "damaged" | "destroyed")`. They do not follow the three damage states: set them all to destroyed before the rig wrecks.\n| Node | What | Shuts down | Aim at | Size (x, y, z) |\n|---|---|---|---|---|')
+        for w in v['weak_spots']: o.append(f"| `{w['node']}` | {w['name']} | {w['shuts']} | `{w['hit']}` | {w['size']} |")
+        o.append(f"\nCab armor, to drop with `EnemyParts.knock_off()` once they are gone: {', '.join('`'+n+'`' for n in v['cab_armor'])}. Behind it sits `Crew_Driver`.")
+        o.append('\nWhere things come out (empty nodes, +x is the way they head out): '+', '.join(f"{k} {', '.join('`'+n+'`' for n in (x if isinstance(x,list) else [x]))}" for k,x in v['spawns'].items())+'. `foot_a` and `foot_b` fit the gunmen\'s places.')
+        o.append(f"\nHitch at {v['hitch']['at']}, {v['hitch']['length']:.1f} m ahead of the middle of the trailer's axles. Default wreck: bend {v['hitch']['wreck_bend']}, lean {v['hitch']['wreck_roll']}.")
+    if v['clips']: o.append('\n### Animations in the Dev Tool\n'+'\n'.join(f"- `{c['id']}` {c['name']}: {c['about']}" for c in v['clips']))
 o.append('''
 ## Rebuilding these files
 `tools/enemy_pipeline/build.sh <enemies.html> <godot>` does all of it, this README included. See the README there.

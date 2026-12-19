@@ -30,10 +30,12 @@ RAW, OUT = sys.argv[1:3]
 ONLY = sys.argv[3:]
 
 # ---------------------------------------------------------------- tuning
-FILES = {"technical": "raider_technical.glb", "flatbed": "raider_flatbed.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb"}
-BUDGET = {"technical": 16000, "flatbed": 17500, "bike": 6900, "bike_smg": 6900, "props": 900, "rammer": 15000}      # triangles on screen when OK
-FAR = {"technical": 900, "flatbed": 1000, "bike": 600, "bike_smg": 600, "rammer": 1000}             # triangles of the far version
+FILES = {"technical": "raider_technical.glb", "flatbed": "raider_flatbed.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb",
+         "boss": "boss_hauler.glb", "foot_a": "raider_foot_a.glb", "foot_b": "raider_foot_b.glb"}
+BUDGET = {"technical": 16000, "flatbed": 17500, "bike": 6900, "bike_smg": 6900, "props": 1300, "rammer": 15000, "boss": 28000, "foot_a": 2500, "foot_b": 2500}      # triangles on screen when OK
+FAR = {"technical": 900, "flatbed": 1000, "bike": 600, "bike_smg": 600, "rammer": 1000, "boss": 1400, "foot_a": 220, "foot_b": 220}             # triangles of the far version
 APART = {"props"}           # files that are not vehicles: no rig entry, no far version
+FAR_BOSS = 60.0            # the same for anything with a trailer
 FAR_AT = 42.0              # metres from the camera where the far version takes over (post_import.gd reads it from the rig)
 ERR = 0.0025               # simplification error in metres at scale 1; a search scales it to meet BUDGET
 ERR_MAX = 0.02
@@ -49,14 +51,16 @@ CELLS = {
     "soot":    (256, 512, 128, 1.0, 0.0,  1.0),  "mud":     (384, 512, 128, 1.0, 0.0,  1.0),  "wood":  (512, 512, 128, 0.5, 0.0,  0.9),
     "burlap":  (640, 512, 128, 0.4, 0.0,  0.97), "brushed": (768, 512, 128, 0.5, 0.5,  0.62), "pit":   (896, 512, 128, 0.4, 0.6,  0.55),
     "dirt":    (256, 640, 128, 1.0, 0.0,  0.28), "oil":     (384, 640, 128, 1.0, 0.3,  0.12),
+    "corr":    (512, 640, 256, 2.6, 0.20, 0.82), "hazard":  (768, 640, 128, 0.9, 0.15, 0.75), "mark":    (768, 768, 256, 1.0, 0.0,  0.95),
 }
 CELL_OF = {"cream": "worn", "tan": "worn", "oxide": "worn", "mustard": "worn", "dblue": "worn", "signY": "worn", "helmet": "worn", "rust": "rust", "prust": "prust", "plow": "prust",
-           "brushed": "brushed", "olive": "olive", "alu": "pit", "wheel": "pit", "wood": "wood", "burlap": "burlap", "glass": "dirt", "lens": "dirt", "grid": "grid", "mud": "mud", "soot": "soot", "crack": "crack", "oil": "oil"}
+           "brushed": "brushed", "olive": "olive", "alu": "pit", "wheel": "pit", "wood": "wood", "burlap": "burlap", "glass": "dirt", "lens": "dirt", "grid": "grid", "mud": "mud", "soot": "soot", "crack": "crack", "oil": "oil",
+           "coal": "worn", "box": "corr", "boxD": "corr", "hazard": "hazard", "mark": "mark"}
 SWATCH = (0, 1008, 16)     # a row of plain white squares along the bottom, one per (metal, rough) pair
 M_STEPS, R_STEPS = [0.0, 0.25, 0.5, 0.8], [0.3, 0.45, 0.6, 0.75, 0.9]
-BLEND = {"glass", "mud", "soot", "crack", "oil"}
+BLEND = {"glass", "mud", "soot", "crack", "oil", "mark"}
 CUT = {"grid"}
-FLAT_QUAD = {"glass", "mud", "soot", "crack", "grid", "oil"}      # these keep the page's own texture coordinates
+FLAT_QUAD = {"glass", "mud", "soot", "crack", "grid", "oil", "mark"}      # these keep the page's own texture coordinates
 OPEN_SIDED = {"alu"}       # drawn from both sides in the page: open shapes get an inside face
 MATS = ["enemy", "enemy_blend", "enemy_cut", "enemy_burnt", "enemy_flash"]
 
@@ -168,7 +172,7 @@ class Part:
 def finish(part, mats, mname, P, N0, UV0, err, seed, xf=None):
     """One source mesh (triangle soup in the target's space) simplified, given normals, texture places and colours, and added to part."""
     m = mats[mname]; cell = CELL_OF.get(mname); rng = np.random.default_rng(seed)
-    col = np.array(m["color"][:3]) + (np.array(m["emissive"]) * 1.6 if mname in ("lens", "tail", "amber") else 0)
+    col = np.array(m["color"][:3]) + (np.array(m["emissive"]) * 1.6 if mname in ("lens", "tail", "amber", "hot") else 0)
     rgba = np.concatenate([srgb(col), [m["opacity"] if mname in BLEND else 1.0]])
     if mname == "flash": part.put("enemy_flash", P, N0, np.full((len(P), 2), 0.5), np.tile([1, 1, 1, 1.0], (len(P), 1))); return
     if mname == "char": part.put("enemy_burnt", P, N0, UV0, np.ones((len(P), 4))); return
@@ -279,7 +283,7 @@ class Vehicle:
             cname = chunk if chunk != s.tree[0]["n"] else "Root"
             if chunk in panes or chunk in me["solo"]:
                 if chunk == "Mat_Char": s.recipe.append((chunk, None, chunk, 0, ms, False, True)); continue
-                s.recipe.append((chunk, None, chunk, 0, ms, False, s.hidden0(chunk))); continue
+                s.recipe.append((chunk, None, chunk, 0, ms, chunk not in panes and "Flash" not in chunk, s.hidden0(chunk))); continue
             sets = [[m for m in ms if s.shown(m, l)] for l in range(3)]
             sagged = any(any(p in s.sag for p in s.path(m["i"])) for m in ms)
             hollow = True
@@ -362,16 +366,18 @@ class Vehicle:
             finish(part, s.mats, m["m"], P, N, UV, min(ERR_MAX, ERR * f * s.base_err(name, m)), zlib.crc32(np.round(P[:60] * 500).astype(np.int32).tobytes()))      # the same shape always lands on the same spot of the picture, so equal parts stay equal
         return part
 
-    def far(s, level, target):
+    def far(s, level, target, space="Body"):
         """The whole vehicle as one small mesh in Body space: no pictures, only average colours."""
         P, C = [], []; names = []
         for m in s.meshes:
-            if m["chunk"] in s.meta["solo"] and m["chunk"] != "Weapon_Bat" or not s.shown(m, level) or m["m"] in ("mud", "soot", "crack", "flash", "char", "holeD", "holeR"): continue
+            if m["chunk"] in s.meta["solo"] and m["chunk"] != "Weapon_Bat" or not s.shown(m, level) or m["m"] in ("mud", "soot", "crack", "flash", "char", "holeD", "holeR", "mark"): continue
             crew = any(n and n.startswith("Crew_") for n in s.path(m["i"]))
             if crew and level == 2 or any(n in s.at and s.at[n] <= level for n in s.path(m["i"]) if n): continue
             if m["chunk"] in s.ix and s.hidden0(m["chunk"]): continue
-            p, _, _ = s.soup(m, min(level, 1), "Body"); mm = s.mats[m["m"]]; col = np.array(mm["color"][:3]) * CELL_AVG.get(CELL_OF.get(m["m"]), 1.0)
+            if "Trailer" in s.ix and ("Trailer" in s.path(m["i"])) != (space == "Trailer"): continue
+            p, _, _ = s.soup(m, min(level, 1), space); mm = s.mats[m["m"]]; col = np.array(mm["color"][:3]) * CELL_AVG.get(CELL_OF.get(m["m"]), 1.0)
             P.append(p); C.append(np.tile(col, (len(p), 1)))
+        if not P: return None
         P, C = np.concatenate(P), np.concatenate(C); T = P.reshape(-1, 3, 3); vis = seen_from_outside(T); k = np.repeat(vis, 3); P, C = P[k], C[k]
         lo, hi = 0.004, 0.2; best = None
         for _ in range(12):      # find the error that lands on the budget
@@ -399,6 +405,8 @@ class Vehicle:
             if r[0] not in parts: parts[r[0]] = s.cook(r, f)
         s.parts = parts
         s.far_parts = {} if s.id in APART else {"Far": s.far(0, FAR[s.id]), "Far_Wrecked": s.far(2, FAR[s.id])}
+        s.far_parts = {k: v for k, v in s.far_parts.items() if v}
+        if "Trailer" in s.ix: s.far_parts.update({"Far_Trailer": s.far(0, FAR[s.id], "Trailer"), "Far_Trailer_Wrecked": s.far(2, FAR[s.id], "Trailer")})
         return s
 
     # -------- write
@@ -416,8 +424,10 @@ class Vehicle:
         for name, parent, space, level, ms, hol, hid in s.recipe:
             if parent: add(name, index[parent], np.eye(4), s.parts[name])
             if hid: hidden.add(name)
-        for n in s.far_parts: add(n, index["Body"], np.eye(4), s.far_parts[n])
-        if s.far_parts: hidden.add("Far_Wrecked"); s.switch += [{"node": "Body", "ok": "", "cracked": "Far_Wrecked", "shows": ["gone", "gone", "cracked"], "look": True}, {"node": "Body", "ok": "Far", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
+        for n in s.far_parts: add(n, index["Trailer" if "Trailer" in n else "Body"], np.eye(4), s.far_parts[n])
+        if "Far" in s.far_parts and "Far_Wrecked" not in s.far_parts: s.switch += [{"node": "Body", "ok": "Far", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
+        elif s.far_parts: hidden.add("Far_Wrecked"); s.switch += [{"node": "Body", "ok": "", "cracked": "Far_Wrecked", "shows": ["gone", "gone", "cracked"], "look": True}, {"node": "Body", "ok": "Far", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
+        if "Far_Trailer" in s.far_parts: hidden.add("Far_Trailer_Wrecked"); s.switch += [{"node": "Trailer", "ok": "", "cracked": "Far_Trailer_Wrecked", "shows": ["gone", "gone", "cracked"], "look": True}, {"node": "Trailer", "ok": "Far_Trailer", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
         # ---- glb
         blob = bytearray(); views, accs, meshes, gnodes = [], [], [], []; mats = [{"name": m, "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 0.8}} for m in MATS]
         def acc(a, ct, ty, target, norm=False, mm=False):
@@ -479,7 +489,7 @@ class Vehicle:
         C = {lv: count(l) for l, lv in enumerate(("ok", "damaged", "wrecked"))}
         meta = {k: v for k, v in me.items() if k not in ("movers", "solo", "hollow")}
         meta["glass"] = me["glass"] + s.switch; meta["looks"] = s.looks; meta["moves"] = me["movers"]
-        meta["far"] = {"from": FAR_AT, "ok": "Far", "wrecked": "Far_Wrecked", "triangles": s.far_parts["Far"].tris()} if s.far_parts else {"triangles": 0}
+        meta["far"] = {"from": FAR_BOSS if "Trailer" in s.ix else FAR_AT, "ok": "Far", "wrecked": "Far_Wrecked", "triangles": sum(p.tris() for n, p in s.far_parts.items() if not n.endswith("Wrecked"))} if s.far_parts else {"triangles": 0}
         meta["triangles"] = sum(n["part"].tris() for n in nodes if n["part"] is not None); meta["triangles_default_look"] = C["ok"][1]
         meta["surfaces"] = sum(surf.values()); meta["surfaces_default_look"] = C["ok"][0]; meta["drawn"] = {k: {"surfaces": v[0], "triangles": v[1]} for k, v in C.items()}
         meta["hidden"] = sorted(hidden)
