@@ -15,6 +15,14 @@ const STRIPE_MATS := ["stripe", "stripeD"]
 # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
 const SHADOW_CASTERS := ["Body", "Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"]
 
+# Which camera draws what, as render layers. Everything on the car is on CAR; what can be seen from the bumper camera is also on NOSE, and
+# what the driver sees from his seat on CABIN. A camera's cull mask picks one of them, so no view pays for what it cannot see.
+const ON_CAR := 2
+const ON_NOSE := 4
+const ON_CABIN := 8
+const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN}      # view -> cull mask (1 is the world)
+const NOSE_PARTS := ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"]
+
 # ---- damage: which nodes each zone of Game.CFG.damage.zones owns.
 #   pivot = hidden (and thrown) when a bolt-on part tears off; skin = the mesh that dents; ajar = how a dented part sits
 const ZONE_NODES := {
@@ -79,6 +87,7 @@ func _ready() -> void:
     if gh and body:
         gh.reparent(body)
     _crew_colours(model)
+    _layers(model, [])
     for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # the car file puts the side windows a metre too low
         if part(id): part(id).position = Vector3.ZERO
     crew = CrewRig.new()
@@ -96,6 +105,14 @@ func _crew_colours(n: Node) -> void:
                 m.vertex_color_is_srgb = true
     for c in n.get_children():
         _crew_colours(c)
+
+func _layers(n: Node, path: Array) -> void:
+    path = path + [String(n.name)]
+    if n is VisualInstance3D:
+        n.layers = ON_CAR
+        if path.any(func(id): return NOSE_PARTS.any(func(p): return id.begins_with(p))): n.layers |= ON_NOSE
+    for c in n.get_children():
+        _layers(c, path)
 
 func _process(dt: float) -> void:
     crew.has_driver_gun = bool(look.get("driver_handgun", false))
@@ -476,6 +493,7 @@ func _throw(zone: String, pivots: Array, parent: Node, drift: float) -> void:
         var copy: Node3D = n.duplicate()
         d.add_child(copy)
         copy.global_transform = n.global_transform
+        for m in copy.find_children("*", "VisualInstance3D", true, false) + ([copy] if copy is VisualInstance3D else []): m.layers = 1      # off the car it is part of the world
     var throw: Vector3 = def.get("throw", Vector3(0, 2.5, 0))
     d.vel = model.global_transform.basis * (throw + Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.6), randf_range(-0.6, 0.6)))
     d.spin = Vector3(randf_range(-7, 7), randf_range(-5, 5), randf_range(-7, 7))

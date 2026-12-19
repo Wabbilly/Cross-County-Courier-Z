@@ -34,6 +34,8 @@ var track := {}                 # what the trip passes, mile by mile: towns, sta
 var scenery: RunScenery
 var bend := RunBend.new()       # curves and hills: where the straight road of the rules is drawn (scripts/run_bend.gd)
 var signs: RunSigns
+var cams := RunCams.new()       # the cameras that ride on the car (scripts/run_cams.gd)
+var takeover := Callable()      # the exit camera (note N18): a func(cam: Camera3D, k: float) set here has the camera until it is cleared, whatever view is on
 var guns := RunGuns.new()       # every gun on the car (scripts/run_guns.gd)
 var tracers := []
 var tracer_pool := []
@@ -113,6 +115,7 @@ func _ready() -> void:
         add_child(trailer)
         trailer.setup(self)
     guns.setup(self)
+    cams.setup(self)
     feel = CarFeel.new()
     add_child(feel)
     feel.setup(self)
@@ -338,6 +341,7 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
         z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - Game.ram_factor())
         _hurt_cargo(float(R.big_ram_cargo) * soft, float(R.big_ram_cargo) * soft)
     speed *= lerpf(1.0, float(R.ram_keep.big), soft) if z.big else float(R.ram_keep.small)
+    cams.ran_down(z.big)
     Sfx.play("big_hit" if z.big else "hit", 0.1, 0.05)
     if z.big and float(z.hp) > 0.0 and over == "":
         _grab(z, c, -1.0 if z.x < car_x else 1.0)
@@ -712,13 +716,27 @@ func _ai_drive() -> void:
     ai_brake = 1.0 if mode == "gun" and danger[ai_lane] >= 6.0 else 0.0      # nowhere clear to go: he lifts off, so it hurts less
 
 func _camera(k: float) -> void:
+    if takeover.is_valid():      # THE hook for the exit and merge cameras: nothing below runs while it is set
+        cams.outside()
+        takeover.call(cam, k)
+        return
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
     var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
     if trailer: room.y = maxf(room.y, float(R.tow_camera))
     cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
     var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
-    var chase_pos := Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
-    var chase_look := Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
+    var chase_pos := Vector3.ZERO
+    var chase_look := Vector3.ZERO
+    var lean := 0.0
+    if cv.has("on_car"):
+        var spot := cams.spot()
+        chase_pos = spot[0]
+        chase_look = spot[1]
+        lean = float(spot[2]) * (1.0 - view)
+    else:
+        chase_pos = Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
+        chase_look = Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
+    cams._show(cams.riding() if view < 0.5 else "")
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
     var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
@@ -727,8 +745,11 @@ func _camera(k: float) -> void:
     cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI)      # changing seats, it swings round outside the gun side instead of through the roof
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
     cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
+    if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
-    rig.nose_seen = test_cam.size() == 6
+    if test_cam.size() == 6:
+        rig.nose_seen = true
+        cam.cull_mask = CarRig.SEEN[""]
     if test_cam.size() == 6 and view < 0.5:
         cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))

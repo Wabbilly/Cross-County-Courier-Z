@@ -41,6 +41,7 @@ var safe_bottom := 0.0
 var wheel_turn := 0.0
 var t := 0.0
 var boxes := {}
+var splats := []                     # blood on the lens of the bumper camera: {at, r, pts, t}
 var hits := {}                       # "left" / "right" / "front" / "rear" -> seconds its red edge glow has left
 
 func setup(r) -> void:
@@ -179,6 +180,40 @@ func drag(held: Dictionary, rel: Vector2) -> void:
 func hit_from(side: String) -> void:
     hits[side] = float(Game.CFG.hud.hit_glow)
 
+# Something was run down right in front of the bumper camera: drops of it on the lens, gone again in a moment.
+func splat(big: bool) -> void:
+    for i in range(7 if big else 4):
+        var r := randf_range(5.0, 16.0) * (1.6 if big else 1.0) * (1.8 if i == 0 else 1.0)
+        var pts := PackedVector2Array()
+        var bumps := randf_range(0.0, TAU)
+        for k in range(22): pts.append(Vector2.from_angle(TAU * k / 22.0) * r * (1.0 + 0.16 * sin(k * 1.1 + bumps) + 0.1 * sin(k * 2.3 + bumps * 2.0)))
+        splats.append({"at": Vector2(randf_range(0.08, 0.92) * size.x, randf_range(0.22, 0.66) * size.y), "r": r, "pts": pts, "t": 0.0, "drip": randf_range(4.0, 26.0)})
+    while splats.size() > 24: splats.pop_front()
+
+# What is round the car that a camera looking ahead cannot see, for the bumper and driver's views. Each entry: {side "L", "R" or "B",
+# along = metres behind the middle of the car (negative = ahead), across = metres to the side, kind "zombie", "bike" or "truck", n, hot}.
+func threats() -> Array:
+    var out := []
+    var on := {}
+    for z in run.zs:
+        var across: float = z.x - run.car_x
+        if z.has("veh"):
+            if z.z < -5.0 or z.z > 120.0: continue
+            var e: Dictionary = run.raiders.cur if run.raiders.cur.get("tg") == z else {}
+            var kind := "bike" if not z.big else "truck"
+            out.append({"side": "B" if z.z > 6.0 else ("L" if across < 0.0 else "R"), "along": z.z, "across": across, "kind": kind, "n": 1, "lane": e.get("kind", "") == "rammer", "hot": bool(e.get("committed", false)) or e.get("st", "") == "wind"})
+        elif z.st in ["grab", "grabT"]:
+            var key := "B" if z.st == "grabT" else ("L" if z.side < 0.0 else "R")
+            if not on.has(key):
+                on[key] = {"side": key, "along": 0.0, "across": 0.0, "kind": "zombie", "n": 0, "hot": true}
+                out.append(on[key])
+            on[key].n += 1
+            on[key].along += (float(z.z) - on[key].along) / on[key].n
+            on[key].across += (across - on[key].across) / on[key].n
+        elif z.st == "walk" and z.from == "B" and z.z > 1.0 and z.z < 30.0:
+            out.append({"side": "B", "along": z.z, "across": across, "kind": "zombie", "n": 1, "hot": false})
+    return out
+
 func release_all() -> void:      # the seats swapped or the run ended: nothing stays held
     for i in touches:
         down[touches[i].w] = false
@@ -191,6 +226,8 @@ func _process(dt: float) -> void:
     t += dt
     for k in hits:
         hits[k] = maxf(0.0, float(hits[k]) - dt)
+    for s in splats: s.t += dt
+    splats = splats.filter(func(s): return s.t < float(Game.CFG.hud.splat))
     if run and is_instance_valid(run.rig):
         var want: float = clampf((run.car_tx - run.car_x) / 3.7, -1.0, 1.0) * 1.25
         wheel_turn = lerpf(wheel_turn, want, minf(1.0, dt * 10.0))
@@ -225,7 +262,9 @@ func _flash() -> float: return 0.3 if fmod(t, 0.7) > 0.35 else 1.0
 func _draw() -> void:
     if run == null:
         return
+    _draw_splats()
     _draw_hits()
+    _draw_threats()
     _draw_top()
     _draw_bottom()
 
@@ -245,6 +284,67 @@ func _draw_hits() -> void:
                 "right": draw_rect(Rect2(size.x - w, y0, w, y1 - y0), Color(RED, a))
                 "front": draw_rect(Rect2(0, y0, size.x, w), Color(RED, a))
                 "rear": draw_rect(Rect2(0, y1 - w, size.x, w), Color(RED, a))
+
+func _draw_splats() -> void:
+    if splats.is_empty() or run.cams.on != "nose": return
+    for s in splats:
+        var k: float = s.t / float(Game.CFG.hud.splat)
+        var col := Color(0.28, 0.02, 0.015, 0.72 * (1.0 - k * k))
+        var at: Vector2 = s.at + Vector2(0, s.drip * k)
+        draw_set_transform(at)
+        draw_colored_polygon(s.pts, col)
+        for i in range(3):      # what flew off it
+            draw_circle(Vector2.from_angle(float(s.r) + i * 2.1) * float(s.r) * (1.45 + 0.35 * i), float(s.r) * (0.22 - 0.05 * i), col, true, -1.0, true)
+        draw_set_transform(Vector2.ZERO)
+
+# Markers for what the view ahead hides: on the screen's edge for a side, along the bottom of the road for behind.
+func _draw_threats() -> void:
+    if run.over != "" or run.cams.on == "": return
+    var y0: float = top_origin().y + 50.0 + top_height() + 84.0
+    var y1: float = 540.0 + _bot()
+    var taken := {}
+    for e in threats():
+        var blink: float = 0.55 + 0.45 * absf(sin(t * 10.0)) if e.hot else 1.0
+        if e.side == "B":
+            var x: float = clampf(size.x * 0.5 + e.across * 30.0, 40.0, size.x - 40.0)
+            var c := Vector2(x, y1 + 12.0)
+            if e.get("lane", false):      # a rammer's lane, as the strip on the road shows it from behind the car
+                for i in range(4): draw_rect(Rect2(x - 34.0 + i * 2.0, y1 + 34.0 - i * 13.0, 68.0 - i * 4.0, 12.0), Color(RED, (0.42 - 0.08 * i) * blink))
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 27), c + Vector2(9, 27), c + Vector2(0, 18)]), Color(RED, blink))
+            _threat_badge(c, e, blink)
+            _text(c + Vector2(22, 6), "%d m" % int(maxf(0.0, e.along - 2.6)), 16, Color(CREAM, blink))
+        else:
+            var y: float = lerpf(y0, y1 - 40.0, clampf((e.along + 4.0) / 9.0, 0.0, 1.0))
+            while taken.has("%s%d" % [e.side, int(y / 40.0)]): y += 40.0
+            taken["%s%d" % [e.side, int(y / 40.0)]] = true
+            var c := Vector2(24.0 if e.side == "L" else size.x - 24.0, y)
+            var out := -1.0 if e.side == "L" else 1.0
+            draw_colored_polygon(PackedVector2Array([c + Vector2(out * 24, 0), c + Vector2(out * 12, -10), c + Vector2(out * 12, 10)]), Color(RED, blink))
+            _threat_badge(c, e, blink)
+
+func _threat_badge(c: Vector2, e: Dictionary, a: float) -> void:
+    draw_circle(c, 17.0, Color(0.05, 0.04, 0.04, 0.8), true, -1.0, true)
+    draw_arc(c, 17.0, 0, TAU, 32, Color(RED, a), 2.6, true)
+    var ink := Color(CREAM, a)
+    match e.kind:
+        "zombie":      # a hand coming over the sill
+            draw_rect(Rect2(c + Vector2(-5.5, 0), Vector2(11, 8)), ink)
+            for i in range(4): draw_line(c + Vector2(-4.5 + i * 3.0, 1), c + Vector2(-5.4 + i * 3.6, -8.0 + absf(i - 1.5) * 1.6), ink, 2.3, true)
+            draw_line(c + Vector2(5, 5), c + Vector2(9, 0), ink, 2.3, true)
+            if int(e.n) > 1:
+                draw_circle(c + Vector2(12, -12), 8.0, RED, true, -1.0, true)
+                _text(c + Vector2(12, -7.5), str(int(e.n)), 12, Color.WHITE, 1)
+        "bike":      # head on: bars, lamp, one wheel
+            draw_line(c + Vector2(-8, -4), c + Vector2(8, -4), ink, 2.2, true)
+            draw_circle(c + Vector2(0, -8), 3.4, ink, true, -1.0, true)
+            draw_circle(c + Vector2(0, -1), 2.6, ink, true, -1.0, true)
+            draw_rect(Rect2(c + Vector2(-1.8, 1), Vector2(3.6, 9)), ink)
+        _:      # head on: cab, grille, wheels
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -9), c + Vector2(6, -9), c + Vector2(8, -2), c + Vector2(-8, -2)]), ink)
+            draw_rect(Rect2(c + Vector2(-10, -1), Vector2(20, 7)), ink)
+            draw_rect(Rect2(c + Vector2(-9, 6), Vector2(4, 4)), ink)
+            draw_rect(Rect2(c + Vector2(5, 6), Vector2(4, 4)), ink)
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-4.6, -7.4), c + Vector2(4.6, -7.4), c + Vector2(5.8, -3.4), c + Vector2(-5.8, -3.4)]), Color(0.05, 0.04, 0.04))
 
 # ---------- top: dial, sign, trip line, car / ammo / trailer bar, health line, pause
 func _draw_top() -> void:

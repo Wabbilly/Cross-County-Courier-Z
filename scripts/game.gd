@@ -132,7 +132,10 @@ var CFG := {
         "cams": [
             {"name": "Chase", "y": 5.4, "back": 10.5, "look_y": -2.4, "look_z": -16.0, "fov": 54.0},
             {"name": "Close", "y": 3.3, "back": 7.4, "look_y": -1.4, "look_z": -16.0, "fov": 58.0},
-            {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0}],
+            {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0},
+            # cameras that ride on the car (scripts/run_cams.gd). New ones go at the end: the save remembers the number.
+            # at: car space, metres (forward, up, toward the gun side). look: degrees up. sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
+            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6}],
         "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
@@ -201,8 +204,8 @@ var CFG := {
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
-    # and how long (seconds) a screen edge glows red after a hit from that side
-    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [75.0, 50.0, 25.0], "hit_glow": 0.45},
+    # and how long (seconds) a screen edge glows red after a hit from that side, and blood stays on the bumper camera
+    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [75.0, 50.0, 25.0], "hit_glow": 0.45, "splat": 1.5},
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
     "pickups": {

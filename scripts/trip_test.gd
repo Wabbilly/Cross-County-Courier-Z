@@ -86,6 +86,7 @@ func _go() -> void:
     if error == "": error = await _check_shape()
     if error == "": error = await _check_rules()
     if error == "": error = await _check_headguns()
+    if error == "": error = await _check_cams()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
@@ -1452,6 +1453,68 @@ func _check_headguns() -> String:
     main.go("garage")
     await _frames(5)
     print("TRIP headlight guns: fire ahead while the gunner has the side, 2 s of both takes %s rounds by tier (main gun alone %d), clear of all 5 front ends and without the bumper, the AI driver fires bursts (%d shots in 4 s) and stops at %d%% ammo, an old save loads without them" % [str(drain), int(plain.ammo), ai.shots, int(float(Game.CFG.headgun.ai.floor) * 100.0)])
+    return ""
+
+# ----- the cameras that ride on the car: in the eye button's cycle, kept in the save, and they say what they cannot show
+func _cam_named(what: String) -> int:
+    for i in range(Game.CFG.run.cams.size()):
+        if String(Game.CFG.run.cams[i].get("on_car", "")) == what: return i
+    return -1
+
+func _check_cams() -> String:
+    var names: Array = Game.CFG.run.cams.map(func(c): return String(c.name))
+    if names.slice(0, 3) != ["Chase", "Close", "High"]:
+        return "the first three cameras moved: saves remember them by number"
+    var nose := _cam_named("nose")
+    Game.state.settings.cam = nose - 1
+    var run: Node = await _stage()
+    run.hud_ctl.tap("eye")
+    if run.cam_view != nose or int(Game.state.settings.cam) != nose:
+        return "the eye button did not step to the bumper camera, or the save did not keep it"
+    Game.save_game()
+    if not Game.load_game() or int(Game.state.settings.cam) != nose:
+        return "the bumper camera is not remembered"
+    await _frames(40)
+    var c: Dictionary = Game.CFG.run.cams[nose]
+    var tip: Vector3 = run.rig.body.global_transform * Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2]))
+    if run.cam.position.distance_to(tip) > 0.15 or run.cam.cull_mask != CarRig.SEEN.nose or -run.cam.global_transform.basis.z.z < 0.0 and run.cam.global_transform.basis.z.z < 0.8:
+        return "the bumper camera is not at the front of the car looking ahead"
+    for id in ["Roof", "Body_Shell", "Door_FL_Skin"]:
+        if run.rig.part(id).layers & run.cam.cull_mask:
+            return "the bumper camera draws the car's %s" % id
+    # what is beside and behind is said on the screen instead
+    for side in ["L", "R"]:
+        var z := _put(run, false, side, run.car_x, 0.0)
+        run._grab(z, Game.CFG.small, -1.0 if side == "L" else 1.0)
+    run.raiders.test_dir = "rear"
+    run.raiders.force("rammer")
+    var seen_: Dictionary = {}
+    for i in range(240):
+        await _frames(1)
+        for e in run.hud_ctl.threats(): seen_[e.side + " " + e.kind] = true
+        if seen_.size() >= 3: break
+    for want in ["L zombie", "R zombie", "B truck"]:
+        if not seen_.has(want): return "from the bumper camera nothing says: %s (only %s)" % [want, str(seen_.keys())]
+    # the exit camera's hook takes over from any view, with the whole car drawn again, and gives it back
+    var asked := [0]
+    run.takeover = func(cam: Camera3D, _k: float):
+        asked[0] += 1
+        cam.position = Vector3(0, 9, 30)
+    await _frames(3)
+    if asked[0] < 2 or run.cam.position != Vector3(0, 9, 30) or run.cam.cull_mask != CarRig.SEEN[""]:
+        return "the exit camera's hook did not take over from the bumper camera"
+    run.takeover = Callable()
+    await _frames(2)
+    if run.cam.cull_mask != CarRig.SEEN.nose:
+        return "the bumper camera did not come back after the exit camera"
+    run._swap_seat()
+    await _frames(40)
+    if run.cam.cull_mask != CarRig.SEEN[""]:
+        return "the gunner's seat still draws the car as the bumper camera does"
+    Game.state.settings.cam = 0
+    main.go("garage")
+    await _frames(3)
+    print("TRIP cameras: %s; the new ones are last, remembered in the save, draw only what they can see, mark what is beside and behind, and hand over to the exit camera" % ", ".join(names))
     return ""
 
 func _check_run_end() -> String:

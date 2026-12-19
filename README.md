@@ -49,6 +49,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   fires bursts (the gunner shoots back; swerving spoils its aim). The rammer charges from behind or head-on down your lane
   (a red strip marks the lane; get out of it). Wrecking one pays a bounty. `scripts/enemy_rig.gd` runs the models in
   `assets/enemies/` (damage looks, wheels, gun, crew); `scripts/limb_ik.gd` keeps hands and feet on what they hold.
+- Cameras (`CFG.run.cams`, the eye button, kept in the save by number, so new ones go at the end): three chase cameras and the
+  ones that ride on the car (`scripts/run_cams.gd`, entries with `on_car`). Bumper: at the very front, with the fitted front end in
+  frame and what you run down hitting the view. Those views draw only the parts of the car they can see (render layers, `CarRig.SEEN`),
+  and the HUD marks what is hanging on, beside or coming up behind (`RunHud.threats`). An exit or merge camera takes over by setting
+  `run.takeover`.
 - Guns (`scripts/run_guns.gd`): every gun on the car in a run. Headlight guns are an upgrade (slot `headgun`, T1 to T4, numbers in
   `CFG.slots.headgun` and `CFG.headgun`): one beside the inside edge of each pair of lamps, behind a door in the grille. Hold FIRE and
   the doors fold down, the barrels run out and they fire straight ahead, on the same ammo bar as the main gun. With them fitted the
