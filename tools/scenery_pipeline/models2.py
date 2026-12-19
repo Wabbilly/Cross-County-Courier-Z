@@ -154,12 +154,16 @@ def rowcards(m, layer, w, h, rows, L=16, cw=2.6, col="ffffff", dark=.5):
 def corn(m): rowcards(m, "corn", 0, 2.5, (0, 1.1, 2.4, 4.2, 6.6), dark=.45)
 @model(rays=8, deep=.3, leaf=True)
 def wheat_field(m): rowcards(m, "wheat", 0, 1.05, (0, 1.0, 2.2, 3.8, 6.0, 9.0), cw=3.2, dark=.6)
+def wall(m, layer, h, seed, peak):      # the edge of a wood, 60 m of it: cut-outs of uneven height that narrow to the top, most looking back down the road, a few to the side for the gunner
+    r = random.Random(seed)
+    def one(x, z, dx, dz, hh):
+        c = V(x, -1.5, z); R = V(dx, 0, dz); U = V(0, hh, 0); p = [c - R / 2, c + R / 2, c + R * peak / 2 + U, c - R * peak / 2 + U]; m.quad(p, layer, ["a0a0a0", "a0a0a0", "ffffff", "ffffff"], [(0, 1), (1, 1), (1, 0), (0, 0)], [unit(V(-.4, .75, .4))] * 4)
+    for k in range(10): s = 1 if k % 2 else -1; one((k * 7 % 4) * 4.6 + r.uniform(-1, 1), -27 + 6 * k, r.uniform(8, 11), s * r.uniform(2, 4), h * (r.uniform(.62, .8) if k % 3 == 0 else r.uniform(.85, 1.2)))
+    for k in range(6): one(5 + (k % 2) * 6, -25 + 10 * k, r.uniform(-2, 2), r.uniform(10, 12), h * (.7 if k % 3 == 1 else r.uniform(.85, 1.15)))
 @model(rays=8, deep=.2, leaf=True)
-def grove(m):      # the edge of a wood, 60 m, for a good way off
-    for k in range(5): m.card((3 * (k % 2), -1.5, -24 + 12 * k), (0, 0, 12.2), (0, 15 + (k * 7 % 3), 0), "grove", "ffffff", lambda q: unit(V(-.5, .7, .2)), dark=.7)
+def grove(m): wall(m, "grove", 14, 3, .72)
 @model(rays=8, deep=.2, leaf=True)
-def pinewall(m):
-    for k in range(5): m.card((3 * (k % 2), -1.5, -24 + 12 * k), (0, 0, 12.2), (0, 18 + (k * 7 % 3) * 1.5, 0), "pinewall", "ffffff", lambda q: unit(V(-.5, .7, .2)), dark=.7)
+def pinewall(m): wall(m, "pinewall", 17, 5, .4)
 
 # ---------------------------------------------------------------- farm and plain
 @model(rays=48)
@@ -227,11 +231,11 @@ def oil_tanks(m):
 def refinery(m):      # columns, stacks, pipes and tanks: 70 m of it
     r = random.Random(7); m.tinted = 1; S = "rustpaint"
     for k, (x, z, w, h) in enumerate([(8, -26, 1.7, 30), (13, -20, 1.3, 38), (6, -14, 2.3, 21), (15, -8, 1.0, 46), (9, -3, 1.6, 27), (18, 3, 2.0, 24), (7, 8, 1.2, 33)]):
-        m.lathe([(w, 0), (w, h), (w * .5, h + w * .6), (0, h + w * .7)], 10, S, "d0ccc0" if k % 2 else "b8b0a0", (x, 0, z)); [m.lathe([(w + .9, y), (w + .9, y + .12), (w, y + .12)], 10, "rust", "6a5c50", (x, 0, z)) for y in range(7, int(h), 8)]; m.rod((x + w + .3, 1, z), (x + w + .3, h * .9, z), .16, .16, 4, S, "9a9284")
-    for k in range(3): m.lathe([(7.4, 0), (7.4, 9), (0, 10.4)], 18, S, "d8d4c8" if k != 1 else "8a6a54", (16, 0, 20 + k * 17 - 2))
+        m.lathe([(w, 0), (w, h), (0, h + w * .7)], 8, S, "d0ccc0" if k % 2 else "b8b0a0", (x, 0, z)); [m.lathe([(w + .9, y), (w, y + .12)], 6, "rust", "6a5c50", (x, 0, z)) for y in range(8, int(h), 11)]; m.rod((x + w + .3, 1, z), (x + w + .3, h * .9, z), .16, .16, 3, S, "9a9284")
+    for k in range(3): m.lathe([(7.4, 0), (7.4, 9), (0, 10.4)], 14, S, "d8d4c8" if k != 1 else "8a6a54", (16, 0, 20 + k * 17 - 2))
     m.tinted = 0
-    for y in (4.2, 5.2, 8.0): [m.rod((1.5 + d, y, -32), (1.5 + d, y, 34), .2, .2, 5, S, c) for d, c in ((0, "a89c88"), (.7, "8a9088"), (1.4, "9a7a5c"))]
-    for z in range(-30, 34, 8): m.box((.9, 0, z), (.25, 8.2, .25), "rust", "7a6a5a"); m.box((3.6, 0, z), (.25, 8.2, .25), "rust", "7a6a5a"); m.box((2.2, 3.9, z), (3, .25, .25), "rust", "7a6a5a"); m.box((2.2, 7.7, z), (3, .25, .25), "rust", "7a6a5a")
+    for y in (4.2, 5.2, 8.0): [m.rod((1.5 + d, y, -32), (1.5 + d, y, 34), .2, .2, 4, S, c) for d, c in ((0, "a89c88"), (.7, "8a9088"), (1.4, "9a7a5c"))]
+    for z in range(-30, 34, 12): m.box((.9, 0, z), (.25, 8.2, .25), "rust", "7a6a5a"); m.box((3.6, 0, z), (.25, 8.2, .25), "rust", "7a6a5a"); m.box((2.2, 3.9, z), (3, .25, .25), "rust", "7a6a5a"); m.box((2.2, 7.7, z), (3, .25, .25), "rust", "7a6a5a")
     for k in range(4): y = 4 + k * 4.5; m.box((10.5, y, -14), (12, .2, 18), "rust", "5f5248"); [m.box((5 + q * 5.5, y - 4.4, -22 + p * 16), (.3, 4.5, .3), "rust", "6a5c50") for q in range(3) for p in (0, 1)]
     m.rod((22, 0, -30), (22, 52, -30), .45, .3, 6, S, "8a7a6a"); lines(m, [((22, 40, -30), (22 + d[0], 0, -30 + d[1])) for d in ((11, 5), (-9, 8), (-3, -12))], .05)
 

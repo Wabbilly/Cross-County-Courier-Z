@@ -19,6 +19,7 @@ uniform vec3 tint_a = vec3(1.0);
 uniform vec3 tint_b = vec3(1.0);
 uniform float turn = 0.0;                 // the two looks mixed, 0..1
 uniform float around = 0.0;               // the road's heading
+uniform float drift = 0.0;                // how far round the clouds are turned (0..1)
 
 vec4 land(vec3 uv, vec3 tint, float haze) {
     vec4 l = textureLod(far_land, uv, 0.0);
@@ -36,7 +37,7 @@ void sky() {
     float az = (atan(e.x, -e.z) + around) / TAU + 0.5;
     if (h > 0.0) {
         float up = asin(clamp(h, 0.0, 1.0)) / (PI * 0.5);
-        vec3 u = vec3(az, 1.0 - up, 0.0);
+        vec3 u = vec3(az + drift, 1.0 - up, 0.0);
         vec2 k = mix(textureLod(clouds, vec3(u.xy, pick.x), 0.0).rg * vec2(1.0, cover.x), textureLod(clouds, vec3(u.xy, pick.y), 0.0).rg * vec2(1.0, cover.y), turn);
         vec3 cl = mix(cloud_dark, cloud_light, k.x) + glow * pow(s, 5.0) * 0.15;
         c = mix(c, mix(cl, low, 1.0 - smoothstep(0.0, 0.22, h)), clamp(k.y, 0.0, 1.0) * smoothstep(0.015, 0.12, h));

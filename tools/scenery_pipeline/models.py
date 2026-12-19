@@ -131,7 +131,8 @@ def fir(m): conifer(m, 15, 3.3, 8, 6, "ffffff")
 def spruce(m): conifer(m, 19, 2.7, 10, 5, "ffffff", droop=.6)
 @model(rays=12, deep=.5, leaf=True)
 def fir_far(m):
-    for k in range(2): a = k * math.pi / 2; m.card((0, .2, 0), (math.cos(a) * 7.0, 0, math.sin(a) * 7.0), (0, 15, 0), "fir", "e4e4e4", lambda q: dome(q, (0, 2, 0), 2), dark=.6)
+    for k in range(2):      # narrowed to the top: far off the gaps between the twigs close up, and it has to stay a fir
+        a = k * math.pi / 2 + .25; R = V(math.cos(a), 0, math.sin(a)) * 7.4; U = V(0, 15, 0); c = V(0, .2, 0); p = [c - R / 2, c + R / 2, c + R * .16 + U, c - R * .16 + U]; m.quad(p, "fir", ["8a8a8a", "8a8a8a", "e4e4e4", "e4e4e4"], [(0, 1), (1, 1), (1, 0), (0, 0)], [dome(q, (0, 2, 0), 2) for q in p])
 @model(rays=24, leaf=True, thin="ponderosa_far")
 def ponderosa(m):      # tall, orange-barked, its crown high up
     h = 17; r = random.Random(4); m.tinted = 0; m.rod((0, -.3, 0), (.1, 7.5, 0), .42, .32, 7, "bark", "a87c5c"); m.rod((.1, 7.5, 0), (0, h * .95, 0), .32, .08, 5, "bark", "a07a60")

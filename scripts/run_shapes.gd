@@ -1,8 +1,8 @@
 class_name RunShapes
 extends RefCounted
-# Builds placeholder shapes for the roadside (scenery props and signs) from a short list of parts, as one mesh with
-# its colours baked into the vertices. One mesh and one shared material per shape keeps draw calls low: scenery puts
-# each shape in a MultiMesh, a sign is one mesh however many posts and panels it has.
+# Builds simple shapes (road signs, things in the garage) from a short list of parts, as one mesh with
+# its colours baked into the vertices. One mesh and one shared material per shape keeps draw calls low: a sign is one mesh
+# however many posts and panels it has. (The country beside the road has real models: assets/scenery/models.)
 #
 # A part is an array:
 #   ["box",  [x, y, z], [width, height, depth], "colour"]            centre and size, metres
@@ -12,7 +12,6 @@ extends RefCounted
 #   ["poly", [x, y, z], [[px, py], ...], "colour", depth, turn]      a flat plate with that outline (counter-clockwise), facing +z
 #   ["ring", count, "x" | "y" | "z", [cx, cy, cz], part]             the part repeated around an axis through that centre
 # Any box, cyl, ball or roof may end with a turn [x, y, z] in degrees.
-# Shapes for scenery are data in Game.CFG.scenery.shapes, so their sizes and colours are tuned there.
 
 const SIDES := 6
 const CAP_FROM := 0.6      # an upright thinner than this at the top (a trunk, a pole) gets no top cap: nobody sees it

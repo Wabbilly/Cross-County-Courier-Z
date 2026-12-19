@@ -7,7 +7,7 @@ func _init(test: Node) -> void: t = test
 
 func run() -> String:
     var at: String = Game.state.at
-    for check in [tables, country, landmarks]:
+    for check in [tables, country, landmarks, air, places]:
         var why: String = await check.call()
         if why != "": return why
     Game.state.at = at
@@ -39,8 +39,8 @@ func tables() -> String:
         for p in S.marks[k].get("parts", []): all.append(["landmark " + k, p])
     for a in all:
         var id := String(a[1].shape)
-        if not models.has(id) and not S.shapes.has(id): return "%s: there is no model called %s" % [a[0], id]
-        if models.has(id) and not ResourceLoader.exists("res://assets/scenery/models/%s.res" % id): return "the model %s has no file" % id
+        if not models.has(id): return "%s: there is no model called %s" % [a[0], id]
+        if not ResourceLoader.exists("res://assets/scenery/models/%s.res" % id): return "the model %s has no file" % id
         if a[1].has("x") and a[1].has("n") and float(a[1].x[0]) < RunScenery.ROAD_HALF + 0.2: return "%s: %s may stand on the road" % [a[0], id]
     for id in models:
         if models[id].has("thin") and not models.has(models[id].thin): return "the far version of %s is missing" % id
@@ -91,7 +91,7 @@ func country() -> String:
         var run: Node = await _start([f[0], f[1]], f[2])
         var sc: Node = run.scenery
         if sc.look_now() != look: return "%s to %s at mile %d should look like %s, not %s" % [f[0], f[1], int(f[2]), look, sc.look_now()]
-        if not t._near(sc.env.fog_light_color, S.looks[look].fog): return "the air of %s is not its own" % look
+        if not sc.env.fog_light_color.is_equal_approx(sc.fog_of(look)): return "the air of %s is not its own" % look
         var mpm: float = sc.metres_per_mile
         for k in range(60):      # level where people and cars are, and what lies under a ramp stays under it
             var d: float = float(run.prog) * mpm - 30.0 + k * 11.0
@@ -171,4 +171,44 @@ func landmarks() -> String:
                 if not bool(first.get("across", false)) and not near.any(func(q): return signf(float(q.x)) == side): return "%s stands on the wrong side of the road" % m.name
                 seen += 1
     print("TRIP landmarks: %d stand at their mile, on their side, both ways" % seen)
+    return ""
+
+# Rain, snow, dust and mist come where a look has them, cost nothing where the air is clear, wet the road and never darken the day.
+func air() -> String:
+    for look in S.looks:
+        var w: Dictionary = S.looks[look].get("weather", {})
+        for k in w:
+            if not RunWeather.KINDS.has(k) or w[k].size() != 2: return "the weather of %s is not understood: %s" % [look, k]
+        if float(S.looks[look].sun_energy) * (1.0 - float(S.air.dims)) + float(S.looks[look].ambient) < 1.0: return "%s is too dark to see the dead in when it rains" % look
+    for h in S.hours:
+        if float(h.sun) < 0.5 or float(h.warm) > 0.4: return "the hour %s is too dark or too red" % h.name
+    var run: Node = await _start(["PDX", "SEA"], 80.0)
+    var sky: RunWeather = run.scenery.weather
+    for k in RunWeather.KINDS:
+        for look in sky.has: sky.has[look] = {k: 1.0}
+        await t._frames(2)
+        if not sky.node.visible or sky.amount(k) < 0.2: return "there is no %s when there should be" % k
+        for other in RunWeather.KINDS:
+            if other != k and sky.amount(other) > 0.0: return "%s came with the %s" % [other, k]
+        if k == "rain" and (run.scenery.land._wet < 0.2 or not run.get_children().any(func(c): return c is RunSound and c.place == "amb_rain")): return "rain does not wet the road or cannot be heard"
+    for look in sky.has: sky.has[look] = {}
+    await t._frames(2)
+    if sky.node.visible: return "clear air is still being drawn"
+    print("TRIP air: rain, snow, dust and mist come and go")
+    return ""
+
+# A depot without a big city round it has a small town to arrive at, whichever way it is reached.
+func places() -> String:
+    var fewest := 99
+    var seen := 0
+    for r in Game.roads:
+        if seen >= 12: break
+        if float(Game.towns[r.b].get("metro", 0.0)) > 0.0 or not Game.towns[r.b].depot: continue
+        seen += 1
+        var run: Node = await _start([r.a, r.b], 1.0)
+        var length: float = run.miles * run.scenery.metres_per_mile
+        var near: int = run.scenery.spots.filter(func(q): return float(q.d) > length - 270.0 and not q.across).size()
+        fewest = mini(fewest, near)
+        if near < 4: return "%s is nearly empty: %d things stand round its depot" % [Game.towns[r.b].name, near]
+    print("TRIP places: %d small towns looked at, at least %d things round each depot" % [seen, fewest])
     return ""

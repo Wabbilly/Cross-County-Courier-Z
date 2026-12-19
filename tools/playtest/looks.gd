@@ -7,9 +7,10 @@ extends Node
 
 const SPOTS := {
     "desert": "PHX:TUS@70", "mojave": "BAR:LAS@70", "great_basin": "RNO:EKO@150", "red_rock": "GAL:ABQ@55", "painted": "FLG:GAL@95", "ponderosa": "KNG:FLG@132",
-    "rockies": "GJT:DEN@130", "bigsky": "BTE:BIL@100", "plains": "DEN:SLN@300", "badlands": "RAP:FSD@70", "scrub": "MID:ABI@60", "bayou": "HOU:MSY@250", "woods": "BNA:TYS@90",
+    "rockies": "GJT:DEN@108", "bigsky": "BTE:BIL@100", "plains": "DEN:SLN@300", "badlands": "RAP:FSD@70", "scrub": "MID:ABI@60", "bayou": "HOU:MSY@250", "woods": "BNA:TYS@90",
     "smoky": "TYS:GSO@75", "pines": "ATL:CAE@110", "lowcountry": "JAX:SAV@90", "farm": "DSM:CHI@150", "rust": "TOL:CLE@60", "north": "PWM:BGR@70", "northwest": "PDX:SEA@90", "columbia": "PDX:BOI@130",
-    "calcoast": "SAN:LAX@55", "valley": "LAX:SAC@250", "florida": "MIA:JAX@180", "suburbs": "PHL:NYC@45", "city": "PHX:TUS@6"}
+    "calcoast": "SAN:LAX@55", "valley": "LAX:SAC@250", "florida": "MIA:JAX@180", "suburbs": "PHL:NYC@45", "city": "PHX:TUS@6",
+    "grassland": "FLG:GAL@40", "high_plains": "CHY:CAS@60", "hill_country": "VHN:SAT@300", "dry_lake": "EKO:SLC@140", "high_pass": "GJT:DEN@150", "golden": "LAX:SAC@70", "petro": "HOU:MSY@55", "northwoods": "MSP:DLH@100", "strip": "LAS:CVF@3", "big_city": "CHI:TOL@5", "sunbelt": "LAX:PHX@12"}
 const VIEWS := {"chase": 0, "close": 1, "high": 2, "bumper": 3, "driver": 4, "gunner": -1}
 
 var out := "/tmp/looks"
@@ -19,6 +20,7 @@ var spots := SPOTS.duplicate()
 var steps := 1
 var stride := 1.5
 var flat := false
+var air := ""       # --air=rain:1   this weather everywhere
 var plan := false   # --plan  also prints where the rivers, bridges, cuts, ramps and big things of the road are
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car
 
@@ -33,6 +35,7 @@ func _ready() -> void:
         if a.begins_with("--stride="): stride = float(a.trim_prefix("--stride="))
         if a == "--flat": flat = true
         if a == "--plan": plan = true
+        if a.begins_with("--air="): air = a.trim_prefix("--air=")
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
         if a.begins_with("--spots="):
             spots = {}
@@ -95,6 +98,8 @@ func _go() -> void:
         run.scenery.jump()
         run.signs.jump()
         run.ramps.jump()
+        if air != "":
+            for l in run.scenery.weather.has: run.scenery.weather.has[l] = {air.get_slice(":", 0): float(air.get_slice(":", 1))}
         if plan:
             var mpm: float = run.scenery.metres_per_mile
             var mile := func(d): return snappedf(float(d) / mpm, 0.1)

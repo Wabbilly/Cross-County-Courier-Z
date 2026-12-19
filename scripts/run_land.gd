@@ -39,6 +39,8 @@ var raised := []               # [{from, to, name}] a highway on legs over water
 var over := []                 # [{at}] the earth banks of a road that crosses over this one
 var pads := []                 # [{d, x, rd, rx}] places levelled for something to stand on
 var under := Color.GRAY
+var damp := 0.0                # how wet the road is here without rain
+var _wet := -1.0
 var _ctx_d := -1e9
 var _ctx := {}
 var _looks := {}
@@ -196,6 +198,7 @@ func busy(a: float, b: float) -> bool:      # a river or a highway on legs is he
         if float(r.to) + 40.0 > a and float(r.from) - 40.0 < b: return true
     return false
 
+func _low(l: Dictionary) -> float: return float(l.roll[2]) if l.has("roll") and l.roll.size() > 2 else 0.25
 func _land(look: String) -> Dictionary: return S.looks[look].get("land", {})
 
 # ---------- what one slice of it is like
@@ -205,7 +208,7 @@ func _at(d: float) -> Dictionary:
     var a := _land(m[0])
     var b := _land(m[1])
     var t := float(m[2])
-    var c := {"m": m, "amp": lerpf(float(a.get("roll", [0, 1])[0]), float(b.get("roll", [0, 1])[0]), t), "wave": float((a if t < 0.5 else b).get("roll", [0, 90])[1]),
+    var c := {"m": m, "amp": lerpf(float(a.get("roll", [0, 1])[0]), float(b.get("roll", [0, 1])[0]), t), "wave": float((a if t < 0.5 else b).get("roll", [0, 90])[1]), "low": lerpf(_low(a), _low(b), t),
         "twin": lerpf(float(a.get("twin", 0.0)), float(b.get("twin", 0.0)), t), "right": FLAT, "left": FLAT, "walls": [], "pads": [], "river": 0.0, "water": -INF, "sea": 0.0}
     for r in run.ramps.list:      # level ground round the ramps
         var k := minf(smoothstep(float(r.from) - 60.0, float(r.from) - 5.0, d), 1.0 - smoothstep(float(r.to) + 5.0, float(r.to) + 60.0, d))
@@ -237,6 +240,8 @@ func _at(d: float) -> Dictionary:
         c.sea_look = wb if (wa.is_empty() or t >= 0.5) and not wb.is_empty() else wa
         c.sea = 1.0 if not wa.is_empty() and not wb.is_empty() else (t if wa.is_empty() else 1.0 - t)
         if float(c.water) == -INF: c.water = -1.5
+    if (a.has("pond") or b.has("pond")) and float(c.water) == -INF:      # standing water in the hollows; where the country changes it sinks away
+        c.water = lerpf(float(a.get("pond", -7.0)), float(b.get("pond", -7.0)), t)
     c.river = clampf((float(c.river) - 0.12) / 0.88, 0.0, 1.0)      # the bank begins to drop only where there is deck over it
     _ctx_d = d
     _ctx = c
@@ -250,7 +255,7 @@ func _high(x: float, d: float, c: Dictionary) -> float:      # the bare ground, 
         var far := smoothstep(inner, inner + 60.0, ax)
         if far > 0.0 and float(c.amp) > 0.0:
             var n := noise.get_noise_2d(x / float(c.wave), d / float(c.wave)) * 0.5 + 0.5
-            h += far * float(c.amp) * (n * n * 1.7 - 0.25) + far * fine.get_noise_2d(x / 22.0, d / 22.0) * minf(0.9, float(c.amp) * 0.14)
+            h += far * float(c.amp) * (n * n * 1.7 - float(c.low)) + far * fine.get_noise_2d(x / 22.0, d / 22.0) * minf(0.9, float(c.amp) * 0.14)
         for w in c.walls:
             if float(w[0].side) != 0.0 and signf(x) != float(w[0].side): continue
             var high: float = float(w[0].high) * float(w[1])
@@ -388,6 +393,12 @@ func jump() -> void:
     laid = 0
     _ctx_d = -1e9
 
+func rain(much: float) -> void:
+    var w := maxf(damp, much)
+    if absf(w - _wet) < 0.01: return
+    _wet = w
+    road.set_shader_parameter("wet", w)
+
 # The road follows the country too: how pale, cracked, sandy or wet it is.
 func dress(m: Array, sky: Color) -> void:
     var a: Dictionary = S.road.duplicate()
@@ -398,7 +409,8 @@ func dress(m: Array, sky: Color) -> void:
     var tone: Color = Color(String(a.asphalt)).lerp(Color(String(b.asphalt)), t)
     road.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b))
     mat.set_shader_parameter("twin_tone", Vector3(tone.r, tone.g, tone.b))
-    for k in ["cracked", "dusty", "slabs", "wet", "fresh"]: road.set_shader_parameter(k, lerpf(float(a[k]), float(b[k]), t))
+    for k in ["cracked", "dusty", "slabs", "fresh"]: road.set_shader_parameter(k, lerpf(float(a[k]), float(b[k]), t))
+    damp = lerpf(float(a.wet), float(b.wet), t)
     var g: Color = sc.ground_here(m)
     road.set_shader_parameter("dust", Vector3(g.r, g.g, g.b))
     road.set_shader_parameter("sky_tone", Vector3(sky.r, sky.g, sky.b))

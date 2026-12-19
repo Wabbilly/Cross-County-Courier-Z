@@ -21,6 +21,7 @@ uniform float sway = 0.0;
 
 varying vec3 tone;
 varying flat int layer;
+varying flat float fine;            // how much thin things are thickened when they get small (grass, twigs, wire; hardly at all for crowns and forest walls)
 
 void vertex() {
     int f = int(UV2.y + 0.5);
@@ -33,6 +34,7 @@ void vertex() {
         layer += int(INSTANCE_CUSTOM.y + 0.5);
         if (zc % 2 == 1) UV.y += 0.5;
     }
+    fine = layer == 104 || layer == 112 || layer == 119 || layer == 120 || layer == 123 ? 0.3 : (layer >= 107 && layer <= 118 ? 0.16 : (layer >= 121 ? 0.0 : 0.07));
     vec3 tint = vec3(float(wc / 32), float(wc % 32), float(zc / 2)) / 31.0;
     tone = COLOR.rgb * mix(vec3(1.0), tint, COLOR.a) * 2.0;
     float up = smoothstep(ahead, ahead - 45.0, -foot.z);
@@ -51,7 +53,7 @@ void fragment() {
     if (layer >= 100) {
         t = texture(leaf, vec3(UV, float(layer - 100)));
         float far = length(fwidth(UV)) * 512.0;      // thin things stay whole when they get small
-        if (t.a * (1.0 + clamp(log2(max(far, 1.0)), 0.0, 4.0) * 0.3) < 0.45) discard;
+        if (t.a * (1.0 + clamp(log2(max(far, 1.0)), 0.0, 4.0) * fine) < 0.45) discard;
     } else {
         t = texture(solid, vec3(UV, float(layer)));
     }

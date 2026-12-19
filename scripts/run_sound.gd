@@ -127,7 +127,7 @@ func _vehicle(key: String, id: String, at: Vector3, dt: float, here: Dictionary,
     Sfx.loop(key, id, 1.0, pitch * own * (1.0 + clampf(coming, -60.0, 60.0) * float(M.doppler)), at)
 
 func _place() -> void:
-    var id: String = M.places.get(run.scenery.look_now(), "")
+    var id: String = "amb_rain" if run.scenery.weather.amount("rain") > 0.2 else String(M.places.get(run.scenery.look_now(), ""))
     if id == place: return
     if place != "": Sfx.stop("place_" + place)
     place = id

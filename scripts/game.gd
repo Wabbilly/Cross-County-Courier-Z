@@ -226,7 +226,8 @@ var CFG := {
         "hill": {"long": [140.0, 300.0], "gap": [0.0, 120.0], "radius": [480.0, 850.0], "most": 0.11, "back": 0.85},      # the same for rises and dips; most is how steep it gets (0.11 = 11%)
         "relief": 4.0,                 # how strongly slopes catch the light (1 = real)
         # strength of [bends, hills] by the look of the country; 0 = straight or flat
-        "looks": {"mountain": [1.15, 1.25], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "other": [0.7, 0.6]}},
+        "looks": {"mountain": [1.15, 1.25], "high_pass": [1.15, 1.2], "smoky": [1.15, 1.15], "columbia": [1.0, 0.8], "ponderosa": [1.0, 1.0], "north": [1.0, 0.95], "northwoods": [0.75, 0.6], "pines": [0.8, 0.75], "golden": [0.9, 1.1], "hill_country": [0.9, 1.0], "red_rock": [0.8, 0.9], "badlands": [0.8, 0.95], "bigsky": [0.75, 0.8],
+            "lowcountry": [0.6, 0.2], "florida": [0.55, 0.2], "petro": [0.55, 0.25], "suburbs": [0.75, 0.6], "sunbelt": [0.7, 0.45], "strip": [0.6, 0.4], "valley": [0.45, 0.25], "dry_lake": [0.2, 0.1], "high_plains": [0.55, 0.7], "scrub": [0.6, 0.6], "mojave": [0.65, 0.75], "rust": [0.7, 0.55], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "other": [0.7, 0.6]}},
     # marker posts beside the road (scripts/run_road.gd)
     "road_dressing": {"posts": 44, "post_gap": 12.0, "post_out": 1.7, "post": "dedacb", "reflector": "ffb43c"},
     # headlight guns (scripts/run_guns.gd); what each tier does is in slots.headgun
@@ -496,8 +497,8 @@ var CFG := {
         "long": 230.0, "radius": 330.0, "most_turn": 0.6,      # how far it goes past the point where it leaves the road, how tightly it curves away, and the most it turns (sideways metres per metre ahead)
         "gore": 54.0, "chevrons_from": 18.0,      # the painted fork, and where its chevrons start
         "rise": [5.0, 7.5], "rise_after": 56.0, "rise_by": 155.0, "crest": 172.0, "bank": 1.6,      # how high it climbs or how deep it drops, where that starts, where it is reached, where a climbing one tips over, and how far its banks run out per metre of height
-        "up": 0.45, "down": 0.3, "level_looks": ["swamp"],      # the share that climb and that drop; the rest, and all in these looks, stay level
-        "apron": 16.0, "end_bank": 18.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
+        "up": 0.45, "down": 0.3, "level_looks": ["swamp", "lowcountry", "florida", "petro", "dry_lake"],      # the share that climb and that drop; the rest, and all in these looks, stay level
+        "apron": 16.0, "end_bank": 19.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
         "rail_from": 26.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose, how far outside the surface they stand, their posts
         "depot_before": 70.0, "start_at": 40.0,      # a depot's exit leaves the road this far before the depot; the ramp a trip starts on joins it this far in
         "on_gap": 10.0, "clear_after": 96.0,      # between an exit's far end and the on-ramp's; how far past its nose a ramp is clear of the road
@@ -544,7 +545,7 @@ var CFG := {
         # Overpass: an open-source cut of Highway Gothic, the lettering on real American road signs (assets/fonts/README.md)
         "font": "res://assets/fonts/overpass-latin-700-normal.woff", "font_heavy": "res://assets/fonts/overpass-latin-800-normal.woff",
         "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
-        "speed": {"city": 55, "desert": 75, "high_desert": 75, "plains": 75, "mountain": 75},      # by scenery look
+        "speed": {"city": 55, "sunbelt": 55, "strip": 55, "suburbs": 65, "rust": 65, "smoky": 65, "high_pass": 65, "desert": 75, "mojave": 75, "high_desert": 75, "red_rock": 75, "painted": 75, "grassland": 75, "scrub": 75, "badlands": 75, "dry_lake": 75, "high_plains": 75, "plains": 75, "bigsky": 75, "mountain": 75},      # by scenery look
         "speed_default": 70,
         # The standard sign colours, darkened so they come out right under the game's sun.
         "colors": {"post": "55585c", "border": "c9c9c4", "guide": "06382b", "service": "0a2c62", "white": "c9c9c4", "black": "151618", "only": "c08a08",
@@ -634,7 +635,8 @@ var SOUND_MIX := {
     "wind_from": 0.35, "skid_from": 1.0, "thud_after": 0.28,
     "doppler": 0.0026,                 # how much the pitch of a passing vehicle bends per metre a second
     "kinds": {"bike": "bike_engine", "bike_smg": "bike_engine", "technical": "truck_engine", "flatbed": "truck_engine", "rammer": "rammer_engine", "boss": "boss_engine"},      # which engine each raider has
-    "places": {"desert": "amb_desert", "high_desert": "amb_desert", "plains": "amb_desert", "swamp": "amb_swamp", "city": "amb_city"},
+    "places": {"desert": "amb_desert", "mojave": "amb_desert", "high_desert": "amb_desert", "red_rock": "amb_desert", "painted": "amb_desert", "grassland": "amb_desert", "scrub": "amb_desert", "badlands": "amb_desert", "dry_lake": "amb_desert", "high_plains": "amb_desert", "plains": "amb_desert", "bigsky": "amb_desert", "golden": "amb_desert",
+        "swamp": "amb_swamp", "lowcountry": "amb_swamp", "petro": "amb_city", "city": "amb_city", "sunbelt": "amb_city", "strip": "amb_city", "rust": "amb_city"},
 }
 var CARGO := {
     "trailer": [{"name": "Lumber", "trailer": "Flatbed"}, {"name": "Scrap steel", "trailer": "Flatbed"}, {"name": "Canned food", "trailer": "Box"},
@@ -836,7 +838,10 @@ func trip_track(run: Dictionary) -> Dictionary:
     for i in range(run.stops.size()):
         var reach := float(towns[run.stops[i]].get("metro", 0.0))
         if reach > 0.0:
-            looks = _lay(looks, maxf(0.0, mark - reach), minf(out.miles, mark + reach), String(CFG.scenery.metro_look))
+            var ring: Array = CFG.scenery.metro_looks.get(run.stops[i], CFG.scenery.metro_looks.other)      # [its middle, its edge]
+            looks = _lay(looks, maxf(0.0, mark - reach), minf(out.miles, mark + reach), String(ring[1]))
+            reach *= float(CFG.scenery.metro_middle)
+            looks = _lay(looks, maxf(0.0, mark - reach), minf(out.miles, mark + reach), String(ring[0]))
         if i < run.legs.size():
             mark += float(run.legs[i].miles)
     out.looks = _tidy(looks, float(out.blend))

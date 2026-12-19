@@ -2152,7 +2152,18 @@ func _near(c: Color, hex: String) -> bool:
 
 func _check_scenery() -> String: return await load("res://scripts/trip_test_scenery.gd").new(self).run()
 
-func _check_road() -> String:
+func _check_road() -> String:      # how the states themselves look is checked with the stretches that overrule them ("biomes") set aside
+    var problems: Array = Game.world_problems()
+    if not problems.is_empty(): return "data/world.json: %s (%d problems in all)" % [problems[0], problems.size()]
+    var aside := []
+    for r in Game.roads:
+        aside.append(r.get("biomes", []))
+        r.erase("biomes")
+    var why: String = await _road_by_states()
+    for i in range(aside.size()): Game.roads[i]["biomes"] = aside[i]
+    return why
+
+func _road_by_states() -> String:
     var problems: Array = Game.world_problems()
     if not problems.is_empty():
         return "data/world.json: %s (%d problems in all)" % [problems[0], problems.size()]
@@ -2210,7 +2221,7 @@ func _check_road() -> String:
     run.raiders.plan.clear()
     run.calm = true
     var L: Dictionary = Game.CFG.scenery.looks
-    if run.scenery.look_now() != looks[0] or not _near(run.scenery.env.fog_light_color, L[looks[0]].fog) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
+    if run.scenery.look_now() != looks[0] or not run.scenery.env.fog_light_color.is_equal_approx(run.scenery.fog_of(looks[0])) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
         return "the run does not start in the look of its region (%s): look %s, fog %s, ground %s" % [looks[0], run.scenery.look_now(), run.scenery.env.fog_light_color.to_html(), run.scenery.ground_under_car().to_html()]
     if run.signs.font == ThemeDB.fallback_font or run.signs.heavy == ThemeDB.fallback_font:
         return "the road sign font (CFG.signs.font) did not load"
@@ -2236,7 +2247,7 @@ func _check_road() -> String:
     # past the line and the blend: the look of the new state
     run.prog = minf(float(t.miles) - 1.0, float(line.at) + float(t.blend))
     await _frames(10)
-    if run.scenery.look_now() != looks[1] or not _near(run.scenery.env.fog_light_color, L[looks[1]].fog) or not _near(run.scenery.ground_under_car(), L[looks[1]].ground):
+    if run.scenery.look_now() != looks[1] or not run.scenery.env.fog_light_color.is_equal_approx(run.scenery.fog_of(looks[1])) or not _near(run.scenery.ground_under_car(), L[looks[1]].ground):
         return "the look did not change to %s after the state line" % looks[1]
     var st: Dictionary = run.scenery.stats()
     if int(st.in_view) > int(Game.CFG.scenery.most_drawn):

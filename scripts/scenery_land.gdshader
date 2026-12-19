@@ -82,7 +82,7 @@ void fragment() {
         vec4 w2 = texture(detail, vec2(road.y, road.x) / 23.0 - vec2(TIME * 0.011, 0.0));
         float r2 = (w1.y + w2.y - 1.0);
         float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-        vec3 w = mix(tone * 0.5, sky_tone, clamp(0.16 + 0.75 * f + r2 * 0.9, 0.0, 1.0));
+        vec3 w = mix(tone * 0.5, sky_tone, clamp(0.12 + 0.6 * f + r2 * 0.9, 0.0, 1.0));
         c = mix(c, w, smoothstep(0.35, 0.65, extra.y));
     }
     ALBEDO = clamp(c, 0.0, 1.0);      // (this renderer works in the colours as seen; no conversion)

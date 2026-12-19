@@ -37,6 +37,9 @@ var env: Environment
 var sky: ShaderMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
+var sky_at := INF
+var hour := {}                  # the time of day of this trip (CFG.scenery.hours)
+var hour_tone := Color.WHITE
 var planned := false
 var weather: RunWeather
 
@@ -50,7 +53,7 @@ static func models() -> Dictionary:
 
 static func mesh(id: String) -> Mesh:
     if not _meshes.has(id):
-        _meshes[id] = load("res://assets/scenery/models/%s.res" % id) if models().has(id) else RunShapes.build(Game.CFG.scenery.shapes[id])
+        _meshes[id] = load("res://assets/scenery/models/%s.res" % id)
     return _meshes[id]
 
 static func material(leaf: bool, rigid: bool, ahead: float) -> ShaderMaterial:
@@ -77,7 +80,14 @@ func setup(r: Node) -> void:
     track = run.track
     metres_per_mile = Game.trip_mpm(run.run)
     rng.seed = hash("%s>%s#%d" % [run.run.stops[0], run.run.to, int(Game.state.runs)])
+    var dice := rng.randf()
+    for h in S.hours:
+        hour = h
+        dice -= float(h.often)
+        if dice <= 0.0: break
+    hour_tone = Color(String(hour.tone))
     _build_sky()
+    sky.set_shader_parameter("drift", rng.randf())      # every trip has its own clouds
     land = RunLand.new()
     add_child(land)
     land.setup(run, self)
@@ -154,14 +164,18 @@ func _build_sky() -> void:
 
 func _air() -> void:
     var m := mix_at(run.prog)
-    env.fog_light_color = _blend(m, "fog")
-    env.fog_density = _blend_num(m, "fog_density")
+    var wet := weather.amount("rain")
+    env.fog_light_color = _blend(m, "fog").lerp(hour_tone, float(hour.warm) * 0.4)
+    env.fog_density = _blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze))
     env.ambient_light_color = _blend(m, "shade", "sky_top")
     env.ambient_light_energy = _blend_num(m, "ambient")
-    sun.rotation = Vector3(-_blend_num(m, "sun_high", -float(S.sun_angle[0])), float(S.sun_angle[1]) + run.bend.heading, 0)
-    sun.light_color = _blend(m, "sun")
-    sun.light_energy = _blend_num(m, "sun_energy")
-    sky.set_shader_parameter("around", run.bend.heading)
+    sun.rotation = Vector3(-_blend_num(m, "sun_high", -float(S.sun_angle[0])) * float(hour.sun), float(S.sun_angle[1]) + run.bend.heading, 0)
+    sun.light_color = _blend(m, "sun").lerp(hour_tone, float(hour.warm) * 0.6)
+    sun.light_energy = _blend_num(m, "sun_energy") * (1.0 - wet * float(S.air.dims))
+    land.rain(wet * float(S.air.wets))
+    if absf(float(run.bend.heading) - sky_at) > 0.0015:      # (every change of the sky is work for the phone: none on a straight)
+        sky_at = run.bend.heading
+        sky.set_shader_parameter("around", sky_at)
     var steps := maxf(1.0, float(S.sky_steps))      # the rest of the sky changes in a few steps, not every frame
     var stepped := [m[0], m[1], roundf(float(m[2]) * steps) / steps]
     var key := "%s>%s:%.3f" % stepped
@@ -173,12 +187,12 @@ func _air() -> void:
     var b := _look(m[1])
     var pair := func(k: String, d): return [a.get(k, d), b.get(k, d)]
     sky.set_shader_parameter("top", _blend(stepped, "sky_top"))
-    sky.set_shader_parameter("middle", _blend(stepped, "sky_middle", "sky_top"))
-    sky.set_shader_parameter("low", _blend(stepped, "sky_horizon"))
+    sky.set_shader_parameter("middle", _blend(stepped, "sky_middle", "sky_top").lerp(hour_tone, float(hour.warm) * 0.4))
+    sky.set_shader_parameter("low", _blend(stepped, "sky_horizon").lerp(hour_tone, float(hour.warm)))
     sky.set_shader_parameter("under", _blend(stepped, "ground"))
     sky.set_shader_parameter("glow", _blend(stepped, "sun"))
     sky.set_shader_parameter("glow_size", _blend_num(stepped, "glow", 0.3))
-    sky.set_shader_parameter("cloud_light", _blend(stepped, "cloud_light", "sun"))
+    sky.set_shader_parameter("cloud_light", _blend(stepped, "cloud_light", "sun").lerp(hour_tone, float(hour.warm)))
     sky.set_shader_parameter("cloud_dark", _blend(stepped, "cloud_dark", "sky_horizon"))
     var c: Array = pair.call("clouds", ["scattered", 0.6])
     var f: Array = pair.call("horizon", ["none", 0.0, "ffffff"])
@@ -211,6 +225,7 @@ func _plan() -> void:
         var long := rng.randf_range(float(S.set_long[0]), float(S.set_long[1]))
         sets.append({"from": d, "to": d + long, "look": look, "set": pick})
         d += long
+    _plan_towns(length)
     _plan_sites(length)
     spots.sort_custom(func(a, b): return float(a.d) < float(b.d))
     _build_pools()
@@ -255,6 +270,29 @@ func _plan_overpasses(length: float) -> void:
             land.over.append({"at": at})
             break
         d += rng.randf_range(float(gap[0]), float(gap[1]))
+
+# Every depot without a big city round it gets its small town, and every exit a thing or two, so a place is seen before it is reached.
+func _plan_towns(length: float) -> void:
+    var T: Dictionary = S.towns
+    var places := []      # [metre, what, how many]
+    for t in track.towns:
+        if float(Game.towns[t.town].get("metro", 0.0)) > 0.0: continue
+        var d := minf(float(t.at) * metres_per_mile, length)
+        var look := look_of(clampf(d - 60.0, 0.0, length) / metres_per_mile)
+        var kind := "other"
+        for k in T.kinds:
+            if T.kinds[k].has(look): kind = k
+        places.append([d, T[kind], T[kind].size(), T.along])
+    for e in track.exits: places.append([float(e.at) * metres_per_mile, T.exit, int(T.exit_things), [-110.0, 110.0]])
+    for p in places:
+        var from := rng.randi() % int(p[1].size()) if int(p[2]) < p[1].size() else 0
+        for i in range(int(p[2])):
+            var c := {"shape": String(p[1][(from + i) % p[1].size()]), "x": [1.0, 12.0], "clear": 3.0, "turn": 6}
+            var first := -1.0 if i % 2 == 1 else 1.0
+            for n in range(10):      # somewhere in that stretch, on either side, wherever there is room
+                var at: float = float(p[0]) + rng.randf_range(float(p[3][0]), float(p[3][1]))
+                if at < 40.0 or at > length + 30.0: continue
+                if _spot(c, at, first if n % 2 == 0 else -first): break
 
 func set_at(d: float) -> Dictionary:
     for s in sets:
@@ -485,7 +523,8 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     elif absf(x) > RunLand.FLAT and bool(p.get("lie", false)): stand = _slope(x, d) * stand
     stand = stand * Basis.from_scale(Vector3(size, size * rng.randf_range(0.88, 1.12), size))
     var pool: Dictionary = pools[p.shape]
-    var art := int(p.art[rng.randi() % p.art.size()]) if p.has("art") else 0
+    var arts: Array = look.boards if look.has("boards") and p.has("art") else p.get("art", [0])      # each region has billboards of its own
+    var art := int(arts[rng.randi() % arts.size()])
     _put(p.shape, Transform3D(stand, Vector3(x, y - float(p.get("sink", 0.0)) * size, -d)), _tint(p.tint), 1 + rng.randi() % int(pool.variants), art, d, not bool(p.get("no_shade", false)))
 
 func _slope(x: float, d: float) -> Basis:
@@ -509,6 +548,7 @@ func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
         if run.ramps.takes(d - half, x, 1.0) or run.ramps.takes(d, x, 1.0) or run.ramps.takes(d + half, x, 1.0): continue
         if land.bridge(d) or land.bridge(d - half) or land.bridge(d + half) or land.wet(x, d): continue
         if not _clear(x, d, 1.0): continue
+        if S.level_rows.has(p.shape) and absf(land.height(x, d) - RunLand.LEVEL) > 1.4: continue
         _run_piece(p, x, d, side, here)
 
 func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumberGenerator) -> void:
@@ -561,6 +601,7 @@ func _build_cell(li: int, d: float) -> void:
     var row := float(S.row)
     var m := mix_at((d + row / 2.0) / metres_per_mile)
     var s := set_at(d)
+    var rough := 1.0 + (float(Game.danger_tier(run.run, maxf(0.0, d) / metres_per_mile)) - 1.0) * float(S.tier_wreckage)
     for which in range(2):      # 0 = the look being left, 1 = the look being entered
         var part := 1.0 - float(m[2]) if which == 0 else float(m[2])
         if part <= 0.0 or (which == 1 and m[0] == m[1]):
@@ -570,7 +611,7 @@ func _build_cell(li: int, d: float) -> void:
         for p in _props_of(m[which], of_set):
             if _layer_of(p) != li or not pools.has(p.shape):
                 continue
-            var want := float(p.n) * row / 100.0 * part
+            var want := float(p.n) * row / 100.0 * part * (rough if bool(p.get("wreck", false)) else 1.0)
             if p.has("thick"): want *= 2.0 * smoothstep(0.35, 0.7, noise_at(d / float(p.thick), hash(p.shape) % 89))      # grows in thickets
             var n := int(floor(want)) + (1 if rng.randf() < want - floor(want) else 0)
             for i in range(n):
@@ -637,6 +678,9 @@ func jump() -> void:
     while spot_next < spots.size() and float(spots[spot_next].d) + float(spots[spot_next].long) < car - float(S.see_behind): spot_next += 1
     sky_key = ""
     tick(0.0)
+
+func fog_of(look: String) -> Color:      # the colour of the haze in a look at this trip's hour
+    return Color(String(_look(look).fog)).lerp(hour_tone, float(hour.warm) * 0.4)
 
 func ground_here(m: Array) -> Color:
     return _blend(m, "ground")
