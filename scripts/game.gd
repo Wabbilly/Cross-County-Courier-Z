@@ -272,7 +272,8 @@ var CFG := {
         "glow_from": 0.55,             # the barrel starts to glow at this share of the belt
         "through": {"reach": 9.0, "wide": 0.35, "keep": 0.6}, "burn": {"secs": 1.6}, "splash": {"radius": 1.1, "shown": 0.35}},
     # the aiming mark in the gunner's seat, in pixels of a 390 wide screen (scripts/run_sight.gd)
-    "sight": {"gap": 9.0, "tick": 9.0, "spread": 13.0, "kick": 0.3, "settle": 3.2, "ring": 34.0, "hit_secs": 0.14, "kill_secs": 0.35},
+    "sight": {"gap": 9.0, "tick": 9.0, "spread": 13.0, "kick": 0.3, "settle": 3.2, "ring": 34.0, "hit_secs": 0.14, "kill_secs": 0.35,
+        "hit_size": 0.75, "hit_least": 0.5, "hit_most": 1.5},      # the mark and the cross on a hit: their size at 100% in Settings (1 = as they were until Dec 19), and how far the slider there goes (settings.hit_size in the save, 1 = 100%)
     # help for a thumb: the gun's swing over a target (1 = none), how near the mark that counts (metres beside its edge), how fast the gun goes
     # along with a target while you fire (radians a second) once you have not dragged for "rest" seconds
     "aim_help": {"over": 0.6, "reach": 1.3, "follow": 0.3, "rest": 0.08},
@@ -731,6 +732,11 @@ func durability() -> float: return float(CFG.cargo.durability) * perk("cargo")
 func tow_fee() -> float: return roundf(float(CFG.tow_fee) * perk("tow") / 5.0) * 5.0
 func repair_price() -> float: return float(CFG.repair_per_point) * perk("repair")      # a health point
 func gun_damage() -> float: return float(part("gun").damage) * float(part("ammo").mult)
+# How big the aiming mark and the cross on a hit are drawn: what the slider in Settings says, 0.5 to 1.5.
+func hit_size() -> float:
+    var v = state.get("settings", {}).get("hit_size", 1.0)
+    return clampf(float(v), float(CFG.sight.hit_least), float(CFG.sight.hit_most)) if typeof(v) in [TYPE_INT, TYPE_FLOAT] else 1.0
+
 func gun_range() -> float: return float(part("sight").range)
 func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
 func belt() -> float: return float(part("belt").capacity)
@@ -1967,7 +1973,7 @@ func _blank_state(start: String) -> Dictionary:
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true, "shake": true, "vibrate": true}}
+        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)

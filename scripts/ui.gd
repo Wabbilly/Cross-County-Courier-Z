@@ -251,6 +251,34 @@ static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     p.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return p
 
+# A slider a thumb can hold: a dark groove, filled up to a round yellow knob.
+static func slider(least: float, most: float, step: float, says: String) -> HSlider:
+    var s := HSlider.new()
+    s.min_value = least
+    s.max_value = most
+    s.step = step
+    s.accessibility_name = says
+    s.focus_mode = Control.FOCUS_NONE
+    s.custom_minimum_size = Vector2(120, 48)
+    s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    var groove := box(Color("0d0e0f"), 5, 0, LINE)
+    groove.content_margin_top = 5
+    groove.content_margin_bottom = 5
+    s.add_theme_stylebox_override("slider", groove)
+    for id in ["grabber_area", "grabber_area_highlight"]: s.add_theme_stylebox_override(id, box(ACC.darkened(0.25), 5, 0))
+    var knob := GradientTexture2D.new()
+    knob.width = 30
+    knob.height = 30
+    knob.fill = GradientTexture2D.FILL_RADIAL
+    knob.fill_from = Vector2(0.5, 0.5)
+    knob.fill_to = Vector2(0.5, 0.0)
+    var g := Gradient.new()
+    g.offsets = PackedFloat32Array([0.0, 0.76, 0.82, 0.93, 1.0])
+    g.colors = PackedColorArray([ACC, ACC, Color("2a2008"), Color("2a2008"), Color(0.16, 0.13, 0.03, 0.0)])
+    knob.gradient = g
+    for id in ["grabber", "grabber_highlight", "grabber_disabled"]: s.add_theme_icon_override(id, knob)
+    return s
+
 # ---------- small drawn signs. at = top left, s = size of the square they fill
 static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0

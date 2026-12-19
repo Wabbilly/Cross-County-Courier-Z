@@ -1175,6 +1175,7 @@ func _settings_sheet() -> void:
         Sfx.set_on(not Sfx.on())
         refresh())
     sheet.add_child(snd)
+    sheet.add_child(_hit_size_row())
     if Store.enabled():
         if Store.no_ads():
             sheet.add_child(UI.label("Ads removed. Thank you. Reward ads stay available if you want a bonus.", 18, UI.GOOD))
@@ -1213,6 +1214,40 @@ func _settings_sheet() -> void:
     sheet.add_child(again)
     var stamp := FileAccess.get_file_as_string("res://build.txt").strip_edges()
     sheet.add_child(UI.label("Build %s. Fonts: Barlow, Saira Stencil, Kalam and Overpass, under the SIL Open Font License." % (stamp if stamp != "" else "unknown"), 16, UI.MUT))
+
+# How big the mark is on a hit: a slider, with a hit and a kill as they will look on a bright road and on a dark one.
+func _hit_size_row() -> Control:
+    var C: Dictionary = Game.CFG.sight
+    var col := UI.vbox(0)
+    var top := UI.hbox(8)
+    top.add_child(UI.grow(UI.line("Hit marker size", 19, UI.INK, "bold")))
+    var says := UI.line("", 19, UI.WARN, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+    says.custom_minimum_size.x = 60.0
+    top.add_child(says)
+    col.add_child(top)
+    var row := UI.hbox(14)
+    var s := UI.slider(float(C.hit_least) * 100.0, float(C.hit_most) * 100.0, 5.0, "Hit marker size")
+    row.add_child(UI.grow(s))
+    var show := Control.new()
+    show.custom_minimum_size = Vector2(116, 58)
+    show.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    show.draw.connect(func():
+        for i in range(2):
+            var r := Rect2(i * 59.0, 0, 57, 58)
+            show.draw_rect(r, Color("d2ad7c") if i == 0 else Color("2b2a2c"))
+            RunSight.aim_mark(show, r.get_center(), 0.3, RunSight.INK if i == 0 else Color("ff4a35"), Game.hit_size())
+            RunSight.cross(show, r.get_center(), 0.8, i == 1, Game.hit_size()))
+    row.add_child(show)
+    col.add_child(row)
+    var tell := func(): says.text = "%d%%" % int(round(Game.hit_size() * 100.0))
+    s.set_value_no_signal(Game.hit_size() * 100.0)
+    tell.call()
+    s.value_changed.connect(func(v: float):
+        Game.state.settings.hit_size = v / 100.0
+        tell.call()
+        show.queue_redraw())
+    s.drag_ended.connect(func(_changed: bool): Game.save_game())
+    return col
 
 # ---------- placards on the car
 func _fill_pins() -> void:

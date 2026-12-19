@@ -1,6 +1,6 @@
 class_name RunSight
 extends Control
-# The aiming mark in the gunner's seat. It sits where the rounds go, opens up while you fire, turns red on a target, snaps to a cross
+# The aiming mark in the gunner's seat, and the cross on a hit. It sits where the rounds go, opens up while you fire, turns red on a target, snaps to a cross
 # when you hit and to a bigger red one when you kill. Round it runs the belt: it shortens as the gun heats up, goes grey and fills
 # again while it cools. Numbers: CFG.sight.
 
@@ -40,12 +40,7 @@ func tick(dt: float) -> void:
 func _draw() -> void:
     var out: bool = float(Game.state.ammo) <= 0.0
     var col := Color("ff4a35") if on else INK
-    var gap: float = float(C.gap) + open * float(C.spread)
-    for shade in [true, false]:
-        var c := Color(0, 0, 0, 0.55) if shade else col
-        var w := 5.0 if shade else 2.5
-        for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]: draw_line(at + d * gap, at + d * (gap + float(C.tick)), c, w, true)
-        draw_circle(at, 3.0 if shade else 1.8, c)
+    aim_mark(self, at, open, col, Game.hit_size())
     # the belt
     var r := float(C.ring)
     var share: float = 1.0 - run.heat / Game.belt()
@@ -64,10 +59,29 @@ func _draw() -> void:
     if hit_t > 0.0 or kill_t > 0.0:
         var dead := kill_t > 0.0
         var k: float = kill_t / float(C.kill_secs) if dead else hit_t / float(C.hit_secs)
-        var c2 := Color("ff4a35") if dead else Color.WHITE
-        var a := 7.0 + (1.0 - k) * (6.0 if dead else 2.0)
-        var b := a + (13.0 if dead else 7.0)
-        for d in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-            var u: Vector2 = d.normalized()
-            draw_line(at + u * a, at + u * b, Color(0, 0, 0, 0.5 * k), 6.0, true)
-            draw_line(at + u * a, at + u * b, Color(c2, minf(1.0, k * 1.6)), 3.5 if dead else 2.5, true)
+        cross(self, at, k, dead, Game.hit_size())
+
+# The four ticks and the dot, opened up by k (0 to 1). A hit is drawn right over them and the eye takes the two as one, so they share their size.
+static func aim_mark(c: CanvasItem, mid: Vector2, k: float, col: Color, size: float) -> void:
+    var S: Dictionary = Game.CFG.sight
+    var s: float = size * float(S.hit_size)
+    var from: float = (float(S.gap) + k * float(S.spread)) * s
+    var to: float = from + float(S.tick) * s
+    var w := 2.5 * sqrt(s)
+    for shade in [true, false]:
+        var ink := Color(0, 0, 0, 0.55) if shade else col
+        for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]: c.draw_line(mid + d * from, mid + d * to, ink, w + 2.5 if shade else w, true)
+        c.draw_circle(mid, 3.0 * sqrt(s) if shade else 1.8 * sqrt(s), ink)
+
+# The cross on a hit (white) or a kill (bigger, red), k from 1 as it lands down to 0. size is the slider in Settings, which draws it too.
+# The lines thin out slower than the cross shrinks, and keep a dark edge, so a small one still shows on bright sand and on dark asphalt.
+static func cross(c: CanvasItem, mid: Vector2, k: float, dead: bool, size: float) -> void:
+    var s: float = size * float(Game.CFG.sight.hit_size)
+    var col := Color("ff4a35") if dead else Color.WHITE
+    var a := (7.0 + (1.0 - k) * (6.0 if dead else 2.0)) * s
+    var b := a + (13.0 if dead else 7.0) * s
+    var wide := (3.5 if dead else 2.5) * sqrt(s)
+    for d in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+        var u: Vector2 = d.normalized()
+        c.draw_line(mid + u * maxf(0.0, a - 1.0), mid + u * (b + 1.0), Color(0, 0, 0, 0.6 * k), wide + 2.6, true)
+        c.draw_line(mid + u * a, mid + u * b, Color(col, minf(1.0, k * 1.6)), wide, true)

@@ -8,7 +8,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_shots", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
+    for check in (["_shots", "_mark", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"      # a trip long enough for all of it
         var error: String = await call(check)
@@ -16,6 +16,38 @@ func run(one := "") -> String:
         if error != "": return error
     t.main.go("garage")
     await t._frames(3)
+    return ""
+
+# ----- the hit marker (the aiming mark and the cross that lands on it): a quarter smaller than it was, a slider for it in Settings from 50% to 150%, kept in the save, and an older save gets 100%
+func _mark() -> String:
+    var C: Dictionary = Game.CFG.sight
+    if not is_equal_approx(float(C.hit_size), 0.75): return "the hit marker is %.2f of its old size, not 0.75" % float(C.hit_size)
+    Game.new_game("FLG")
+    if Game.hit_size() != 1.0: return "a new game starts with the hit marker at %.2f" % Game.hit_size()
+    t.main.go("garage")
+    await t._frames(4)
+    var g: Node = t.main.current
+    g._pick("settings")
+    await t._frames(2)
+    var found: Array = g.frame.sheet.find_children("*", "HSlider", true, false)
+    if found.size() != 1 or found[0].accessibility_name != "Hit marker size": return "Settings has no slider for the hit marker"
+    var s: HSlider = found[0]
+    if s.min_value != 50.0 or s.max_value != 150.0 or s.value != 100.0: return "the hit marker slider goes from %d to %d and stands at %d" % [s.min_value, s.max_value, s.value]
+    if s.size.y < 44.0 or s.size.x < 140.0: return "the hit marker slider is only %d by %d" % [s.size.x, s.size.y]
+    s.value = 135.0
+    s.drag_ended.emit(true)
+    Game.state.settings.hit_size = 0.6      # (what is in memory is not what was saved)
+    if not Game.load_game() or not is_equal_approx(Game.hit_size(), 1.35): return "the hit marker size came back from the save as %.2f instead of 1.35" % Game.hit_size()
+    Game.new_game("FLG", true)
+    if not is_equal_approx(Game.hit_size(), 1.35): return "starting over forgets the hit marker size"
+    Game.state.settings.erase("hit_size")      # a save from before the slider
+    Game.save_game()
+    if not Game.load_game() or Game.hit_size() != 1.0 or not Game.state.settings.has("hit_size"): return "a save from before the slider does not get the hit marker at 100%"
+    for bad in [9.0, -2.0, "big"]:
+        Game.state.settings.hit_size = bad
+        if Game.hit_size() < 0.5 or Game.hit_size() > 1.5: return "a hit marker size of %s in the save is taken as it is" % str(bad)
+    Game.state.settings.hit_size = 1.0
+    print("TRIP hit marker: three quarters of its old size, a slider from 50% to 150% in Settings, kept in the save; an older save gets 100%")
     return ""
 
 # ----- shooting: the mark sits where the rounds go, help for a thumb, what each ammo does, the hot barrel, and the seat stays a seat
