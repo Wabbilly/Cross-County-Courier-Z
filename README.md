@@ -49,6 +49,12 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   fires bursts (the gunner shoots back; swerving spoils its aim). The rammer charges from behind or head-on down your lane
   (a red strip marks the lane; get out of it). Wrecking one pays a bounty. `scripts/enemy_rig.gd` runs the models in
   `assets/enemies/` (damage looks, wheels, gun, crew); `scripts/limb_ik.gd` keeps hands and feet on what they hold.
+- Guns (`scripts/run_guns.gd`): every gun on the car in a run. Headlight guns are an upgrade (slot `headgun`, T1 to T4, numbers in
+  `CFG.slots.headgun` and `CFG.headgun`): one beside the inside edge of each pair of lamps, behind a door in the grille. Hold FIRE and
+  the doors fold down, the barrels run out and they fire straight ahead, on the same ammo bar as the main gun. With them fitted the
+  gunner turns to the gun side (or behind) whenever something is there and fires forward when nothing is. While you are on the main
+  gun the AI driver fires them in short bursts, never below a fifth of the ammo. They are in the headlights, so they outlive the bumper.
+  `CarRig.nose_out` runs them out or in; `CarRig.nose_seen` is off in the cameras behind the car, which cannot see them.
 - Crew animation (`scripts/crew_rig.gd`, timings in `CFG.crew`): the Dev Tool's Animations moves, driven by the game.
   The driver steers with his hands on the rim, checks his mirrors, punches the boost button, and cranks his window
   down to draw, aim and fire his handgun. The gunner turns to the window with the gun, rides its recoil, and when it

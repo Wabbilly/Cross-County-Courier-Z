@@ -47,3 +47,8 @@ page renames one (the crew solver went from `poseCrew` to `solveAll`), add the n
   the Compatibility renderer shows darker and stronger than the Dev Tool does.
 
 Godot builds its own LODs and shadow meshes for every surface when it imports the file.
+
+Headlight guns: `HeadlightGun_L` and `_R` each hold `_Cover` (the door, hinge along its lower edge, open = -0.97 x PI about z) and `_Slide`
+(exported shut; out is 0.31 further along x), and under the slide the barrels of each tier, `HeadlightGun_T1_L` to `HeadlightGun_T4_R`, and
+`Flash_HeadlightGun_L`. Nothing in `Front_T1` to `Front_T4` may stand ahead of z 0.34 to 0.47, y 0.67 to 0.80 (both sides): the trip test checks it.
+The pegboard pictures of these guns and of the front ends come from `tools/menu_art/part_pictures.gd`.
