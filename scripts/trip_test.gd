@@ -88,6 +88,7 @@ func _go() -> void:
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
+    if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()

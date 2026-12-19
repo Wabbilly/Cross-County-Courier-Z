@@ -513,6 +513,9 @@ var CFG := {
             "grain_elevator": [["box", [0, 13.0, 0], [9.0, 26.0, 9.0], "6a685e"], ["box", [0, 29.0, 0], [5.0, 6.0, 5.0], "5a584e"],
                 ["cyl", [8.0, 10.0, 0], [3.5, 3.5, 20.0], "74726a"], ["cyl", [15.0, 10.0, 0], [3.5, 3.5, 20.0], "74726a"], ["cyl", [22.0, 10.0, 0], [3.5, 3.5, 20.0], "6c6a62"]],
             "rubble": [["box", [0, 0.3, 0], [1.6, 0.6, 1.2], "ffffff", [8, 25, 5]], ["box", [0.9, 0.2, 0.5], [1.0, 0.4, 0.8], "dcdcdc", [0, -30, 12]], ["box", [-0.6, 0.5, -0.3], [0.5, 1.0, 0.4], "c8c8c8", [20, 10, 30]]]}},
+    # the map in data/world.json, for its check (world_problems): how many miles one step on the map stands for, and how much longer (real
+    # roads wind) or shorter (no map is exact) than its straight line a road may be
+    "map_scale": {"miles_per_unit": 3.475, "longer": 0.2, "shorter": 0.1},
     # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
     "signs": {
         "see_ahead": 250.0,          # metres ahead of the car a sign appears
@@ -819,7 +822,8 @@ func _tidy(spans: Array, shortest: float) -> Array:
 
 # What is wrong with the sign and scenery data in data/world.json, as a list of plain sentences (empty = all good).
 # Checks: every position lies inside its road and in order; the states along a road start with the state of its "a"
-# town, follow on from one another and end with the state of its "b" town; names and looks exist.
+# town, follow on from one another and end with the state of its "b" town; names and looks exist; a road's miles fit the
+# distance between its towns on the map (CFG.map_scale).
 func world_problems() -> Array:
     var out := []
     for id in towns:
@@ -834,6 +838,9 @@ func world_problems() -> Array:
             continue
         var label := "%s, %s to %s" % [r.hwy, towns[r.a].name, towns[r.b].name]
         var miles := float(r.miles)
+        var line := Vector2(towns[r.a].x, towns[r.a].y).distance_to(Vector2(towns[r.b].x, towns[r.b].y)) * float(CFG.map_scale.miles_per_unit)
+        if miles < line * (1.0 - float(CFG.map_scale.shorter)) or miles > line * (1.0 + float(CFG.map_scale.longer)):
+            out.append("%s: %d miles does not fit the map, where its towns are %d miles apart in a straight line" % [label, int(miles), int(line)])
         var st: String = towns[r.a].st
         var last := 0.0
         for l in r.get("lines", []):

@@ -90,7 +90,7 @@ func setup(run: Node) -> void:
             var mid := d + long / 2.0
             var k: float = strength.call(mid, which) / rng.randf_range(float(K.radius[0]), float(K.radius[1]))
             var by := k * long * 0.5      # how far this one turns the road in all
-            if absf(lean + sign * by) > float(K.most): sign = -signf(lean)      # never too far round, so the far hills stay beside the road
+            if absf(lean + sign * by) > float(K.most) and lean != 0.0: sign = -signf(lean)      # never too far round, so the far hills stay beside the road (from level, either way will do: by is cut to size below)
             by = minf(by, float(K.most) + absf(lean))
             k = by / (long * 0.5)
             var a := int(d / GRAIN)
@@ -98,7 +98,7 @@ func setup(run: Node) -> void:
             for i in range(a, b): into[i] += sign * k * (0.5 - 0.5 * cos(TAU * (i * GRAIN - d) / long))      # it eases in and out
             if which == 0: bends.append({"from": d, "to": d + long, "r": sign / maxf(k, 0.00001)})
             lean += sign * by
-            sign = -signf(lean) if rng.randf() < float(K.back) else (-1.0 if rng.randf() < 0.5 else 1.0)
+            sign = -signf(lean) if rng.randf() < float(K.back) and lean != 0.0 else (-1.0 if rng.randf() < 0.5 else 1.0)
             d += long + rng.randf_range(float(K.gap[0]), float(K.gap[1]))
         if which == 0: kx = into      # (packed arrays are handed over by value)
         else: ky = into
