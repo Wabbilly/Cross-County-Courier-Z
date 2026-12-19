@@ -267,8 +267,8 @@ func _hands(i: int) -> void:
         "trailer": run.car_tx = -5.0 if i > 20 else 1.85
         "bike_swerve": if r and r.st in ["pace", "wind"]: run.car_tx = r.x + r.side
         "rammer_swipe_out": run.brake = 1.0 if r and r.st in ["go", "hold"] and r.since > 0.2 else 0.0
-        "rammer_block_out": if r and r.move == "block" and r.st == "ready" and r.since > 0.5: run.car_tx = 1.85 if run.car_x < 0.0 else -1.85
-        "rammer_push_out": if r and r.move == "push" and r.st == "hold" and r.since > 0.8: run.car_tx = run.LANES[1] if run.car_x > 0.0 else run.LANES[2]
+        "rammer_block_out": if r and r.move == "block" and r.st == "ready" and r.since > 0.4 and r.since < 0.44: run.car_tx = 1.85 if run.car_x < 0.0 else -1.85
+        "rammer_push_out": if r and r.move == "push" and r.st == "hold" and r.since > 0.8 and r.since < 0.84: run.car_tx = run.LANES[1] if run.car_x > 0.0 else run.LANES[2]
         "rammer_fight": run._ai_drive()
         "technical_wreck": pass
         "race": if i == 60: run.race.accept()

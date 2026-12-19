@@ -426,7 +426,8 @@ func _land(amount: float, source: String, from: float, cargo: float, says: Strin
     run._hurt(amount, source, from)
     run._hurt_cargo(cargo, cargo)
     run._say(says, 1.8)
-    Sfx.play("crash" if source == "ram_big" else "ram_metal", 0.05, 0.0, 0.85)
+    var head_on := source == "ram_big"
+    Sfx.play("crash" if head_on else "ram_metal", 0.05, 0.0, 0.85)
     sparks()
 
 func _rear_hit(amount: float, cargo: float, says: String) -> void:
