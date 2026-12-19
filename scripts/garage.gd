@@ -430,7 +430,7 @@ func _tags_sheet(slot: String) -> void:
         _go("Too far", reach[0], func(): pass, false)
     else:
         _go("Load %s" % j.name, "%s, %s" % [UI.money(j.pay), near if near != "" else reach[0]], func():
-            if Game.take_job(int(j.id)): Sfx.play("grab", 0.04)
+            if Game.take_job(int(j.id)): Sfx.play("load", 0.04)
             choice = {}
             sel = ""
             _look_at_tab()
@@ -740,12 +740,15 @@ func _group_sheet(gid: String) -> void:
         return
     match st:
         "buy": _go("Buy and fit it", "%s, leaves you %s" % [UI.money(cost), UI.money(cash - cost)], func():
-            if Game.buy_part(slot, at): Sfx.play("cash")
+            if Game.buy_part(slot, at):
+                Sfx.play("buy")
+                Sfx.soon(0.45, "fit")
             choice.erase(slot)
             choice[slot] = at
             refresh())
         "owned": _go("Fit it", "free, it is yours", func():
             Game.fit_part(slot, at)
+            Sfx.play("fit")
             refresh())
         "short": _go("%s short" % UI.money(cost - cash), "costs %s, you %s %s" % [UI.money(cost), "have" if cash >= 0.0 else "owe", UI.money(absf(cash))], func(): pass, false)
         "locked": _go("Locked", "get the %s first" % GarageParts.short(slot, at - 1).to_lower(), func(): pass, false)

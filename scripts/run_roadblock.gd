@@ -41,7 +41,7 @@ func tick(dt: float, v: float) -> void:
             warn_t = float(c.warn_seconds)
             _build()
             run.events.append("Roadblock ambush")
-            Sfx.play("horn", 0.0, 0.0, 0.6)
+            Sfx.play("horn", 0.0, 0.0, 0.8)
         return
     if state == "done":
         return

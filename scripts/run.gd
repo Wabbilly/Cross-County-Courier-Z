@@ -141,6 +141,7 @@ func _ready() -> void:
         m.setup(self)
     _camera(1.0)
     crowd.setup(self)
+    add_child(RunSound.new())      # engine, wind, tires, the engines of others, the place (scripts/run_sound.gd)
 
 func _exit_tree() -> void:
     Sfx.stop_engine()
@@ -211,6 +212,7 @@ func _boost() -> void:
     if over != "" or boost_cool > 0.0:
         return
     if float(b.power) <= 0.0:      # the empty socket explains itself
+        Sfx.play("error", 0.0, 0.3)
         _say("NO NITROUS FITTED · BUY IT UNDER ENGINE AT A DEPOT", 2.4)
         return
     boost_t = float(b.seconds)
@@ -316,6 +318,7 @@ func _kill(z: Dictionary, mine := true, how := "shot", side := 0.0) -> void:
     if mine:
         kills += 1
     crowd.fall(z, how, side)
+    Sfx.soon(float(Game.SOUND_MIX.thud_after), "body_thud", 0.12, 0.08, 0.8 if z.big else 1.0, Vector3(z.x, 0.3, z.z))
 
 func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets hold of the car's side
     z.st = "grab"
@@ -323,6 +326,7 @@ func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets ho
     z.oz = clampf(z.z, -2.2, 2.4)
     z.grip = float(c.grip)
     Sfx.play("grab", 0.1, 0.2)
+    Sfx.soon(0.15, "zombie_attack", 0.1, 0.6, 0.75 if z.big else 1.0, Vector3(car_x + side * 1.2, 1.2, z.oz))
 
 # The car runs one down. A small one always goes under. A big one takes what the front end and the speed give it: shot up
 # first it goes down and hits softer; a fresh one can live through it and hang on. Returns true if it is still there.
@@ -335,7 +339,7 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
         z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - Game.ram_factor())
         _hurt_cargo(float(R.big_ram_cargo) * soft, float(R.big_ram_cargo) * soft)
     speed *= lerpf(1.0, float(R.ram_keep.big), soft) if z.big else float(R.ram_keep.small)
-    Sfx.play("hit", 0.12, 0.05, 0.7 if z.big else 1.0)
+    Sfx.play("big_hit" if z.big else "hit", 0.1, 0.05)
     if z.big and float(z.hp) > 0.0 and over == "":
         _grab(z, c, -1.0 if z.x < car_x else 1.0)
         return true
@@ -400,12 +404,14 @@ func _mg_shot() -> void:
     gun_t = 1.0 / float(Game.CFG.gun_rate)
     rig.crew.mg_shot()
     if mode == "gun": feel.shake(float(Game.CFG.feel.knock.mg))
-    Sfx.play("mg", 0.07)
+    Sfx.play("mg", 0.03)
+    Sfx.soon(0.35, "casing", 0.12, 0.12)
     if heat >= Game.belt():
         cool = float(Game.CFG.gun_cooldown)
 
 func _damage(z: Dictionary, dmg: float) -> void:
     z.hp = float(z.hp) - dmg
+    if z.has("veh"): Sfx.play("bullet_metal", 0.1, 0.05, 1.0, Vector3(z.x, 1.0, z.z))
     if z.hp <= 0.0: _kill(z)
     else: crowd.hit(z)
 
@@ -442,7 +448,6 @@ func _process(dt: float) -> void:
         if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and Game.range_miles() < miles - prog:
             gas_warned = true
             _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
-    Sfx.engine(speed if over == "" else speed * 0.6)
     rig.smoke_wind(speed)
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
@@ -464,7 +469,6 @@ func _process(dt: float) -> void:
     # one lane change or one quick shake is free; the load only suffers when the car keeps being thrown about
     sway = minf(float(R.sway_max), sway + dt) if swerving else maxf(0.0, sway - dt * float(R.sway_calm))
     if swerving:
-        Sfx.play("screech", 0.1, 0.5)
         if sway > float(R.sway_free):
             if not sway_told and over == "" and Game.state.cargo.any(func(j): return j.fragile or j.person != ""):
                 sway_told = true
@@ -565,7 +569,7 @@ func _process(dt: float) -> void:
         groan_t = randf_range(1.2, 3.0)
         for z in zs:
             if z.st != "veh" and absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
-                Sfx.groan()
+                Sfx.play("big_groan" if z.big else "groan", 0.12, 0.9, 1.0, Vector3(z.x, 1.5, z.z))
                 break
     # ----- guns
     gun_t -= dt
@@ -748,10 +752,10 @@ func _hurt(amount: float, source: String, side: float) -> void:
     rig.show_damage(self, float(Game.CFG.world_speed) * speed)
     for c in changes:
         if c.has("zone") and Game.zone_torn(c.zone):
-            Sfx.play("crash", 0.1, 0.2)
+            Sfx.play("panel_tear", 0.08, 0.2)
             _say("%s TORN OFF" % String(Game.CFG.damage.zones[c.zone].name).to_upper(), 1.8)
         elif c.has("glass"):
-            Sfx.play("glass", 0.1, 0.2, 1.0 if int(c.state) == 2 else 1.4)
+            Sfx.play("glass_shatter" if int(c.state) == 2 else "glass_crack", 0.08, 0.2)
 
 # Which stretch of the car's side something is hanging on, front to back (z along the car, front is negative).
 func _side_source(along: float) -> String:

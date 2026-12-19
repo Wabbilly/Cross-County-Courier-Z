@@ -196,7 +196,7 @@ func _rub(dt: float) -> void:
     if rub_t <= 0.0 and run.over == "":
         rub_t = 0.8
         run._hurt(float(Game.CFG.race.rub), "shove", -away)
-        Sfx.play("crash", 0.1, 0.0, 1.5)
+        Sfx.play("ram_metal", 0.08, 0.0, 1.15)
 
 func _end(won: bool, why: String) -> void:
     state = "leaving"

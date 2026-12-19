@@ -101,7 +101,7 @@ func tick(dt: float, v: float) -> void:
             e.node.position = Vector3(e.x, 0.0, e.z)
             if e.rig and e.rig.state == "ok" and float(e.tg.hp) <= float(e.c.hp) * float(c.damaged_at):
                 e.rig.set_state("damaged", run, v)
-                Sfx.play("crash", 0.1, 0.3, 1.3)
+                Sfx.play("panel_tear", 0.1, 0.3, 1.1, Vector3(e.x, 1.0, e.z))
             bar.value = clampf(float(e.tg.hp) / float(e.c.hp), 0.0, 1.0)
     _bottles(dt, v)
     for h in husks:
@@ -126,13 +126,13 @@ func _start(kind: String, v: float) -> void:
         run._box(node, Vector3(float(c.r) * 1.4, 1.4, float(c.r) * 3.0), Vector3(0, 0.8, 0), Color("6b5a3a"))
     add_child(node)
     run.bend.hold(node)
-    var tg := {"veh": true, "big": kind != "bike", "hp": float(c.hp), "st": "veh", "x": 0.0, "z": 300.0, "r": float(c.r), "node": node, "from": "V"}
+    var tg := {"veh": true, "kind": kind, "big": kind != "bike", "hp": float(c.hp), "st": "veh", "x": 0.0, "z": 300.0, "r": float(c.r), "node": node, "from": "V"}
     run.zs.append(tg)
     cur = {"kind": kind, "c": c, "rig": rig, "node": node, "tg": tg, "x": run.car_x, "z": 300.0, "st": "arrive", "t": 0.0, "next": 0.0, "own": v, "passes": 0}
     seen.append(kind)
     tg.hp = float(c.hp) * test_hp
     _show_bar(String(c.name))
-    Sfx.play("horn", 0.0, 0.0, 1.25 if kind == "bike" else (0.9 if kind == "technical" else 0.55))
+    if kind != "rammer": Sfx.play("bike_rev" if kind == "bike" else "horn", 0.03)      # (the rammer roars at the start of every pass)
     match kind:
         "bike":
             cur.x = maxf(run.car_x - float(c.gap), -run.ROAD_HALF - 3.4)
@@ -192,7 +192,7 @@ func on_kill(tg: Dictionary) -> void:
     Game.state.stats["raiders"] = int(Game.state.stats.get("raiders", 0)) + 1
     run.events.append("Wrecked a %s: +%s" % [String(c.name).to_lower(), UI.money(float(c.bounty))])
     run._say("%s WRECKED · +%s" % [String(c.name).to_upper(), UI.money(float(c.bounty))], 2.6)
-    Sfx.play("crash", 0.0, 0.0, 0.8)
+    Sfx.play("bike_crash" if e.kind == "bike" else "crash", 0.05, 0.0, 1.0, Vector3(e.x, 1.0, e.z))
     if e.rig:
         e.rig.set_state("wrecked", run, v)
     var away: float = -1.0 if e.x < run.car_x else 1.0
@@ -241,7 +241,7 @@ func _bike(e: Dictionary, dt: float, v: float) -> void:
                     _throw_bottle(e)
                 elif absf(run.car_x - e.x) < float(c.reach) + 0.6 and absf(e.z) < 2.8:
                     run._hurt(float(c.bat), run._side_source(e.z), -1.0)
-                    Sfx.play("hit", 0.1, 0.0, 1.2)
+                    Sfx.play("bat_hit", 0.08)
                     run._say("BAT ON THE DOOR · SWERVE INTO THE BIKE", 1.8)
         "strike":
             e.at += dt
@@ -267,6 +267,7 @@ func _bike(e: Dictionary, dt: float, v: float) -> void:
             e.x = run.car_x - float(c.contact)
 
 func _throw_bottle(e: Dictionary) -> void:
+    Sfx.play("bottle_throw", 0.08, 0.0, 1.0, Vector3(e.x, 1.6, e.z))
     var from := Vector3(e.x + 0.3, 1.6, e.z + 0.5)
     var n: MeshInstance3D = run._box(self, Vector3(0.12, 0.28, 0.12), from, Color("ffb347"), true)
     bottles.append({"node": n, "from": from, "to": Vector3(run.car_x - 0.7, 1.3, 0.2), "t": 0.0, "fly": float(e.c.bottle_fly), "dmg": float(e.c.bottle)})
@@ -281,7 +282,7 @@ func _bottles(dt: float, _v: float) -> void:
         b.node.rotation.x += dt * 14.0
         if k >= 1.0:
             b.node.queue_free()
-            Sfx.play("glass", 0.0, 0.0, 0.8)
+            Sfx.play("bottle_burst", 0.05, 0.0, 1.0, b.to)
             if absf(run.car_x - 0.7 - b.to.x) < 1.3 and run.over == "":      # it lands where the car was when it was thrown
                 run._hurt(float(b.dmg), "fire", -1.0)
                 Fx.fire(run.rig, Vector3(-0.95, 1.25, 0.1), 0.8, 1.6)
@@ -328,13 +329,14 @@ func _technical(e: Dictionary, dt: float, v: float) -> void:
             e.shot_t = 60.0 / float(c.rpm)
             e.shots = int(e.shots) - 1
             if e.rig: e.rig.shot()
-            Sfx.play("mg", 0.04, 0.0, 0.8)
+            Sfx.play("raider_mg", 0.04, 0.0, 1.0, Vector3(e.x, 1.8, e.z))
             var swerving: bool = absf(run.car_vx) > float(Game.CFG.swerve_speed)
             if randf() < float(c.hit_chance) * (float(c.swerve_dodge) if swerving else 1.0):
                 run._tracer(muzzle, Vector3(run.car_x + 0.95, randf_range(0.7, 1.3), randf_range(-1.6, 1.8)), Color("ff9a6b"))
                 run._hurt(float(c.round), "gunfire", 1.0)
                 run._hurt_cargo(float(c.cargo_per_hit), float(c.cargo_per_hit))
-                Sfx.play("ricochet", 0.08, 0.1)
+                Sfx.play("bullet_metal", 0.1, 0.04)
+                Sfx.play("ricochet", 0.08, 0.45)
             else:
                 run._tracer(muzzle, Vector3(run.car_x - 6.0, randf_range(1.5, 2.6), randf_range(-6.0, 6.0)), Color("ff9a6b"))
     # trading paint: it costs both, and costs the truck more
@@ -345,7 +347,7 @@ func _technical(e: Dictionary, dt: float, v: float) -> void:
             e.swipe_t = 1.0
             run._hurt(float(c.swipe), "shove", 1.0)
             e.tg.hp = float(e.tg.hp) - float(c.swipe_self)
-            Sfx.play("crash", 0.0, 0.0, 1.2)
+            Sfx.play("ram_metal", 0.06)
             run._say("TRADING PAINT WITH THE TECHNICAL", 1.4)
             if float(e.tg.hp) <= 0.0:
                 run._kill(e.tg)
@@ -361,7 +363,7 @@ func _rammer_pass(e: Dictionary) -> void:
     e.x = run.car_x
     e.z = 300.0
     e.node.visible = false
-    Sfx.play("horn", 0.0, 0.0, 0.55)
+    Sfx.play("rammer_roar", 0.03)
 
 # A red strip on the road in the rammer's lane while it is still coming, so you can see which lane to leave.
 func _mark_lane(e: Dictionary, rear: bool) -> void:
@@ -436,7 +438,7 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
             run._hurt_cargo(float(c.cargo_jolt), float(c.cargo_jolt))
             run.car_tx = clampf(run.car_tx + (1.0 if dx >= 0.0 else -1.0) * float(c.rear_shove), -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
             run._say("RAMMED FROM BEHIND", 1.8)
-            Sfx.play("crash", 0.0, 0.0, 0.7)
+            Sfx.play("ram_metal", 0.04, 0.0, 0.85)
         elif not rear and e.z + half >= -HALF_CAR and e.z - half <= HALF_CAR:
             e.hit = true
             e.shove = (-1.0 if dx >= 0.0 else 1.0) * 9.0      # it glances off instead of driving through
@@ -445,7 +447,7 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
             run.speed *= float(c.front_slow)
             e.tg.hp = float(e.tg.hp) - float(c.front_self)
             run._say("RAMMED HEAD-ON", 1.8)
-            Sfx.play("crash", 0.0, 0.0, 0.6)
+            Sfx.play("crash", 0.04)
             if float(e.tg.hp) <= 0.0:
                 run._kill(e.tg)
                 return
@@ -460,7 +462,7 @@ func _rammer(e: Dictionary, dt: float, v: float) -> void:
             e.swipe_t = 1.2
             run._hurt(float(c.swipe), "shove", -dx)
             run.car_tx = clampf(run.car_x + away * 1.2, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
-            Sfx.play("crash", 0.0, 0.0, 1.1)
+            Sfx.play("ram_metal", 0.06)
     if e.hit and e.has("shove"):
         e.x += float(e.shove) * dt
         e.shove = float(e.shove) * 0.97

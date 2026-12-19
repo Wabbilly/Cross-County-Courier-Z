@@ -90,6 +90,7 @@ func _go() -> void:
     if error == "": error = await _check_road()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
+    if error == "": error = await _check_sound()
     if error == "": error = _check_save()
     if error != "":
         return _fail(error)
@@ -873,6 +874,86 @@ func _check_hud() -> String:
 
 # ----- the end of a run: nothing more is lost while the summary is on screen, the HUD names the right highway, losing focus pauses
 # ----- the rules of the road, each staged on its own: one line per bug found in the Dec 15 audit (claude/gameplay-audit.md)
+# Sound: every name that is called is known, a missing file is only silence, loops start, change and stop by their key, a run with everything
+# going stays under the voice cap, and none of it touches the dice the run is played with.
+func _check_sound() -> String:
+    var M: Dictionary = Game.SOUND_MIX
+    var call_name := RegEx.create_from_string("Sfx\\.(?:play|soon|loop)\\(([^\\n]*)")
+    var quoted := RegEx.create_from_string("\"([a-z][a-z0-9_]*)\"")
+    var called := {}
+    for f in DirAccess.get_files_at("res://scripts"):
+        f = f.trim_suffix(".remap")
+        if not f.ends_with(".gd") or f in ["trip_test.gd", "sfx.gd"]: continue
+        for hit in call_name.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+            for q in quoted.search_all(hit.get_string(1)):
+                called[q.get_string(1)] = f
+    for id in called:      # (what is left over are words that only help to choose a sound, or the key of a loop)
+        if not Game.SOUND.has(Sfx.real_name(id)) and not id in ["kind", "bike", "engine_idle", "engine_off", "rival", "place_"]:
+            return "sound: %s plays %s, which is not in Game.SOUND" % [called[id], id]
+    for id in M.looped + M.menu + M.warnings + M.ducked + M.priority.keys() + M.kinds.values() + M.places.values():
+        if not Game.SOUND.has(id): return "sound: SOUND_MIX speaks of %s, which is not in Game.SOUND" % id
+    var was: bool = Game.state.settings.get("sound", true)
+    Game.state.settings.sound = true
+    seed(4242)
+    var want := randi()
+    seed(4242)
+    Sfx.play("no_such_sound")
+    Sfx.loop("nothing", "no_such_loop")
+    await _frames(2)
+    Sfx.stop("nothing")
+    Sfx.loop("t", "wind", 1.0, 1.0)
+    Sfx.loop("t2", "engine", 0.5, 1.2, Vector3(3, 0, -5))
+    await _frames(10)
+    if not (Sfx.has_loop("t") and Sfx.has_loop("t2")): return "sound: a loop did not start"
+    Sfx.loop("t2", "engine", 1.0, 0.8, Vector3(-3, 0, 5))
+    await _frames(20)
+    if absf(float(Sfx.loops.t2.pitch_now) - 0.8) > 0.05 or float(Sfx.loops.t2.level) < 0.95: return "sound: a loop did not follow its new level and pitch"
+    Sfx.stop_loops()
+    await _frames(60)
+    if not Sfx.loops.is_empty(): return "sound: a loop would not stop"
+    Sfx.play("skid")      # a loop asked for as a one-shot has to end by itself
+    await _frames(2)
+    if not Sfx.has_loop("once_skid"): return "sound: a loop played as a one-shot was silent"
+    var most := int(M.voices) + int(M.loops)
+    Sfx.peak_voices = 0
+    for i in range(40):      # a pack of bikes, every gun, and the road, far more than there are voices
+        for id in Game.SOUND: Sfx.play(id, 0.1, 0.0, 1.0, Vector3(randf_sfx(i), 1, -i) if i % 2 == 0 else null)
+        for b in range(8): Sfx.loop("pack%d" % b, "bike_engine", 1.0, 1.0, Vector3(b - 4, 0, -6))
+        for id in M.looped: Sfx.loop("all_" + id, id)
+        await _frames(1)
+        if Sfx.voices_now() > most: return "sound: %d voices at once, the cap is %d" % [Sfx.voices_now(), most]
+    if randi() != want: return "sound: playing sounds used up the run's dice"
+    var peak: int = Sfx.peak_voices
+    Sfx.stop_loops(true)
+    Game.state.settings.sound = false
+    Sfx.play("crash")
+    Sfx.loop("off", "wind")
+    await _frames(3)
+    if Sfx.voices_now() > 0 and Sfx.has_loop("off"): return "sound: switched off, something still plays"
+    Game.state.settings.sound = was
+    # a real run: the engine, the wind and the tires are there, and leaving the run ends them
+    var run := await _stage()
+    Game.state.settings.sound = true
+    await _frames(20)
+    for key in ["engine", "engine_idle", "wind", "gravel", "skid"]:
+        if not Sfx.has_loop(key): return "sound: no %s loop in a run" % key
+    run.car_x = run.ROAD_HALF + 0.3
+    run.car_tx = run.car_x
+    await _frames(12)
+    if float(Sfx.loops.gravel.want) <= 0.2: return "sound: no gravel on the shoulder"
+    run.raiders.force("technical")
+    await _frames(30)
+    if Sfx.loops.keys().filter(func(k): return String(k).begins_with("veh")).is_empty(): return "sound: a raider truck has no engine"
+    main.go("garage")
+    await _frames(60)
+    if not Sfx.loops.is_empty(): return "sound: %s still running in the garage" % [Sfx.loops.keys()]
+    Game.state.settings.sound = was
+    print("TRIP sound: %d names, %d of them called, at most %d of %d voices with everything going, loops follow their key, the run's dice are untouched" % [Game.SOUND.size(), called.size(), peak, most])
+    return ""
+
+func randf_sfx(i: int) -> float:      # somewhere to the side, without the run's dice
+    return sin(float(i) * 7.3) * 6.0
+
 func _stage() -> Node:      # a quiet run at full speed, nothing on the road, the gun held silent
     Game.state.cash = 99999.0
     Game.repair()
