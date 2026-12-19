@@ -37,6 +37,7 @@ static func _miles(starts: Array, limit: float) -> Dictionary:
         if float(d[cur]) >= limit:
             continue
         for e in Game.adj[cur]:
+            if Game.gate_closed(int(e.road)): continue
             var n: float = float(d[cur]) + float(e.miles)
             if not d.has(e.to) or n < float(d[e.to]):
                 d[e.to] = n
@@ -45,7 +46,9 @@ static func _miles(starts: Array, limit: float) -> Dictionary:
 
 static func _stretches(d: Dictionary, limit: float) -> Array:
     var out := []
-    for r in Game.roads:
+    for i in range(Game.roads.size()):
+        if Game.gate_closed(i): continue
+        var r: Dictionary = Game.roads[i]
         var a := Vector2(Game.towns[r.a].x, Game.towns[r.a].y)
         var b := Vector2(Game.towns[r.b].x, Game.towns[r.b].y)
         var fa := clampf((limit - float(d[r.a])) / float(r.miles), 0.0, 1.0) if d.has(r.a) else 0.0

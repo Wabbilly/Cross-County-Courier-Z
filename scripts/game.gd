@@ -124,6 +124,9 @@ var CFG := {
     # new car and on a car with everything: "count" multiplies how often zombies come (and roadblock crowds), "tough"
     # multiplies their health, the damage they do hanging on and the hit from running one down.
     "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25]},
+    # danger tiers (data/regions.json, scripts/regions.gd): what tier 1 to 4 does to zombies, on top of "threat". The two together never
+    # go past "most", or a car with everything in a top region would meet a crowd nobody gets through. Raiders: raiders.tier. Pay: jobs.
+    "danger": {"count": [1.0, 1.15, 1.35, 1.6], "tough": [1.0, 1.06, 1.14, 1.25], "most": {"count": 2.3, "tough": 1.45}},
     # how the car and the crew handle in a run (scripts/run.gd)
     "run": {
         "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
@@ -739,6 +742,7 @@ var state := {}
 var pending_run := {}    # {to, miles, stops, hwy} set by the map, read by the run
 var last_summary := {}
 var start_town := "FLG"
+var regions: Regions
 
 func _ready() -> void:
     var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
@@ -753,8 +757,10 @@ func _ready() -> void:
         adj[r.a].append({"to": r.b, "miles": float(r.miles), "hwy": r.hwy, "road": i})
         adj[r.b].append({"to": r.a, "miles": float(r.miles), "hwy": r.hwy, "road": i})
     start_town = String(world.start)
+    regions = Regions.new()
     if not load_game():
         new_game(start_town)
+    gates_changed()
 
 # ---------- derived numbers
 func part(slot: String) -> Dictionary:      # the part fitted in a slot
@@ -1037,6 +1043,7 @@ func world_problems() -> Array:
             if not CFG.scenery.looks.has(String(b.get("look", ""))):
                 out.append("%s: there is no scenery look called \"%s\"" % [label, b.get("look", "")])
             last = float(b.at)
+    out.append_array(regions.problems())
     return out
 
 # The real miles along a road ("posts"): stretches in order from its start, a new one at every state line; miles that count up to the
@@ -1218,15 +1225,38 @@ func upgrade_share() -> float:
 func zombie_count_mult() -> float: return lerpf(float(CFG.threat.count[0]), float(CFG.threat.count[1]), upgrade_share())
 func zombie_tough_mult() -> float: return lerpf(float(CFG.threat.tough[0]), float(CFG.threat.tough[1]), upgrade_share())
 
-# How dangerous the country is at this mile of a trip: 1 (home) to 4. Raiders come more often, tougher and better paid with it.
-# The real tiers arrive with the regions work; until then everywhere is 1. Testing:  -- --tier=3
+# How dangerous the country is at this mile of a trip: 1 (home) to 4, by the region the road is in there (data/regions.json).
+# Zombies and raiders come more often, tougher and better paid with it. Testing:  -- --tier=3
 var _test_tier := -1
-func danger_tier(_trip: Dictionary, _mile: float) -> int:
+func danger_tier(trip: Dictionary, mile: float) -> int:
     if _test_tier < 0:
         _test_tier = 0
         for a in OS.get_cmdline_user_args():
             if a.begins_with("--tier="): _test_tier = clampi(int(a.trim_prefix("--tier=")), 1, 4)
-    return _test_tier if _test_tier > 0 else 1
+    if _test_tier > 0: return _test_tier
+    return int(regions.span_at(trip, mile).tier) if trip.has("legs") else 1
+
+# Zombies at a danger tier against this car: x = how many times as often, y = how many times as tough. Car and country together are capped.
+func zombie_threat(tier: int) -> Vector2:
+    var d: Dictionary = CFG.danger
+    return Vector2(minf(float(d.most.count), zombie_count_mult() * float(d.count[tier - 1])), minf(float(d.most.tough), zombie_tough_mult() * float(d.tough[tier - 1])))
+
+# Is this road (index into roads) held shut by a boss that has not been beaten (note N9)? Every search for a way asks this one function:
+# routes, range, job boards, free travel and where a wreck is towed. False everywhere while data/regions.json has no gates.
+func gate_closed(road: int) -> bool:
+    return regions.on_road.has(road) and not state.get("gates", []).has(regions.on_road[road])
+
+# Call after a gate was opened, or the list of gates changed: distances are worked out again, and a load whose drop now lies behind a
+# closed road is to be left at the open depot nearest to it instead, so nothing on board is ever stranded.
+func gates_changed() -> void:
+    _depot_dist = {}
+    for j in state.cargo:
+        if depot_miles(state.at, j.dest) < INF: continue
+        var best := ""
+        var to := Vector2(towns[j.dest].x, towns[j.dest].y)
+        for id in _depot_dist[state.at]:
+            if best == "" or Vector2(towns[id].x, towns[id].y).distance_to(to) < Vector2(towns[best].x, towns[best].y).distance_to(to): best = id
+        j.dest = best
 
 func owned_count(slot: String) -> int:
     var n := 0
@@ -1248,6 +1278,7 @@ func distances(from: String) -> Dictionary:
         var cur: String = open[best]
         open.remove_at(best)
         for e in adj[cur]:
+            if gate_closed(int(e.road)): continue
             var nd: float = dist[cur] + e.miles
             if not dist.has(e.to) or nd < dist[e.to]:
                 dist[e.to] = nd
@@ -1566,6 +1597,7 @@ func route_depots(run: Dictionary) -> Array:
     var out := [{"town": run.stops[0], "at": 0.0}]
     var at := 0.0
     for leg in run.legs:
+        if leg.has("road") and gate_closed(int(leg.road)): break      # nobody is towed past a closed gate
         at += float(leg.miles)
         if towns[leg.to].depot:
             out.append({"town": leg.to, "at": at})

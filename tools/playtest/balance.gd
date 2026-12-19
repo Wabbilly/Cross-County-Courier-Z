@@ -87,7 +87,7 @@ func _career(n: int) -> void:
                     Game.buy_part(best, k)
                     break
             bought.append(best)
-        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "secs": run.secs}))
+        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "secs": run.secs, "at": Game.state.at, "home": Game.depot_miles("FLG", Game.state.at)}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame

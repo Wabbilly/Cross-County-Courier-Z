@@ -1,0 +1,15 @@
+{
+"regions":[
+{"id":"southwest","name":"Desert Southwest","tier":1,"states":["AZ","NM","NV"],"sells":{"part":"skull","paint":"Turquoise","job":"silver"}},
+{"id":"california","name":"California","tier":2,"states":["CA"],"sells":{"part":"ducktail","paint":"Sunset orange","livery":"Surfline","job":"film"}},
+{"id":"rockies","name":"Rockies","tier":2,"states":["UT","CO","WY"],"sells":{"part":"spare","paint":"Spruce","job":"blood"}},
+{"id":"texas","name":"Texas and Oklahoma","tier":2,"states":["TX","OK"],"sells":{"part":"horns","paint":"Bluebonnet","job":"cattle"}},
+{"id":"northwest","name":"Northwest","tier":3,"states":["WA","OR","ID","MT"],"sells":{"part":"flaps","paint":"Blackberry","job":"cedar"}},
+{"id":"heartland","name":"Heartland","tier":3,"states":["KS","NE","SD","ND","MN","IA","MO"],"sells":{"part":"toolbox","paint":"Prairie green","job":"seedcorn"}},
+{"id":"south","name":"Deep South","tier":3,"states":["AR","LA","MS","AL","TN","KY","GA","SC","NC"],"sells":{"part":"locker","paint":"Magnolia pink","livery":"Nightrider","job":"amps"}},
+{"id":"lakes","name":"Rust Belt","tier":3,"states":["WI","IL","IN","MI","OH","WV"],"sells":{"part":"sidepipes","paint":"Forge grey","job":"engines"}},
+{"id":"northeast","name":"Northeast","tier":4,"states":["ME","NH","VT","MA","RI","CT","NY","NJ","PA","DE","MD","DC","VA"],"sells":{"part":"airhorn","paint":"Harbor navy","livery":"Midnight","job":"guard"}},
+{"id":"florida","name":"Florida","tier":4,"states":["FL"],"sells":{"part":"straps","paint":"Flamingo","livery":"Sunburst","job":"gators"}}
+],
+"gates":[]
+}

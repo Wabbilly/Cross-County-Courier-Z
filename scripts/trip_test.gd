@@ -103,6 +103,7 @@ func _go() -> void:
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
+    if error == "": error = await _check_travel()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -749,8 +750,6 @@ func _check_rammer() -> String:
     Game.state.cargo = kept
     if absf(100.0 - cond - 10.0 / float(Game.CFG.cargo.durability)) > 0.01:
         return "a knock of 10 took %.1f off a crate" % (100.0 - cond)
-    if Game.danger_tier(run.run, 0.0) != 1:
-        return "the danger tier is not 1 yet"
     main.go("garage")
     await _frames(5)
     Game.repair()
@@ -2000,6 +1999,9 @@ func _check_road() -> String:
     return ""
 
 # ----- cargo care: the garage shows a worn load and patches it up for cash
+func _check_travel() -> String:      # regions, gates, pay, free travel, depots on the way, arrivals and departures
+    return await load("res://scripts/trip_test_travel.gd").new(self).run()
+
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",
         "dest": Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 40.0}

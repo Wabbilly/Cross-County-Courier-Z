@@ -46,7 +46,7 @@ var road: RunRoad               # posts and tar patches (scripts/run_road.gd)
 var crowd: ZombieCrowd          # what the zombies look like and how they fall
 var spawn_small := 1.5
 var spawn_big := 6.0
-var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded (CFG.threat)
+var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded and how dangerous the country is (CFG.threat, CFG.danger)
 var threat_t := 1.0              # and are this much tougher
 var ai_lane := 2
 var ai_shaking := false          # you are on the gun and the AI driver is throwing something off the car
@@ -88,8 +88,7 @@ var R: Dictionary = Game.CFG.run      # how the car handles: every number is in 
 
 func _ready() -> void:
     run = Game.pending_run
-    threat_n = Game.zombie_count_mult()
-    threat_t = Game.zombie_tough_mult()
+    _danger()
     Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
@@ -289,6 +288,11 @@ func _unhandled_input(ev: InputEvent) -> void:      # the other keys: Space fire
         if ev.keycode == KEY_V: hud_ctl.tap("eye")
         if ev.keycode == KEY_P or ev.keycode == KEY_ESCAPE: hud_ctl.tap("pause")
 
+func _danger() -> void:      # the country decides how many zombies come and how tough they are, on top of the car (Game.zombie_threat)
+    var t := Game.zombie_threat(Game.danger_tier(run, prog))
+    threat_n = t.x
+    threat_t = t.y
+
 # ---------- zombies
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     var c: Dictionary = Game.CFG.big if big else Game.CFG.small
@@ -486,6 +490,7 @@ func _process(dt: float) -> void:
     if trailer: trailer.tick(dt, v)
     # ----- spawns
     if over == "" and not calm:
+        _danger()
         var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
         spawn_small -= dt * float(C.small_rate) * ramp * threat_n
         if spawn_small <= 0.0:
