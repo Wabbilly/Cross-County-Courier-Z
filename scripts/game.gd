@@ -582,6 +582,7 @@ var CFG := {
         "shield_after": 85.0,        # a route shield stands this many metres after the start, after each town and where the highway changes
         "mileage_after": 230.0,      # the board listing what is ahead stands this many metres after the start and after each town
         "mileage_rows": 3,
+        "two_lines": 11,             # an exit's town with more letters than this goes on two lines
         "min_gap": 24.0,             # metres kept between two signs; when two would crowd, the lesser one moves on or is left out
         "shift": 48.0,               # a welcome sign, a town's sign or an advance sign steps up to this far aside when its spot is taken
         "side_x": 9.8,               # how far from the centre line the roadside signs stand, metres (inner post)
@@ -601,7 +602,7 @@ var CFG := {
             "earth": "6b2f1c", "forest": "123f24"},
         # letter heights, metres
         "letters": {"town": 1.4, "line": 0.85, "heading": 0.62, "control": 0.95, "welcome": 1.6, "welcome_small": 0.8, "nickname": 0.62, "marker": 0.92, "marker_small": 0.38,
-            "exit": 1.35, "exit_tab": 0.68, "gore": 0.62, "shield": 1.25, "banner": 0.68, "mileage": 0.95,
+            "exit": 1.35, "exit_two": 1.05, "exit_tab": 0.68, "gore": 0.62, "shield": 1.25, "banner": 0.68, "mileage": 0.95,
             "speed": 1.5, "speed_small": 0.5, "service": 0.72},
         # state welcome signs: the line under the name, and the colour of the board where it is not blue
         "nicknames": {"AL": "Yellowhammer State", "AZ": "Grand Canyon State", "AR": "The Natural State", "CA": "The Golden State", "CO": "Colorful Colorado", "CT": "Constitution State", "DE": "The First State",

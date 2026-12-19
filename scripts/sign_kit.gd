@@ -186,7 +186,7 @@ func _interstate(n: String, x: float, y: float, k: float, z: float) -> void:
     for part in [["shield_red", split + 0.05 * k, y + 3.0 * k], ["shield_blue", y - 3.0 * k, split - 0.05 * k]]:
         var band := PackedVector2Array([Vector2(x - 4.0 * k, part[1]), Vector2(x + 4.0 * k, part[1]), Vector2(x + 4.0 * k, part[2]), Vector2(x - 4.0 * k, part[2])])
         for piece in Geometry2D.intersect_polygons(inner, band): plate(piece, z + 0.04, color(part[0]))
-    text(n, tall("shield") * k, x, y - 0.36 * k, z + 0.08, "text", 2.05 * wide, true)
+    text(n, tall("shield") * 0.95 * k, x, y - 0.22 * k, z + 0.08, "text", 1.85 * wide, true)
 
 # US route: the black square with the white six-pointed shield.
 const US_ROUTE := [[0.0, 1.14], [0.3, 1.2], [0.62, 1.14], [0.88, 1.0], [1.08, 1.16], [1.34, 0.9], [1.2, 0.62], [1.17, 0.3], [1.26, -0.06], [1.28, -0.4], [1.12, -0.74], [0.8, -0.96], [0.4, -1.06], [0.16, -1.16], [0.0, -1.3]]

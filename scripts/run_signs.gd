@@ -314,7 +314,7 @@ func _exit(k: SignKit, s: Dictionary) -> void:
         k.truss(post_x, mid - wide / 2.0, 9.0, false)
         k.face(mid, 6.9, wide, 3.2, "guide")
         _tab(k, String(s.num), mid + wide / 2.0, 8.5)
-        k.text(String(s.name), k.tall("exit"), mid - 1.1, 6.9, 0.22, "text", wide - 3.4)
+        _name(k, String(s.name), mid - 1.1, 6.9, wide - 3.4)
         k.arrow(mid + wide / 2.0 - 1.5, 6.9, 0.22, 2.0, 45.0)
         return
     k.truss(post_x, -ROAD_HALF - 1.8, 10.6)
@@ -341,6 +341,17 @@ func _through(k: SignKit, s: Dictionary, x: float, y: float, wide: float) -> voi
         k.text(String(s.heading), k.tall("heading"), x + 1.25, y + 1.2, 0.22, "text", wide - 4.4)
         k.text(city, k.tall("control"), x + 1.25, y + 0.05, 0.22, "text", wide - 4.0)
     for a in [-1.9, 1.9]: k.arrow(x + a, y - 1.42, 0.22, 0.85, -90.0)
+
+# A place name in the room it has; a long one of several words goes on two lines, broken nearest its middle.
+func _name(k: SignKit, words: String, x: float, y: float, room: float) -> void:
+    if words.length() <= int(C.two_lines) or not words.contains(" "):
+        k.text(words, k.tall("exit"), x, y, 0.22, "text", room)
+        return
+    var cut := -1
+    for i in range(words.length()):
+        if words[i] == " " and (cut < 0 or absf(i - words.length() / 2.0) < absf(cut - words.length() / 2.0)): cut = i
+    k.text(words.substr(0, cut), k.tall("exit_two"), x, y + 0.68, 0.22, "text", room)
+    k.text(words.substr(cut + 1), k.tall("exit_two"), x, y - 0.68, 0.22, "text", room)
 
 func _gore(k: SignKit, s: Dictionary) -> void:      # between the road and the ramp, where the fork has room for it
     var x := ROAD_HALF + 2.0

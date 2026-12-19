@@ -233,8 +233,9 @@ func _row(st: SurfaceTool, r: Dictionary, a: Dictionary, b: Dictionary) -> void:
             if float(r.rise) < 0.0:      # the land is opened in straight strips (cut): this closes what is left between them and the curved bank
                 var w := out * float(C.apron)
                 _quad(st, Vector3(oa, -0.08, a.m), Vector3(ob, -0.08, b.m), Vector3(ob + w, -0.1, b.m), Vector3(oa + w, -0.1, a.m), a.land, b.land, b.land, a.land)
-    # gravel under the whole ramp, then the surface, then its lines: each a little above the last so nothing flickers
-    _strip(st, a, b, float(a.e.x) - (0.0 if beside else g), float(a.e.y) + g, float(b.e.x) - (0.0 if beside else g), float(b.e.y) + g, -0.024, "stone")
+    # gravel on either side, not under the surface (two sheets so close together would flicker far off), then the surface, then its lines
+    if not beside: _strip(st, a, b, float(a.e.x) - g, float(a.e.x) + 0.06, float(b.e.x) - g, float(b.e.x) + 0.06, -0.024, "stone")
+    _strip(st, a, b, float(a.e.y) - 0.06, float(a.e.y) + g, float(b.e.y) - 0.06, float(b.e.y) + g, -0.024, "stone")
     _strip(st, a, b, a.e.x, a.e.y, b.e.x, b.e.y, -0.008, "tar")
     if float(a.e.y) - edge > 0.6: _strip(st, a, b, float(a.e.y) - 0.5, float(a.e.y) - 0.32, float(b.e.y) - 0.5, float(b.e.y) - 0.32, 0.014, "white")
     if float(a.s) >= 0.0: _strip(st, a, b, float(a.e.x) + 0.2, float(a.e.x) + 0.38, float(b.e.x) + 0.2, float(b.e.x) + 0.38, 0.014, "yellow")
