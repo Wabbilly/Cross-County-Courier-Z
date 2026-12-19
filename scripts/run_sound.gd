@@ -58,7 +58,9 @@ func _engine(dt: float) -> void:
     var gain: float = (run.speed - last_speed) / dt
     last_speed = run.speed
     var running: bool = run.over in ["", "arrive"]
-    var want := clampf(float(E.cruise) + gain * float(E.pull_gain), 0.0, 1.0) if running else 0.0
+    var hill: float = (run.bend.at(-24.0).y - run.bend.at(-2.0).y) / 22.0      # how steep the road is under the nose
+    var foot := wobble.get_noise_1d(500.0 + clock * 0.4) * 0.25      # nobody holds a pedal perfectly still
+    var want := clampf(float(E.cruise) + foot + gain * float(E.pull_gain) + hill * float(E.climb), 0.0, 1.0) if running else 0.0
     if run.boost_t > 0.0 and running: want = 1.0
     pull = lerpf(pull, want, minf(1.0, dt * 6.0))
     var G: Array = E.gears
@@ -74,7 +76,7 @@ func _engine(dt: float) -> void:
     var span := float(G[gear + 1]) - from if gear < G.size() - 1 else float(E.top_span)
     var low := float(E.low) if gear > 0 else 0.0
     var revs := clampf(low + (1.0 - low) * (share - from) / span, 0.0, 1.25)      # 0 = ticking over, 1 = time to change up
-    revs *= 1.0 + wobble.get_noise_1d(clock) * float(E.wander)
+    revs *= 1.0 + wobble.get_noise_1d(clock) * float(E.wander) + hill * float(E.climb_revs)
     var p := pull * (0.25 if shift_t > 0.0 else 1.0)
     var up := smoothstep(0.12, 0.42, revs)      # from the idle recording to the driving ones
     var name := "engine_t%d" % tier

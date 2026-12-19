@@ -983,6 +983,21 @@ func _check_sound() -> String:
             return "sound: %s plays %s, which is not in Game.SOUND" % [called[id], id]
     for id in M.looped + M.menu + M.warnings + M.ducked + M.priority.keys() + M.kinds.values() + M.places.values():
         if not Game.SOUND.has(id): return "sound: SOUND_MIX speaks of %s, which is not in Game.SOUND" % id
+    for id in Game.SOUND:      # every name has a recording, the ones heard over and over have several, and a loop is a loop
+        var n: int = Sfx.takes(id).size()
+        if n == 0: return "sound: no file for %s" % id
+        if id in ["mg_t1", "mg_t2", "mg_t3", "mg_t4", "headgun_t1", "headgun_t2", "headgun_t3", "headgun_t4", "pistol", "raider_mg", "raider_smg", "raider_rifle", "hit", "big_hit", "crash", "ram_metal", "bullet_metal", "glass_shatter", "body_thud", "groan", "big_groan"] and n < 3:
+            return "sound: only %d takes of %s" % [n, id]
+        if Sfx.is_loop(id) != (Sfx.takes(id)[0] is AudioStreamOggVorbis and Sfx.takes(id)[0].loop): return "sound: %s is not closed into a loop" % id
+    var bytes := 0
+    if FileAccess.file_exists("res://assets/audio/CREDITS.md"):      # (not in the phone build)
+        var credits := FileAccess.get_file_as_string("res://assets/audio/CREDITS.md")
+        for f in DirAccess.get_files_at("res://assets/audio"):
+            if not f.get_extension() in ["ogg", "wav"]: continue
+            bytes += FileAccess.get_file_as_bytes("res://assets/audio/" + f).size()
+            if not credits.contains("| %s |" % f): return "sound: %s is not in assets/audio/CREDITS.md" % f
+            if not Game.SOUND.has(RegEx.create_from_string("_[0-9]$").sub(f.get_basename(), "")): return "sound: nothing is called %s" % f
+        if credits.contains("-NC") or credits.contains("-SA") or bytes > 12000000: return "sound: a licence we may not use, or more than 12 MB of sound"
     var was: bool = Game.state.settings.get("sound", true)
     Game.state.settings.sound = true
     seed(4242)
@@ -1039,7 +1054,7 @@ func _check_sound() -> String:
     await _frames(60)
     if not Sfx.loops.is_empty(): return "sound: %s still running in the garage" % [Sfx.loops.keys()]
     Game.state.settings.sound = was
-    print("TRIP sound: %d names, %d of them called, at most %d of %d voices with everything going, loops follow their key, the run's dice are untouched" % [Game.SOUND.size(), called.size(), peak, most])
+    print("TRIP sound: %d names, all recorded, %.1f MB, %d of them called, at most %d of %d voices with everything going, loops follow their key, the run's dice are untouched" % [Game.SOUND.size(), bytes / 1048576.0, called.size(), peak, most])
     return ""
 
 func randf_sfx(i: int) -> float:      # somewhere to the side, without the run's dice

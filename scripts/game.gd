@@ -627,13 +627,13 @@ var CFG := {
 # numbers are the mix. The names other code calls are these; "engine" and "mg" stand for what is fitted. Files: assets/audio.
 var SOUND := {
     # the car
-    "engine_t1": -13.0, "engine_t2": -13.0, "engine_t3": -12.5, "engine_t4": -12.0,      # pulling
-    "engine_t1_idle": -13.0, "engine_t2_idle": -13.0, "engine_t3_idle": -12.5, "engine_t4_idle": -12.0,      # ticking over and rolling slowly
-    "engine_t1_off": -16.0, "engine_t2_off": -16.0, "engine_t3_off": -15.5, "engine_t4_off": -15.0,      # foot off
-    "blower": -20.0, "boost": -5.0, "boost_burn": -12.0, "wind": -17.0, "skid": -11.0, "gravel": -11.0, "gear": -16.0,
+    "engine_t1": -9.5, "engine_t2": -9.5, "engine_t3": -9.0, "engine_t4": -8.5,      # pulling
+    "engine_t1_idle": -9.5, "engine_t2_idle": -9.5, "engine_t3_idle": -9.0, "engine_t4_idle": -8.5,      # ticking over and rolling slowly
+    "engine_t1_off": -12.5, "engine_t2_off": -12.5, "engine_t3_off": -12.0, "engine_t4_off": -11.5,      # foot off
+    "blower": -18.5, "boost": -5.0, "boost_burn": -9.0, "wind": -15.5, "skid": -6.0, "gravel": -8.0, "gear": -14.0,
     # your guns
-    "mg_t1": -5.0, "mg_t2": -4.5, "mg_t3": -4.0, "mg_t4": -3.5, "headgun_t1": -8.0, "headgun_t2": -7.5, "headgun_t3": -7.0, "headgun_t4": -6.5,
-    "headgun_deploy": -10.0, "gun_deploy": -10.0, "pistol": -7.0, "casing": -22.0, "empty": -8.0,
+    "mg_t1": -4.5, "mg_t2": -6.5, "mg_t3": -5.5, "mg_t4": -6.0, "headgun_t1": -9.0, "headgun_t2": -9.0, "headgun_t3": -9.0, "headgun_t4": -9.5,
+    "headgun_deploy": -10.0, "gun_deploy": -10.0, "pistol": -7.0, "casing": -24.0, "empty": -8.0,
     # what gets hit
     "ricochet": -11.0, "bullet_metal": -12.0, "bullet_glass": -10.0, "glass_crack": -7.0, "glass_shatter": -5.0, "hit": -6.0, "big_hit": -4.0,
     "crash": -3.0, "ram_metal": -5.0, "panel_tear": -5.0, "body_thud": -11.0, "grab": -9.0,
@@ -675,8 +675,8 @@ var SOUND_MIX := {
     "near": 9.0, "falloff": 5.0, "far": 160.0, "pan": 0.8,      # full volume within near metres of the camera, then falloff dB quieter each time the distance doubles
     "rise": 7.0, "fall": 4.0, "glide": 9.0,      # how quickly a loop's level comes up and goes down (share a second), and its pitch follows
     "cabin": {"open_hz": 14000.0, "shut_hz": 900.0, "db": -3.0, "speed": 4.0, "gunner": 0.0},      # the world heard from inside the car; gunner = how much of it applies at the open gun window
-    # the car's engine: share of top speed where each gear starts, and pitch of the recording at the bottom and top of a gear
-    "engine": {"gears": [0.0, 0.3, 0.52, 0.76], "low": 0.42, "top_span": 0.75, "shift": 0.16, "wander": 0.012,
+    # the car's engine: share of top speed where each gear starts, and pitch of the recording at the bottom and top of a gear. A climb makes it work harder (climb) and rev a little more (climb_revs), a drop lets it ease off
+    "engine": {"gears": [0.0, 0.3, 0.52, 0.76], "low": 0.42, "top_span": 0.75, "shift": 0.16, "wander": 0.02, "climb": 7.0, "climb_revs": 0.6,
         "pitch": [0.78, 1.28], "idle_pitch": [0.95, 1.9], "pull_gain": 3.0, "cruise": 0.5,
         "blower_pitch": [0.7, 1.35]},
     "wind_from": 0.35, "skid_from": 1.0, "thud_after": 0.28,

@@ -10,11 +10,7 @@ extends Node
 #
 # A sound with no file is silent and never an error. Sound has its own dice, so it never changes how a run plays out.
 
-const DIRS := ["res://assets/audio/", "res://assets/sfx/"]
-# until every recording is in: the old made-up sound that stands in for a new name
-const STAND_IN := {"engine_t1": "engine", "engine_t2": "engine", "engine_t3": "engine", "engine_t4": "engine", "mg_t1": "mg", "mg_t2": "mg", "mg_t3": "mg", "mg_t4": "mg",
-    "raider_mg": "mg", "glass_crack": "glass", "glass_shatter": "glass", "bottle_burst": "glass", "skid": "screech", "bat_hit": "hit", "big_hit": "hit", "big_groan": "groan",
-    "zombie_attack": "groan", "bike_rev": "horn", "rammer_roar": "horn", "panel_tear": "crash", "ram_metal": "crash", "bike_crash": "crash", "buy": "cash", "fit": "grab", "load": "grab"}
+const DIR := "res://assets/audio/"
 const OLD := {"glass": "glass_shatter", "screech": "skid"}      # names from before the recordings; "engine" and "mg" follow what is fitted
 
 var files := {}            # id -> Array of AudioStream
@@ -24,6 +20,7 @@ var shots := []            # one-shot voices: {flat, near, p, id, pri, t, live}
 var loops := {}            # key -> {id, want, level, pitch, pitch_now, at, p, stopping, until}
 var loop_players := []     # {p, key}
 var rng := RandomNumberGenerator.new()      # its own dice, so sound never changes how a run plays out
+var clock := 0.0           # seconds of play, as the frames add them up
 var duck := 0.0            # seconds left of holding the engines down under a warning
 var cabin_want := 0.0
 var cabin_now := 0.0
@@ -31,6 +28,7 @@ var muffle: AudioEffectLowPassFilter
 var world_bus := 0
 var held := false          # the tree is paused: the road goes quiet, the menu still clicks
 var missing := {}          # ids asked for that have no file (read by the trip test)
+var heard = null           # a test puts an Array here to get every one-shot written down: [when, sound, dB]
 var waiting := []           # sounds due in a moment (soon())
 var peak_voices := 0       # most voices ever running at once (read by the trip test)
 
@@ -78,21 +76,10 @@ func takes(id: String) -> Array:      # every recording of a sound, loaded the f
     if files.has(id):
         return files[id]
     var out := []
-    for dir in DIRS:
+    for n in range(0, 10):      # mg_t1.ogg, or mg_t1_1.ogg, mg_t1_2.ogg ...
         for ext in [".ogg", ".wav"]:
-            if ResourceLoader.exists(dir + id + ext):
-                out.append(load(dir + id + ext))
-        for n in range(1, 10):
-            var found := false
-            for ext in [".ogg", ".wav"]:
-                for sep in ["_", ""]:
-                    if ResourceLoader.exists(dir + id + sep + str(n) + ext):
-                        out.append(load(dir + id + sep + str(n) + ext))
-                        found = true
-            if not found: break
-        if not out.is_empty(): break      # (a recording replaces the old made-up sound of the same name)
-    if out.is_empty() and STAND_IN.has(id):
-        out = takes(STAND_IN[id]).map(func(s): return s.duplicate())
+            var path: String = DIR + id + ("" if n == 0 else "_%d" % n) + ext
+            if ResourceLoader.exists(path): out.append(load(path))
     if is_loop(id):
         for s in out:
             if s is AudioStreamOggVorbis: s.loop = true
@@ -159,11 +146,12 @@ func play(id: String, vary := 0.06, gap := 0.0, pitch := 1.0, at: Variant = null
     if at is Vector3: p.global_position = at
     p.stream_paused = false
     p.play()
+    if heard != null: heard.append([clock, id, snappedf(p.volume_db, 0.1)])
     if id in Game.SOUND_MIX.warnings: duck = float(Game.SOUND_MIX.duck_hold)
     peak_voices = maxi(peak_voices, voices_now())
 
 func _now() -> float:
-    return Time.get_ticks_msec() / 1000.0
+    return clock
 
 func _busy(v: Dictionary) -> bool:
     return v.p != null and v.p.playing
@@ -237,6 +225,7 @@ func _let_go(key: String) -> void:
             s.key = ""
 
 func _process(dt: float) -> void:
+    clock += dt
     var M: Dictionary = Game.SOUND_MIX
     var quiet := get_tree().paused
     if quiet != held:

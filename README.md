@@ -102,7 +102,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   `data/world.json` (see below); the positions are approximate.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
   `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
-- Sound: `scripts/sfx.gd` plays the generated sounds in `assets/sfx/` (see the README there for how each is made).
+- Sound: `scripts/sfx.gd` plays the recordings in `assets/audio/` (sources and licences: `CREDITS.md` there; how each is made: `tools/audio/`). `scripts/run_sound.gd` runs the engine, wind, tires and the engines of others.
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 
 ## Where things live
