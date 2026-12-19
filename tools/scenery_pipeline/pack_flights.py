@@ -1,6 +1,6 @@
 """Packs what flights.gd wrote, the models and the pictures into the small files the Dev Tool's scenery page (scenery.html) loads.
   python3 pack_flights.py <folder of flights.gd> <folder of models.py> <repo> <tool folder>      writes <tool folder>/scenery/*"""
-import sys, os, json, gzip, struct, zlib
+import sys, os, json, gzip, struct, base64
 import numpy as np, cv2
 src, mod, repo, out = sys.argv[1:5]; out = f"{out}/scenery"; os.makedirs(out, exist_ok=True)
 idx = json.load(open(f"{src}/index.json"))
@@ -26,10 +26,10 @@ for r in idx["roads"]:
     if size + len(z) > 1_400_000 and cur: packs.append(cur); cur, size = [], 0
     cur.append((r, z)); size += len(z)
 packs.append(cur)
+text = lambda z: base64.b64encode(z).decode()      # (the Dev Tool serves json, not raw binary files)
 for i, pk in enumerate(packs):
-    at = 0
-    with open(f"{out}/roads_{i}.bin", "wb") as f:
-        for r, z in pk: r["pack"], r["at"], r["size"] = i, at, len(z); f.write(z); at += len(z)
+    for r, z in pk: r["pack"] = i
+    json.dump({r["id"]: text(z) for r, z in pk}, open(f"{out}/roads_{i}.json", "w"), separators=(",", ":"))
 # models: one file, each vertex 22 bytes
 blob = b""
 for id in idx["shapes"]:
@@ -40,7 +40,7 @@ for id in idx["shapes"]:
     g = np.hstack([np.round(P / k).astype("<i2").view(np.uint8).reshape(n, 6), np.round(N * 127).astype(np.int8).view(np.uint8), np.zeros((n, 1), np.uint8), np.round(U / u).astype("<i2").view(np.uint8).reshape(n, 4), np.round(W).astype(np.uint8), C])
     assert g.shape[1] == 20
     idx["models"][id].update(v=n, i=int(ni), at=len(blob), k=k, u=u); blob += g.astype(np.uint8).tobytes() + I.astype("<u2").tobytes(); blob += b"\0" * (-len(blob) % 4)
-open(f"{out}/models.bin", "wb").write(gzip.compress(blob, 9, mtime=0))
+json.dump({"models": text(gzip.compress(blob, 9, mtime=0))}, open(f"{out}/models.json", "w"))
 def shrink(name, cols, rows, side, q):
     im = cv2.imread(f"{repo}/assets/scenery/{name}.webp", cv2.IMREAD_UNCHANGED); h, w = im.shape[0] // rows, im.shape[1] // cols; o = np.zeros((side[1] * rows, side[0] * cols, im.shape[2]), np.uint8)
     for r in range(rows):

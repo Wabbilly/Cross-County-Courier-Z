@@ -25,4 +25,4 @@ Looking at it: `tools/playtest/looks.tscn`.
     godot --headless --path . res://tools/scenery_pipeline/flights.tscn -- --out=/tmp/flights        (about 40 seconds)
     python3 tools/scenery_pipeline/pack_flights.py /tmp/flights <folder of models.py> . <tool folder>
 
-and publish the files in `<tool folder>/scenery/` (about 17 MB: index, models, pictures, eleven packs of roads).
+and publish the files in `<tool folder>/scenery/` (about 22 MB: index, models, pictures, eleven packs of roads).
