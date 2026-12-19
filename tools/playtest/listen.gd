@@ -83,10 +83,11 @@ func _process(dt: float) -> void:
     if _once(31.0, "technical"): run.raiders.force("technical")
     if t > 34.0 and t < 41.0: run.fire_held = fmod(t, 1.5) < 0.9
     if _once(42.0, "technical gone"):
-        if not run.raiders.cur.is_empty(): run.raiders._leave("")
+        for r in run.raiders.cars.duplicate(): r.leave("")
     if _once(44.0, "rammer"): run.raiders.force("rammer")
     if t > 52.0 and t < 54.0:
-        _once(52.0, "hard braking")
+        if _once(52.0, "hard braking"):
+            for r in run.raiders.cars.duplicate(): r.leave("")
         run.brake = 1.0
     if t > 55.0 and t < 62.0:
         _once(55.0, "five bikes")

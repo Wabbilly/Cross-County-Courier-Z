@@ -983,6 +983,10 @@ func _check_sound() -> String:
             return "sound: %s plays %s, which is not in Game.SOUND" % [called[id], id]
     for id in M.looped + M.menu + M.warnings + M.ducked + M.priority.keys() + M.kinds.values() + M.places.values():
         if not Game.SOUND.has(id): return "sound: SOUND_MIX speaks of %s, which is not in Game.SOUND" % id
+    for kind in Game.CFG.raiders.kinds:      # what each raider arrives and wrecks with, and its engine
+        var c: Dictionary = Game.CFG.raiders.kinds[kind]
+        for id in [String(c.get("arrives", "horn")), String(c.get("wreck", {}).get("sound", "crash")), String(M.kinds.get(kind, ""))]:
+            if not Game.SOUND.has(id): return "sound: raider %s wants '%s', which is not in Game.SOUND" % [kind, id]
     for id in Game.SOUND:      # every name has a recording, the ones heard over and over have several, and a loop is a loop
         var n: int = Sfx.takes(id).size()
         if n == 0: return "sound: no file for %s" % id

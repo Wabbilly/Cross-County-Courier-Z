@@ -669,6 +669,7 @@ var SOUND_MIX := {
         "wind": 5, "amb_desert": 1, "amb_rain": 2, "amb_swamp": 1, "amb_city": 1},
     # how many of the same sound may overlap
     "at_once": {"any": 3, "mg_t1": 4, "mg_t2": 4, "mg_t3": 4, "mg_t4": 4, "raider_mg": 3, "casing": 2, "bullet_metal": 3, "groan": 2, "click": 2, "horn": 1, "rammer_roar": 1, "crash": 2},
+    "rest": {"rammer_roar": 2.5, "boss_horn": 3.0, "bike_rev": 1.2},      # seconds before these are heard again, whoever asks
     "warnings": ["horn", "rammer_roar", "boss_horn", "bike_rev", "beep"],      # these push the engine and the wind down for a moment
     "ducked": ["engine_t1", "engine_t2", "engine_t3", "engine_t4", "engine_t1_idle", "engine_t2_idle", "engine_t3_idle", "engine_t4_idle",
         "engine_t1_off", "engine_t2_off", "engine_t3_off", "engine_t4_off", "blower", "wind", "gravel", "amb_desert", "amb_rain", "amb_swamp", "amb_city"],

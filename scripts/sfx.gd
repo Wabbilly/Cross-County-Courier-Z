@@ -122,6 +122,7 @@ func play(id: String, vary := 0.06, gap := 0.0, pitch := 1.0, at: Variant = null
         loops["once_" + id].until = _now() + float(Game.SOUND_MIX.once)
         return
     var now := _now()
+    gap = maxf(gap, float(Game.SOUND_MIX.rest.get(id, 0.0)))
     if gap > 0.0 and now - float(last_played.get(id, -99.0)) < gap: return
     var all := takes(id)
     if all.is_empty(): return
