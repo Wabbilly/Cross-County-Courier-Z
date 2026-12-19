@@ -125,6 +125,10 @@ func _finish_line() -> void:
     var c: Dictionary = Game.CFG.race
     finish = Node3D.new()
     finish_z = -float(Game.CFG.world_speed) * Game.top_speed() * float(c.seconds)
+    for i in range(4):      # not in the same spot as a sign that hangs over the road
+        var mile: float = run.prog - finish_z / run.signs.metres_per_mile
+        if not run.signs.queue.any(func(q): return not String(q.kind) in ["shield", "marker", "speed"] and absf(float(q.at) - mile) * run.signs.metres_per_mile < 30.0): break
+        finish_z += 35.0
     finish.position = Vector3(0, 0, finish_z)
     add_child(finish)
     run.bend.hold(finish)

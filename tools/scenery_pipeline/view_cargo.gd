@@ -38,7 +38,7 @@ func _ready() -> void:
     for id in names:
         var i: Dictionary = RoadProp.info(id.get_slice(":", 0))
         big = maxf(big, Vector3(i.hi[0] - i.lo[0], i.hi[1] - i.lo[1], i.hi[2] - i.lo[2]).length())
-    var cols := int(ceil(sqrt(names.size() * 1.5)))
+    var cols := mini(names.size(), int(ceil(sqrt(names.size() * 1.7))))
     var rows := (names.size() - 1) / cols + 1
     for k in range(names.size()):
         var id: String = names[k].get_slice(":", 0)
@@ -47,7 +47,7 @@ func _ready() -> void:
         spot.position = Vector3((k % cols) * big * 0.85, 0, (k / cols) * big * 1.1)
         spot.rotation.y = turn
         add_child(spot)
-        var n := RoadProp.make(id, v, Color(tint))
+        var n := RoadProp.make(id, v, Color.WHITE if id.begins_with("pick_") and id != "pick_paint" else Color(tint))
         var i: Dictionary = RoadProp.info(id)
         n.position = -Vector3(i.hi[0] + i.lo[0], 0, i.hi[2] + i.lo[2]) / 2.0
         spot.add_child(n)
@@ -65,10 +65,10 @@ func _ready() -> void:
     add_child(g)
     var cam := Camera3D.new()
     cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-    cam.size = maxf(rows * big * 1.1 * sin(high) + big * 0.5, cols * big * 0.85 * 900.0 / 1400.0)
+    cam.size = maxf(rows * big * 1.1 * sin(high) + big * 0.35, cols * big * 0.72)
     cam.far = 900
     add_child(cam)
-    var mid := Vector3((cols - 1) * big * 0.425, 1.0, (rows - 1) * big * 0.55)
+    var mid := Vector3((cols - 1) * big * 0.425, minf(1.0, big * 0.2), (rows - 1) * big * 0.55)
     cam.position = mid + Vector3(0, sin(high), cos(high)) * 200.0
     cam.look_at(mid)
     for q in range(6): await get_tree().process_frame

@@ -269,10 +269,10 @@ func _scene() -> int:
         "race", "race_draft":
             run.race.at_miles = run.prog
             run.race.stake = 80.0
-            return 330 if scene == "race" else 780
+            return 330 if scene == "race" else 930
         "roadblock", "roadblock_hit", "roadblock_fuel", "roadblock_gun":
             run.roadblock.C = Game.CFG.roadblock.duplicate(true)
-            run.roadblock.C.fuel.chance = 1.0
+            run.roadblock.C.fuel.chance = 0.0 if scene == "roadblock_hit" else 1.0
             run.roadblock.at_miles = run.prog
             return 300
         "pickups":

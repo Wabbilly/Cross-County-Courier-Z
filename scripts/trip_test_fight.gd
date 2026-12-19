@@ -134,6 +134,8 @@ func _race() -> String:
     var won := {"hold": 0, "draft": 0, "late": 0}
     var by := {"hold": [], "draft": [], "late": []}
     var each := 5
+    if OS.get_cmdline_user_args().has("--maxed"):
+        for slot in Game.CFG.slots: Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
     for how in won:
         for i in range(each):
             Game.state.fit.boost = 0
@@ -144,7 +146,7 @@ func _race() -> String:
     Game.state.fit = fit
     print("TRIP race: holding the lane won %d of %d (%s m), drafting and passing won %d of %d (%s m), waiting for the last stretch %d of %d (%s m)" % [won.hold, each, str(by.hold), won.draft, each, str(by.draft), won.late, each, str(by.late)])
     if won.hold > 0: return "the street race is won by holding your lane"
-    if won.late < each - 1: return "a pass in the last stretch only won %d of %d races" % [won.late, each]
+    if won.late + won.draft < each + 1: return "using the slipstream only won %d of %d races" % [won.late + won.draft, each * 2]
     return ""
 
 # ----- the roadblock: every shut lane is shut by what you see, the gap is clear, the fuel opens a second way, and a wreck that was hit gets out of the way

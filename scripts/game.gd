@@ -281,11 +281,11 @@ var CFG := {
         "min_run_seconds": 70.0,
         # the roadster against your own top speed: holding your lane loses. gunner: its pace while your crew drives and you shoot. wait, chase: it
         # eases off once it is this far ahead, and pushes once it is this far behind (metres, share of speed), so it stays a race.
-        "rival_pace": 1.018, "rival_surge": 0.02, "rival_accel": 0.22, "gunner": 0.95, "wait": [20.0, 0.035], "chase": [18.0, 0.02],
+        "rival_pace": 1.015, "rival_surge": 0.02, "rival_accel": 0.22, "gunner": 0.95, "wait": [20.0, 0.035], "chase": [18.0, 0.02],
         "nitrous": {"at": [0.55, 0.75], "secs": 1.8, "power": 0.1},      # its one shot: somewhere in this part of the race
         # what beats it. draft: tuck in behind it (metres from your middle to its middle, how far to the side still counts) and the hole in the air
         # pulls you along; it builds and fades in seconds, so you keep it for the pass. lean: what rubbing costs it a second. zombie: what running one down costs it. worst: the most it can lose to both. edge: what being pushed to the edge of the road costs it.
-        "draft": {"near": 4.0, "far": 17.0, "wide": 1.3, "power": 0.14, "build": 0.9, "fade": 4.5},
+        "draft": {"near": 4.0, "far": 17.0, "wide": 1.3, "power": 0.165, "build": 0.9, "fade": 4.5},
         "cover": {"times": 2, "after": 0.5, "secs": 1.3, "speed": 2.2},      # how often it moves over to keep you behind it
         "lean": 0.07, "zombie": 0.04, "recover": 0.03, "worst": 0.1, "edge": 0.08},
     "roadblock": {"chance": 0.5, "at": [0.55, 0.85], "warn_seconds": 5.0, "open_lanes": 1, "zombies": [4, 7],
