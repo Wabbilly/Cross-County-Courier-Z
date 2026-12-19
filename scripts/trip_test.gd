@@ -1479,10 +1479,15 @@ func _check_shape() -> String:
         steep = maxf(steep, absf(b.slope[i]))
     if most > float(S.bend.most) + 0.01 or steep > float(S.hill.most) + 0.005 or steep < 0.01:
         return "the road turns %.2f and climbs %.3f at most" % [most, steep]
-    var tight: Dictionary = b.bends[0]
-    for q in b.bends:
-        if absf(q.r) < absf(tight.r): tight = q
+    var tight := {}
+    for q in b.bends:      # (with road left after it, or the run is over before the shooting is)
+        if (float(q.from) + float(q.to)) / 2.0 / mpm > float(run.miles) - 40.0: continue
+        if tight.is_empty() or absf(q.r) < absf(tight.r): tight = q
+    if tight.is_empty():
+        return "no bend with road left after it"
     # in the middle of the tightest bend
+    run.exits.depots = []      # (no depot near it may steer the car in)
+    run.exits.next = {}
     run.prog = (float(tight.from) + float(tight.to)) / 2.0 / mpm - 1.5
     run.scenery.jump()
     run.signs.jump()
