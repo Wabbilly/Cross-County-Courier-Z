@@ -54,6 +54,11 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   frame and what you run down hitting the view. Those views draw only the parts of the car they can see (render layers, `CarRig.SEEN`),
   and the HUD marks what is hanging on, beside or coming up behind (`RunHud.threats`). An exit or merge camera takes over by setting
   `run.takeover`.
+- The driver's view (the last camera, `"on_car": "cabin"`): the cockpit is the `Cabin_*` nodes of the car file, drawn on their own render
+  layer so no other view pays for them. `scripts/run_cabin.gd` (numbers in `CFG.cabin`) runs the needles, the mirror (a small picture of
+  the road behind, drawn every second frame, `mirror.every` 0 turns it off), the wipers, blood on the glass, the swinging tags, his head,
+  and which cracks, splinters, holes and shutters show. `CarRig.CABIN_HIDES` lists what he does not see. Markers for what is behind stand
+  over the mirror.
 - Guns (`scripts/run_guns.gd`): every gun on the car in a run. Headlight guns are an upgrade (slot `headgun`, T1 to T4, numbers in
   `CFG.slots.headgun` and `CFG.headgun`): one beside the inside edge of each pair of lamps, behind a door in the grille. Hold FIRE and
   the doors fold down, the barrels run out and they fire straight ahead, on the same ammo bar as the main gun. With them fitted the

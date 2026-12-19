@@ -52,3 +52,7 @@ Headlight guns: `HeadlightGun_L` and `_R` each hold `_Cover` (the door, hinge al
 (exported shut; out is 0.31 further along x), and under the slide the barrels of each tier, `HeadlightGun_T1_L` to `HeadlightGun_T4_R`, and
 `Flash_HeadlightGun_L`. Nothing in `Front_T1` to `Front_T4` may stand ahead of z 0.34 to 0.47, y 0.67 to 0.80 (both sides): the trip test checks it.
 The pegboard pictures of these guns and of the front ends come from `tools/menu_art/part_pictures.gd`.
+
+The cockpit (`Cabin_*`) is exported hidden and switched on by `scripts/car_rig.gd` on the driver's render layer. The gauge faces are one
+picture on the material `cabFace`; materials listed in `AUTHORED` in `optimize_car.py` keep the texture layout they were built with, and a
+new textured part that is not a plain surface has to be added there. The mirror glass gets its picture in the game.
