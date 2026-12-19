@@ -59,10 +59,7 @@ func tick() -> void:
             var side := -1.0 if i % 2 == 0 else 1.0
             var d := k * gap
             var show := true
-            if side > 0.0:      # none across an exit ramp
-                for e in run.track.exits:
-                    var o: float = d - float(e.at) * run.scenery.metres_per_mile
-                    if o > -float(Game.CFG.signs.ramp.taper) - 8.0 and o < run.scenery.ramp_length + 22.0: show = false
+            if run.ramps.takes(d, side * (run.ROAD_HALF + float(C.post_out)), 0.6): show = false      # none across a ramp
             posts.set_instance_transform(i, Transform3D(Basis.IDENTITY if show else Basis.from_scale(Vector3.ZERO), Vector3(side * (run.ROAD_HALF + float(C.post_out)), 0.0, -d)))
     gap = float(C.tar_gap)
     first = int(floor((at - 16.0) / gap))

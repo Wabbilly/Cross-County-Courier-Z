@@ -535,31 +535,64 @@ var CFG := {
     "map_scale": {"miles_per_unit": 3.475, "longer": 0.2, "shorter": 0.1,
         "line_slack": 4.0,      # how far from 0 the real miles may be where a road crosses a state line
         "clear_way": 0.35},     # a road's line on the map must run at least this much north-south (or east-west) to judge which way its miles count
+    # ---- exit ramps and on-ramps (scripts/run_ramps.gd), metres
+    "ramps": {
+        "width": 4.6, "gravel": 1.4,      # its lane, and the gravel on either side of it
+        "taper": 60.0, "lane": 12.0, "lane_depot": 84.0,      # an exit: the run over which its lane opens, and how long it then runs beside the road before it leaves (longer at a depot, where you choose)
+        "taper_on": 90.0, "lane_on": 40.0,      # an on-ramp: how long it runs beside the road, and the run over which it closes
+        "long": 230.0, "radius": 330.0, "most_turn": 0.6,      # how far it goes past the point where it leaves the road, how tightly it curves away, and the most it turns (sideways metres per metre ahead)
+        "gore": 54.0, "chevrons_from": 18.0,      # the painted fork, and where its chevrons start
+        "rise": [5.0, 7.5], "rise_after": 56.0, "rise_by": 155.0, "crest": 172.0, "bank": 1.6,      # how high it climbs or how deep it drops, where that starts, where it is reached, where a climbing one tips over, and how far its banks run out per metre of height
+        "up": 0.45, "down": 0.3, "level_looks": ["swamp"],      # the share that climb and that drop; the rest, and all in these looks, stay level
+        "apron": 16.0, "end_bank": 18.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
+        "rail_from": 26.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose, how far outside the surface they stand, their posts
+        "depot_before": 70.0, "start_at": 40.0,      # a depot's exit leaves the road this far before the depot; the ramp a trip starts on joins it this far in
+        "on_gap": 10.0, "clear_after": 96.0,      # between an exit's far end and the on-ramp's; how far past its nose a ramp is clear of the road
+        "see_ahead": 420.0,
+        "paint": "c9c9c4", "paint_left": "b98f2e", "rail": "8d9194"},
     # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
     "signs": {
         "see_ahead": 250.0,          # metres ahead of the car a sign appears
         "first_after": 60.0,         # no sign stands closer to the start of a run than this, metres
-        "marker_every": 10,          # a mile marker every this many miles, counting down to the next town
-        "guide_before": 2.0,         # the overhead town sign stands this many miles before the town
-        "shield_after": 85.0,        # a route shield stands this many metres after the start and after each town
+        "marker_every": 10,          # a mile marker at every this many real miles of the highway
+        "guide_before": 60.0,        # the overhead sign of a town without a depot stands this many metres before it
+        "advance": [215.0], "advance_depot": [310.0, 205.0],      # an exit is announced this many metres before its lane opens: "1 MILE", and "1/2 MILE" as well for a depot
+        "advance_says": ["1 MILE", "1/2 MILE"],
+        "exit_before": 2.0,          # the exit's own sign stands this far before its lane is at its full width (a depot's) or before it leaves the road
+        "gore_after": 56.0,          # the small EXIT sign in the fork, this far past the point where the ramp leaves the road
+        "shield_after": 85.0,        # a route shield stands this many metres after the start, after each town and where the highway changes
         "mileage_after": 230.0,      # the board listing what is ahead stands this many metres after the start and after each town
         "mileage_rows": 3,
         "min_gap": 24.0,             # metres kept between two signs; when two would crowd, the lesser one moves on or is left out
+        "shift": 48.0,               # a welcome sign, a town's sign or an advance sign steps up to this far aside when its spot is taken
         "side_x": 9.8,               # how far from the centre line the roadside signs stand, metres (inner post)
-        "lean": 0.05,                # how far a roadside sign may lean, radians
-        "border": 0.16,              # width of the white edge round a sign face, metres
+        "lift": 1.2,                 # how much higher the overhead signs hang than they are drawn, so the chase cameras pass under them
+        "lean": 0.04,                # how far a roadside sign may lean, radians
+        "border": 0.14, "corner": 0.34,      # width of the white edge round a sign face and the radius of its corners, metres
+        # light weathering: how grimy the lower half gets, stains per square metre, the share of signs somebody shot at
+        "wear": {"grime": "2c2a22", "low": 0.28, "stains": 0.16, "rust": "4a2d1a", "shot": 0.3},
         # Overpass: an open-source cut of Highway Gothic, the lettering on real American road signs (assets/fonts/README.md)
         "font": "res://assets/fonts/overpass-latin-700-normal.woff", "font_heavy": "res://assets/fonts/overpass-latin-800-normal.woff",
         "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
         "speed": {"city": 55, "desert": 75, "high_desert": 75, "plains": 75, "mountain": 75},      # by scenery look
         "speed_default": 70,
-        "ramp": {"length": 230.0, "width": 4.6, "taper": 60.0, "radius": 330.0, "gore": 52.0, "fade": 70.0},      # the exit that peels off at an exit sign, metres: how long it is drawn, its lane, the run over which the lane opens, how tightly it curves away, the painted fork, the stretch that melts into the country
-        # The standard sign colours (guide green, service blue, white, black), darkened so they come out right under the game's sun.
-        "colors": {"post": "55585c", "border": "c9c9c4", "guide": "073c2e", "service": "0a2c62", "white": "c9c9c4", "black": "151618",
-            "text": "f4f4f0", "text_dark": "101113", "shield": "c9c9c4", "shield_band": "1a1b1e", "ramp_line": "c9c9c4"},
-        "letters": {"town": 1.5, "line": 0.8, "heading": 0.5, "welcome": 1.55, "welcome_small": 0.8, "marker": 0.95, "marker_small": 0.4,
-            "exit": 1.35, "exit_tab": 0.6, "shield": 1.3, "shield_band": 0.26, "banner": 0.6, "mileage": 0.95, "plain": 0.8,
-            "speed": 1.5, "speed_small": 0.5, "service": 0.72}},     # letter heights, metres
+        # The standard sign colours, darkened so they come out right under the game's sun.
+        "colors": {"post": "55585c", "border": "c9c9c4", "guide": "06382b", "service": "0a2c62", "white": "c9c9c4", "black": "151618", "only": "c08a08",
+            "text": "f4f4f0", "text_dark": "101113", "shield_white": "d6d6d2", "shield_red": "8e1f25", "shield_blue": "123a7c", "turnpike": "0b5a3c", "sun": "c9701a",
+            "earth": "6b2f1c", "forest": "123f24"},
+        # letter heights, metres
+        "letters": {"town": 1.4, "line": 0.85, "heading": 0.62, "control": 0.95, "welcome": 1.6, "welcome_small": 0.8, "nickname": 0.62, "marker": 0.92, "marker_small": 0.38,
+            "exit": 1.35, "exit_tab": 0.68, "gore": 0.62, "shield": 1.25, "banner": 0.68, "mileage": 0.95,
+            "speed": 1.5, "speed_small": 0.5, "service": 0.72},
+        # state welcome signs: the line under the name, and the colour of the board where it is not blue
+        "nicknames": {"AL": "Yellowhammer State", "AZ": "Grand Canyon State", "AR": "The Natural State", "CA": "The Golden State", "CO": "Colorful Colorado", "CT": "Constitution State", "DE": "The First State",
+            "DC": "The Nation's Capital", "FL": "The Sunshine State", "GA": "The Peach State", "ID": "The Gem State", "IL": "Land of Lincoln", "IN": "Crossroads of America", "IA": "The Hawkeye State",
+            "KS": "The Sunflower State", "KY": "The Bluegrass State", "LA": "Bienvenue en Louisiane", "ME": "The Pine Tree State", "MD": "The Old Line State", "MA": "The Bay State", "MI": "Great Lakes State",
+            "MN": "Land of 10,000 Lakes", "MS": "The Magnolia State", "MO": "The Show-Me State", "MT": "Big Sky Country", "NE": "The Cornhusker State", "NV": "The Silver State", "NH": "The Granite State",
+            "NJ": "The Garden State", "NM": "Land of Enchantment", "NY": "The Empire State", "NC": "The Tar Heel State", "ND": "The Peace Garden State", "OH": "The Buckeye State", "OK": "The Sooner State",
+            "OR": "The Beaver State", "PA": "The Keystone State", "RI": "The Ocean State", "SC": "The Palmetto State", "SD": "The Mount Rushmore State", "TN": "The Volunteer State", "TX": "The Lone Star State",
+            "UT": "The Beehive State", "VT": "Green Mountain State", "VA": "The Old Dominion", "WA": "The Evergreen State", "WV": "Wild and Wonderful", "WI": "America's Dairyland", "WY": "The Equality State"},
+        "welcome_colors": {"earth": ["AZ", "NM", "UT", "NV", "CO", "TX", "OK"], "forest": ["WA", "OR", "ID", "MT", "WY", "ME", "NH", "VT", "PA", "WV", "TN", "NC", "AR", "MS", "WI", "MI", "NY"]}},
     # the crew's animation (scripts/crew_rig.gd). Seconds unless noted; the Dev Tool's Animations tab has the same moves as clips.
     "crew": {"wheel_turn": 0.9,              # how far the steering wheel turns at full lock, radians
         "road_wheel_gain": 3.0,              # front wheels turn 1/13 of the rim, times this so it can be seen
@@ -738,7 +771,8 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
     return 0
 
 # Everything the signs and the scenery need to know about a trip, measured in miles from its start:
-#   towns  [{at, town, hwy, control}]    each town the trip reaches, the highway that leads to it and the city that highway is signed for
+#   towns  [{at, town, hwy, control, num}]   each town the trip reaches, the highway that leads to it, the city that highway is signed for
+#                                        and the number of the town's own exit ("" = none known)
 #   states [{from, to, st}]              which state the road is in
 #   lines  [{at, from, to}]              state lines, with the state on each side in driving order
 #   exits  [{at, name, num}]             real towns passed between the map's towns, with the exit's real number ("" = none known)
@@ -814,9 +848,11 @@ func trip_track(run: Dictionary) -> Dictionary:
             else: marks.append(k)
         out.landmarks.append_array(marks)
         var control: Array = road.get("control", [])
+        var ends: Array = road.get("ends", [])
         at += length
         here = leg.to
-        out.towns.append({"at": at, "town": here, "hwy": String(leg.hwy), "control": String(control[0 if back else 1]) if control.size() == 2 else String(towns[here].name)})
+        out.towns.append({"at": at, "town": here, "hwy": String(leg.hwy), "control": String(control[0 if back else 1]) if control.size() == 2 else String(towns[here].name),
+            "num": String(ends[0 if back else 1]) if ends.size() == 2 else ""})
     # city scenery around the big towns the trip starts at, passes and ends at
     var mark := 0.0
     for i in range(run.stops.size()):
@@ -934,6 +970,8 @@ func world_problems() -> Array:
         for m in r.get("landmarks", []):
             if float(m.get("at", -1.0)) < 0.0 or float(m.get("at", -1.0)) > miles:
                 out.append("%s: the landmark \"%s\" is outside the road" % [label, m.get("name", "")])
+        if r.has("ends") and (typeof(r.ends) != TYPE_ARRAY or r.ends.size() != 2 or typeof(r.ends[0]) != TYPE_STRING or typeof(r.ends[1]) != TYPE_STRING):
+            out.append("%s: ends needs two exit numbers as text, the one in %s and the one in %s" % [label, towns[r.a].name, towns[r.b].name])
         if r.has("control") and (typeof(r.control) != TYPE_ARRAY or r.control.size() != 2 or String(r.control[0]) == "" or String(r.control[1]) == ""):
             out.append("%s: control needs two cities, the one toward %s and the one toward %s" % [label, towns[r.a].name, towns[r.b].name])
         last = -1.0

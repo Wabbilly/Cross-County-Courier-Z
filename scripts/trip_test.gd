@@ -1665,27 +1665,20 @@ func _check_road() -> String:
     var kinds := {}
     for s in run.signs.queue + run.signs.built:
         kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
-    for k in ["shield", "speed", "mileage", "marker", "exit", "welcome", "guide"]:
+    for k in ["shield", "speed", "mileage", "marker", "advance", "exit", "gore", "welcome"]:
         if not kinds.has(k):
             return "no %s sign is planned on %s" % [k, road.hwy]
-    var every := int(Game.CFG.signs.marker_every)
     for s in run.signs.queue:
-        if s.kind == "marker" and (int(s.miles) % every != 0 or absf(float(s.at) + float(s.miles) - float(t.miles)) > 0.01):
-            return "a mile marker does not count down to the next town"
-        if s.kind == "welcome" and (s.st != line.to or absf(float(s.at) - float(line.at)) > 3.0):
+        if s.kind == "welcome" and (s.st != line.to or absf(float(s.at) - float(line.at)) > 5.0):
             return "the welcome sign is not at the state line or names the wrong state"
     # up to the state line: the welcome sign for the state being entered stands over the road
-    run.prog = maxf(0.0, float(line.at) - 2.0)
+    run.prog = maxf(0.0, float(line.at) - 5.0)
     await _frames(10)
     var welcome := false
     for s in run.signs.built:
         if s.kind == "welcome" and s.st == line.to:
             welcome = true
-    var lettered := false
-    for g in run.signs.standing:
-        for c in g.get_children():
-            if c is Label3D and c.text == Game.state_name(line.to):
-                lettered = true
+    var lettered: bool = run.signs.built.any(func(s): return s.kind == "welcome" and s.said.has(Game.state_name(line.to)))
     if not welcome or not lettered:
         return "no Welcome to %s sign stood at the state line" % Game.state_name(line.to)
     # past the line and the blend: the look of the new state

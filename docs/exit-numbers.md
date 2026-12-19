@@ -1500,3 +1500,181 @@ Distance is from the town's centre to the interchange, in miles. "Crossing" is t
 | 110 | Fort Pierce | 152 | FL Turnpike FL | 5.3 |  | W |
 | 165 | West Palm Beach | 99 | FL Turnpike FL | 5.3 |  | W |
 | 208 | Fort Lauderdale | 58 | FL Turnpike FL | 4.9 |  | W |
+
+
+## The ends of each road
+
+The exit number of the town itself where a road starts and ends ("ends" in data/world.json), from the same source: the numbered interchange nearest the middle of the town on that highway. They are on the depot exit signs. A dash means the highway has no exit numbers there, and the sign then shows no number.
+
+| Road | Between | Exit at the first | Exit at the second |
+|---|---|---|---|
+| I-5 | San Diego to Los Angeles | 16B | 135A |
+| I-5 | Los Angeles to Sacramento | 135A | 519B |
+| I-5 | Sacramento to Redding | 519B | 678 |
+| I-5 | Redding to Portland | 678 | 301 |
+| I-5 | Portland to Seattle | 301 | 165 |
+| I-8 | San Diego to Yuma | 4A | 172 |
+| I-8 | Yuma to Tucson | 172 | 258 |
+| I-10 | Los Angeles to Phoenix | 135A | 144B |
+| I-10 | Phoenix to Tucson | 144B | 258 |
+| I-10 | Tucson to Las Cruces | 258 | 140 |
+| I-10 | Las Cruces to El Paso | 140 | 19A |
+| I-10 | El Paso to Van Horn | 19A | 140A |
+| I-10 | Van Horn to San Antonio | 140A | 155B |
+| I-10 | San Antonio to Houston | 155B | 769A |
+| I-10 | Houston to New Orleans | 769A | 235B |
+| I-10 | New Orleans to Mobile | 235B | 26B |
+| I-10 | Mobile to Tallahassee | 26B | 199 |
+| I-10 | Tallahassee to Jacksonville | 199 | 362 |
+| I-15 | San Diego to Barstow | 6B | 183 |
+| I-15 | Barstow to Las Vegas | 183 | 44 |
+| I-15 | Las Vegas to Cove Fort | 44 | 132 |
+| I-15 | Cove Fort to Salt Lake City | 132 | 306 |
+| I-15 | Salt Lake City to Idaho Falls | 306 | 118 |
+| I-15 | Idaho Falls to Butte | 118 | 126 |
+| I-17 | Phoenix to Flagstaff | 196 | 341 |
+| I-20 | Van Horn to Midland | 140A | 136 |
+| I-20 | Midland to Abilene | 136 | 288 |
+| I-20 | Abilene to Dallas | 288 | 45A |
+| I-20 | Dallas to Shreveport | 429A | 19A |
+| I-20 | Shreveport to Jackson | 19A | 45B |
+| I-20 | Jackson to Birmingham | 45B | 124D |
+| I-20 | Birmingham to Atlanta | 126A | 57 |
+| I-20 | Atlanta to Columbia | 57 | 65 |
+| I-25 | Las Cruces to Albuquerque | 3 | 224A |
+| I-25 | Albuquerque to Santa Fe | 224A | 284 |
+| I-25 | Santa Fe to Raton | 284 | 452 |
+| I-25 | Raton to Pueblo | 452 | 97B |
+| I-25 | Pueblo to Denver | 97B | 210A |
+| I-25 | Denver to Cheyenne | 210A | 10 |
+| I-25 | Cheyenne to Casper | 10 | 187 |
+| I-25 | Casper to Buffalo | 187 | 299 |
+| I-27 | Lubbock to Amarillo | 3 | 653B |
+| I-29 | Kansas City to Omaha | 3 | 53B |
+| I-29 | Omaha to Sioux Falls | 53B | 79 |
+| I-29 | Sioux Falls to Fargo | 79 | 65 |
+| I-30 | Dallas to Little Rock | 45A | 140 |
+| I-35 | Laredo to San Antonio | 1A | 155B |
+| I-35 | San Antonio to Austin | 155B | 234C |
+| I-35 | Austin to Dallas | 234C | 429A |
+| I-35 | Dallas to Oklahoma City | 429A | 126 |
+| I-35 | Oklahoma City to Wichita | 126 | 45 |
+| I-35 | Wichita to Kansas City | 50 | 2E |
+| I-35 | Kansas City to Des Moines | 2E | 135 |
+| I-35 | Des Moines to Minneapolis | 135 | 17C |
+| I-35 | Minneapolis to Duluth | - | 256B |
+| I-40 | Barstow to Kingman | 1 | 48 |
+| I-40 | Kingman to Flagstaff | 48 | 198 |
+| I-40 | Flagstaff to Gallup | 198 | 22 |
+| I-40 | Gallup to Albuquerque | 22 | 159A |
+| I-40 | Albuquerque to Amarillo | 159A | 70 |
+| I-40 | Amarillo to Oklahoma City | 70 | 150 |
+| I-40 | Oklahoma City to Little Rock | 150 | 153A |
+| I-40 | Little Rock to Memphis | 153A | 1A |
+| I-40 | Memphis to Nashville | 1A | 209 |
+| I-40 | Nashville to Knoxville | 209 | 387A |
+| I-40 | Knoxville to Greensboro | 387A | 222 |
+| I-40 | Greensboro to Raleigh | 222 | 299 |
+| I-44 | Oklahoma City to Tulsa | 119 | 225 |
+| I-44 | Tulsa to Springfield | 225 | 77 |
+| I-44 | Springfield to St. Louis | 77 | 291B |
+| I-55 | New Orleans to Jackson | 235B | 96A |
+| I-55 | Jackson to Memphis | 96A | 12 |
+| I-55 | Memphis to St. Louis | 12 | 291A |
+| I-55 | St. Louis to Chicago | 291A | 292 |
+| I-64 | St. Louis to Louisville | 39A | 4 |
+| I-64 | Louisville to Lexington | 4 | 81 |
+| I-64 | Lexington to Charleston | 81 | 100A |
+| I-64 | Charleston to Richmond | 100A | 76B |
+| I-65 | Mobile to Montgomery | 5B | 171 |
+| I-65 | Montgomery to Birmingham | 171 | 261D |
+| I-65 | Birmingham to Nashville | 261D | 209 |
+| I-65 | Nashville to Louisville | 209 | 136B |
+| I-65 | Louisville to Indianapolis | 136B | 111 |
+| I-65 | Indianapolis to Chicago | 111 | 53A |
+| I-70 | Cove Fort to Grand Junction | 1 | 31 |
+| I-70 | Grand Junction to Denver | 37 | 275A |
+| I-70 | Denver to Salina | 275A | 252 |
+| I-70 | Salina to Kansas City | 252 | 2J |
+| I-70 | Kansas City to St. Louis | 2J | 249 |
+| I-70 | St. Louis to Indianapolis | 249 | 111 |
+| I-70 | Indianapolis to Columbus | 111 | 100B |
+| I-70 | Columbus to Pittsburgh | 100B | 71A |
+| I-70 | Pittsburgh to Baltimore | 71B | 94 |
+| I-75 | Tampa to Atlanta | 44A | 248A |
+| I-75 | Atlanta to Chattanooga | 248A | 2 |
+| I-75 | Chattanooga to Knoxville | 2 | 385 |
+| I-75 | Knoxville to Lexington | 385 | 108 |
+| I-75 | Lexington to Cincinnati | 108 | 2B |
+| I-75 | Cincinnati to Toledo | 2B | 203A |
+| I-75 | Toledo to Detroit | 203A | 50 |
+| I-77 | Columbia to Charlotte | 5 | 10B |
+| I-77 | Charlotte to Charleston | 10B | 100A |
+| I-77 | Charleston to Cleveland | 100A | 163A |
+| I-80 | San Francisco to Sacramento | 1C | 83 |
+| I-80 | Sacramento to Reno | 83 | 13 |
+| I-80 | Reno to Elko | 13 | 301 |
+| I-80 | Elko to Salt Lake City | 301 | 306 |
+| I-80 | Salt Lake City to Rock Springs | 306 | 107 |
+| I-80 | Rock Springs to Cheyenne | 107 | 362 |
+| I-80 | Cheyenne to North Platte | 362 | 177 |
+| I-80 | North Platte to Omaha | 177 | 454 |
+| I-80 | Omaha to Des Moines | 454 | 135 |
+| I-80 | Des Moines to Chicago | 135 | 53A |
+| I-80 | Chicago to Toledo | 53A | - |
+| I-80 | Toledo to Cleveland | - | 171A |
+| I-80 | Cleveland to New York | 163A | - |
+| I-81 | Knoxville to Roanoke | 387A | 143 |
+| I-81 | Roanoke to Harrisburg | 143 | 67 |
+| I-81 | Harrisburg to Syracuse | 67 | 81A |
+| I-84 | Portland to Boise | 1 | 53 |
+| I-84 | Boise to Twin Falls | 53 | 173 |
+| I-84 | Twin Falls to Salt Lake City | 173 | 306 |
+| I-85 | Montgomery to Atlanta | 1A | 248A |
+| I-85 | Atlanta to Charlotte | 248A | 37 |
+| I-85 | Charlotte to Greensboro | 37 | 128 |
+| I-85 | Greensboro to Richmond | 128 | 76B |
+| I-90 | Seattle to Spokane | 2 | 280B |
+| I-90 | Spokane to Missoula | 280B | 104 |
+| I-90 | Missoula to Butte | 104 | 126 |
+| I-90 | Butte to Billings | 126 | 450 |
+| I-90 | Billings to Buffalo | 452 | 56B |
+| I-90 | Buffalo to Rapid City | 56B | 57 |
+| I-90 | Rapid City to Sioux Falls | 57 | 399 |
+| I-90 | Sioux Falls to Madison | 399 | 138 |
+| I-90 | Madison to Chicago | 138 | 53A |
+| I-90 | Chicago to Cleveland | 53A | 171A |
+| I-90 | Cleveland to Buffalo | 171A | 53 |
+| I-90 | Buffalo to Syracuse | 53 | 36 |
+| I-90 | Syracuse to Albany | 36 | 6 |
+| I-90 | Albany to Boston | 6 | 134 |
+| I-94 | Billings to Bismarck | - | 159 |
+| I-94 | Bismarck to Fargo | 159 | 351 |
+| I-94 | Fargo to Minneapolis | 351 | 233C |
+| I-94 | Minneapolis to Madison | 233C | 240 |
+| I-94 | Madison to Milwaukee | 240 | 310C |
+| I-94 | Milwaukee to Chicago | 310C | 53A |
+| I-94 | Chicago to Detroit | 53A | 215A |
+| I-95 | Miami to Jacksonville | 2A | 353C |
+| I-95 | Jacksonville to Savannah | 353C | - |
+| I-95 | Savannah to Richmond | - | 76B |
+| I-95 | Richmond to Washington | 76B | - |
+| I-95 | Washington to Baltimore | - | 54 |
+| I-95 | Baltimore to Philadelphia | 54 | 22A |
+| I-95 | Philadelphia to New York | 22A | 15X |
+| I-95 | New York to Boston | - | 17A |
+| I-95 | Boston to Portland | 17A | 46 |
+| I-95 | Portland to Bangor | 46 | 184 |
+| I-4 | Tampa to Orlando | 1 | 83 |
+| I-4 | Orlando to Jacksonville | 83 | 353C |
+| FL Turnpike | Orlando to Miami | 259 | 2A |
+| I-15 | Los Angeles to Barstow | 135A | 183 |
+| I-45 | Dallas to Houston | 284A | 48A |
+| I-71 | Columbus to Cleveland | 100B | 247 |
+| I-76 | Pittsburgh to Cleveland | 1D | 163A |
+| I-24 | Chattanooga to Nashville | 178 | 48 |
+| I-22 | Birmingham to Memphis | 261D | 12 |
+| I-5 | San Francisco to Los Angeles | 1C | 135A |
+| I-69 | Indianapolis to Detroit | 2 | 215A |
+| I-79 | Pittsburgh to Charleston | 71A | 1 |
+| US-93 | Kingman to Las Vegas | 67 | 75A |

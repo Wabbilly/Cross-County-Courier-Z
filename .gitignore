@@ -16,3 +16,4 @@ tools/crew_pipeline/__pycache__/
 tools/enemy_pipeline/node_modules
 tools/enemy_pipeline/package*.json
 tools/enemy_pipeline/__pycache__/
+tools/world/__pycache__/

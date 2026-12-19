@@ -36,8 +36,6 @@ var env: Environment
 var sky: ProceduralSkyMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
-var ramp_length: float = Game.CFG.signs.ramp.length
-var ramp_clear := 60.0            # props on the gun side closer to the road than this make way for an exit ramp
 
 func setup(r: Node) -> void:
     run = r
@@ -203,6 +201,12 @@ func _lay_row(k: int) -> void:
     var wa: Dictionary = _look(m[0]).get("water", {})
     var wb: Dictionary = _look(m[1]).get("water", {})
     var w: Dictionary = wb if (wa.is_empty() or float(m[2]) >= 0.5) and not wb.is_empty() else wa
+    var cut: Vector2 = run.ramps.cut(d - row / 2.0, d + row / 2.0) if w.is_empty() else Vector2.ZERO
+    if cut != Vector2.ZERO:      # a ramp drops away here: the land stops at the edges of its cut
+        ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(cut.x + width / 2.0, 1, row)), Vector3((cut.x - width / 2.0) / 2.0, -0.12, -d)))
+        ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3(width / 2.0 - cut.y, 1, row)), Vector3((cut.y + width / 2.0) / 2.0, -0.12, -d)))
+        ground.set_instance_color(slot + 2, _blend(m, "ground"))
+        return
     if w.is_empty():
         ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width, 1, row)), Vector3(0, -0.12, -d)))
         ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
@@ -249,11 +253,7 @@ func _place(p: Dictionary, layer: Dictionary, d: float, look: Dictionary) -> voi
     var water: Dictionary = look.get("water", {})
     if not water.is_empty() and side == float(water.side):      # nothing stands in the sea
         x = minf(x, float(water.from) - 4.0)
-    if side > 0.0 and x < ramp_clear:      # keep the exit ramps clear
-        for e in track.exits:
-            var off := d - float(e.at) * metres_per_mile
-            if off > -float(Game.CFG.signs.ramp.taper) - 8.0 and off < ramp_length + 20.0:
-                return
+    if run.ramps.takes(d, side * x): return      # keep the ramps clear (scripts/run_ramps.gd)
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
     var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
     if bool(p.get("face_road", false)):      # its front (the shape's -x side) looks at the road from either side

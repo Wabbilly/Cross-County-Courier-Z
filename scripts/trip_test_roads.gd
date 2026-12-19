@@ -5,7 +5,7 @@ var t: Node          # the trip test
 func _init(test: Node) -> void: t = test
 
 func run() -> String:
-    for check in [network, numbers]:
+    for check in [network, numbers, signs, ramps]:
         var why: String = await check.call()
         if why != "": return why
     return ""
@@ -88,3 +88,138 @@ func numbers() -> String:
     if m1.side != "right" or m2.side != "left" or absf(float(m1.at) + float(m2.at) - 190.0) > 0.01: return "a landmark is not read from both ends"
     print("TRIP numbers: %d of %d exit numbers agree with the real miles, which start again at state lines; 8 of 8 planted mistakes caught" % [agree, all])
     return ""
+
+# The signs of a trip that passes a depot and ends at another: every depot has its whole sequence, and what is on the signs is real.
+func signs() -> String:
+    var run: Node = await _start(["FLG", "ABQ", "AMA"])
+    var C: Dictionary = Game.CFG.signs
+    var mpm: float = run.ramps.mpm
+    var all: Array = run.signs.plan(run.run, run.track)
+    for town in [["ABQ", "Albuquerque", "159A", "Amarillo"], ["AMA", "Amarillo", "70", "Oklahoma City"]]:
+        var r: Dictionary = {}
+        for x in run.ramps.list:
+            if x.kind == "off" and x.town == town[0]: r = x
+        if r.is_empty() or not r.depot: return "there is no way off at the depot in %s" % town[1]
+        var got := all.filter(func(s): return String(s.get("town", "")) == town[0])
+        var kinds := got.map(func(s): return s.kind)
+        if kinds != ["advance", "advance", "exit", "gore"]: return "the signs for the depot in %s are %s, not 1 mile, 1/2 mile, the exit and the fork" % [town[1], str(kinds)]
+        if got[0].says != "1 MILE" or got[1].says != "1/2 MILE": return "a depot is not announced at 1 mile and then at 1/2 mile"
+        if got.any(func(s): return s.num != town[2]): return "%s is not signed as exit %s" % [town[1], town[2]]
+        if float(got[2].at) * mpm > float(r.at) - float(r.lane) or float(got[3].at) * mpm < float(r.at): return "the exit sign in %s is not at its lane, or the EXIT sign is not in the fork" % town[1]
+        if String(got[2].hwy) != "I-40" or got[2].heading != "EAST" or got[2].control != town[3]: return "the road past %s is not signed I-40 EAST to %s" % [town[1], town[3]]
+        var said: Array = run.signs.draw(got[2]).said
+        for words in ["EXIT " + town[2], "DEPOT", "EXIT", "ONLY", town[1], "EAST", "40"]:
+            if not said.has(words): return "the gantry in %s does not say %s: %s" % [town[1], words, str(said)]
+    # real miles on the markers, counting up going east and starting again at each state line
+    var marks := all.filter(func(s): return s.kind == "marker")
+    if marks.size() < 20: return "only %d mile markers between Flagstaff and Amarillo" % marks.size()
+    for s in marks:
+        if absf(Game.mile_at(run.track, s.at) - float(s.miles)) > 1.0 or int(s.miles) % int(C.marker_every) != 0: return "the mile marker at %.1f says %d, the road's mile there is %.1f" % [s.at, s.miles, Game.mile_at(run.track, s.at)]
+    if int(marks[0].miles) < 200 or not marks.any(func(s): return int(s.miles) < 20): return "the mile markers do not show the highway's own miles"
+    # room to read: nothing but the small sign in a fork stands close to another, and no post stands in a ramp
+    for i in range(1, all.size()):
+        if all[i].kind == "gore" or all[i - 1].kind == "gore": continue
+        if (float(all[i].at) - float(all[i - 1].at)) * mpm < float(C.min_gap) * 0.49: return "a %s sign stands %.0f m after a %s sign" % [all[i].kind, (float(all[i].at) - float(all[i - 1].at)) * mpm, all[i - 1].kind]
+    for s in all:
+        if not (s.kind in ["exit", "gore", "mileage"]) and run.ramps.takes(float(s.at) * mpm, float(C.side_x), 1.0): return "a %s sign stands in a ramp" % s.kind
+    # each kind of shield carries its own number, and no sign has a word nobody should use
+    for hwy in [["I-40", "40"], ["I-269", "269"], ["US-93", "93"], ["SR-89", "89"], ["FL Turnpike", "TURNPIKE"]]:
+        var said: Array = run.signs.draw({"kind": "shield", "hwy": hwy[0], "heading": "NORTH"}).said
+        if not said.has(hwy[1]) or said.has("INTERSTATE"): return "the shield of %s says %s" % [hwy[0], str(said)]
+    # one draw call each
+    run.prog = float(all.filter(func(s): return s.kind == "exit")[0].at) - 5.0
+    run.signs.jump()
+    run.ramps.jump()
+    await t._frames(2)
+    if run.signs.standing.is_empty(): return "no signs stand at an exit"
+    for g in run.signs.standing:
+        if g.mesh.get_surface_count() != 1 or g.get_child_count() > 0: return "a road sign is more than one draw call"
+    for s in run.ramps.standing:
+        if s[1].mesh.get_surface_count() != 1: return "a ramp is more than one draw call"
+    # a town without a depot has its name over the road, with the next highway where the trip changes there
+    run = await _start(["FLG", "LAX"])
+    var guides: Array = run.signs.plan(run.run, run.track).filter(func(s): return s.kind == "guide")
+    var bar := guides.filter(func(s): return s.name == "Barstow")
+    if bar.is_empty() or bar[0].hwy != "I-40" or bar[0].heading != "WEST" or bar[0].then.get("hwy", "") != "I-15" or bar[0].then.get("heading", "") != "SOUTH": return "Barstow is not signed I-40 WEST with I-15 SOUTH next: %s" % str(bar)
+    print("TRIP signs: both depots from Flagstaff to Amarillo have 1 mile, 1/2 mile, exit and fork; %d real mile markers; %d signs, none crowded, one draw call each" % [marks.size(), all.size()])
+    return ""
+
+# The ramps: their lane, edges and height for anything that drives on them, the way on as the mirror of the way off, and never two in one place.
+func ramps() -> String:
+    var run: Node = await _start(["LAS", "LAX"])
+    var R: Node = run.ramps
+    var C: Dictionary = Game.CFG.ramps
+    var kinds := {"up": 0, "down": 0, "on": 0}
+    for r in R.list:
+        var who := "the %s-ramp at %s" % [r.kind, r.name]
+        if r.rise > 0.0: kinds.up += 1
+        if r.rise < 0.0: kinds.down += 1
+        if r.kind == "on": kinds.on += 1
+        if R.edges(r, float(r.from) - 1.0) != Vector2.ZERO or R.edges(r, float(r.to) + 1.0) != Vector2.ZERO: return "%s has edges where it is not" % who
+        if R.opens(r) >= R.ends(r) or R.gone(r) < R.opens(r) or R.gone(r) > R.ends(r): return "%s does not open before it ends" % who
+        var at := float(r.at)
+        var full: Vector2 = R.edges(r, at - float(r.lane) * 0.5 if r.kind == "off" else at + float(r.lane) * 0.5)
+        if absf(full.x - R.ROAD_HALF) > 0.2 or absf(full.y - full.x - float(C.width)) > 0.01: return "%s has no full lane beside the road: %s" % [who, str(full)]
+        if R.height(r, at) != 0.0: return "%s is not level where it meets the road" % who
+        var last := Vector2.ZERO
+        var h := 0.0
+        var most := 0.0
+        for m in range(int(ceil(float(r.from))), int(float(r.to))):      # no steps in it
+            var e: Vector2 = R.edges(r, m)
+            var now: float = R.height(r, m)
+            most = maxf(most, absf(now))
+            if last != Vector2.ZERO and (absf(e.x - last.x) > 0.75 or absf(e.y - last.y) > 0.85 or absf(now - h) > 0.6): return "%s jumps at metre %d" % [who, m]
+            if e.y < e.x: return "%s is inside out at metre %d" % [who, m]
+            if not R.takes(m, (e.x + e.y) / 2.0): return "things may stand on %s" % who
+            last = e
+            h = now
+        if absf(most - absf(float(r.rise))) > 0.6: return "%s rises %.1f m, not %.1f" % [who, most, float(r.rise)]
+        var far: Vector2 = R.edges(r, R.gone(r))
+        if far.x < 40.0: return "%s does not get away from the road: %.0f m" % [who, far.x]
+        var spot: Transform3D = R.place(r, R.gone(r), 0.5)
+        if absf(spot.origin.x - (far.x + far.y) / 2.0) > 0.01 or absf(spot.origin.z + R.gone(r)) > 0.01: return "place() does not stand a car in the middle of %s" % who
+        if (spot.basis * Vector3.FORWARD).x * (1.0 if r.kind == "off" else -1.0) < 0.3: return "a car on %s faces the wrong way" % who
+        if float(r.rise) < 0.0:
+            var deep := at + float(C.rise_by) * (1.0 if r.kind == "off" else -1.0)
+            var e: Vector2 = R.edges(r, deep)
+            var hole: Vector2 = R.cut(deep - 5.0, deep + 5.0)
+            if hole.x > e.x or hole.y < e.y: return "the land does not open for %s" % who
+    if kinds.up == 0 or kinds.down == 0 or kinds.on < 2: return "Las Vegas to Los Angeles has no ramp up, none down or no ways on: %s" % str(kinds)
+    var off: Dictionary = R._ramp("off", 1000.0, false, {"rise": 5.0})
+    var on: Dictionary = R._ramp("on", 1000.0, false, {"rise": 5.0})
+    for s in [10.0, 80.0, 160.0, 220.0]:
+        if R.edges(off, 1000.0 + s) != R.edges(on, 1000.0 - s) or R.height(off, 1000.0 + s) != R.height(on, 1000.0 - s): return "a way on is not the mirror of a way off"
+    if R.cut(1.0, 2.0) != Vector2.ZERO and R.list[0].rise >= 0.0: return "the land opens where no ramp goes down"
+    var next: Dictionary = R.next_off(0.0, true)
+    if next.get("town", "") != "LAX" or not next.last: return "next_off() does not find the last depot"
+    # on every road of the map, both ways: two ramps never share a place, and each depot has its way off
+    var n := 0
+    for road in Game.roads:
+        for ends in [[road.a, road.b], [road.b, road.a]]:
+            var trip: Dictionary = Game.route(ends[0], ends[1])
+            R.mpm = Game.metres_per_mile(trip.miles)
+            var list: Array = R.plan(trip, Game.trip_track(trip))
+            n += list.size()
+            for i in range(list.size()):
+                for j in range(i + 1, list.size()):
+                    if R.near_from(list[i]) < R.near_to(list[j]) and R.near_to(list[i]) > R.near_from(list[j]): return "two ramps share a place between %s and %s" % [ends[0], ends[1]]
+            if Game.towns[ends[1]].depot and not list.any(func(x): return x.depot and x.last): return "%s has no way off coming from %s" % [ends[1], ends[0]]
+    t.main.go("garage")
+    await t._frames(3)
+    print("TRIP ramps: %d up, %d down and %d ways on between Las Vegas and Los Angeles, smooth and clear of everything; %d ramps on the whole map, none in another's place" % [kinds.up, kinds.down, kinds.on, n])
+    return ""
+
+func _start(stops: Array) -> Node:      # a quiet run along these towns
+    Game.state.at = stops[0]
+    var trip: Dictionary = Game.route(stops[0], stops[1])
+    for i in range(2, stops.size()):
+        var more: Dictionary = Game.route(stops[i - 1], stops[i])
+        trip.legs = trip.legs + more.legs
+        trip.stops = trip.stops + more.stops.slice(1)
+        trip.miles = float(trip.miles) + float(more.miles)
+        trip.to = stops[i]
+    Game.pending_run = trip
+    t.main.go("run")
+    await t._frames(2)
+    t.main.current.calm = true
+    return t.main.current

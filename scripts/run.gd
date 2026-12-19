@@ -34,6 +34,7 @@ var track := {}                 # what the trip passes, mile by mile: towns, sta
 var scenery: RunScenery
 var bend := RunBend.new()       # curves and hills: where the straight road of the rules is drawn (scripts/run_bend.gd)
 var signs: RunSigns
+var ramps := RunRamps.new()     # every way off and on, for what is passed and what is driven (scripts/run_ramps.gd)
 var cams := RunCams.new()       # the cameras that ride on the car (scripts/run_cams.gd)
 var takeover := Callable()      # the exit camera (note N18): a func(cam: Camera3D, k: float) set here has the camera until it is cleared, whatever view is on
 var guns := RunGuns.new()       # every gun on the car (scripts/run_guns.gd)
@@ -98,6 +99,8 @@ func _ready() -> void:
     scenery = RunScenery.new()
     add_child(scenery)
     scenery.setup(self)
+    add_child(ramps)
+    ramps.setup(self)
     bend.setup(self)
     scenery.jump()
     get_tree().process_frame.connect(bend.straighten)      # (before anything else looks at the run this frame)
@@ -578,6 +581,7 @@ func _process(dt: float) -> void:
     # ----- scenery and signs (scripts/run_scenery.gd, scripts/run_signs.gd): both follow the miles driven
     scenery.tick(dt)
     signs.tick(dt)
+    ramps.tick()
     # ----- how it ends
     if over == "":
         if float(Game.state.health) <= 0.0:
@@ -798,6 +802,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             prog = clampf(float(where.trim_suffix("x")) * (miles if where.ends_with("x") else 1.0), 0.0, miles - 0.5)
             scenery.jump()
             signs.jump()
+            ramps.jump()
         if a == "--flat": bend.flat = true      # a straight, level road
         if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
             calm = true
