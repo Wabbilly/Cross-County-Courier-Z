@@ -63,7 +63,8 @@ func _go() -> void:
         if a.begins_with("--only="):
             Game.state.cash = 99999.0
             for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
-            error = await call("_check_" + a.trim_prefix("--only="))
+            var name: String = a.trim_prefix("--only=")
+            error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
             return get_tree().quit(0)
@@ -93,6 +94,7 @@ func _go() -> void:
     if error == "": error = await _check_packs()
     if error == "": error = await _check_crashes()
     if error == "": error = await _check_flatbed()
+    if error == "": error = await _check_fight()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
@@ -907,6 +909,8 @@ func _check_crashes() -> String:
     return ""
 
 # ----- the flatbed: two riflemen who both hit, each with his own health; with both down the driver comes to ram
+func _check_fight(one := "") -> String: return await load("res://scripts/trip_test_fight.gd").new(self).run(one)
+
 func _check_flatbed() -> String:
     for side in [-1.0, 1.0]:
         var run: Node = await _stage()

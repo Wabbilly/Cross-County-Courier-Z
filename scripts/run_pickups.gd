@@ -4,10 +4,13 @@ extends Node3D
 # Rates and amounts are in Game.CFG.pickups; which paint turns up depends on the region the trip ends in.
 
 const LOOK := {
-    "gas": {"color": Color("c8322a"), "label": "GAS", "size": Vector3(0.55, 0.7, 0.4)},
-    "ammo": {"color": Color("5b6b3a"), "label": "AMMO", "size": Vector3(0.7, 0.45, 0.45)},
-    "paint": {"color": Color.WHITE, "label": "PAINT", "size": Vector3(0.45, 0.5, 0.45)},
+    "gas": {"color": Color("ff5a3c"), "label": "GAS"},
+    "ammo": {"color": Color("b9d25a"), "label": "AMMO"},
+    "paint": {"color": Color.WHITE, "label": "PAINT"},
 }
+const UP := 0.45        # how high they hang over their ring
+const SIZE := 1.25      # a bit larger than life, so they read from far off
+static var ring_mesh: TorusMesh
 
 var run: Node
 var items := []
@@ -42,32 +45,30 @@ func _spawn(kind: String) -> void:
     var color: Color = look.color
     if kind == "paint":
         color = Color(String(Game.CFG.paints[paint_index].color))
-    var body: MeshInstance3D
-    if kind == "paint":
-        body = MeshInstance3D.new()
-        var c := CylinderMesh.new()
-        c.top_radius = 0.24
-        c.bottom_radius = 0.24
-        c.height = 0.5
-        c.radial_segments = 10
-        c.rings = 1
-        body.mesh = c
-        body.material_override = run._mat(color, 0.5)
-        body.position.y = 0.75
-        n.add_child(body)
-    else:
-        body = run._box(n, look.size, Vector3(0, 0.4 + look.size.y / 2.0, 0), color)
-        if kind == "gas":
-            run._box(body, Vector3(0.3, 0.1, 0.12), Vector3(0, look.size.y / 2.0 + 0.08, 0), color.darkened(0.3))
-    var ring: MeshInstance3D = run._box(n, Vector3(1.6, 0.02, 1.6), Vector3(0, 0.02, 0), Color(color, 1.0).lightened(0.3), true)      # a bright pad so it reads from far off
-    ring.rotation.y = PI / 4.0
+    var body := RoadProp.make("pick_" + kind, 1, color if kind == "paint" else Color.WHITE)
+    body.scale = Vector3.ONE * SIZE
+    body.position.y = UP
+    n.add_child(body)
+    if ring_mesh == null:
+        ring_mesh = TorusMesh.new()
+        ring_mesh.inner_radius = 0.82
+        ring_mesh.outer_radius = 1.0
+        ring_mesh.rings = 28
+        ring_mesh.ring_segments = 4
+    var ring := MeshInstance3D.new()      # a bright ring on the road under it
+    ring.mesh = ring_mesh
+    ring.material_override = run._mat(color.lightened(0.25), 0.9, true)
+    ring.scale.y = 0.18
+    ring.position.y = 0.03
+    ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.add_child(ring)
     var l := Label3D.new()
     l.text = look.label
     l.font_size = 96
     l.pixel_size = 0.009
     l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     l.outline_size = 24
-    l.position.y = 1.9
+    l.position.y = 1.95
     n.add_child(l)
     items.append({"kind": kind, "node": n, "body": body})
 
@@ -86,7 +87,7 @@ func tick(dt: float, v: float) -> void:
         var n: Node3D = it.node
         n.position.z += v * dt
         it.body.rotation.y = spin * 1.6
-        it.body.position.y += sin(spin * 3.0) * 0.002
+        it.body.position.y = UP + sin(spin * 3.0) * 0.06
         if run.over == "" and absf(n.position.z) < 2.6 and absf(n.position.x - run.car_x) < float(Game.CFG.pickups.reach):
             _take(it)
             it.kind = ""

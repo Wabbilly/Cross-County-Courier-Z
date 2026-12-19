@@ -237,6 +237,9 @@ func on_kill(tg: Dictionary) -> void:
 
 # Called by run._damage for a round (or anything else) that hits an entry of a raider.
 func on_hit(tg: Dictionary, amount: float) -> void:
+    if tg.has("drums"):      # fuel in a roadblock
+        run.roadblock.shot(amount)
+        return
     if tg.has("board"):
         tg.board.hurt(amount)
         return

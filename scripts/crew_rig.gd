@@ -504,8 +504,9 @@ func shot(who: String) -> void:
         gun.flash_t = 0.06
 
 # ---------- gunner ----------
-func mg_shot() -> void:
-    recoil = 0.035
+func mg_shot(kick := 1.0) -> void:      # kick: how hard this gun shoves, 1 = the first one
+    recoil = 0.035 * kick
+    if flash_mg: flash_mg.scale = Vector3.ONE * (0.75 + 0.25 * kick)
     fired_v = 0.0
     flash_mg_t = 0.05
 

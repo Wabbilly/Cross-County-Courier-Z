@@ -1,0 +1,266 @@
+extends RefCounted
+# The trip test's checks of shooting and of what waits on the road: the race, the roadblock, pickups and trailers (milestone 6 of the
+# raiders chat). Run by scripts/trip_test.gd;  --only=fight  runs just these, --only=fight_shots and so on a single one.
+
+var t: Node
+
+func _init(test: Node) -> void:
+    t = test
+
+func run(one := "") -> String:
+    for check in (["_shots", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
+        var before: Dictionary = Game.state.duplicate(true)
+        var error: String = await call(check)
+        Game.state = before
+        if error != "": return error
+    t.main.go("garage")
+    await t._frames(3)
+    return ""
+
+# ----- shooting: the mark sits where the rounds go, help for a thumb, what each ammo does, the hot barrel, and the seat stays a seat
+func _gunner() -> Node:
+    var r: Node = await t._stage()
+    Game.state.ammo = 600.0
+    r._swap_seat()
+    r.cool = 0.0
+    await t._frames(40)      # the camera gets there
+    return r
+
+func _shots() -> String:
+    var r: Node = await _gunner()
+    if r.mode != "gun" or not r.shots.sight.visible: return "no aiming mark in the gunner's seat"
+    # straight down the middle of the mark, whichever way the gun points: what it says it will hit is hit, and just beside it is not
+    for a in [Vector2(0.0, -0.04), Vector2(0.6, -0.03), Vector2(-0.5, -0.05)]:
+        r.zs.clear()
+        r.aim = a
+        await t._frames(2)
+        var dir: Vector3 = r.guns.aim_dir()
+        var from := Vector3(r.car_x + 1.12, 1.18, -r.carriage.position.x if r.carriage else 0.0)
+        var spot: Vector3 = from + dir * 9.0
+        var z: Dictionary = t._put(r, false, "F", spot.x, spot.z)
+        z.hp = 1e6
+        z.sp = 0.0
+        r.guns._look_for_target(0.0, false)
+        if r.guns.under_sight != z: return "the aiming mark does not see a zombie right under it"
+        if not r.shots.sight.at.distance_to(r.cam.unproject_position(from + dir * minf(Game.gun_range(), 22.0))) < 12.0: return "the aiming mark is not where the rounds go"
+        if r.guns.aim_scale() >= 1.0: return "no help with the aim over a target"
+        z.x += 4.0 * dir.z
+        z.z -= 4.0 * dir.x
+        r.guns._look_for_target(0.0, false)
+        if r.guns.under_sight != null or r.guns.aim_scale() < 1.0: return "the aiming mark sees a zombie 4 m beside it"
+    # looking up and down keeps your head out of the roof
+    for y in [-0.25, 0.3]:
+        r.aim = Vector2(0.0, y)
+        await t._frames(20)
+        var head: float = r.cam.global_position.y
+        if head > 1.62 or head < 1.1: return "aiming %.2f up puts the gunner's eyes %.2f m off the ground" % [y, head]
+    # every kind of ammo
+    var fit0: int = int(Game.state.fit.get("ammo", 0))
+    for kind in range(Game.CFG.slots.ammo.parts.size()):
+        Game.state.fit.ammo = kind
+        var ammo: Dictionary = Game.part("ammo")
+        r.zs.clear()
+        r.shots.done = {"through": 0, "burn": 0, "splash": 0}
+        r.shots.burning.clear()
+        var row := []
+        for at in [Vector2(6.0, 0.0), Vector2(7.5, 0.0), Vector2(6.0, 1.2)]:      # one in front, one behind him, one beside him
+            row.append(t._put(r, false, "F", r.car_x + 1.0 + at.x, at.y))
+            row[-1].hp = 1000.0
+        r.shots.strike(row[0], 100.0, Vector3(r.car_x + 1.0, 1.0, 0.0))
+        var lost: Array = row.map(func(z): return 1000.0 - float(z.hp))
+        if absf(lost[0] - 100.0) > 0.1: return "%s: the one who was hit lost %.1f, not 100" % [ammo.name, lost[0]]
+        var want := [100.0, 60.0 if ammo.has("through") else 0.0, 100.0 * float(ammo.get("splash", 0.0))]
+        if absf(lost[1] - want[1]) > 0.1 or absf(lost[2] - want[2]) > 0.1: return "%s: the ones behind and beside lost %.1f and %.1f, not %.1f and %.1f" % [ammo.name, lost[1], lost[2], want[1], want[2]]
+        r.shots.tick(0.1, 0.0)
+        var burnt: float = 1000.0 - float(row[0].hp) - 100.0
+        if absf(burnt - 10.0 * float(ammo.get("burn", 0.0))) > 0.1: return "%s: burnt %.1f in a tenth of a second" % [ammo.name, burnt]
+    Game.state.fit.ammo = fit0
+    # hold the trigger: it heats up, glows, stops by itself, and comes back
+    r.zs.clear()
+    r.shots.puffs.clear()
+    r.aim = Vector2(0.0, -0.2)
+    r.heat = 0.0
+    r.hud_ctl.release_all()
+    var glowed := false
+    var ammo0: float = Game.state.ammo
+    for i in range(1200):
+        r.aim_down = true
+        await t._frames(1)
+        if r.shots.glow and r.shots.glow.visible: glowed = true
+        if r.cool > 0.0: break
+    r.aim_down = false
+    if r.cool <= 0.0: return "the gun never overheats (heat %.0f, %.0f rounds gone)" % [r.heat, ammo0 - float(Game.state.ammo)]
+    if not glowed: return "the barrel never glowed"
+    if r.shots.puffs.is_empty(): return "rounds into the road throw up no dust"
+    if r.shots.puffs.size() > int(Game.CFG.shots.puffs) or r.shots.shells.size() > int(Game.CFG.shots.brass.count): return "more brass or puffs than the pool holds"
+    await t._frames(5)
+    if r.cool <= 0.0: return "the gun cooled in no time"
+    r._swap_seat()
+    await t._frames(60)
+    if r.shots.sight.visible: return "the aiming mark is still there in the driver's seat"
+    print("TRIP shooting: mark on the rounds, help over a target, %d kinds of ammo, belt of %.0f, glow and dust" % [Game.CFG.slots.ammo.parts.size(), Game.belt()])
+    return ""
+
+# ----- the race: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner
+func _drive_race(how: String) -> Array:      # [won, metres ahead at the banner]
+    var r: Node = await t._stage()
+    Game.repair()
+    var race: RunRace = r.race
+    race.at_miles = r.prog
+    race.stake = 10.0
+    for i in range(30):
+        await t._frames(1)
+        if race.state == "offer": break
+    race.accept()
+    var last := 0.0
+    for i in range(3000):
+        await t._frames(1)
+        if race.state == "racing":
+            last = race.rz
+            if OS.get_cmdline_user_args().has("--trace") and i % 20 == 0: print("TRIP %s t %.1f rz %.1f dx %.1f v %.3f rv %.3f draft %.2f cover %s nos %.1f fin %.0f" % [how, race.t, race.rz, r.car_x - race.rx, r.speed, race.rv, race.draft, race.covering, race.nos_t, race.finish_z])
+            if how == "late":      # tuck in and wait, and go by in the last stretch
+                r.car_tx = race.rx if race.rz < -3.4 and race.finish_z < -250.0 or race.draft < 0.5 and race.rz < -3.4 else (r.car_x if absf(r.car_x - race.rx) > 2.0 else race.rx + (3.7 if race.rx < 0.0 else -3.7))
+            if how == "draft":      # tuck in, let it build, swing out past it, and once ahead stay ahead
+                var out: float = race.rx + (3.7 if race.rx < 0.0 else -3.7)
+                if race.rz > -4.0: r.car_tx = r.car_x if absf(r.car_x - race.rx) > 2.0 or race.rz > 5.0 else out
+                elif (race.draft > 0.95 or absf(r.car_x - race.rx) > 2.0) and race.rz > -12.0 and race.draft > 0.15: r.car_tx = out
+                else: r.car_tx = race.rx
+        if race.state == "leaving": break
+    if race.result == "": return [false, -999.0]
+    return [race.result == "won", last]
+
+func _race() -> String:
+    var fit: Dictionary = Game.state.fit.duplicate()
+    var won := {"hold": 0, "draft": 0, "late": 0}
+    var by := {"hold": [], "draft": [], "late": []}
+    var each := 5
+    for how in won:
+        for i in range(each):
+            Game.state.fit.boost = 0
+            var got: Array = await _drive_race(how)
+            if got[1] < -900.0: return "a race never ended"
+            won[how] += 1 if got[0] else 0
+            by[how].append(snappedf(got[1], 0.1))
+    Game.state.fit = fit
+    print("TRIP race: holding the lane won %d of %d (%s m), drafting and passing won %d of %d (%s m), waiting for the last stretch %d of %d (%s m)" % [won.hold, each, str(by.hold), won.draft, each, str(by.draft), won.late, each, str(by.late)])
+    if won.hold > 0: return "the street race is won by holding your lane"
+    if won.late < each - 1: return "a pass in the last stretch only won %d of %d races" % [won.late, each]
+    return ""
+
+# ----- the roadblock: every shut lane is shut by what you see, the gap is clear, the fuel opens a second way, and a wreck that was hit gets out of the way
+func _ambush(fuel := 1.0) -> Node:
+    var r: Node = await t._stage()
+    Game.repair()
+    r.roadblock.C = Game.CFG.roadblock.duplicate(true)
+    r.roadblock.C.fuel.chance = fuel
+    r.roadblock.state = "idle"
+    r.roadblock.at_miles = r.prog
+    await t._frames(2)
+    return r
+
+func _block() -> String:
+    var seen := {}
+    for k in range(14):
+        var r: Node = await _ambush()
+        var b: RunRoadblock = r.roadblock
+        if b.state != "warned": return "no roadblock"
+        var gap: float = r.LANES[b.open_lanes[0]]
+        for l in range(4):
+            var x: float = r.LANES[l]
+            var shut: bool = b.blockers.any(func(q): return absf(q.node.position.x - x) < q.half + 0.6)
+            if l == b.open_lanes[0]:
+                if b.blockers.any(func(q): return absf(q.node.position.x - x) < q.half + 1.0 + 0.5): return "less than half a metre beside the car in the open lane of a roadblock (%s)" % str(b.blockers.map(func(q): return q.model))
+            elif not shut: return "lane %d of a roadblock says it is shut and is not" % l
+        for q in b.blockers: seen[q.model] = true
+        # what is drawn is no wider than what is hit, beside the gap
+        for q in b.blockers:
+            var box: AABB = q.node.transform * q.node.get_child(0).mesh.get_aabb()
+            var edge: float = box.position.x if box.get_center().x > gap else box.end.x
+            if absf(edge - gap) < 1.0: return "a %s stands in the open lane" % q.model
+        if k > 2: continue
+        # the fuel: it can be shot from the gunner's seat list, opens its own lane, and leaves the other one clear
+        if b.tg.is_empty() or not r.zs.has(b.tg): return "no fuel drums to shoot at"
+        var lane: int = r._nearest_lane(b.drums.position.x)
+        for i in range(60): await t._frames(1)
+        r._damage(b.tg, 1000.0)
+        await t._frames(1)
+        if not b.blown or b.blocked_lanes().has(lane) or b.drums: return "shooting the drums opened nothing"
+        var hp: float = Game.state.health
+        for i in range(500):
+            r.car_tx = r.LANES[lane]
+            for z in r.zs: if not z.has("veh"): z.st = "dead"
+            await t._frames(1)
+            if b.state == "done": break
+        if float(Game.state.health) < hp or b.state != "done": return "the lane the fuel opened is not clear (%.0f health lost)" % (hp - float(Game.state.health))
+        if r.zs.any(func(z): return z.has("drums")): return "the drums are still in the list of targets"
+    for m in ["bus", "car_pile", "dead_car"]:
+        if not seen.has(m): return "no %s in 14 roadblocks" % m
+    # into a wreck: it costs, less with the brakes on, and the wreck gets out of the way
+    var cost := []
+    for brake in [0.0, 1.0]:
+        var r: Node = await _ambush(0.0)
+        var b: RunRoadblock = r.roadblock
+        var q: Dictionary = b.blockers.filter(func(x): return x.lanes.size() == 1)[0] if b.blockers.any(func(x): return x.lanes.size() == 1) else b.blockers[0]
+        var lane: int = q.lanes[0] if not q.lanes.is_empty() else (b.open_lanes[0] + 2) % 4
+        var hp: float = Game.state.health
+        for i in range(900):
+            r.car_tx = r.LANES[lane]
+            r.brake = brake if q.node.position.z > -45.0 else 0.0
+            for z in r.zs: if z.st == "wait" or z.st == "walk": z.st = "dead"
+            await t._frames(1)
+            if b.blockers.any(func(x): return x.hit): break
+        cost.append(hp - float(Game.state.health))
+        await t._frames(45)
+        r.brake = 0.0
+    if cost[0] <= 0.0 or cost[1] <= 0.0 or cost[1] > cost[0] * 0.85: return "driving into a wreck costs %.1f at speed and %.1f with the brakes on" % cost
+    print("TRIP roadblock: %s; the gap is clear, shot fuel opens another lane, a wreck costs %.1f at speed and %.1f braking" % [", ".join(seen.keys()), cost[0], cost[1]])
+    return ""
+
+# ----- pickups have a model each, in few draw calls, and the paint can shows its colour
+func _pickups() -> String:
+    var r: Node = await t._stage()
+    for kind in ["gas", "ammo", "paint"]:
+        if kind == "paint" and r.pickups.paint_index < 0: r.pickups.paint_index = 1
+        r.pickups._spawn(kind)
+        var it: Dictionary = r.pickups.items[-1]
+        if not it.body.mesh is ArrayMesh: return "%s is still a box" % kind
+        var tall: float = it.body.mesh.get_aabb().size.y * RunPickups.SIZE
+        if tall < 0.4 or tall > 1.6: return "%s is %.2f m tall" % [kind, tall]
+        if it.node.get_child_count() > 3: return "%s takes %d pieces to draw" % [kind, it.node.get_child_count()]
+    print("TRIP pickups: gas can, ammo can and paint tin")
+    return ""
+
+# ----- every kind of trailer load has its own model, and it fits what the rules say a trailer is
+func _trailers() -> String:
+    var looks := {}
+    var jobs: Array = Game.CFG.jobs.trailer.duplicate() if Game.CFG.has("jobs") and Game.CFG.jobs.has("trailer") else []
+    for type in Game.CFG.trailers:
+        if type == "worn": continue
+        for load_name in (Game.CFG.trailers[type].loads.keys() if not Game.CFG.trailers[type].loads.is_empty() else ["Salvaged cars"]):
+            jobs.append({"name": load_name, "trailer": type})
+    for j in jobs:
+        Game.state.cargo = []
+        t._rule_job(990021, "trailer", "", false)
+        Game.state.cargo[-1].name = j.name
+        Game.state.cargo[-1].trailer = j.trailer
+        Game.pending_run = Game.route(Game.state.at, "ABQ" if Game.state.at != "ABQ" else "FLG")
+        t.main.go("run")
+        await t._frames(3)
+        var r: Node = t.main.current
+        r.calm = true
+        var tr: RunTrailer = r.trailer
+        if tr == null or tr.body.mesh == null: return "%s has no trailer" % j.name
+        looks["%s %d" % [tr.look.model, tr.variant]] = j.name
+        var box: AABB = tr.body.mesh.get_aabb()
+        if box.end.z + RunTrailer.BALL > RunTrailer.Z1 + 0.7 or absf(box.position.x) > 1.45 or box.end.y > 2.75: return "%s: the trailer is %.1f m long, %.1f wide to one side, %.1f high" % [j.name, box.end.z, -box.position.x, box.end.y]
+        var turned: float = tr.roll
+        Game.state.cargo[-1].cond = 20.0
+        r.brake = 1.0
+        await t._frames(3)
+        if tr.roll == turned: return "the trailer's wheels do not turn"
+        if tr.worn < 0.5: return "a battered load does not show on the trailer"
+        if tr.lamps.albedo_color.r < 0.9: return "the trailer's lamps do not come on with the brakes"
+        r.brake = 0.0
+    if looks.size() < 9: return "only %d different trailers: %s" % [looks.size(), str(looks)]
+    print("TRIP trailers: %d loads, %d different looks" % [jobs.size(), looks.size()])
+    return ""

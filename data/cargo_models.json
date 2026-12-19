@@ -1,0 +1,14 @@
+{
+  "flatbed": {"art":false,"hi":[1.18,2.0,6.34],"leaf":false,"lo":[-1.18,0.12,-0.13],"tris":6530.0,"variants":4.0,"verts":12029.0},
+  "box": {"art":false,"hi":[1.18,2.37,6.39],"leaf":false,"lo":[-1.22,0.12,-0.13],"tris":8430.0,"variants":3.0,"verts":21090.0},
+  "tanker": {"art":false,"hi":[1.18,2.47,6.26],"leaf":false,"lo":[-1.18,0.12,-0.13],"tris":872.0,"variants":1.0,"verts":1595.0},
+  "hauler": {"art":false,"hi":[1.18,2.42,6.29],"leaf":false,"lo":[-1.18,0.12,-0.13],"tris":1232.0,"variants":3.0,"verts":2060.0},
+  "trailer_wheel": {"art":false,"hi":[0.14,0.36,0.36],"leaf":false,"lo":[-0.12,-0.36,-0.36],"tris":60.0,"variants":1.0,"verts":89.0},
+  "trailer_lamps": {"art":false,"hi":[1.01,0.69,6.24],"leaf":false,"lo":[-1.01,0.56,6.2],"tris":24.0,"variants":1.0,"verts":48.0},
+  "pick_gas": {"art":false,"hi":[0.31,0.83,0.14],"leaf":false,"lo":[-0.3,0.0,-0.14],"tris":246.0,"variants":1.0,"verts":339.0},
+  "pick_ammo": {"art":false,"hi":[0.33,0.71,0.21],"leaf":false,"lo":[-0.32,0.0,-0.2],"tris":722.0,"variants":1.0,"verts":1228.0},
+  "pick_paint": {"art":false,"hi":[0.29,0.65,0.27],"leaf":false,"lo":[-0.35,0.0,-0.31],"tris":924.0,"variants":1.0,"verts":1833.0},
+  "fuel_drums": {"art":false,"hi":[0.94,1.82,0.68],"leaf":false,"lo":[-0.74,0.0,-0.74],"tris":698.0,"variants":1.0,"verts":829.0},
+  "burn_barrel": {"art":false,"hi":[0.3,1.34,0.3],"leaf":false,"lo":[-0.3,0.0,-0.3],"tris":136.0,"variants":1.0,"verts":154.0},
+  "finish": {"art":false,"hi":[9.62,8.04,1.49],"leaf":false,"lo":[-9.62,-0.01,-0.5],"tris":966.0,"variants":1.0,"verts":1730.0}
+}

@@ -85,16 +85,16 @@ var CFG := {
             {"name": "T2 · Roll cage, two small cans", "cost": 380, "health": 16, "cans_gal": 4.0},
             {"name": "T3 · Cage and roof plate, one jerry can", "cost": 760, "health": 26, "cans_gal": 5.0},
             {"name": "T4 · Tactical rack, two jerry cans", "cost": 1300, "health": 36, "cans_gal": 10.0}]},
-        "gun": {"name": "Machine gun", "short": "Gun", "what": "Damage per round.", "parts": [
-            {"name": "T1 · Salvaged .30 cal", "cost": 0, "damage": 14.0},
-            {"name": "T2 · Rebuilt .30 cal", "cost": 350, "damage": 17.0},
-            {"name": "T3 · Heavy-barrel .50", "cost": 800, "damage": 21.0},
-            {"name": "T4 · Twin-feed .50", "cost": 1500, "damage": 26.0}]},
-        "ammo": {"name": "Ammo type", "short": "Ammo", "what": "Multiplies the gun's damage.", "parts": [
-            {"name": "Ball", "cost": 0, "mult": 1.0},
-            {"name": "Armor piercing", "cost": 280, "mult": 1.2},
-            {"name": "Incendiary", "cost": 650, "mult": 1.4},
-            {"name": "Explosive tip", "cost": 1200, "mult": 1.65}]},
+        "gun": {"name": "Machine gun", "short": "Gun", "what": "Damage per round. The big ones kick harder.", "parts": [
+            {"name": "T1 · Salvaged .30 cal", "cost": 0, "damage": 14.0, "kick": 1.0, "wide": 0.85},
+            {"name": "T2 · Rebuilt .30 cal", "cost": 350, "damage": 17.0, "kick": 1.15, "wide": 1.0},
+            {"name": "T3 · Heavy-barrel .50", "cost": 800, "damage": 21.0, "kick": 1.6, "wide": 1.45},
+            {"name": "T4 · Twin-feed .50", "cost": 1500, "damage": 26.0, "kick": 1.85, "wide": 1.7}]},
+        "ammo": {"name": "Ammo type", "short": "Ammo", "what": "Multiplies the gun's damage, and the dear ones do something extra.", "parts": [
+            {"name": "Ball", "cost": 0, "mult": 1.0, "tracer": "ffd27a"},
+            {"name": "Armor piercing", "cost": 280, "mult": 1.2, "tracer": "e8f4ff", "through": 1},
+            {"name": "Incendiary", "cost": 650, "mult": 1.4, "tracer": "ff7a2c", "burn": 0.5},
+            {"name": "Explosive tip", "cost": 1200, "mult": 1.65, "tracer": "ff4a35", "splash": 0.3}]},
         "sight": {"name": "Sight", "short": "Sight", "what": "The gunner hits more often and reaches further.", "parts": [
             {"name": "Iron sights", "cost": 0, "hit": 0.75, "range": 30.0},
             {"name": "Ring sight", "cost": 200, "hit": 0.82, "range": 34.0},
@@ -266,11 +266,41 @@ var CFG := {
     "gunner_handgun": {"damage": 9.0, "rate": 1.6, "range": 13.0, "hit_chance": 0.8},
     "back_seat_gun": {"damage": 8.0, "rate": 0.9, "range": 10.0, "hit_chance": 0.7},
     # road events. each is rolled once per run; "at" is how far into the run it starts (0..1)
+    # ---- shooting. Guns and ammo are in slots: kick = how hard a gun shoves, wide = how thick its tracers are; ammo: tracer = their colour,
+    # through = how many more a round goes on to hit, burn = share of a round's damage a second while the target burns, splash = share that those beside it take.
+    "shots": {"puffs": 90, "brass": {"count": 40, "size": 1.35},
+        "glow_from": 0.55,             # the barrel starts to glow at this share of the belt
+        "through": {"reach": 9.0, "wide": 0.35, "keep": 0.6}, "burn": {"secs": 1.6}, "splash": {"radius": 1.1, "shown": 0.35}},
+    # the aiming mark in the gunner's seat, in pixels of a 390 wide screen (scripts/run_sight.gd)
+    "sight": {"gap": 9.0, "tick": 9.0, "spread": 13.0, "kick": 0.3, "settle": 3.2, "ring": 34.0, "hit_secs": 0.14, "kill_secs": 0.35},
+    # help for a thumb: the gun's swing over a target (1 = none), how near the mark that counts (metres beside its edge), how fast the gun goes
+    # along with a target while you fire (radians a second) once you have not dragged for "rest" seconds
+    "aim_help": {"over": 0.6, "reach": 1.3, "follow": 0.3, "rest": 0.08},
     "race": {"chance": 0.45, "at": [0.18, 0.5], "stake": [60, 140], "seconds": 26.0, "offer_seconds": 7.0,
         "room": 1.5, "rub": 2.0,      # room: the road left must fit this many times the race, so a slow race still ends before the depot; rub: damage for leaning on the roadster
-        "rival_pace": 0.985, "rival_surge": 0.035, "min_run_seconds": 70.0},
+        "min_run_seconds": 70.0,
+        # the roadster against your own top speed: holding your lane loses. gunner: its pace while your crew drives and you shoot. wait, chase: it
+        # eases off once it is this far ahead, and pushes once it is this far behind (metres, share of speed), so it stays a race.
+        "rival_pace": 1.018, "rival_surge": 0.02, "rival_accel": 0.22, "gunner": 0.95, "wait": [20.0, 0.035], "chase": [18.0, 0.02],
+        "nitrous": {"at": [0.55, 0.75], "secs": 1.8, "power": 0.1},      # its one shot: somewhere in this part of the race
+        # what beats it. draft: tuck in behind it (metres from your middle to its middle, how far to the side still counts) and the hole in the air
+        # pulls you along; it builds and fades in seconds, so you keep it for the pass. lean: what rubbing costs it a second. zombie: what running one down costs it. worst: the most it can lose to both. edge: what being pushed to the edge of the road costs it.
+        "draft": {"near": 4.0, "far": 17.0, "wide": 1.3, "power": 0.14, "build": 0.9, "fade": 4.5},
+        "cover": {"times": 2, "after": 0.5, "secs": 1.3, "speed": 2.2},      # how often it moves over to keep you behind it
+        "lean": 0.07, "zombie": 0.04, "recover": 0.03, "worst": 0.1, "edge": 0.08},
     "roadblock": {"chance": 0.5, "at": [0.55, 0.85], "warn_seconds": 5.0, "open_lanes": 1, "zombies": [4, 7],
-        "hit_damage": 18.0, "hit_slow": 0.35, "cargo_jolt": 12.0},
+        "hit_damage": 18.0, "hit_slow": 0.35, "cargo_jolt": 12.0, "hit_slowest": 0.4,      # hit_slowest: share of the damage that is left if you have braked right down
+        "bus": 0.5, "pile": 0.6,       # the chance of a bus where three shut lanes lie together, and of a heap of cars where two do
+        "gravity": 11.0, "drag": 9.0,  # how a wreck that was hit comes down and stops
+        # fuel drums stand in one of the shut lanes. Shoot them and they take the wrecks round them along: a way through of your own.
+        "fuel": {"chance": 0.75, "hp": 40.0, "blast": 7.5, "kills": 8.0, "hurts": 9.0, "near": 9.0}},
+    # trailers: which model and paint each type gets, and which of its variants each load is (scripts/run_trailer.gd, assets/cargo)
+    "trailers": {
+        "Flatbed": {"model": "flatbed", "paint": "6f7f86", "loads": {"Lumber": 1, "Scrap steel": 2, "Old cedar logs": 3, "V8 blocks": 4}},
+        "Box": {"model": "box", "paint": "a3a08f", "loads": {"Canned food": 1, "Water barrels": 1, "Longhorn cattle": 2, "Live gators": 3}},
+        "Tanker": {"model": "tanker", "paint": "8f9690", "loads": {"Diesel": 1}},
+        "Car hauler": {"model": "hauler", "paint": "8c3a2c", "loads": {}},      # (no list: any of its variants)
+        "worn": [[75.0, 0.18], [50.0, 0.38], [25.0, 0.6]]},      # below this condition of the load it is this dark with soot and dents
     # what you carry. durability: every hit on a load, whatever did it, is divided by this (2 = it takes twice as much to ruin it).
     "cargo": {"durability": 2.0},
     # raiders: one event at a time comes after the car (scripts/run_raiders.gd). A run rolls "chance" for one; long runs can get a second.

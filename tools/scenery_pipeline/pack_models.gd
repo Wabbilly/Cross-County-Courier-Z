@@ -1,15 +1,19 @@
 extends SceneTree
 # Turns the .bin models of models.py into the .res meshes the game loads, and writes data/scenery_models.json.
 #   godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=<folder of models.py>
+# models_cargo.py's go elsewhere: add  --to=res://assets/cargo/ --index=res://data/cargo_models.json
 func _init() -> void:
     var from := ""
+    var dir := "res://assets/scenery/models/"
+    var list := "res://data/scenery_models.json"
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--from="): from = a.trim_prefix("--from=")
+        if a.begins_with("--to="): dir = a.trim_prefix("--to=")
+        if a.begins_with("--index="): list = a.trim_prefix("--index=")
     var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + "/index.json"))
-    var dir := "res://assets/scenery/models/"
     DirAccess.make_dir_recursive_absolute(dir)
     for f in DirAccess.get_files_at(dir):      # models that are gone
-        if not index.has(f.get_basename()): DirAccess.remove_absolute(dir + f)
+        if f.ends_with(".res") and not index.has(f.get_basename()): DirAccess.remove_absolute(dir + f)
     var bytes := 0
     for id in index:
         var b := FileAccess.get_file_as_bytes("%s/%s.bin" % [from, id])
@@ -50,7 +54,7 @@ func _init() -> void:
         m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
         ResourceSaver.save(m, dir + id + ".res", ResourceSaver.FLAG_COMPRESS)
         bytes += FileAccess.get_file_as_bytes(dir + id + ".res").size()
-    var out := FileAccess.open("res://data/scenery_models.json", FileAccess.WRITE)
+    var out := FileAccess.open(list, FileAccess.WRITE)
     var lines := []
     for id in index: lines.append("  %s: %s" % [JSON.stringify(id), JSON.stringify(index[id])])
     out.store_string("{\n" + ",\n".join(lines) + "\n}\n")

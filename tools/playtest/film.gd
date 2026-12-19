@@ -16,6 +16,7 @@ var in_bend := false      # --bend  start any scene in the tightest bend of the 
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
 var flat := false   # --flat  a straight, level road
 var tow := false              # --tow: with a trailer on
+var load_as := ""   # --load="Flatbed:Old cedar logs"  a trailer of that type with that on it
 var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
 var pack := 5       # --pack=3  bikes in the pack scenes
 var record := ""    # --record=file.json  no pictures: write the raiders' movement down instead (recorder.gd), for the Dev Tool
@@ -49,6 +50,7 @@ func _ready() -> void:
         if a == "--gun": gun = true
         if a == "--flat": flat = true
         if a == "--tow": tow = true
+        if a.begins_with("--load="): load_as = a.trim_prefix("--load=")
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
         if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
@@ -69,7 +71,11 @@ func _job(slot: String, person := "", fragile := false) -> void:
 func _go() -> void:
     seed(7)
     Game.new_game("FLG")
+    if load_as != "": tow = true
     if tow or scene in ["trailer", "trailer_grab", "busy"]: _job("trailer")
+    if load_as != "":
+        Game.state.cargo[-1].trailer = load_as.get_slice(":", 0)
+        Game.state.cargo[-1].name = load_as.get_slice(":", 1)
     if scene in ["busy"]: _job("seat", "armed")
     if scene in ["boost", "busy"]: _own("boost", 1)
     if scene in ["z_left", "bike", "busy"]: _own("handgun", 1)
@@ -241,6 +247,10 @@ func _scene() -> int:
         "flatbed", "flatbed_men", "flatbed_driver":
             run.raiders.force("flatbed")
             return {"flatbed": 420, "flatbed_men": 660, "flatbed_driver": 330}[scene]
+        "shoot", "shoot_hot", "shoot_miss", "shoot_drive":      # you on the gun: zombies on the gun side; --fit=gun:3,ammo:2 for other guns
+            if scene != "shoot_drive": run._swap_seat()
+            for i in range(9): _z(i % 4 == 3, "R", x + 5.0 + (i % 3) * 1.6, -3.0 - 4.0 * i)
+            return 240
         "bodies": return 150      # the most bodies a run can have on the road: raiders and zombies
         "rammer_rear", "rammer_front":
             run.raiders.test_dir = scene.trim_prefix("rammer_")
@@ -256,11 +266,13 @@ func _scene() -> int:
             run.raiders.test_dir = "rear"
             run.raiders.force("rammer")
             return 1500
-        "race":
+        "race", "race_draft":
             run.race.at_miles = run.prog
             run.race.stake = 80.0
-            return 330
-        "roadblock", "roadblock_hit":
+            return 330 if scene == "race" else 780
+        "roadblock", "roadblock_hit", "roadblock_fuel", "roadblock_gun":
+            run.roadblock.C = Game.CFG.roadblock.duplicate(true)
+            run.roadblock.C.fuel.chance = 1.0
             run.roadblock.at_miles = run.prog
             return 300
         "pickups":
@@ -379,6 +391,15 @@ func _hands(i: int) -> void:
             if r and r.t > 6.0 and r.downs.is_empty() and not r.gone:
                 for p in r.people:
                     if p.is_driver() == (scene != "smg_pillion"): r.person_down(p, "shot"); break
+        "shoot", "shoot_hot", "shoot_miss", "shoot_drive":
+            for z in run.zs:
+                if z.st == "walk": z.z = minf(z.z, 6.0)
+            var t = run._nearest(1.0, 30.0, run.car_x + 1.1, false, true)
+            run.aim_down = i > 40 and (t != null or scene != "shoot")
+            if scene == "shoot_hot": run.heat = maxf(run.heat, Game.belt() * 0.75) if i == 41 else run.heat
+            if t != null and scene in ["shoot", "shoot_hot"]: run.aim = run.aim.lerp(Vector2(clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x + run.bend.at(t.z).x - run.car_x - 1.12)), -1.3, 1.5), -0.02), 0.12)
+            if scene == "shoot_miss": run.aim = Vector2(0.3 * sin(i * 0.03), -0.12)
+            if scene == "shoot_drive": run.fire_held = i > 20
         "bodies":
             if i % 10 == 5 and i < 60:
                 var b = run.raiders.spawn(["bike", "technical"][(i / 10) % 2], {"x": run.car_x + (-3.0 if i % 20 < 10 else 4.0), "z": -2.0, "quiet": true})
@@ -390,7 +411,25 @@ func _hands(i: int) -> void:
         "rammer_push_out": if r and r.move == "push" and r.st == "hold" and r.since > 0.8 and r.since < 0.84: run.car_tx = run.LANES[1] if run.car_x > 0.0 else run.LANES[2]
         "rammer_fight": run._ai_drive()
         "technical_wreck": pass
-        "race": if i == 60: run.race.accept()
+        "race", "race_draft":
+            if i == 60: run.race.accept()
+            var race: RunRace = run.race
+            if scene == "race_draft" and race.state == "racing":
+                var out: float = race.rx + (3.7 if race.rx < 0.0 else -3.7)
+                if race.rz > -4.0: run.car_tx = run.car_x if absf(run.car_x - race.rx) > 2.0 or race.rz > 5.0 else out
+                elif (race.draft > 0.95 or absf(run.car_x - race.rx) > 2.0) and race.rz > -12.0 and race.draft > 0.15: run.car_tx = out
+                else: run.car_tx = race.rx
+        "roadblock_fuel", "roadblock_gun":      # at the drums: from the driver's seat straight at them, or from the gunner's seat from the open lane
+            var b: RunRoadblock = run.roadblock
+            if b.drums:
+                if scene == "roadblock_fuel": run.car_tx = b.drums.position.x
+                elif not b.open_lanes.is_empty(): run.car_tx = run.LANES[b.open_lanes[0]]
+                if scene == "roadblock_gun":
+                    if run.mode != "gun": run._swap_seat()
+                    var d: Vector3 = run.bend.point(b.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
+                    run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.R.aim_swing[0]), float(run.R.aim_swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
+                run.fire_held = b.drums != null and b.drums.position.z > -44.0
+            else: run.fire_held = false
         "roadblock": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[run.roadblock.open_lanes[0]]
         "roadblock_hit": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[(run.roadblock.open_lanes[0] + 2) % 4]
         "pickups": if not run.pickups.items.is_empty() and run.pickups.items[0].node.position.z < 0.0: run.car_tx = run.pickups.items[0].node.position.x

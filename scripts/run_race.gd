@@ -1,8 +1,11 @@
 class_name RunRace
 extends Node3D
 # Road event: the street race. A small roadster pulls up on the driver's side and offers a bet. Take it and it is
-# first to the finish banner, zombies and all. Win: the stake, and wins count toward the race liveries.
-# Lose: you pay the stake. Numbers are in Game.CFG.race.
+# first to the finish banner, zombies and all. Win: the stake, and wins count toward the race liveries. Lose: you pay the stake.
+# It is a little faster than you, so holding your lane loses. What beats it: tuck in behind it and the hole in the air pulls you along
+# (pull, used by run.gd), then swing out and keep that speed for the pass; nitrous; leaning on it; and keeping zombies off. It moves over to
+# cover you a couple of times and has one shot of nitrous itself. From the gunner's seat your crew drives: keep the road clear for him.
+# Numbers are in Game.CFG.race.
 
 const MODEL_PATH := "res://assets/vehicles/roadster.glb"
 const COLORS := [Color("b3261e"), Color("e0a020"), Color("2f7d4f"), Color("d9d6cc"), Color("28509a")]
@@ -16,6 +19,15 @@ var rz := 30.0               # rival position along the road relative to the car
 var rx := 0.0
 var t := 0.0
 var surge_phase := 0.0
+var rv := 0.0                # its speed, on the same scale as run.speed
+var worn := 0.0              # speed it has lost to zombies and to being leaned on
+var draft := 0.0             # 0..1: how much its slipstream pulls you
+var drafting := false
+var nos_at := 0.0            # seconds into the race when it uses its nitrous
+var nos_t := 0.0
+var covers := 0
+var cover_t := 0.0           # > 0: it is moving over; < 0: it has seen you swing out and is about to
+var covering := false
 var rub_t := 0.0
 var finish: Node3D
 var finish_z := 0.0
@@ -116,11 +128,49 @@ func _finish_line() -> void:
     finish.position = Vector3(0, 0, finish_z)
     add_child(finish)
     run.bend.hold(finish)
-    for side in [-1.0, 1.0]:
-        run._box(finish, Vector3(0.4, 7.5, 0.4), Vector3(side * (run.ROAD_HALF + 1.2), 3.75, 0), Color("d9d6cc"))
-    for i in range(16):          # checkered banner
-        for j in range(2):
-            run._box(finish, Vector3(1.05, 0.6, 0.12), Vector3(-run.ROAD_HALF - 0.7 + 1.05 * (i + 0.5), 6.4 + j * 0.6, 0), Color("111214") if (i + j) % 2 == 0 else Color("f2f0ea"), true)
+    finish.add_child(RoadProp.make("finish"))
+
+# How much faster than usual the car goes, behind the roadster or just out from behind it.
+func pull() -> float: return 1.0 + draft * float(Game.CFG.race.draft.power) if state == "racing" else 1.0
+
+# The roadster's own driving: how fast, when the nitrous, and where across the road.
+func _drive(dt: float) -> void:
+    var c: Dictionary = Game.CFG.race
+    var top := Game.top_speed()
+    var pace := top * float(c.rival_pace) * (1.0 + float(c.rival_surge) * sin(surge_phase + t * 0.9))
+    if rz < -float(c.wait[0]): pace -= top * float(c.wait[1])
+    if rz > float(c.chase[0]): pace += top * float(c.chase[1])
+    if run.mode == "gun": pace *= float(c.gunner)
+    if nos_at > 0.0 and t >= nos_at:
+        nos_at = 0.0
+        nos_t = float(c.nitrous.secs)
+        Sfx.play("boost", 0.03, 0.0, 1.1, Vector3(rx, 0.8, rz))
+        run._say("THE ROADSTER HIT ITS NITROUS", 1.4)
+    if nos_t > 0.0:
+        nos_t -= dt
+        pace += top * float(c.nitrous.power)
+        for side in [-0.35, 0.35]: run.shots.puff(run.bend.point(Vector3(rx + side, 0.42, rz + 2.0)), Vector3(0, 0.2, 5.0), 0.3, 0.5, 0.14, Color(0.45, 0.7, 1.0, 0.95), false, true)
+    worn = move_toward(minf(worn, float(c.worst)), 0.0, float(c.recover) * dt)
+    if absf(rx) > run.ROAD_HALF - 1.3:      # pushed onto the edge of the road: it loses ground until it is back on
+        pace *= 1.0 - float(c.edge)
+        if absf(run.car_x - rx) > 2.2 or absf(rz) > 4.4: rx = move_toward(rx, 0.0, float(c.cover.speed) * dt)
+    rv = move_toward(rv, pace - top * worn, float(c.rival_accel) * dt * (2.0 if nos_t > 0.0 else 1.0))
+    # ----- its slipstream
+    var D: Dictionary = c.draft
+    drafting = rz < -float(D.near) and rz > -float(D.far) and absf(run.car_x - rx) < float(D.wide)
+    draft = move_toward(draft, 1.0 if drafting else 0.0, dt / float(D.build if drafting else D.fade))
+    if draft > 0.5:      # the air comes past in streaks
+        if randf() < dt * 30.0: run.shots.puff(Vector3(run.car_x + [-1.05, 1.05].pick_random(), randf_range(0.5, 1.3), -2.4), Vector3.ZERO, 0.1, 0.5, 0.3, Color(1, 1, 1, 0.35 * draft))
+    # ----- you swing out to pass: it moves over in front of you, but not for ever, and slower than you can go round it
+    var V: Dictionary = c.cover
+    if covering:
+        cover_t -= dt
+        if cover_t < float(V.secs): rx = move_toward(rx, clampf(run.car_x, -run.ROAD_HALF + 1.2, run.ROAD_HALF - 1.2), float(V.speed) * dt)
+        if cover_t <= 0.0 or rz > -4.8: covering = false
+    elif draft > 0.5 and not drafting and covers < int(V.times) and rz < -5.0 and rz > -13.0 and absf(run.car_x - rx) > 1.5:
+        covers += 1
+        covering = true
+        cover_t = float(V.secs) + float(V.after)
 
 func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.race
@@ -148,16 +198,26 @@ func tick(dt: float, v: float) -> void:
                 state = "racing"
                 t = 0.0
                 surge_phase = randf() * TAU
+                rv = run.speed
+                worn = 0.0
+                draft = 0.0
+                covers = 0
+                covering = false
+                nos_t = 0.0
+                nos_at = float(c.seconds) * randf_range(float(c.nitrous.at[0]), float(c.nitrous.at[1]))
                 _finish_line()
                 Sfx.play("beep", 0.0, 0.0, 1.5)
                 run._say("GO! FIRST TO THE BANNER", 1.5)
         "racing":
             t += dt
-            var pace: float = Game.top_speed() * float(c.rival_pace) * (1.0 + float(c.rival_surge) * sin(surge_phase + t * 0.9))
-            rz += (run.speed - pace) * float(Game.CFG.world_speed) * dt
+            _drive(dt)
+            rz += (run.speed - rv) * float(Game.CFG.world_speed) * dt
+            if rz > -4.6 and rz < -3.4 and absf(run.car_x - rx) < 1.3:      # nose to tail: you push it along instead of driving into it
+                rz = -4.6
+                run.speed = minf(run.speed, rv)
             finish.position.z += v * dt
             finish_z = finish.position.z
-            run.hud.race.text = "RACE · %d m to go · you are %s" % [int(maxf(0.0, -finish_z)), "AHEAD" if rz > 0.0 else "BEHIND"]
+            run.hud.race.text = "RACE · %d m TO GO · %s%s" % [int(maxf(0.0, -finish_z)), "SIDE BY SIDE" if absf(rz) < 1.5 else "%d m %s" % [roundi(absf(rz)), "AHEAD" if rz > 0.0 else "BEHIND"], "\nSLIPSTREAM" if drafting else ("\nTUCK IN BEHIND IT" if rz < -4.0 and draft < 0.2 and run.mode == "drive" else "")]
             if run.over == "arrive":      # the depot came first: nobody won, nobody pays
                 _void()
             elif run.over != "":
@@ -184,7 +244,8 @@ func tick(dt: float, v: float) -> void:
         if state == "racing":       # the rival ploughs through whatever stands in its lane
             for z in run.zs:
                 if z.st == "walk" and absf(z.x - rx) < 1.1 and absf(z.z - rz) < 2.4:
-                    run._kill(z, false)
+                    run._kill(z, false, "ram", z.x - rx)
+                    worn += float(c.zombie) * (2.0 if z.big else 1.0)
 
 func _void() -> void:
     state = "leaving"
@@ -202,10 +263,12 @@ func _rub(dt: float) -> void:
     rx = clampf(rx - away * 3.0 * dt, -run.ROAD_HALF + 1.0, run.ROAD_HALF - 1.0)
     run.car_x = rx + away * 1.95
     if (run.car_tx - rx) * away < 1.95: run.car_tx = run.car_x
+    if state == "racing": worn += float(Game.CFG.race.lean) * dt
     if rub_t <= 0.0 and run.over == "":
         rub_t = 0.8
         run._hurt(float(Game.CFG.race.rub), "shove", -away)
         Sfx.play("ram_metal", 0.08, 0.0, 1.15)
+        Fx.sparks(run, run.bend.point(Vector3((run.car_x + rx) / 2.0, 0.6, clampf(rz, -2.0, 2.0))), run.road_v(), 18)
 
 func _end(won: bool, why: String) -> void:
     state = "leaving"

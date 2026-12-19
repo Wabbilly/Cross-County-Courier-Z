@@ -77,6 +77,7 @@ var pickups: RunPickups
 var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
+var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
 var groan_t := 2.0
 var gas_warned := false
@@ -146,6 +147,9 @@ func _ready() -> void:
     for m in [pickups, race, roadblock, raiders]:
         add_child(m)
         m.setup(self)
+    shots = RunShots.new()
+    add_child(shots)
+    shots.setup(self)
     add_child(depots)
     depots.setup(self)
     add_child(exits)
@@ -257,6 +261,7 @@ func steer_by(dx: float) -> void:
 # Dragging the grips, or anywhere on the view from the gunner's seat: swings the gun.
 func aim_by(rel: Vector2) -> void:
     if mode == "gun":
+        rel *= guns.aim_scale()
         aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), float(R.aim_swing[0]), float(R.aim_swing[1]))
         aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
 
@@ -454,6 +459,7 @@ func _process(dt: float) -> void:
     boost_cool -= dt
     var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(float(R.grab_drag.max), drag))
     if exits.on_shoulder(): target *= Game.shoulder()
+    target *= race.pull()      # in the roadster's slipstream
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
     var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
@@ -597,6 +603,7 @@ func _process(dt: float) -> void:
                 break
     # ----- guns (scripts/run_guns.gd)
     guns.tick(dt)
+    shots.tick(dt, v)
     _fade_tracers(dt)
     # ----- road events and pickups
     pickups.tick(dt, v)
@@ -635,6 +642,7 @@ func _process(dt: float) -> void:
         if over_t <= 0.0 and not hud.has("done"):
             _summary()
     _camera(1.0 - pow(0.001, dt))
+    shots.sight.tick(dt)
     crowd.tick(dt, v)
     bend.lay()
     _hud(dt)
@@ -773,7 +781,7 @@ func _camera(k: float) -> void:
         chase_look = Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
     cams._show(cams.riding() if view < 0.5 else "")
     var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-    var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - dir * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
+    var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - Vector3(dir.x, dir.y * 0.15, dir.z) * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
         var crew := rig.part(id)
         if crew: crew.visible = view < 0.5
