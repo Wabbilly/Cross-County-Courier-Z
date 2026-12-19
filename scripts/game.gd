@@ -1322,6 +1322,13 @@ func gates_changed() -> void:
         state.board = state.board.filter(func(j): return depot_miles(state.at, j.dest) < INF)
         if state.board.is_empty(): refresh_board()
 
+# Is there a part in these slots (all of them if none are named) that can be bought right now? The green mark in the menus.
+func can_upgrade(in_slots := []) -> bool:
+    for slot in (in_slots if not in_slots.is_empty() else CFG.slots.keys()):
+        for i in range(CFG.slots[slot].parts.size()):
+            if part_state(slot, i) == "buy": return true
+    return false
+
 func owned_count(slot: String) -> int:
     var n := 0
     for i in range(CFG.slots[slot].parts.size()):
@@ -1498,6 +1505,31 @@ func after_detour(plan: Dictionary) -> Array:
         for m in plan.marks:
             if m.town == j.dest: day = m.day
         out.append({"job": j, "day": day, "late": days_late(j, day), "share": late_share(j, day)})
+    return out
+
+# ---------- jobs on the way
+# The drive to a depot with these jobs from the board on board as well, or {} if that is not simply "on the way": their drops have to lie on the
+# road the car takes anyway, no miles are added, nothing already on board gets there later and they are in time themselves.
+# gate = the region of the boss this drive is going to fight ("" = none).
+func along(to: String, gate: String, jobs: Array) -> Dictionary:
+    return _as_if_open(gate, func():
+        var was := plan_drive(to)
+        if was.kind == "far": return {}
+        var shares: Array = after_detour(was).map(func(a): return float(a.share))
+        var before: Array = state.cargo
+        state.cargo = before + jobs
+        var now := plan_drive(to)
+        var ok: bool = now.kind != "far" and float(now.marks[-1].total) <= float(was.marks[-1].total) + 1.0 \
+            and jobs.all(func(j): return now.marks.any(func(m): return m.town == j.dest))
+        if ok:
+            var after := after_detour(now)
+            for i in range(after.size()): ok = ok and float(after[i].share) >= (shares[i] if i < shares.size() else 1.0) - 0.001
+        state.cargo = before
+        return now if ok else {})
+
+func jobs_along(to: String, gate := "") -> Array:      # what this board has for a drive to a depot, best paid first
+    var out: Array = state.board.filter(func(j): return slot_job(j.slot) == null and job_reach(j).ok and not along(to, gate, [j]).is_empty())
+    out.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
     return out
 
 func set_off(run: Dictionary) -> void:      # leave on a run from plan_drive()

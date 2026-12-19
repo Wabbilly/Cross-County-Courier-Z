@@ -44,6 +44,10 @@ func _press(text: String) -> bool:
             return true
     return false
 
+func _past_along() -> void:      # the card about jobs on the way, if this depot has any: drive on without them
+    await _frames(2)
+    if main.screen == "map" and main.current.get_children().any(func(c): return c is MapAlong): _press("Drive without")
+
 func _touch(index: int, at: Vector2, pressed: bool) -> void:      # a finger going down or lifting, as the screen reports it
     var ev := InputEventScreenTouch.new()
     ev.index = index
@@ -111,6 +115,7 @@ func _go() -> void:
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_travel()
+    if error == "": error = await _check_comfort()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_cargo_care()
@@ -166,6 +171,7 @@ func _trip() -> String:
         if not _press("Drive to"):
             error = "no drive button for the drop"
             return ""
+        await _past_along()
         await _frames(5)
         if main.screen != "run":
             error = "the run did not start"
@@ -2283,6 +2289,87 @@ func _road_by_states() -> String:
     return ""
 
 # ----- cargo care: the garage shows a worn load and patches it up for cash
+# ----- small comforts of the menus: the green mark on what can be bought, jobs on the way, and the leads standing like people
+func _check_comfort() -> String:
+    for who in GarageRoom.POSES:
+        for bone in GarageRoom.POSES[who]:
+            if String(bone).ends_with("LowerArm") and float(GarageRoom.POSES[who][bone][0]) > 0.0: return "the %s's elbow bends backwards" % who
+    var before: Dictionary = Game.state.duplicate(true)
+    var error: String = await _marks()
+    if error == "": error = await _jobs_on_the_way()
+    Game.state = before
+    main.go("garage")
+    await _frames(3)
+    return error
+
+func _marks() -> String:
+    var marked := func(b: Control) -> bool: return b.get_children().any(func(c): return String(c.name).begins_with("UpMark"))
+    for cash in [0.0, 150.0, 99999.0, -1.0]:
+        Game.new_game("FLG")
+        if cash < 0.0:
+            for slot in Game.CFG.slots: Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
+        Game.state.cash = absf(cash) if cash >= 0.0 else 99999.0
+        main.go("garage", {"tab": "custom"})
+        await _frames(3)
+        var g: Node = main.current
+        var any: bool = cash > 0.0
+        if Game.can_upgrade() != any: return "with $%d the game says an upgrade can%s be bought" % [int(cash), "not" if any else ""]
+        if marked.call(g.frame.rail.get_child(1)) != any: return "the green mark on Customize is wrong with $%d" % int(cash)
+        for group in Game.CFG.groups:
+            if marked.call(g.pins[group.id]) != Game.can_upgrade(group.slots): return "the green mark on %s is wrong with $%d" % [group.id, int(cash)]
+    return ""
+
+func _jobs_on_the_way() -> String:
+    var offered := 0
+    var trips := 0
+    var shown := false
+    for k in range(60):
+        Game.new_game(["FLG", "ABQ", "DEN", "DFW", "OKC"][k % 5])
+        var best = null
+        for j in Game.state.board:
+            if Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j
+        if best == null: continue
+        Game.take_job(int(best.id))
+        trips += 1
+        var plan: Dictionary = Game.plan_drive(best.dest)
+        var jobs: Array = Game.jobs_along(best.dest)
+        if Game.state.cargo.size() != 1: return "asking about jobs on the way changes what is on board"
+        for j in jobs:
+            offered += 1
+            if Game.slot_job(j.slot) != null: return "a job on the way has no room on the car"
+            var with: Dictionary = Game.along(best.dest, "", [j])
+            if absf(float(with.marks[-1].total) - float(plan.marks[-1].total)) > 1.0 or not with.marks.any(func(m): return m.town == j.dest): return "a job on the way to %s adds miles" % best.dest
+        if jobs.is_empty() or shown: continue
+        shown = true
+        main.go("map")
+        await _frames(4)
+        main.current._select(best.dest, false)
+        await _frames(4)
+        if not _press("Drive to"): return "no drive button"
+        await _frames(3)
+        if main.screen != "map" or not _press("Add " + String(jobs[0].name)): return "setting off does not offer the job on the way"
+        await _frames(3)
+        if not _press("Load it and drive"): return "the card has no way on with the job"
+        await _frames(4)
+        if main.screen != "run" or not Game.state.cargo.has(jobs[0]) or Game.state.cargo.size() != 2: return "the job on the way was not loaded"
+        # closed with the cross it stays closed, and the button drives
+        Game.state.cargo.erase(jobs[0])
+        Game.state.board.append(jobs[0])
+        main.go("map")
+        await _frames(4)
+        main.current._select(best.dest, false)
+        await _frames(4)
+        _press("Drive to")
+        await _frames(3)
+        if not _press("Back to the map"): return "the card cannot be closed"
+        await _frames(3)
+        if main.screen != "map" or not _press("Drive to"): return "closing the card does not lead back to the map"
+        await _frames(4)
+        if main.screen != "run" or Game.state.cargo.size() != 1: return "the card comes back after it was closed"
+    if not shown: return "no board in %d trips had a job on the way" % trips
+    print("TRIP comfort: green marks follow the cash; %d jobs on the way over %d trips, all without an extra mile; the card adds one or is closed for good; both leads stand with sound elbows" % [offered, trips])
+    return ""
+
 func _open_gates() -> void:      # the checks that are not about the gates may go anywhere; the trip above them has every gate shut
     Game.state.gates = Game.regions.guarded()
     Game.gates_changed()

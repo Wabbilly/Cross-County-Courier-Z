@@ -15,10 +15,10 @@ const PLACES := {
     "crew": [["greaser", 2.2, -2.0, 140], ["seventies", 1.35, -2.5, 165]],
     "arrive": [["greaser", 2.45, 0.9, 150], ["seventies", -2.2, -1.1, 185]]}
 # How they stand: bone -> degrees turned from the rest pose.
-const POSES := {
-    "greaser": {"LeftUpperArm": [-22, 0, 14], "LeftLowerArm": [78, 0, -30], "RightUpperArm": [-22, 0, -14], "RightLowerArm": [78, 0, 30], "LeftUpperLeg": [0, 0, 5],
+const POSES := {      # arms: less than 0 on x swings forward, and an elbow or knee only bends the way a person's does (elbow below 0)
+    "greaser": {"LeftUpperArm": [16, 0, 16], "LeftLowerArm": [-62, 0, -34], "RightUpperArm": [16, 0, -16], "RightLowerArm": [-62, 0, 34], "LeftUpperLeg": [0, 0, 5],
         "RightUpperLeg": [14, 0, -4], "RightLowerLeg": [-12, 0, 0], "Head": [0, 16, 0], "Chest": [-3, 4, 0]},
-    "seventies": {"LeftUpperArm": [4, 0, 8], "LeftLowerArm": [14, 0, 0], "RightUpperArm": [40, 0, 0], "RightLowerArm": [98, 0, 28], "LeftUpperLeg": [10, 0, 5],
+    "seventies": {"LeftUpperArm": [4, 0, 8], "LeftLowerArm": [-14, 0, 0], "RightUpperArm": [12, 0, -38], "RightLowerArm": [-58, 0, 72], "LeftUpperLeg": [10, 0, 5],
         "LeftLowerLeg": [-10, 0, 0], "RightUpperLeg": [0, 0, -5], "Head": [3, -18, 0], "Chest": [0, -6, 0]}}
 const GEAR := ["Hands_Bare", "Hands_Gloved", "Sunglasses", "Handgun_Holstered"]
 

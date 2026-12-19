@@ -175,6 +175,7 @@ func _map() -> String:
     await t._frames(4)
     if t._press("Drive here"): return "a shut depot can simply be driven to"
     if not t._press("Challenge"): return "no Challenge button for %s" % plan.to
+    await t._past_along()
     await t._frames(4)
     if t.main.screen != "run" or not t.main.current.run.has("gate") or t.main.current.run.gate.region != region: return "Challenge did not set off to the boss"
     var r: Node = t.main.current

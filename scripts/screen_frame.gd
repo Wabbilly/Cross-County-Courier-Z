@@ -174,6 +174,9 @@ func _fill_rail() -> void:
         b.accessibility_name = String(TABS[i][1]) + (". " + String(says[id]) if says.has(id) else "")
         b.pressed.connect(func(): tab_picked.emit(id))
         rail.add_child(b)
+        if id == "custom" and Game.can_upgrade():
+            UI.up_mark(b)
+            b.accessibility_name += ". An upgrade you can pay for"
         if id == "service" and alert:
             var mark := UI.space(20, 20)
             mark.position = Vector2(b.size.x - 18.0, -6)

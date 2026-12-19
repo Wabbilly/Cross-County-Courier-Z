@@ -164,6 +164,7 @@ func _free_travel() -> String:
     t.main.current._select("LAS", false)
     await t._frames(4)
     if not t._press("Drive here"): return "no Drive here button for a depot with no drop"
+    await t._past_along()
     await t._frames(4)
     if t.main.screen != "run" or Game.pending_run.to != "LAS": return "Drive here did not set off"
     var paid := 500.0 - float(Game.state.cash)
@@ -189,6 +190,7 @@ func _free_travel() -> String:
     var words := _words(t.main.current)
     if not words.contains("due day 4") or not words.contains("off"): return "the map does not show what the detour does to the loads"
     if not t._press("Drive to Albuquerque"): return "the way past a drop does not offer the drop"
+    await t._past_along()
     await t._frames(4)
     Game.state.cargo[1].cond = 60.0
     sum = Game.finish_run("arrive", {"driven": float(Game.pending_run.miles)})
@@ -354,6 +356,7 @@ func _exit() -> String:
     await t._frames(40)
     if t.main.screen != "map" or t.main.current.sel != "OKC": return "carrying on does not open the rest of the trip"
     if not t._press("Drive to Oklahoma City"): return "the rest of the trip cannot be driven"
+    await t._past_along()
     await t._frames(4)
     if t.main.screen != "run" or Game.pending_run.to != "OKC": return "the rest of the trip does not set off"
     # the arrival can be skipped with a tap too

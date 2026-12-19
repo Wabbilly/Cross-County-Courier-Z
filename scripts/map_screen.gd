@@ -24,6 +24,7 @@ const ZOOM_MAX := 6.0
 var zoom := 1.0            # layout units per map unit
 var pan := Vector2.ZERO
 var aim := {}              # {"zoom", "pan"} the view is gliding to
+var asked := false            # the card about jobs on the way has been up (scripts/map_along.gd)
 var sel := ""              # the depot the panel is about
 var info := ""             # the stop whose card is open on the map ("" for the plain "next stop" card)
 var plan := {}             # Game.plan_drive() for it
@@ -838,6 +839,26 @@ func _stop_plate(i: int, w: float) -> Button:
     return b
 
 func _drive(straight: bool) -> void:
+    var gate := String(plan.get("gate", ""))
+    var to: String = sel if gate == "" else String(plan.to)
+    if not straight and not asked:      # something here that drops off along this very road?
+        var jobs: Array = Game.jobs_along(to, gate)
+        if not jobs.is_empty():
+            asked = true      # (once a visit: closed with the cross, the button simply drives)
+            MapAlong.show_on(self, to, gate, jobs, _leave_with)
+            return
+    _leave(straight)
+
+func _leave_with(jobs: Array) -> void:
+    var gate := String(plan.get("gate", ""))
+    var to: String = sel if gate == "" else String(plan.to)
+    for j in jobs: Game.take_job(int(j.id))
+    if not jobs.is_empty():
+        Sfx.play("load", 0.04)
+        plan = Game.plan_drive(to) if gate == "" else Game.plan_challenge(gate)
+    _leave(false)
+
+func _leave(straight: bool) -> void:
     Game.set_off(Game.plan_drive(sel, true).run if straight else plan.run)
     get_parent().go("run")
 
@@ -910,8 +931,9 @@ func _unhandled_input(ev: InputEvent) -> void:
     elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
         _zoom_at(ev.position, 1.12 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 0.89)
 
-func test_hook() -> void:      # testing:  -- --screen=map --pick=SEA --card=AMA --zoom=0.4
+func test_hook() -> void:      # testing:  -- --screen=map --pick=SEA --card=AMA --zoom=0.4 --go (presses Drive)
     for a in OS.get_cmdline_user_args():
+        if a == "--go": _drive.bind(false).call_deferred()
         if a.begins_with("--pick="):
             _select(a.trim_prefix("--pick="), false)
         elif a.begins_with("--card="):

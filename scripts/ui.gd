@@ -222,6 +222,22 @@ static func tab(text: String, on: bool, size := 19) -> Button:
     _letters(b, DARK if on else INK, size, "heavy" if on else "body")
     return b
 
+# The green mark: something here can be bought right now. It sits on the top right corner of a button.
+const MARK := Color("35b558")
+static func up_mark(on: Control, wide := 20.0) -> void:
+    var m := space(wide, wide)
+    m.name = "UpMark"
+    m.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    m.position = Vector2(-wide + 6.0, -6.0)
+    m.draw.connect(func():
+        var c := Vector2(wide, wide) / 2.0
+        var r := wide / 2.0
+        m.draw_circle(c + Vector2(0, 1), r + 1.0, Color(0, 0, 0, 0.5), true, -1.0, true)
+        m.draw_circle(c, r, MARK, true, -1.0, true)
+        var k := wide / 20.0
+        m.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6) * k, c + Vector2(5.5, 0) * k, c + Vector2(2, 0) * k, c + Vector2(2, 5.5) * k, c + Vector2(-2, 5.5) * k, c + Vector2(-2, 0) * k, c + Vector2(-5.5, 0) * k]), Color.WHITE))
+    on.add_child(m)
+
 static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     var p := ProgressBar.new()
     p.min_value = 0.0

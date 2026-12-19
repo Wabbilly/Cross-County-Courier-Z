@@ -589,11 +589,8 @@ func _next_part(gid: String) -> Array:      # the cheapest next upgrade in a gro
     return best
 
 func _can_buy(gid: String) -> bool:
-    for slot in _group(gid).slots:
-        for i in range(Game.CFG.slots[slot].parts.size()):
-            if Game.part_state(slot, i) == "buy":
-                return true
-    return false
+    if gid == "extras": return Game.extra_state("part", String(Game.regions.of_town(Game.state.at).sells.get("part", ""))) == "buy"
+    return not _group(gid).is_empty() and Game.can_upgrade(_group(gid).slots)
 
 func _custom_home() -> void:
     var owned := 0
@@ -723,6 +720,7 @@ func _chips(options: Array, on: String, act: Callable) -> void:      # back, the
     for o in options:
         var b := UI.tab(o[1], o[0] == on, 18 if options.size() < 4 else 17)
         b.pressed.connect(act.bind(o[0]))
+        if Game.CFG.slots.has(o[0]) and Game.can_upgrade([o[0]]): UI.up_mark(b, 17.0)
         row.add_child(UI.grow(b))
 
 # One group (Armor, Gun, Engine, Wheels, Crew): a page per slot, its parts on the pegboard, what the picked one changes, and buying or fitting it.
@@ -1234,25 +1232,25 @@ func _fill_pins() -> void:
             var n: int = Game.board_for(s[0]).size()
             done = j != null
             note = String(j.name) if done else ("fill this one" if lit == s[0] else (UI.count(n, "job") if n > 0 else "no jobs"))
-        pins[s[0]] = _placard(s[0], title, note, done, lit == s[0] and not done, s[3] == "group" and _can_buy(s[0]))
+        pins[s[0]] = _placard(s[0], title, note, done, lit == s[0] and not done, s[3] in ["group", "extras"] and _can_buy(s[0]))
         pin_root.add_child(pins[s[0]])
 
 func _placard(id: String, title: String, note: String, done: bool, lit: bool, up: bool) -> Button:
     var b := UI.skin_button("on" if lit else "spot", title + (": " + note if note != "" else ""))
     b.pressed.connect(_pick.bind(id))
     var ink := UI.DARK if lit else UI.INK
-    var w := maxf(UI.text_width(title, 18, "heavy") + (22.0 if done or up else 0.0), UI.text_width(note, 18))
+    var w := maxf(UI.text_width(title, 18, "heavy") + (22.0 if done else 0.0), UI.text_width(note, 18))
     b.custom_minimum_size = Vector2(clampf(w + 24.0, 78.0, 122.0), 54.0 if note != "" else 44.0)
     b.draw.connect(func():
-        var x := (b.size.x - UI.text_width(title, 18, "heavy") - (20.0 if done or up else 0.0)) / 2.0
+        var x := (b.size.x - UI.text_width(title, 18, "heavy") - (20.0 if done else 0.0)) / 2.0
         var y := 22.0 if note != "" else 28.0
         if done: UI.icon(b, "check", Vector2(x, y - 14), 16, UI.GOOD)
-        if up: b.draw_colored_polygon(PackedVector2Array([Vector2(x + 7, y - 13), Vector2(x + 14, y - 5), Vector2(x + 9.5, y - 5), Vector2(x + 9.5, y), Vector2(x + 4.5, y), Vector2(x + 4.5, y - 5), Vector2(x, y - 5)]), UI.WARN)
-        b.draw_string(UI.font("heavy"), Vector2(x + (20.0 if done or up else 0.0), y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+        b.draw_string(UI.font("heavy"), Vector2(x + (20.0 if done else 0.0), y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
         if note != "":
             var fs := UI.fit_size(note, b.size.x - 14.0, 18, 13)
             b.draw_string(UI.font("body"), Vector2(0, 42), note, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, fs, ink))
     b.set_meta("lit", lit)
+    if up: UI.up_mark(b)
     return b
 
 # The placards stand in one row above the car and one below it, each with a line to its spot. In a row they keep the order of
