@@ -28,7 +28,7 @@ var CFG := {
     "base_health": 100.0,
     "groups": [
         {"id": "armor", "name": "Armor", "slots": ["front", "plate", "win", "roof"]},
-        {"id": "gun", "name": "Gun", "slots": ["gun", "ammo", "sight", "belt"]},
+        {"id": "gun", "name": "Gun", "slots": ["gun", "ammo", "sight", "belt", "headgun"]},
         {"id": "engine", "name": "Engine", "slots": ["engine", "boost", "trans"]},
         {"id": "wheels", "name": "Wheels", "slots": ["wheels", "tank"]},
         {"id": "crew", "name": "Crew", "slots": ["handgun", "gloves", "shades"]}],
@@ -77,6 +77,14 @@ var CFG := {
             {"name": "Long belt", "cost": 300, "capacity": 65},
             {"name": "Ammo can feed", "cost": 700, "capacity": 95},
             {"name": "Twin can feed", "cost": 1200, "capacity": 130}]},
+        # damage is per shot, rate is shots a second (one side after the other), rounds is what a shot takes out of the ammo bar,
+        # range in metres from the bumper, through = how many more a round goes on to hit
+        "headgun": {"name": "Headlight guns", "short": "Nose", "what": "Two guns beside the headlights that the driver fires straight ahead. They share the gun's ammo, and leave the gunner free to cover the side.", "parts": [
+            {"name": "None", "cost": 0, "damage": 0.0, "rate": 1.0, "rounds": 0, "range": 0.0, "through": 0, "tracer": "ffd27a"},
+            {"name": "T1 · Pipe guns", "cost": 260, "damage": 7.0, "rate": 8.0, "rounds": 1, "range": 34.0, "through": 0, "tracer": "e8b060"},
+            {"name": "T2 · Jacketed .30s", "cost": 540, "damage": 9.0, "rate": 9.5, "rounds": 1, "range": 38.0, "through": 0, "tracer": "ffd27a"},
+            {"name": "T3 · Heavy .50s", "cost": 1000, "damage": 16.0, "rate": 9.0, "rounds": 1, "range": 42.0, "through": 1, "tracer": "ffb84a"},
+            {"name": "T4 · Twin .50s", "cost": 1700, "damage": 24.0, "rate": 8.0, "rounds": 2, "range": 46.0, "through": 2, "tracer": "ff8a3c"}]},
         "engine": {"name": "Engine", "short": "Engine", "what": "Top speed.", "parts": [
             {"name": "T1 · Tired 383", "cost": 0, "speed": 1.0},
             {"name": "T2 · Rebuilt 440", "cost": 350, "speed": 1.08},
@@ -156,6 +164,7 @@ var CFG := {
         "big_commit": 14.0,            # a big one stops following the car this many metres out
         "ai_shake_after": 1.2,         # you on the gun: the AI driver throws off whatever has hung on this long, seconds
         "tow_camera": 5.0,             # the chase camera pulls back this far with a trailer on, so the car is not hidden behind it
+        "gun_back": 1.35,              # how far past straight out the AI gunner swings to the rear, radians
         "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
@@ -169,7 +178,7 @@ var CFG := {
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
         "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
-        "knock": {"ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055},      # how hard each thing shakes the picture, 0..1
+        "knock": {"ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
         "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
@@ -184,6 +193,11 @@ var CFG := {
         "looks": {"mountain": [1.15, 1.25], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "other": [0.7, 0.6]}},
     # marker posts and tar on the road (scripts/run_road.gd)
     "road_dressing": {"posts": 44, "post_gap": 12.0, "post_out": 2.1, "post": "b9b4a6", "reflector": "ffd27a", "tar": 40, "tar_gap": 6.0, "tar_dark": 0.24},
+    # headlight guns (scripts/run_guns.gd); what each tier does is in slots.headgun
+    "headgun": {"deploy": 0.28, "linger": 1.2,      # seconds for the doors to open and the barrels to run out, and how long they stay out after the last shot
+        "aim": 1.0,                # metres beside the car's width they will still turn a round onto
+        "hit": 0.88, "through_keep": 0.7,      # share of rounds that go where they are aimed; what is left of a round after each one it went through
+        "ai": {"floor": 0.2, "reach": 28.0, "burst": 0.6, "wait": 0.8}},      # you on the main gun: the AI driver fires bursts (seconds, and the wait between) at what is in his lane this close, never below this share of the ammo
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
@@ -887,7 +901,7 @@ func look() -> Dictionary:
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": String(state.livery), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
-        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0}
+        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun")}
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)

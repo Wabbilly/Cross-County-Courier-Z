@@ -9,7 +9,7 @@ PREP = r"""
  const namedAnc=o=>{for(let p=o.parent;p;p=p.parent)if(p.name)return p;return null};
  // ---- neutral state: stock everything, gun stowed, nothing broken
  R.startClip && R.startClip('none');
- Object.assign(R.state,{front:0,plate:0,win:0,roof:0,engine:0,rim:1,stance:1,livery:0,tank:0,trunk:0,back:0,handgun:1,hood:false,trunkOpen:false,off:[],anim:'none',deployed:false,wear:0});
+ Object.assign(R.state,{front:0,plate:0,win:0,roof:0,engine:0,rim:1,stance:1,livery:0,tank:0,trunk:0,back:0,handgun:1,headgun:0,noseOut:false,hood:false,trunkOpen:false,off:[],anim:'none',deployed:false,wear:0});
  for(const k in R.state) if(/^[dg]_/.test(k)) R.state[k]=0;
  R.apply();
  for(const b of [2,3,0]){R.state.back=b;R.apply();for(let i=0;i<60;i++)R.frame(.05,true)}

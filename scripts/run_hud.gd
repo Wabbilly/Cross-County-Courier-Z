@@ -452,8 +452,9 @@ func _draw_bottom() -> void:
         _ring(_c_fire(), 42.0, Color("9aa0a8"), 1.0 - run.cool / float(Game.CFG.gun_cooldown))
     else:
         _ring(_c_fire(), 42.0, NEEDLE, 1.0 - run.heat / Game.belt())
-    var fc := _button(_c_fire(), 38.0, CAP_RED, "fire", (out or cooling) and not _gun_handgun())
-    _text(fc + Vector2(0, 8), "FIRE", 22, Color(1, 1, 1, 0.6 if ((out or cooling) and not _gun_handgun()) else 1.0), 1)
+    var dead: bool = (out or (cooling and not (run.mode == "drive" and run.guns.has_nose()))) and not _gun_handgun()      # the headlight guns fire on while the main gun cools
+    var fc := _button(_c_fire(), 38.0, CAP_RED, "fire", dead)
+    _text(fc + Vector2(0, 8), "FIRE", 22, Color(1, 1, 1, 0.6 if dead else 1.0), 1)
     # camera
     var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
     _eye_icon(ec)

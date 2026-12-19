@@ -26,6 +26,7 @@ const VIEWS := {
     "front": [2.62, 0.157, 7.2, Vector3(0.15, 0.62, -0.4)], "plate": [-1.95, 0.16, 7.4, Vector3(0, 0.7, 0.1)], "win": [-1.95, 0.2, 6.4, Vector3(0, 0.95, 0.1)],
     "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.15, 0.22, 6.6, Vector3(0.2, 0.9, -0.2)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
     "wheels": [2.2, 0.12, 6.6, Vector3(0.1, 0.6, -0.5)], "tank": [0.75, 0.24, 7.0, Vector3(0, 0.75, 1.2)], "paint": [2.45, 0.22, 7.8, Vector3(0, 0.7, 0.0)],
+    "headgun": [2.72, 0.08, 3.3, Vector3(0.1, 0.72, -2.2)],
     "crew": [2.82, 0.06, 5.6, Vector3(1.75, 1.0, -2.2)]}
 const CAR_BOX := AABB(Vector3(-3.1, 0.0, -1.1), Vector3(5.7, 1.5, 2.3))      # what the car fills: placards stand clear of it
 const TAG_GAP := 6.0
@@ -153,6 +154,7 @@ func _show_car() -> void:
         else:
             look.livery = _picked_livery()
     rig.apply(look)
+    rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
         var c := rig.part(id)
         if c: c.visible = crew_aboard

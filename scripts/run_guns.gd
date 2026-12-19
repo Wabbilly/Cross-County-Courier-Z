@@ -1,0 +1,253 @@
+class_name RunGuns
+extends RefCounted
+# Every gun on the player's car during a run: the main gun (you, FIRE from the driver's seat, or the AI gunner), the headlight guns,
+# the gunner's handgun when the belt ammo is gone, the driver's handgun and the armed passenger. scripts/run.gd calls tick() once a
+# frame, after the zombies have moved. Targets are the entries of run.zs (raiders are in there too, marked "veh").
+# Where things are is on the straight road of the rules; what is drawn goes through run.bend.point().
+# Numbers: the parts in CFG.slots, CFG.headgun, and the gun lines in CFG.run.
+
+const NOSE := 2.9               # how far ahead of the car's middle the headlight guns' muzzles are
+
+var run: Node
+var R: Dictionary = Game.CFG.run
+var gun_t := 0.0                # seconds until the main gun (or the gunner's handgun) can fire again
+var hand_t := 0.5
+var back_t := 0.7
+# headlight guns
+var nose_hold := 0.0            # they stay out this much longer
+var nose_t := 0.0
+var nose_side := 0              # which one fires next
+var nose_burst := 0.0           # the AI driver's: seconds left of this burst, then (below zero) of the wait after it
+var nose_shots := 0             # fired this run (tests and tuning)
+
+func setup(r: Node) -> void:
+    run = r
+
+func has_nose() -> bool: return Game.fitted("headgun") > 0
+
+func mg_ready() -> bool:
+    return run.cool <= 0.0 and gun_t <= 0.0 and float(Game.state.ammo) > 0.0 and run.over == ""
+
+func mg_shot() -> void:
+    Game.state.ammo = float(Game.state.ammo) - 1.0
+    run.heat += 1.0
+    gun_t = 1.0 / float(Game.CFG.gun_rate)
+    run.rig.crew.mg_shot()
+    if run.mode == "gun": run.feel.shake(float(Game.CFG.feel.knock.mg))
+    Sfx.play("mg", 0.03)
+    Sfx.soon(0.35, "casing", 0.12, 0.12)
+    if run.heat >= Game.belt():
+        run.cool = float(Game.CFG.gun_cooldown)
+
+func tick(dt: float) -> void:
+    gun_t -= dt
+    hand_t -= dt
+    back_t -= dt
+    var firing: bool = run.fire_held or (Input.is_key_pressed(KEY_SPACE) and run.over == "")      # the FIRE button, or Space
+    _main_gun(dt, firing)
+    _headlight_guns(dt, firing)
+    if run.over == "":
+        _driver_gun()
+        _back_seat_gun()
+
+# ---------- the main gun
+func _main_gun(dt: float, firing: bool) -> void:
+    var C: Dictionary = Game.CFG
+    var out_of_ammo: bool = float(Game.state.ammo) <= 0.0
+    var carriage: Node3D = run.carriage
+    var car_x: float = run.car_x
+    var aim: Vector2 = run.aim
+    var zs: Array = run.zs
+    var muzzle := Vector3(car_x + 1.12, 1.18, -carriage.position.x if run.mode == "gun" and carriage else -0.6)      # from the gunner's seat a round leaves along the line you look down
+    var gun_swing := 0.0          # 0 = stowed pointing forward, PI/2 = straight out the window
+    var deployed := false
+    var tgt = null                # what the AI gunner is on
+    if not out_of_ammo and run.mode != "gun":
+        # Without headlight guns FIRE takes the main gun for the front. With them fitted they have the front, and he is free to turn to the side.
+        if has_nose() or not firing: tgt = _side_target(muzzle.x)
+    if out_of_ammo:
+        deployed = _gunner_handgun(muzzle)      # the window still comes down, for the handgun
+    elif run.mode == "gun":
+        deployed = true
+        gun_swing = PI / 2.0 - aim.x
+        var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
+        if (run.aim_down or firing) and mg_ready():
+            run._mg_shot()
+            var hit = null
+            var best := Game.gun_range()
+            for z in zs:
+                var center: Vector3 = run.bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
+                var t := (center - muzzle).dot(dir)
+                if t > 0.0 and t < best and (muzzle + dir * t).distance_to(center) < z.r + 0.55:
+                    best = t
+                    hit = z
+            run._tracer(muzzle, muzzle + dir * best, Color("ffd27a"), true)
+            if hit != null: run._damage(hit, Game.gun_damage())
+    elif tgt != null:             # AI gunner covers the passenger side
+        deployed = true
+        gun_swing = minf(PI / 2.0 + float(R.gun_back), PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + run.bend.at(tgt.z).x - muzzle.x)))
+        if mg_ready():
+            run._mg_shot()
+            run._tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
+            if randf() < Game.gun_hit(): run._damage(tgt, Game.gun_damage())
+    elif firing:
+        if mg_ready():
+            run._mg_shot()
+            var lean := randf_range(-0.05, 0.05)
+            var hit = null
+            var best := Game.gun_range() * float(C.stowed_range_mult)
+            # the gun sits on the side of the car but is set to cross in front of it, so what is dead ahead gets hit
+            var line := func(d: float) -> float: return lerpf(muzzle.x, car_x, minf(1.0, d / float(R.stowed_cross))) + lean * d
+            for z in zs:
+                if z.z < -1.0 and -z.z < best and (absf(z.x - line.call(-z.z)) < z.r + 0.6 or (z.z > -float(R.stowed_cross) and absf(z.x - car_x) < 1.0 + z.r * 0.5)):
+                    best = -z.z
+                    hit = z
+            run._tracer(muzzle, Vector3(line.call(best) if hit == null else float(hit.x), 1.0, -best), Color("ffd27a"))
+            if hit != null: run._damage(hit, Game.gun_damage())
+    if out_of_ammo and firing and run.mode == "drive":
+        Sfx.play("empty", 0.05, 0.35)
+        run._say("OUT OF AMMO · THE GUNNER IS ON HIS HANDGUN", 1.2)
+    if run.cool > 0.0:
+        run.cool -= dt
+        if run.cool <= 0.0: run.heat = 0.0
+    elif gun_t < -float(R.belt_rest):
+        run.heat = maxf(0.0, run.heat - Game.belt() * float(R.belt_recover) * dt)
+    var yaw: Node3D = run.gun_yaw
+    if yaw: yaw.rotation.y = lerp_angle(yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
+    if carriage: carriage.position.x = lerpf(carriage.position.x, -run._rail() if (deployed and not out_of_ammo) else run.carriage_x, minf(1.0, dt * (40.0 if run.mode == "gun" else 6.0)))      # in your hands it keeps up with your aim, so the view never drifts behind the window posts
+    if run.win: run.win.position.y = lerpf(run.win.position.y, run.win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
+
+# What the AI gunner turns to: the nearest on the gun side. With headlight guns fitted, also what chases the car from behind.
+func _side_target(from_x: float):
+    var reach: float = Game.gun_range() * float(R.ai_gunner_reach)
+    var tgt = run._nearest(1.0, reach, from_x, false, true)
+    if tgt != null or not has_nose():
+        return tgt
+    var best := reach
+    for z in run.zs:
+        if z.z > 3.0 and z.z < best and absf(z.x - run.car_x) < 2.6 and (z.has("veh") or z.from == "B" or z.st == "grabT"):
+            best = z.z
+            tgt = z
+    return tgt
+
+# ---------- the headlight guns: the driver's, straight ahead, on the same ammo as the main gun
+func _headlight_guns(dt: float, firing: bool) -> void:
+    nose_t -= dt
+    if not has_nose():
+        return
+    var c: Dictionary = Game.CFG.headgun
+    var p: Dictionary = Game.part("headgun")
+    var ammo := float(Game.state.ammo)
+    var want := false
+    if run.over == "" and ammo > 0.0:
+        if run.mode == "drive":
+            want = firing
+        elif ammo > float(Game.CFG.ammo_max) * float(c.ai.floor):      # you are on the main gun: the AI driver fires short bursts at what is in his lane
+            nose_burst -= dt
+            if nose_burst < -float(c.ai.wait) and not _ahead(float(c.ai.reach), 0.2, 1).is_empty(): nose_burst = float(c.ai.burst) + (0.0 if run.rig.nose_k >= 1.0 else float(c.deploy))
+            want = nose_burst > 0.0
+    if want: nose_hold = float(c.linger)
+    nose_hold -= dt
+    var out: bool = nose_hold > 0.0 and run.over == ""
+    if out != run.rig.nose_out:
+        run.rig.nose_out = out
+        _sound("headgun_deploy", "click", 1.0 if out else 0.85, 0.5)
+    if not want or run.rig.nose_k < 1.0 or nose_t > 0.0:
+        return
+    nose_t = maxf(nose_t, -dt) + 1.0 / float(p.rate)      # what is left over counts toward the next one, so the rate does not depend on the frame rate
+    nose_shots += 1
+    Game.state.ammo = maxf(0.0, ammo - float(p.rounds))
+    var side := "L" if nose_side == 0 else "R"
+    nose_side = 1 - nose_side
+    run.rig.nose_shot(side)
+    run.rig.crew.nose_shot(Game.fitted("headgun"))
+    run.feel.shake(float(Game.CFG.feel.knock.headgun) * float(Game.fitted("headgun")))
+    _sound("headgun_t%d" % Game.fitted("headgun"), "mg", 1.0, [1.5, 1.35, 0.95, 0.8][Game.fitted("headgun") - 1])
+    var reach := float(p.range)
+    var hits := _ahead(reach, float(c.aim), 1 + int(p.through)) if randf() < float(c.hit) else []
+    var end := Vector3(run.car_x + (-0.4 if side == "L" else 0.4) + randf_range(-0.6, 0.6), 0.8, -NOSE - reach)
+    if not hits.is_empty(): end = Vector3(hits[-1].x, 0.95, hits[-1].z)
+    for at in run.rig.nose_muzzles(side):
+        var far: Vector3 = run.bend.point(end)
+        run._tracer(at.move_toward(far, 0.5), far, Color(String(p.tracer)), true, 0.6)
+    for i in range(hits.size()):
+        run._damage(hits[i], float(p.damage) * float(Game.part("ammo").mult) * pow(float(c.through_keep), i))
+
+# Plays a sound by its own name, or an older one at another pitch while that file does not exist yet.
+func _sound(id: String, stand_in: String, pitch: float, stand_in_pitch: float) -> void:
+    if not Sfx.takes(id).is_empty(): Sfx.play(id, 0.06, 0.0, pitch)
+    else: Sfx.play(stand_in, 0.06, 0.0, stand_in_pitch)
+
+# What the headlight guns would hit, nearest first: in front of the bumper and no more than "aim" metres beside the car's width.
+# A round that goes through takes the next ones standing close to the same line.
+func _ahead(reach: float, aim: float, most: int) -> Array:
+    var found := []
+    for z in run.zs:
+        var d: float = -float(z.z) - NOSE
+        if d > -0.6 and d < reach and absf(float(z.x) - run.car_x) < float(z.r) + 0.6 + aim and z.st in ["walk", "wait", "veh"]:
+            found.append(z)
+    if found.is_empty():
+        return []
+    found.sort_custom(func(a, b): return float(a.z) > float(b.z))
+    var out := [found[0]]
+    for i in range(1, found.size()):
+        if out.size() >= most: break
+        if absf(float(found[i].x) - float(found[0].x)) < float(found[i].r) + 0.5: out.append(found[i])
+    return out
+
+# ---------- handguns
+# Out of machine gun ammo: the gunner shoots a handgun out the passenger window. Returns true while he is leaning out.
+func _gunner_handgun(muzzle: Vector3) -> bool:
+    var g: Dictionary = Game.CFG.gunner_handgun
+    var from := Vector3(run.car_x + 1.15, 1.27, 0.0)
+    if run.mode == "gun":
+        if (run.aim_down or run.fire_held or Input.is_key_pressed(KEY_SPACE)) and gun_t <= 0.0 and run.over == "":
+            gun_t = 1.0 / float(g.rate)
+            var aim: Vector2 = run.aim
+            var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
+            var hit = null
+            var best := float(g.range)
+            for z in run.zs:
+                var center: Vector3 = run.bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
+                var t := (center - from).dot(dir)
+                if t > 0.0 and t < best and (from + dir * t).distance_to(center) < z.r + 0.5:
+                    best = t
+                    hit = z
+            run._tracer(from, from + dir * best, Color("fff3c4"), true)
+            Sfx.play("pistol", 0.08)
+            if hit != null: run._damage(hit, float(g.damage))
+        return true
+    var tgt = run._nearest(1.0, float(g.range), muzzle.x, false, true)
+    if tgt == null:
+        return run.rig.crew.gg > 0.0      # the window stays down until he is back inside
+    if run.rig.crew.gunner_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and gun_t <= 0.0 and run.over == "":      # he has to draw and lean out first
+        gun_t = 1.0 / float(g.rate)
+        run.rig.crew.shot("gunner")
+        run._tracer(run.rig.crew.muzzle("gunner"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        Sfx.play("pistol", 0.08)
+        if randf() < float(g.hit_chance) + Game.aim_bonus(): run._damage(tgt, float(g.damage))
+    return true
+
+func _driver_gun() -> void:      # driver's handgun, small ones on the left only. He has to get it out of the window first.
+    var C: Dictionary = Game.CFG
+    if not bool(Game.part("handgun").on):
+        return
+    var tgt = run._nearest(-1.0, float(C.handgun_range), run.car_x, true, false)
+    if tgt != null and run.rig.crew.driver_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and hand_t <= 0.0:
+        hand_t = 1.0 / float(C.handgun_rate)
+        run.rig.crew.shot("driver")
+        run._tracer(run.rig.crew.muzzle("driver"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        Sfx.play("pistol", 0.08)
+        if randf() < float(C.handgun_hit) + Game.aim_bonus(): run._damage(tgt, float(C.handgun_damage))
+
+func _back_seat_gun() -> void:      # an armed passenger shoots out the rear driver-side window
+    if not run.armed_seat:
+        return
+    var b: Dictionary = Game.CFG.back_seat_gun
+    var tgt = run._nearest(-1.0, float(b.range), run.car_x, true, false)
+    if tgt != null and run.rig.crew.armed_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and back_t <= 0.0:
+        back_t = 1.0 / float(b.rate)
+        run.rig.crew.shot("armed")
+        run._tracer(run.rig.crew.muzzle("armed"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        Sfx.play("pistol", 0.1, 0.0, 0.9)
+        if randf() < float(b.hit_chance) + Game.aim_bonus(): run._damage(tgt, float(b.damage))

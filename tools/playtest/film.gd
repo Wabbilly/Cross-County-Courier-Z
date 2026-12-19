@@ -14,13 +14,17 @@ var f := 0
 var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
 var flat := false   # --flat  a straight, level road
+var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
+var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
+var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
     "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
-    "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner"]
+    "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
+    "nose", "nose_ai"]
 
 func go(_to: String) -> void: pass
 
@@ -36,6 +40,9 @@ func _ready() -> void:
         if a.begins_with("--road="): road = a.trim_prefix("--road=")
         if a.begins_with("--at="): at = float(a.trim_prefix("--at="))
         if a == "--flat": flat = true
+        if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
+        if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
+        if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
         if a == "--bend": in_bend = true
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
@@ -57,6 +64,8 @@ func _go() -> void:
     if scene in ["z_left", "bike", "busy"]: _own("handgun", 1)
     if car > 0.0:
         for s in Game.CFG.slots: _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
+    for pair in fit.split(",", false): _own(pair.get_slice(":", 0), int(pair.get_slice(":", 1)))
+    if scene in ["nose", "nose_ai"] and Game.fitted("headgun") == 0: _own("headgun", 2)
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
@@ -68,6 +77,8 @@ func _go() -> void:
     run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
     run.calm = not scene in ["busy"]
+    if view >= 0: run.cam_view = view
+    if cam != "": run.test_cam = cam.split_floats(",")
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
@@ -163,6 +174,11 @@ func _scene() -> int:
             _z(true, "F", x, -80.0)
             return 110
         "trailer": return 90
+        "nose", "nose_ai":      # the headlight guns: things ahead, and one on the gun side for the gunner
+            if scene == "nose_ai": run._swap_seat()
+            for i in range(5): _z(i == 2, "F", x + [0.2, -0.6, 0.0, 0.8, -0.3][i], -38.0 - 13.0 * i)
+            for i in range(2): _z(true, "R", x + 8.0, -22.0 - 20.0 * i)
+            return 170
         "trailer_grab":
             for i in range(3): _z(false, "L", x - 3.0, -14.0 - 5.0 * i)
             return 170
@@ -230,6 +246,7 @@ func _hands(i: int) -> void:
         "swap": if i == 10 or i == 70: run._swap_seat()
         "z_left", "trailer_grab": if i > 90: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
         "z_back": if i > 140: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
+        "nose": run.fire_held = i > 8 and i < 110
         "z_big_shot": run.fire_held = i > 5
         "trailer": run.car_tx = -5.0 if i > 20 else 1.85
         "bike_swerve": if run.raiders.cur.get("st", "") in ["pace", "wind"]: run.car_tx = run.raiders.cur.x - 1.0

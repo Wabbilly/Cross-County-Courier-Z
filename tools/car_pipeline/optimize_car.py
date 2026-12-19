@@ -35,7 +35,7 @@ RULES = [   # prefix (ends with _) or exact node name, error in metres, triangle
     ("Hood", 0.003, 420, False), ("Hood_", 0.003, 420, False), ("TrunkLid", 0.003, 420, False), ("TrunkLid_", 0.003, 420, False), ("Bumper_Rear", 0.003, 260, False),
     ("Front_", 0.0025, 0, False), ("Plate_", 0.002, 0, False), ("Roof_", 0.003, 0, False), ("GasCan_", 0.003, 0, False), ("Win_", 0.002, 0, False),
     ("Crew_", 0.002, 0, False), ("BackSeat_", 0.003, 0, False), ("Seat_", 0.004, 0, False),
-    ("Gun_", 0.001, 0, False), ("Gunner_Handgun", 0.001, 0, False), ("Driver_Handgun", 0.001, 0, False),
+    ("HeadlightGun_", 0.001, 0, False), ("Gun_", 0.001, 0, False), ("Gunner_Handgun", 0.001, 0, False), ("Driver_Handgun", 0.001, 0, False),
     ("Wheel_", 0.002, 0, False), ("Rim0_", 0.002, 0, False), ("Rim1_", 0.002, 0, False), ("Rim2_", 0.002, 0, False),
     ("Cargo_", 0.004, 0, False), ("Fuel_", 0.003, 0, False), ("TowHitch", 0.002, 0, False), ("TowBall", 0.002, 0, False),
     ("Livery_", 0.003, 0, False), ("Stripes_", 0.004, 0, False), ("Holes_L1", 0.0, 0, False), ("Holes_L2", 0.0, 0, False), ("Glass_", 0.0, 0, False), ("Crack_", 0.0, 0, False),

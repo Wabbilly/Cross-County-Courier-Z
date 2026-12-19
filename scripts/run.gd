@@ -25,8 +25,6 @@ var aim_down := false
 var fire_held := false
 var heat := 0.0
 var cool := 0.0
-var gun_t := 0.0
-var hand_t := 0.5
 var over := ""
 var over_t := 0.0
 var kills := 0
@@ -36,6 +34,7 @@ var track := {}                 # what the trip passes, mile by mile: towns, sta
 var scenery: RunScenery
 var bend := RunBend.new()       # curves and hills: where the straight road of the rules is drawn (scripts/run_bend.gd)
 var signs: RunSigns
+var guns := RunGuns.new()       # every gun on the car (scripts/run_guns.gd)
 var tracers := []
 var tracer_pool := []
 var tracer_mesh: Mesh
@@ -73,7 +72,6 @@ var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
 var trailer_grabs := 0
-var back_t := 0.7
 var groan_t := 2.0
 var gas_warned := false
 var armed_seat := false
@@ -114,6 +112,7 @@ func _ready() -> void:
         trailer = RunTrailer.new()
         add_child(trailer)
         trailer.setup(self)
+    guns.setup(self)
     feel = CarFeel.new()
     add_child(feel)
     feel.setup(self)
@@ -381,7 +380,7 @@ func _say(text: String, secs := 2.0) -> void:
 
 # Tracers share one stretched box and are used again, so a burst makes nothing new.
 # a and b are on the straight road of the rules, unless seen = true: then they are where the player sees them.
-func _tracer(a: Vector3, b: Vector3, color: Color, seen := false) -> void:
+func _tracer(a: Vector3, b: Vector3, color: Color, seen := false, wide := 1.0) -> void:
     if not seen:
         a = bend.point(a)
         b = bend.point(b)
@@ -391,23 +390,12 @@ func _tracer(a: Vector3, b: Vector3, color: Color, seen := false) -> void:
     m.material_override = _mat(color, 0.9, true)
     m.scale = Vector3.ONE
     m.look_at_from_position((a + b) / 2.0, b, Vector3.UP if absf((b - a).normalized().y) < 0.95 else Vector3.RIGHT)
-    m.scale.z = a.distance_to(b)
+    m.scale = Vector3(wide, wide, a.distance_to(b))
     m.visible = true
     tracers.append({"node": m, "life": 0.06})
 
-func _mg_ready() -> bool:
-    return cool <= 0.0 and gun_t <= 0.0 and float(Game.state.ammo) > 0.0 and over == ""
-
-func _mg_shot() -> void:
-    Game.state.ammo = float(Game.state.ammo) - 1.0
-    heat += 1.0
-    gun_t = 1.0 / float(Game.CFG.gun_rate)
-    rig.crew.mg_shot()
-    if mode == "gun": feel.shake(float(Game.CFG.feel.knock.mg))
-    Sfx.play("mg", 0.03)
-    Sfx.soon(0.35, "casing", 0.12, 0.12)
-    if heat >= Game.belt():
-        cool = float(Game.CFG.gun_cooldown)
+func _mg_shot() -> void:      # (here so that the playtest tools can count the rounds)
+    guns.mg_shot()
 
 func _damage(z: Dictionary, dmg: float) -> void:
     z.hp = float(z.hp) - dmg
@@ -418,7 +406,6 @@ func _damage(z: Dictionary, dmg: float) -> void:
 func _process(dt: float) -> void:
     dt = minf(dt, 0.05)
     var C: Dictionary = Game.CFG
-    var out_of_ammo: bool = float(Game.state.ammo) <= 0.0
     # ----- speed and distance
     var drag := 0.0
     var grabs := 0
@@ -571,83 +558,8 @@ func _process(dt: float) -> void:
             if z.st != "veh" and absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
                 Sfx.play("big_groan" if z.big else "groan", 0.12, 0.9, 1.0, Vector3(z.x, 1.5, z.z))
                 break
-    # ----- guns
-    gun_t -= dt
-    hand_t -= dt
-    back_t -= dt
-    var firing: bool = fire_held or (Input.is_key_pressed(KEY_SPACE) and over == "")      # the FIRE button, or Space
-    var muzzle := Vector3(car_x + 1.12, 1.18, -carriage.position.x if mode == "gun" and carriage else -0.6)      # from the gunner's seat a round leaves along the line you look down
-    var gun_swing := 0.0          # 0 = stowed pointing forward, PI/2 = straight out the window
-    var deployed := false
-    if out_of_ammo:
-        deployed = _gunner_handgun(C, muzzle)      # the window still comes down, for the handgun
-    elif mode == "gun":
-        deployed = true
-        gun_swing = PI / 2.0 - aim.x
-        var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-        if (aim_down or firing) and _mg_ready():
-            _mg_shot()
-            var hit = null
-            var best := Game.gun_range()
-            for z in zs:
-                var center := bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
-                var t := (center - muzzle).dot(dir)
-                if t > 0.0 and t < best and (muzzle + dir * t).distance_to(center) < z.r + 0.55:
-                    best = t
-                    hit = z
-            _tracer(muzzle, muzzle + dir * best, Color("ffd27a"), true)
-            if hit != null: _damage(hit, Game.gun_damage())
-    elif firing:
-        if _mg_ready():
-            _mg_shot()
-            var lean := randf_range(-0.05, 0.05)
-            var hit = null
-            var best := Game.gun_range() * float(C.stowed_range_mult)
-            # the gun sits on the side of the car but is set to cross in front of it, so what is dead ahead gets hit
-            var line := func(d: float) -> float: return lerpf(muzzle.x, car_x, minf(1.0, d / float(R.stowed_cross))) + lean * d
-            for z in zs:
-                if z.z < -1.0 and -z.z < best and (absf(z.x - line.call(-z.z)) < z.r + 0.6 or (z.z > -float(R.stowed_cross) and absf(z.x - car_x) < 1.0 + z.r * 0.5)):
-                    best = -z.z
-                    hit = z
-            _tracer(muzzle, Vector3(line.call(best) if hit == null else float(hit.x), 1.0, -best), Color("ffd27a"))
-            if hit != null: _damage(hit, Game.gun_damage())
-    else:                         # AI gunner covers the passenger side
-        var tgt = _nearest(1.0, Game.gun_range() * float(R.ai_gunner_reach), muzzle.x, false, true)
-        if tgt != null:
-            deployed = true
-            gun_swing = PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + bend.at(tgt.z).x - muzzle.x))
-            if _mg_ready():
-                _mg_shot()
-                _tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
-                if randf() < Game.gun_hit(): _damage(tgt, Game.gun_damage())
-    if out_of_ammo and firing and mode == "drive":
-        Sfx.play("empty", 0.05, 0.35)
-        _say("OUT OF AMMO · THE GUNNER IS ON HIS HANDGUN", 1.2)
-    if cool > 0.0:
-        cool -= dt
-        if cool <= 0.0: heat = 0.0
-    elif gun_t < -float(R.belt_rest):
-        heat = maxf(0.0, heat - Game.belt() * float(R.belt_recover) * dt)
-    if gun_yaw: gun_yaw.rotation.y = lerp_angle(gun_yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
-    if carriage: carriage.position.x = lerpf(carriage.position.x, -_rail() if (deployed and not out_of_ammo) else carriage_x, minf(1.0, dt * (40.0 if mode == "gun" else 6.0)))      # in your hands it keeps up with your aim, so the view never drifts behind the window posts
-    if win: win.position.y = lerpf(win.position.y, win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
-    if over == "" and bool(Game.part("handgun").on):      # driver's handgun, small ones on the left only. He has to get it out of the window first.
-        var tgt = _nearest(-1.0, float(C.handgun_range), car_x, true, false)
-        if tgt != null and rig.crew.driver_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and hand_t <= 0.0:
-            hand_t = 1.0 / float(C.handgun_rate)
-            rig.crew.shot("driver")
-            _tracer(rig.crew.muzzle("driver"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
-            Sfx.play("pistol", 0.08)
-            if randf() < float(C.handgun_hit) + Game.aim_bonus(): _damage(tgt, float(C.handgun_damage))
-    if armed_seat and over == "":      # an armed passenger shoots out the rear driver-side window
-        var b: Dictionary = C.back_seat_gun
-        var tgt = _nearest(-1.0, float(b.range), car_x, true, false)
-        if tgt != null and rig.crew.armed_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and back_t <= 0.0:
-            back_t = 1.0 / float(b.rate)
-            rig.crew.shot("armed")
-            _tracer(rig.crew.muzzle("armed"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
-            Sfx.play("pistol", 0.1, 0.0, 0.9)
-            if randf() < float(b.hit_chance) + Game.aim_bonus(): _damage(tgt, float(b.damage))
+    # ----- guns (scripts/run_guns.gd)
+    guns.tick(dt)
     for t in tracers:
         t.life -= dt
         if t.life <= 0.0:
@@ -705,37 +617,6 @@ func _nearest(side: float, reach: float, from_x: float, small_only: bool, prefer
             best = d
             tgt = z
     return tgt
-
-# Out of machine gun ammo: the gunner shoots a handgun out the passenger window. Returns true while he is leaning out.
-func _gunner_handgun(C: Dictionary, muzzle: Vector3) -> bool:
-    var g: Dictionary = C.gunner_handgun
-    var from := Vector3(car_x + 1.15, 1.27, 0.0)
-    if mode == "gun":
-        if (aim_down or fire_held or Input.is_key_pressed(KEY_SPACE)) and gun_t <= 0.0 and over == "":
-            gun_t = 1.0 / float(g.rate)
-            var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-            var hit = null
-            var best := float(g.range)
-            for z in zs:
-                var center := bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
-                var t := (center - from).dot(dir)
-                if t > 0.0 and t < best and (from + dir * t).distance_to(center) < z.r + 0.5:
-                    best = t
-                    hit = z
-            _tracer(from, from + dir * best, Color("fff3c4"), true)
-            Sfx.play("pistol", 0.08)
-            if hit != null: _damage(hit, float(g.damage))
-        return true
-    var tgt = _nearest(1.0, float(g.range), muzzle.x, false, true)
-    if tgt == null:
-        return rig.crew.gg > 0.0      # the window stays down until he is back inside
-    if rig.crew.gunner_gun(bend.point(Vector3(tgt.x, 1.0, tgt.z))) and gun_t <= 0.0 and over == "":      # he has to draw and lean out first
-        gun_t = 1.0 / float(g.rate)
-        rig.crew.shot("gunner")
-        _tracer(rig.crew.muzzle("gunner"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
-        Sfx.play("pistol", 0.08)
-        if randf() < float(g.hit_chance) + Game.aim_bonus(): _damage(tgt, float(g.damage))
-    return true
 
 # Every hit on the car goes through here: health comes off, the hit lands on a zone of the body, and anything
 # that just dented, tore off or cracked is drawn (torn parts fly off behind the car).
@@ -847,6 +728,7 @@ func _camera(k: float) -> void:
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
     cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
     feel.camera(cam, view)
+    rig.nose_seen = test_cam.size() == 6
     if test_cam.size() == 6 and view < 0.5:
         cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))

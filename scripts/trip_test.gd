@@ -85,6 +85,7 @@ func _go() -> void:
     if error == "": error = await _check_feel()
     if error == "": error = await _check_shape()
     if error == "": error = await _check_rules()
+    if error == "": error = await _check_headguns()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
@@ -494,7 +495,7 @@ func _check_raiders() -> String:
         if r.fires.is_empty() or r.part(String(r.def.crew[0].node)).visible:
             return "%s: the wrecked look did not burn or kept its crew" % kind
         r.queue_free()
-    for slot in ["gun", "ammo", "sight", "belt"]:      # back to the stock gun, so a raider lasts long enough to do its thing
+    for slot in ["gun", "ammo", "sight", "belt", "headgun"]:      # back to the stock gun, so a raider lasts long enough to do its thing
         Game.fit_part(slot, 0)
     for kind in Game.CFG.raiders.kinds:
         Game.state.cash = 99999.0
@@ -1335,6 +1336,122 @@ func _check_rules() -> String:
     main.go("garage")
     await _frames(5)
     print("TRIP rules: holding still gets you grabbed, what is dead ahead is run over, a fresh big one hangs on (ram %.1f, shot up first %.1f), lane changes are free, the AI driver shakes them off, rammer and roadster are solid, the trailer stays hitched, the roadblock's gap is clear" % [cost[0], cost[1]])
+    return ""
+
+# ----- headlight guns: fire ahead while the gunner has the side, on the same ammo, past every front end and without a bumper
+func _held(run: Node, frames: int, ahead: float, side: bool) -> Dictionary:      # holds FIRE on something that cannot die; what each gun took off it
+    run.guns.gun_t = 0.0
+    run.cool = 0.0
+    run.heat = 0.0
+    Game.state.ammo = 600.0
+    run.zs.clear()
+    var front := _put(run, true, "F", run.car_x, -ahead)
+    var beside: Dictionary = _put(run, true, "R", run.car_x + 7.0, -3.0) if side else {}
+    for z in run.zs: z.hp = 1e9
+    var shots: int = run.guns.nose_shots
+    run.fire_held = run.mode == "drive"
+    for i in range(frames):
+        front.z = -ahead
+        front.x = run.car_x
+        if side:
+            beside.z = -3.0
+            beside.x = run.car_x + 7.0
+        await _frames(1)
+    run.fire_held = false
+    var out := {"front": 1e9 - float(front.hp), "side": 1e9 - float(beside.hp) if side else 0.0, "shots": run.guns.nose_shots - shots, "ammo": 600.0 - float(Game.state.ammo)}
+    for z in run.zs: run._kill(z, false, "drop")
+    run.zs.clear()
+    return out
+
+func _check_headguns() -> String:
+    var fitted: Dictionary = Game.state.fit.duplicate()
+    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    Game.state.cash = 99999.0
+    for i in range(1, 5): Game.buy_part("headgun", i)
+    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    # none fitted: FIRE still takes the main gun for the front, and nothing shows in the grille
+    var run: Node = await _stage()
+    if run.rig.part("HeadlightGun_L") == null or run.rig.part("HeadlightGun_L").visible:
+        return "headlight guns show on a car that has none (or the car file lost them)"
+    var plain: Dictionary = await _held(run, 60, 14.0, true)
+    if plain.front <= 0.0 or plain.side > 0.0 or plain.shots > 0:
+        return "with no headlight guns FIRE should put the main gun on the front (front %d, side %d)" % [plain.front, plain.side]
+    # every tier: shut until FIRE, then out, hitting ahead while the gunner works the side, and the shared ammo goes faster
+    var drain := []
+    for tier in range(1, 5):
+        Game.fit_part("headgun", tier)
+        run = await _stage()
+        if run.rig.part("HeadlightGun_L_Slide").visible or not run.rig.part("HeadlightGun_T%d_L" % tier).visible:
+            return "headlight guns tier %d: not shut at the start, or the wrong barrels" % tier
+        var both: Dictionary = await _held(run, 60, 14.0, true)
+        if both.front <= 0.0 or both.side <= 0.0:
+            return "headlight guns tier %d: front %d and side %d hit at once" % [tier, both.front, both.side]
+        if both.ammo <= plain.ammo:
+            return "headlight guns tier %d: firing both took %d rounds, the main gun alone %d" % [tier, both.ammo, plain.ammo]
+        drain.append(int(both.ammo))
+        if run.rig.nose_k < 1.0:
+            return "headlight guns tier %d went back in while firing" % tier
+        await _frames(int((float(Game.CFG.headgun.linger) + float(Game.CFG.headgun.deploy)) * 30.0) + 12)
+        if run.rig.nose_k > 0.0 or run.rig.part("HeadlightGun_R_Slide").visible:
+            return "headlight guns tier %d did not go back in" % tier
+    # nothing bolted on the front stands in their way, and they outlive the bumper
+    for front in range(5):
+        Game.fit_part("front", front)
+        run = await _stage()
+        for torn in [false, true]:
+            if torn:
+                Game.state.dmg["bumpF"] = 1.0
+                run.rig.show_damage(run, 20.0)
+            var r: Dictionary = await _held(run, 40, 14.0, false)
+            if r.shots < 4 or r.front <= 0.0:
+                return "headlight guns do not work with front end %d%s" % [front, " torn off" if torn else ""]
+            if not torn:
+                var name_ := "Front_" + CarRig.tier_name(front)
+                for id in run.rig.by_name:
+                    if not (id == name_ or id.begins_with(name_ + "_")): continue
+                    for n in run.rig.by_name[id]:
+                        if not (n is MeshInstance3D) or n.mesh == null: continue
+                        var tm: TriangleMesh = n.mesh.generate_triangle_mesh()
+                        var to_mesh: Transform3D = n.global_transform.affine_inverse()
+                        var ahead: Vector3 = run.rig.body.global_transform.basis.x
+                        for side in ["L", "R"]:
+                            for at in run.rig.nose_muzzles(side):
+                                if not tm.intersect_segment(to_mesh * (at - ahead * 0.28), to_mesh * (at + ahead * 2.0)).is_empty():
+                                    return "front end %d stands in front of the headlight gun on side %s" % [front, side]
+        Game.state.dmg = {}
+    # you on the main gun: the AI driver fires bursts at what is in his lane, and keeps a fifth of the ammo
+    run = await _stage()
+    run._swap_seat()
+    run.cool = 1e9
+    var ai: Dictionary = await _held(run, 120, 20.0, false)
+    if ai.shots < 6 or ai.shots > 32:
+        return "the AI driver fired the headlight guns %d times in 4 seconds" % ai.shots
+    Game.state.ammo = float(Game.CFG.ammo_max) * float(Game.CFG.headgun.ai.floor) - 1.0
+    var low := _put(run, true, "F", run.car_x, -20.0)
+    var before: int = run.guns.nose_shots
+    for i in range(60):
+        low.z = -20.0
+        low.x = run.car_x
+        await _frames(1)
+    if run.guns.nose_shots != before:
+        return "the AI driver fired the headlight guns with the ammo low"
+    # a save from before they existed loads with the slot empty
+    var keep: Dictionary = Game.state.duplicate(true)
+    var old: Dictionary = keep.duplicate(true)
+    old.owned.erase("headgun")
+    old.fit.erase("headgun")
+    var w := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+    w.store_string(JSON.stringify(old))
+    w.close()
+    if not Game.load_game() or Game.fitted("headgun") != 0 or Game.owns("headgun", 1) or Game.owned_count("gun") != 4:
+        return "a save from before the headlight guns did not load with the slot at none"
+    Game.state = keep
+    Game.state.cargo = []
+    Game.state.ammo = 600.0
+    for slot in fitted: Game.fit_part(slot, int(fitted[slot]))
+    main.go("garage")
+    await _frames(5)
+    print("TRIP headlight guns: fire ahead while the gunner has the side, 2 s of both takes %s rounds by tier (main gun alone %d), clear of all 5 front ends and without the bumper, the AI driver fires bursts (%d shots in 4 s) and stops at %d%% ammo, an old save loads without them" % [str(drain), int(plain.ammo), ai.shots, int(float(Game.CFG.headgun.ai.floor) * 100.0)])
     return ""
 
 func _check_run_end() -> String:

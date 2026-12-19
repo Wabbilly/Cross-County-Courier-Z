@@ -51,6 +51,17 @@ var mesh0 := {}          # node -> its undamaged mesh
 var dent_cache := {}     # "node id:level" -> dented mesh
 var smoke: CPUParticles3D
 var hood_open := 0.0
+# headlight guns: set nose_out and they run out or back in by themselves; nose_k is how far they are (1 = out, ready to fire)
+const NOSE_RUN := 0.31          # how far the barrels slide, as exported (shut) to out
+const NOSE_TIP := [0.0, 0.19, 0.225, 0.265, 0.275]      # each tier's muzzle ahead of the gun's own pivot
+const NOSE_TWIN := 0.027        # half the gap between T4's two barrels
+var nose_out := false
+var nose_k := 0.0
+var nose_seen := true           # false while the camera is behind the car: the car hides them, so they are not drawn
+var nose_kick := {"L": 0.0, "R": 0.0}
+var nose_lit := {"L": 0.0, "R": 0.0}
+var nose_glow: MeshInstance3D      # their light on the road: from behind, the car hides the flashes themselves
+var nose_shut := {}             # side -> where the slide sits when shut; flash -> its place along the car
 var crew: CrewRig           # the people in the car: poses, hands, handguns (scripts/crew_rig.gd)
 
 static func data() -> Dictionary:
@@ -91,6 +102,7 @@ func _process(dt: float) -> void:
     crew.has_gloves = bool(look.get("gloves", false))
     crew.has_shades = bool(look.get("shades", false))
     crew.update(dt)
+    _nose(dt)
 
 func _index(n: Node) -> void:
     var id := String(n.name)
@@ -152,6 +164,10 @@ func apply(new_look: Dictionary = {}) -> void:
             show = 1 if (id == f or id.begins_with(f + "_")) else 0
         elif id.begins_with("Rim") and id.length() > 4 and id[4] == "_":
             show = 1 if id.begins_with("Rim%d_" % int(look.get("rim", 1))) else 0
+        elif id in ["HeadlightGun_L", "HeadlightGun_R"]:
+            show = 1 if int(look.get("headgun", 0)) > 0 else 0
+        elif id.begins_with("HeadlightGun_T"):
+            show = 1 if id.begins_with("HeadlightGun_T%d_" % int(look.get("headgun", 0))) else 0
         elif id.begins_with("Livery_"):
             show = 1 if (id == livery or id.begins_with(livery + "_")) else 0
         elif id.begins_with("Stripes_"):
@@ -235,6 +251,63 @@ func open_part(id: String, angle: float) -> void:
     if id == "Hood" and angle == 0.0:
         tw.tween_callback(engine_bay.bind(false))
 
+
+# ---------- headlight guns: the door in the grille folds down, then the barrel slides out. They sit in the headlights, so a torn-off bumper does not touch them.
+func _nose(dt: float) -> void:
+    if int(look.get("headgun", 0)) <= 0:
+        nose_k = 0.0
+        return
+    nose_k = move_toward(nose_k, 1.0 if nose_out else 0.0, dt / float(Game.CFG.headgun.deploy))
+    if nose_glow: nose_glow.visible = float(nose_lit.L) > 0.0 or float(nose_lit.R) > 0.0
+    for side in ["L", "R"]:
+        var slide := part("HeadlightGun_%s_Slide" % side)
+        var door := part("HeadlightGun_%s_Cover" % side)
+        if slide == null or door == null: continue
+        part("HeadlightGun_" + side).visible = nose_seen
+        if not nose_shut.has(side): nose_shut[side] = slide.position
+        nose_kick[side] = float(nose_kick[side]) * exp(-22.0 * dt)
+        nose_lit[side] = float(nose_lit[side]) - dt
+        var m := smoothstep(0.3, 1.0, nose_k)
+        door.rotation.z = -PI * 0.97 * smoothstep(0.0, 0.5, nose_k)
+        slide.position = nose_shut[side] + Vector3(NOSE_RUN * m - float(nose_kick[side]), 0.0, 0.0)
+        slide.visible = m > 0.001
+        var f := part("Flash_HeadlightGun_" + side)
+        if f:
+            f.visible = float(nose_lit[side]) > 0.0
+            if f.visible:
+                if not nose_shut.has(f): nose_shut[f] = f.position.x      # (exported at tier 1's muzzle)
+                f.position.x = nose_shut[f] + NOSE_TIP[int(look.headgun)] - NOSE_TIP[1]
+                f.scale = Vector3.ONE * (0.5 + 0.28 * int(look.headgun)) * randf_range(0.8, 1.3)
+
+func nose_shot(side: String) -> void:
+    if nose_glow == null:
+        nose_glow = MeshInstance3D.new()
+        var q := PlaneMesh.new()
+        q.size = Vector2(5.0, 3.4)
+        nose_glow.mesh = q
+        var m := StandardMaterial3D.new()
+        m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+        m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        m.albedo_texture = Fx.puff_material().albedo_texture
+        nose_glow.material_override = m
+        nose_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        model.add_child(nose_glow)
+    nose_glow.position = Vector3(4.3, 0.05, -0.5 if side == "L" else 0.5)
+    (nose_glow.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.62, 0.22, 0.2 + 0.09 * int(look.get("headgun", 0)))
+    nose_kick[side] = 0.008 + 0.006 * int(look.get("headgun", 0))
+    nose_lit[side] = 0.07
+
+# Where the rounds leave, in the world: one point, or two for the twin barrels.
+func nose_muzzles(side: String) -> Array:
+    var gun := part("HeadlightGun_" + side)
+    var tier := int(look.get("headgun", 0))
+    if gun == null:
+        return [at(Vector3(2.95, 0.74, -0.4 if side == "L" else 0.4))]
+    var out := []
+    for z in ([-NOSE_TWIN, NOSE_TWIN] if tier == 4 else [0.0]):
+        out.append(gun.global_transform * Vector3(NOSE_TIP[tier], 0.0, z))
+    return out
 
 # ---------- damage
 func _zone_pivots(zone: String) -> Array:

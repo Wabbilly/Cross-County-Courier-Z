@@ -82,6 +82,8 @@ var duck_v := 99.0
 var recoil := 0.0
 var rumble := 0.0
 var fired_v := 99.0
+var nose_v := 99.0               # since the headlight guns fired, and how hard they kick
+var nose_m := 0.0
 var grips := 0.0
 var hit_v := 99.0
 var hit_sz := 0.0
@@ -349,8 +351,24 @@ func _driver(dt: float, flinch: float) -> void:
     if not AR.is_empty():
         torso(AR, 0.0, -0.07 * lag, 0.0)
         head(AR, 0.0, -0.06 * lag2, 0.0)
+    _nose_guns(dt)
     _boost(dt, a)
     _driver_gun(dt, a)
+
+# A headlight gun fired: the driver leans into it with his arms braced on the rim, and the pulse of it runs up to his head.
+func nose_shot(tier: int) -> void:
+    nose_v = 0.0
+    nose_m = 0.35 + 0.22 * tier
+
+func _nose_guns(dt: float) -> void:
+    nose_v += dt
+    if nose_v > 1.5:
+        return
+    var on := 1.0 - ss(0.25, 0.9, nose_v)
+    var beat := exp(-nose_v * 16.0) * nose_m
+    torso(DR, 0.05 * on - 0.022 * beat, 0.004 * beat * sin(t * 71.0), 0.0)
+    head(DR, 0.05 * on + 0.03 * beat, 0.01 * beat * sin(t * 59.0), 0.0)
+    torso(GN, -0.008 * beat, 0.0, 0.0)
 
 func _stroke(turn: float) -> float:      # how far the rim turns between re-grips; 0 = he never lets go
     return 0.0 if turn <= deg_to_rad(70.0) else 2.0 * turn / ceilf(turn / (PI / 2.0))

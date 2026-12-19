@@ -12,6 +12,7 @@ const SHORT := {
     "ammo": ["Ball", "Piercing", "Incendiary", "Explosive"],
     "sight": ["Iron sights", "Ring sight", "Reflector", "Scope"],
     "belt": ["Short belt", "Long belt", "Ammo can", "Twin cans"],
+    "headgun": ["None", "Pipe guns", "Jacketed .30s", "Heavy .50s", "Twin .50s"],
     "engine": ["Tired 383", "Rebuilt 440", "Tri-carb 440", "Supercharged"],
     "boost": ["No boost", "Nitrous", "Two-stage", "Big bottle"],
     "trans": ["3-speed auto", "4-speed", "Close-ratio", "Race 5-speed"],
@@ -64,6 +65,7 @@ static func _car(slot: String) -> Array:
         "gun", "ammo": return [["Damage a round", str(int(round(Game.gun_damage())))]]
         "sight": return [["Rounds that hit", pct(Game.gun_hit())], ["Reach", "%d m" % int(Game.gun_range())]]
         "belt": return [["Rounds before it cools", str(int(Game.belt()))]]
+        "headgun": return [["Damage a second", "none" if float(p.damage) <= 0.0 else str(int(round(float(p.damage) * float(p.rate) * float(Game.part("ammo").mult))))], ["Ammo a second", "-" if float(p.damage) <= 0.0 else String.num(float(p.rate) * float(p.rounds), 1)]]
         "engine": return [["Top speed", pct(Game.top_speed())]]
         "boost": return [["Burst of speed", "none" if float(p.power) <= 0.0 else "+" + pct(float(p.power))], ["Ready every", "-" if float(p.power) <= 0.0 else "%d s" % int(p.cooldown)]]
         "trans": return [["Speed back after a hit", pct(Game.accel() / float(Game.CFG.slots.trans.parts[0].accel))]]
