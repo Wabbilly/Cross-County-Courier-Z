@@ -238,7 +238,7 @@ def solid():
     L["planks"] = sharpen(neutral(ph("weathered_planks"), .4, 1.0))
     L["siding"] = sharpen(neutral(ph("weathered_plank_siding"), .4, 1.0))
     L["corrugated"] = neutral(ph("worn_corrugated_iron"), .7, .9)
-    r = ph("rusty_metal_02"); L["rustpaint"] = np.clip(r / np.percentile(r, 85) * .56, .03, 1)
+    r = ph("rusty_metal_02"); r = r / np.percentile(r, 85) * .56; gold = np.clip((r.max(-1) - r.min(-1)) * 3.2 - .35, 0, 1)[..., None]; g = r.mean(-1, keepdims=True); L["rustpaint"] = np.clip(g * 1.08 * (1 - gold) + (.35 + g) * np.array([.62, .37, .25]) * gold, .03, 1)      # (the photo's rust is golden: browner here)
     L["rust"] = neutral(ph("rust_coarse_01"), .6, .9)
     c = neutral(ph("concrete_wall_004"), .2, 1.0); n = noise(N, 4, 5, 3)[..., None]; L["concrete"] = np.clip(c * (.78 + .44 * n), 0, 1)
     L["brick"] = sharpen(neutral(ph("red_brick_03"), .5, 1.0))

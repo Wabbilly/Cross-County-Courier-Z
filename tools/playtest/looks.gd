@@ -19,6 +19,7 @@ var spots := SPOTS.duplicate()
 var steps := 1
 var stride := 1.5
 var flat := false
+var plan := false   # --plan  also prints where the rivers, bridges, cuts, ramps and big things of the road are
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car
 
 func go(_to: String) -> void: pass
@@ -31,12 +32,43 @@ func _ready() -> void:
         if a.begins_with("--steps="): steps = int(a.trim_prefix("--steps="))
         if a.begins_with("--stride="): stride = float(a.trim_prefix("--stride="))
         if a == "--flat": flat = true
+        if a == "--plan": plan = true
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
         if a.begins_with("--spots="):
             spots = {}
             for s in a.trim_prefix("--spots=").split(","): spots[s.replace(":", "-").replace("@", "_")] = s
     DirAccess.make_dir_recursive_absolute(out)
-    _go.call_deferred()
+    if OS.get_cmdline_user_args().has("--marks"): _marks.call_deferred()
+    else: _go.call_deferred()
+
+# --marks  drives to the start of every road in the game, both ways, and lists the landmarks, rivers and bridges that found no room (runs with --headless)
+func _marks() -> void:
+    var miss := 0
+    var all := 0
+    for r in Game.roads:
+        if r.get("landmarks", []).is_empty(): continue
+        for ends in [[r.a, r.b], [r.b, r.a]]:
+            Game.new_game(ends[0])
+            Game.pending_run = Game.route(ends[0], ends[1])
+            if Game.pending_run.legs.size() != 1: continue
+            var run = load("res://tools/playtest/probe_run.gd").new()
+            add_child(run)
+            var sc: Node = run.scenery
+            for m in run.track.landmarks:
+                var d: float = float(m.at) * sc.metres_per_mile
+                var at := INF
+                for q in sc.land.rivers + sc.spots:
+                    if q.name == m.name: at = minf(at, absf((float(q.at) if q.has("at") else float(q.d)) - d))
+                for q in sc.land.raised:
+                    if q.name == m.name: at = absf((float(q.from) + float(q.to)) / 2.0 - d)
+                all += 1
+                if at <= 360.0: continue
+                miss += 1
+                print("LOOK %s-%s %s at %d of %d: %s" % [ends[0], ends[1], m.name, int(m.at), int(run.miles), "no room" if at == INF else "%d m off" % int(at)])
+            run.free()
+            await get_tree().process_frame
+    print("LOOK %d landmarks looked up, %d not where they should be" % [all, miss])
+    get_tree().quit()
 
 func _go() -> void:
     for id in spots:
@@ -63,6 +95,11 @@ func _go() -> void:
         run.scenery.jump()
         run.signs.jump()
         run.ramps.jump()
+        if plan:
+            var mpm: float = run.scenery.metres_per_mile
+            var mile := func(d): return snappedf(float(d) / mpm, 0.1)
+            print("LOOK %s plan, %.1f m to the mile. Rivers %s, on legs %s, overpasses %s, cuts and banks %s, ramps %s, big things %s" % [id, mpm, run.scenery.land.rivers.map(func(r): return [r.name, mile.call(r.at), r.over]), run.scenery.land.raised.map(func(r): return [r.name, mile.call(r.from), mile.call(r.to)]),
+                run.scenery.land.over.map(func(r): return mile.call(r.at)), run.scenery.land.walls.map(func(r): return [mile.call(r.from), mile.call(r.to), snappedf(r.high, 0.1), r.side]), run.ramps.list.map(func(r): return [mile.call(r.from), mile.call(r.to)]), run.scenery.spots.map(func(q): return [q.shape, mile.call(q.d)])])
         for v in views:
             run.cam_view = maxi(0, int(VIEWS[v]))
             if v == "gunner" and run.mode == "drive": run._swap_seat()

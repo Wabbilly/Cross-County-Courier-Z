@@ -101,6 +101,10 @@ func country() -> String:
                 var e: Vector2 = run.ramps.edges(r, d)
                 if e == Vector2.ZERO: continue
                 if sc.land.height((e.x + e.y) / 2.0, d) > RunLand.LEVEL + 0.02: return "in %s the land stands in a ramp at %s" % [look, r.name]
+        for o in sc.land.over:      # the banks of a road that crosses over begin beside the ramps and the level strip, and it stands on them
+            for x in [-15.0, 15.0, 30.0]:
+                if x < 20.0 and sc.land.height(x, o.at) > 0.05: return "in %s an overpass has closed the road" % look
+            if sc.land.height(60.0, o.at) < float(S.overpass_high) - 0.3 or sc.land.height(-60.0, o.at) < float(S.overpass_high) - 0.3: return "in %s an overpass ends in the air" % look
         for shape in sc.pools:
             var p: Dictionary = sc.pools[shape]
             for i in range(int(p.cap)):
@@ -139,8 +143,22 @@ func landmarks() -> String:
                 kinds[m.kind] = true
                 var what: Dictionary = S.marks[String(m.kind)]
                 var d: float = (float(r.miles) - float(m.at) if back else float(m.at)) * sc.metres_per_mile
-                if what.has("river") and not sc.land.bridge(d): return "there is no river at %s" % m.name
-                if what.has("raised") and not sc.land.bridge(d): return "the highway is not raised at %s" % m.name
+                if what.has("river") or what.has("raised"):
+                    var water: Array = (sc.land.rivers + sc.land.raised).filter(func(q): return q.name == m.name)
+                    if water.is_empty(): return "there is no room for %s on %s %s-%s%s" % [m.name, r.hwy, r.a, r.b, ", driving back" if back else ""]
+                    var from: float = float(water[0].at) - float(water[0].half) if water[0].has("at") else float(water[0].from)
+                    var to: float = float(water[0].at) + float(water[0].half) if water[0].has("at") else float(water[0].to)
+                    if absf((from + to) / 2.0 - d) > 361.0: return "%s is %d m from its mile" % [m.name, int(absf((from + to) / 2.0 - d))]
+                    for x in run.ramps.list:
+                        if float(x.from) < to and float(x.to) > from: return "a ramp leaves from the bridge at %s" % m.name
+                    run.prog = (from - 40.0) / sc.metres_per_mile
+                    sc.jump()
+                    await t._frames(2)
+                    for k in range(int(from), int(to), 12):      # nothing but deck beside the road, water under it, and a piece of deck every few metres
+                        if sc.land.height(20.0, k) > -1.0: return "there is land under the bridge at %s" % m.name
+                        if not sc.land.wet(60.0, k) and not sc.land.wet(-60.0, k): return "there is no water at %s" % m.name
+                    for shape in ["deck", "legs"] + ([String(what.river.over)] if what.has("river") and what.river.has("over") else []):
+                        if not sc.pools.has(shape) or float(sc.pools[shape].live_to) < from: return "the bridge at %s has no %s" % [m.name, shape]
                 if what.get("parts", []).is_empty():
                     seen += 1
                     continue

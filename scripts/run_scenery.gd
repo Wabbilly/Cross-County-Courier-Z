@@ -197,6 +197,7 @@ func _plan() -> void:
     var length: float = run.miles * metres_per_mile
     _plan_marks(length)
     land.plan(rng, length)
+    _plan_overpasses(length)
     # prop sets, one after the other, following the looks
     var d := -float(S.see_behind) * 2.0
     var last := ""
@@ -219,11 +220,8 @@ func _plan_marks(length: float) -> void:
         var what: Dictionary = S.marks.get(String(k.kind), {})
         if what.is_empty(): continue
         var d := clampf(float(k.at) * metres_per_mile, 0.0, length)
-        if what.has("river"):
-            land.rivers.append({"at": d, "half": float(what.river.half), "deep": float(what.river.get("deep", 9.0)), "truss": String(what.river.get("truss", "")), "name": String(k.name)})
-        if what.has("raised"):
-            var long := float(what.raised.long)
-            land.raised.append({"from": d - long / 2.0, "to": d + long / 2.0})
+        if what.has("river"): land.river(d, what.river, String(k.name), length)
+        if what.has("raised"): land.raise(d, float(what.raised.long), String(k.name), length)
         var side := -1.0 if String(k.get("side", "right")) == "left" else 1.0
         var parts: Array = what.get("parts", [])
         if parts.is_empty(): continue
@@ -232,6 +230,30 @@ func _plan_marks(length: float) -> void:
             if not _spot(parts[0], d + shift + float(parts[0].get("along", 0.0)), side * float(parts[0].get("side", 1.0)), true, String(k.name)): continue
             for i in range(1, parts.size()): _spot(parts[i], d + shift + float(parts[i].get("along", 0.0)), side * float(parts[i].get("side", 1.0)), true, String(k.name))
             break
+
+# Roads that cross over the highway, on earth banks of their own. Not where a sign hangs or a ramp leaves.
+func _plan_overpasses(length: float) -> void:
+    var sg := RunSigns.new()
+    sg.run = run
+    sg.track = track
+    sg.metres_per_mile = metres_per_mile
+    var hang := sg.plan(run.run, track).map(func(s): return float(s.at) * metres_per_mile)
+    sg.free()
+    var row := float(S.row)
+    var d := rng.randf_range(160.0, 520.0)
+    while d < length - 130.0:
+        var gap: Array = _look(look_of(d / metres_per_mile)).get("land", {}).get("overpass", S.overpass)
+        if gap.is_empty():
+            d += 200.0
+            continue
+        for n in range(12):      # the next place with room for it
+            var at := roundf((d + n * 24.0) / row) * row
+            if at > length - 130.0 or hang.any(func(h): return h > at - 26.0 and h < at + 34.0) or land.busy(at - 30.0, at + 30.0) or land._ramped(at - 34.0, at + 34.0) or land.walled(at - 46.0, at + 46.0): continue
+            if float(land._at(at).sea) > 0.0: continue
+            if not _spot({"shape": "overpass", "across": true, "clear": 12.0, "no_pad": true}, at, 1.0): continue
+            land.over.append({"at": at})
+            break
+        d += rng.randf_range(float(gap[0]), float(gap[1]))
 
 func set_at(d: float) -> Dictionary:
     for s in sets:
@@ -345,7 +367,15 @@ func _build_pools() -> void:
     for q in spots: together[q.shape] = int(together.get(q.shape, 0)) + 1
     for shape in together: _need(most, shape, minf(float(together[shape]), 6.0) + float(most.get(shape, [0.0])[0]), 2)
     if not land.rivers.is_empty() or not land.raised.is_empty():
-        for p in S.bridge: _need(most, p.shape, (float(layers[2].ahead) + 60.0) / float(p.every) * 2.0 + 4.0, 2)
+        var longest := 60.0      # metres of bridge that can be in view at once
+        for r in land.rivers: longest += (float(r.half) + 24.0) * 2.0
+        for r in land.raised: longest += float(r.to) - float(r.from) + 60.0
+        longest = minf(longest, float(layers[2].ahead) + float(S.see_behind) + 60.0)
+        var pieces := {}
+        for p in S.bridge:
+            if bool(p.get("only", false)) and not land.rivers.any(func(r): return String(r.over) == String(p.shape)): continue
+            pieces[p.shape] = float(pieces.get(p.shape, 2.0)) + (longest / float(p.every) * (2.0 if bool(p.get("halves", false)) else 1.0) if float(p.every) > 0.0 else 2.0)
+        for shape in pieces: _need(most, shape, float(pieces[shape]), 2)
     for shape in most: _pool(shape, int(ceil(float(most[shape][0]))), int(most[shape][1]))
     var q := PlaneMesh.new()      # the soft dark patches under things
     q.size = Vector2(2, 2)
@@ -494,22 +524,35 @@ func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumb
 
 func noise_at(a: float, b: float) -> float: return land.noise.get_noise_2d(a, b) * 0.5 + 0.5
 
-# Bridges: deck, rails and legs, piece by piece, wherever there is no ground beside the road.
+# Bridges: deck, rails, legs and what stands over them, piece by piece, wherever there is no ground beside the road.
 func _bridge_row(d0: float, d1: float) -> void:
-    if land.rivers.is_empty() and land.raised.is_empty(): return
+    for r in land.rivers:
+        if String(r.over) != "" and float(r.at) >= d0 and float(r.at) < d1 and float(_piece(r.over).every) <= 0.0: _part(String(r.over), 0.0, float(r.at), 1.0, 1.0, Color(String(r.tint)))      # an arch, or a pair of towers: one for the whole river
     for p in S.bridge:
         var every := float(p.every)
+        if every <= 0.0: continue
         for k in range(int(ceil(d0 / every)), int(ceil(d1 / every))):
             var d := k * every
             if not land.bridge(d - every / 2.0) and not land.bridge(d + every / 2.0): continue
-            var twin := float(land._at(d).twin) > 0.2
-            if bool(p.get("truss", false)):
+            var tint := Color.WHITE
+            if bool(p.get("only", false)):
                 var ok := false
-                for r in land.rivers: ok = ok or (String(r.truss) == p.shape and absf(d - float(r.at)) < float(r.half) + 4.0)
+                for r in land.rivers:
+                    if String(r.over) == String(p.shape) and absf(d - float(r.at)) < float(r.half) + 6.0:
+                        ok = true
+                        tint = Color(String(r.tint))
                 if not ok: continue
-            for side in ([-1.0, 1.0] if bool(p.get("both", true)) else [1.0]):
-                _put(p.shape, Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(0, 0, -d)), Color.WHITE, 1, 0, d, false)
-                if twin and bool(p.get("twin", true)): _put(p.shape, Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI) * Basis.from_scale(Vector3(float(p.get("twin_wide", 0.5)), 1, 1)), Vector3(RunLand.TWIN, 0, -d)), Color.WHITE, 1, 0, d, false)
+            if bool(p.get("beside", false)) and float(land._at(d).twin) < 0.2: continue
+            var x := RunLand.TWIN if bool(p.get("beside", false)) else 0.0
+            for side in ([1.0, -1.0] if bool(p.get("halves", false)) else [1.0]): _part(String(p.shape), x, d, side, float(p.get("wide", 1.0)), tint)
+
+func _piece(shape: String) -> Dictionary:
+    for p in S.bridge:
+        if p.shape == shape: return p
+    return {"every": 8.0}
+
+func _part(shape: String, x: float, d: float, side: float, wide: float, tint: Color) -> void:
+    _put(shape, Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI) * Basis.from_scale(Vector3(wide, 1, 1)), Vector3(x, 0, -d)), tint, 1, 0, d + pools[shape].foot.y, false)
 
 # Builds one cell of roadside (a row's length of one layer) in the look of its own mile. Where the look is changing,
 # each prop is drawn from the old look or the new one by the share of the change, so the two thin into one another.

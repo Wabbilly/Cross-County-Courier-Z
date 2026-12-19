@@ -70,10 +70,10 @@ class M:
         ring = [u * math.cos(k * math.tau / n) + w * math.sin(k * math.tau / n) for k in range(n)]; rep = max(1, round(math.tau * max(r0, r1) / t * 1.0))
         for k in range(n):
             e, f = ring[k], ring[(k + 1) % n]; u0, u1 = k / n * rep, (k + 1) / n * rep
-            p = [a + f * r0, a + e * r0, b + e * r1, b + f * r1]; uv = [(u1, 0), (u0, 0), (u0, -l / t), (u1, -l / t)]
-            self.quad(p, layer, col, uv, [f, e, e, f] if smooth else None)
-            if caps and r1 > 0: self.tri([b, b + f * r1, b + e * r1], [(0, 0), (r1 / t, 0), (0, r1 / t)], layer, col)
-            if caps == 2: self.tri([a, a + e * r0, a + f * r0], [(0, 0), (r0 / t, 0), (0, r0 / t)], layer, col)
+            p = [a + e * r0, a + f * r0, b + f * r1, b + e * r1]; uv = [(u0, 0), (u1, 0), (u1, -l / t), (u0, -l / t)]
+            self.quad(p, layer, col, uv, [e, f, f, e] if smooth else None)
+            if caps and r1 > 0: self.tri([b, b + e * r1, b + f * r1], [(0, 0), (r1 / t, 0), (0, r1 / t)], layer, col)
+            if caps == 2: self.tri([a, a + f * r0, a + e * r0], [(0, 0), (r0 / t, 0), (0, r0 / t)], layer, col)
     def path(self, pts, r0, r1, n=5, layer="bark", col="808080"):
         for i in range(len(pts) - 1): f = lambda k: r0 + (r1 - r0) * k / (len(pts) - 1); self.rod(pts[i], pts[i + 1], f(i), f(i + 1), n, layer, col)
     def lathe(self, prof, n, layer, col, c=(0, 0, 0)):      # prof: [(radius, height), ...] bottom to top

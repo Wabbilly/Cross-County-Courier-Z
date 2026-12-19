@@ -64,7 +64,17 @@ static var DATA := {
         {"shape": "car_pile", "often": 0.5, "verge": true, "x": [13.0, 14.5], "turn": 12, "wreck": true},
         {"shape": "checkpoint", "often": 0.35, "verge": true, "x": [13.5, 15.0], "turn": 5, "wreck": true},
         {"shape": "gas_burnt", "often": 0.5}],
-    "bridge": [],
+    # what a bridge is built of, piece by piece: the half on the gun side, and the same turned round (halves); beside = the other roadway's own; only = for rivers with that "over"
+    "bridge": [
+        {"shape": "deck", "every": 8.0, "halves": true},
+        {"shape": "legs", "every": 24.0, "halves": true},
+        {"shape": "deck_twin", "every": 8.0, "beside": true},
+        {"shape": "legs", "every": 24.0, "halves": true, "beside": true, "wide": 0.45},
+        {"shape": "truss", "every": 16.0, "only": true}, {"shape": "arch", "every": 0.0, "only": true}, {"shape": "suspension", "every": 0.0, "only": true}],
+    "creeks": [420.0, 1300.0],   # metres between small rivers without a name, where a look does not say otherwise ("creeks" in "land"; [] = none)
+    "creek": {"half": [9.0, 22.0], "deep": [5.5, 8.0]},
+    "overpass": [520.0, 1500.0], # metres between roads crossing over the highway, the same way
+    "overpass_high": 11.85, "overpass_out": [34.0, 43.0],      # its banks: how high, and where they begin and reach the top (metres from the middle of the road)
     "marks": {      # what each kind of landmark in data/world.json is made of
         "trading_post": {"parts": [{"shape": "trading_post", "x": [0.0, 2.0], "clear": 16.0}]},
         "wigwams": {"parts": [{"shape": "wigwams", "x": [0.0, 2.0], "clear": 14.0}]},
@@ -72,6 +82,11 @@ static var DATA := {
         "motel": {"parts": [{"shape": "motel", "x": [0.0, 2.0], "clear": 12.0, "tint": ["ffffff"]}]},
         "diner": {"parts": [{"shape": "diner", "x": [0.0, 2.0], "clear": 10.0}]},
         "cliffs": {"parts": [{"shape": "cliff", "middle": 52.0, "along": -124.0, "clear": 0.0, "no_pad": true}, {"shape": "cliff", "middle": 46.0, "along": -62.0, "clear": 0.0, "no_pad": true, "size": [1.1, 1.1]}, {"shape": "cliff", "middle": 44.0, "clear": 0.0, "no_pad": true, "size": [1.3, 1.3]}, {"shape": "cliff", "middle": 47.0, "along": 66.0, "clear": 0.0, "no_pad": true, "size": [1.1, 1.1]}, {"shape": "cliff", "side": -1.0, "middle": 58.0, "along": 30.0, "clear": 0.0, "no_pad": true, "size": [0.9, 0.9]}]},
+        # rivers: half their width, how far down the water's bed is, what stands over the road
+        "river": {"river": {"half": 26.0, "deep": 8.5}}, "big_river": {"river": {"half": 48.0, "deep": 9.5, "over": "truss", "tint": "8a9aa0"}}, "truss_river": {"river": {"half": 40.0, "deep": 9.0, "over": "truss", "tint": "a88a6a"}},
+        "wide_river": {"river": {"half": 46.0, "deep": 9.0}}, "arch_river": {"river": {"half": 66.0, "deep": 11.0, "over": "arch", "tint": "a89078"}}, "great_truss": {"river": {"half": 80.0, "deep": 10.5, "over": "truss", "tint": "8f9a98"}},
+        "great_river": {"river": {"half": 82.0, "deep": 10.5, "over": "arch", "tint": "9aa4a8"}}, "strait": {"river": {"half": 125.0, "deep": 12.0, "over": "suspension", "tint": "9aa6a0"}}, "red_strait": {"river": {"half": 125.0, "deep": 12.0, "over": "suspension", "tint": "a8604a"}},
+        "causeway": {"raised": {"long": 520.0}}, "long_causeway": {"raised": {"long": 900.0}},
         "train": {"parts": [{"shape": "locomotive", "middle": 52.0, "face": false, "lift": 0.0, "clear": 2.0}]}},
     "looks": {
         "ponderosa": {"name": "High pine country", "ground": "8a7852", "shoulder": "8a8274", "soil": ["8f7a54", "7c7048", "a08a5c"], "rock": "7a6a5c", "rock2": "94806c", "kind": [0.25, 0.35, 0.0, 0.4], "patch": 26.0,

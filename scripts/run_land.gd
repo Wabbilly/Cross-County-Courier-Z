@@ -34,8 +34,9 @@ var road: ShaderMaterial
 var noise := FastNoiseLite.new()
 var fine := FastNoiseLite.new()
 var walls := []                # [{from, to, side, high, steep}] hillsides the road was cut through, and (high < 0) banks it was raised on
-var rivers := []               # [{at, half, deep}]
-var raised := []               # [{from, to}] a highway on legs over water
+var rivers := []               # [{at, half, deep, over, tint, name}]
+var raised := []               # [{from, to, name}] a highway on legs over water
+var over := []                 # [{at}] the earth banks of a road that crosses over this one
 var pads := []                 # [{d, x, rd, rx}] places levelled for something to stand on
 var under := Color.GRAY
 var _ctx_d := -1e9
@@ -129,6 +130,65 @@ func plan(rng: RandomNumberGenerator, length: float) -> void:
         if d + long < length - 80.0 and not busy(d - 30.0, d + long + 30.0): walls.append({"from": d, "to": d + long, "side": side, "high": high, "steep": float(w.get("steep", 0.6))})
         d += long
 
+    # small rivers without a name
+    d = rng.randf_range(200.0, 700.0)
+    while d < length - 160.0:
+        var gap: Array = _land(sc.look_of(d / sc.metres_per_mile)).get("creeks", S.creeks)
+        if gap.is_empty():
+            d += 200.0
+            continue
+        var half := rng.randf_range(float(S.creek.half[0]), float(S.creek.half[1]))
+        if not walled(d - half - 45.0, d + half + 45.0): river(d, {"half": half, "deep": rng.randf_range(float(S.creek.deep[0]), float(S.creek.deep[1]))}, "", length)
+        d += rng.randf_range(float(gap[0]), float(gap[1]))
+
+# A river crosses here, or as near as the ramps and other rivers leave room (within 360 m for one with a name, which may also come out narrower).
+func river(d: float, how: Dictionary, name_of: String, length: float) -> bool:
+    for narrow in ([1.0, 0.7, 0.45] if name_of != "" and float(_every(String(how.get("over", "")))) > 0.0 else [1.0]):
+        var half: float = float(how.half) * narrow
+        var edge := 34.0 if narrow > 0.5 else 25.0
+        for n in range(38 if name_of != "" else 1):
+            var at: float = d + ceilf(n / 2.0) * 20.0 * (1.0 if n % 2 == 1 else -1.0)
+            if at - half < 70.0 or at + half > length - 90.0 or busy(at - half - 20.0, at + half + 20.0) or _ramped(at - half - edge, at + half + edge): continue
+            rivers.append({"at": at, "half": half, "deep": float(how.deep), "over": String(how.get("over", "")), "tint": String(how.get("tint", "ffffff")), "name": name_of})
+            return true
+    return false
+
+func _every(shape: String) -> float:      # an arch or a pair of towers (0) has one size only
+    for p in S.bridge:
+        if p.shape == shape: return float(p.every)
+    return 8.0
+
+# The highway on legs over water for this long, or for as much of it as fits between two ramps near there.
+func raise(d: float, long: float, name_of: String, length: float) -> void:
+    var best := Vector2.ZERO
+    var score := 0.0
+    var from := 70.0
+    for r in run.ramps.list + [{"from": length - 90.0 + 34.0, "to": length}]:
+        var a := maxf(from, d - long / 2.0 - 200.0)
+        var b := minf(float(r.from) - 34.0, d + long / 2.0 + 200.0)
+        from = maxf(from, float(r.to) + 34.0)
+        if b - a > long:      # more room than it needs: as close to its own mile as it gets
+            a = clampf(d - long / 2.0, a, b - long)
+            b = a + long
+        if b - a - absf((a + b) / 2.0 - d) * 0.25 > score and not busy(a - 20.0, b + 20.0):
+            score = b - a - absf((a + b) / 2.0 - d) * 0.25
+            best = Vector2(a, b)
+    if best.y - best.x > 90.0: raised.append({"from": best.x, "to": best.y, "name": name_of})
+
+# Is one of the trip's known bridges between these two metres? (The ramps leave it room: scripts/run_ramps.gd.)
+static func crosses(t: Dictionary, a: float, b: float, mpm: float) -> bool:
+    for k in t.landmarks:
+        var what: Dictionary = Game.CFG.scenery.marks.get(String(k.kind), {})
+        var half := float(what.river.half) if what.has("river") else (float(what.raised.long) / 2.0 if what.has("raised") else -INF)
+        if float(k.at) * mpm + half + 34.0 > a and float(k.at) * mpm - half - 34.0 < b: return true
+    return false
+
+func _ramped(a: float, b: float) -> bool:
+    return run.ramps.list.any(func(r): return float(r.to) > a and float(r.from) < b)
+
+func walled(a: float, b: float) -> bool:
+    return walls.any(func(w): return float(w.to) > a and float(w.from) < b)
+
 func busy(a: float, b: float) -> bool:      # a river or a highway on legs is here already
     for r in rivers:
         if float(r.at) + float(r.half) + 60.0 > a and float(r.at) - float(r.half) - 60.0 < b: return true
@@ -153,6 +213,7 @@ func _at(d: float) -> Dictionary:
         var e: Vector2 = run.ramps.edges(r, clampf(d, float(r.from), float(r.to)))
         c.right = maxf(float(c.right), lerpf(FLAT, maxf(e.y, 12.0) + 24.0, k))
     c.left = lerpf(FLAT, TWIN_OUT, smoothstep(0.0, 0.3, float(c.twin)))
+    c.over = over.filter(func(o): return absf(d - float(o.at)) < 34.0)
     for w in walls:
         var k := minf(smoothstep(float(w.from), float(w.from) + 34.0, d), 1.0 - smoothstep(float(w.to) - 34.0, float(w.to), d))
         if k > 0.0: c.walls.append([w, k])
@@ -176,6 +237,7 @@ func _at(d: float) -> Dictionary:
         c.sea_look = wb if (wa.is_empty() or t >= 0.5) and not wb.is_empty() else wa
         c.sea = 1.0 if not wa.is_empty() and not wb.is_empty() else (t if wa.is_empty() else 1.0 - t)
         if float(c.water) == -INF: c.water = -1.5
+    c.river = clampf((float(c.river) - 0.12) / 0.88, 0.0, 1.0)      # the bank begins to drop only where there is deck over it
     _ctx_d = d
     _ctx = c
     return c
@@ -199,6 +261,9 @@ func _high(x: float, d: float, c: Dictionary) -> float:      # the bare ground, 
         for p in c.pads:
             var k := (1.0 - smoothstep(float(p.rx), float(p.rx) + 12.0, absf(x - float(p.x)))) * (1.0 - smoothstep(float(p.rd), float(p.rd) + 14.0, absf(d - float(p.d))))
             h = lerpf(h, LEVEL, k)
+        for o in c.over:      # a road that crosses over: its bank, level on top and sloping off to both sides, sinking into the country further out
+            var top := float(S.overpass_high) * smoothstep(float(S.overpass_out[0]), float(S.overpass_out[1]), ax) * (1.0 - smoothstep(170.0, 330.0, ax))
+            h = maxf(h, top - maxf(0.0, absf(d - float(o.at)) - 5.6) * 0.62)
         if float(c.river) > 0.0: h = lerpf(h, -float(c.deep) + fine.get_noise_2d(x / 30.0, d / 14.0) * 1.4, float(c.river))
     if float(c.sea) > 0.0 and signf(x) == float(c.sea_look.side): h = lerpf(h, -3.0, smoothstep(float(c.sea_look.from) - 12.0, float(c.sea_look.from) + 3.0, ax) * float(c.sea))
     return h
@@ -213,7 +278,7 @@ func wet(x: float, d: float) -> bool:      # open water here
     return float(c.water) > -INF and _high(x, d, c) < float(c.water) - 0.05
 
 func bridge(d: float) -> bool:      # no ground right beside the road
-    return float(_at(d).river) > 0.12
+    return float(_at(d).river) > 0.0
 
 # ---------- the colours of a look, worked out once
 func _colors(look: String) -> Dictionary:

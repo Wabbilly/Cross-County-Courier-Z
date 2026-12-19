@@ -53,7 +53,7 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
     for x in out:
         if bool(x.last): continue
         var on := _ramp("on", float(x.at) + float(C.long) * 2.0 + float(C.on_gap), bool(x.depot), {"town": x.town, "name": x.name, "num": x.num, "last": false})
-        if float(on.to) < total - float(C.depot_before) and _room(out + ons, on): ons.append(on)
+        if float(on.to) < total - float(C.depot_before) and _room(out + ons, on) and not RunLand.crosses(t, float(on.from), float(on.to), mpm): ons.append(on)      # (a big river has the right of way: the bridge needs the room)
     out.append_array(ons)
     out.sort_custom(func(a, b): return float(a.from) < float(b.from))
     for x in out: x.rise = _rise(x)

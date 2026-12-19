@@ -430,14 +430,12 @@ def locomotive(m):
     for k in range(5): m.box((0, 4.65, -2.5 + k * 2.1), (1.5, .4, 1.3), "corrugated", "5a5248"); [m.quad([(s * 1.12, 2.4, -3.2 + k * 2.1 + s * .8), (s * 1.12, 2.4, -3.2 + k * 2.1 - s * .8), (s * 1.12, 4.1, -3.2 + k * 2.1 - s * .8), (s * 1.12, 4.1, -3.2 + k * 2.1 + s * .8)][::-1], "corrugated", "4a443c", both=True) for s in (-1, 1)]
     bogie(m, -6); bogie(m, 5.5); m.box((0, .7, -.3), (2.4, .8, 5), "rust", "3a322c")
 @model(rays=32, far=6)
-def overpass(m):      # a road over the road, 72 m, earth banks at its ends
-    m.tinted = 1; C = "c0bcb0"
-    m.box((0, 7.9, 0), (74, .5, 11), "concrete", C); [m.box((0, 6.7, z), (74, 1.2, .5), "concrete", mul(C, .9)) for z in (-4.6, -1.6, 1.6, 4.6)]
-    for s in (-1, 1): m.box((0, 8.4, s * 5.35), (74, .95, .3), "concrete", mul(C, 1.04))
-    for x in (-39.5, -15.8, 15.8, 39.5):
-        m.box((x, 6.0, 0), (1.5, .8, 10.6), "concrete", C); [m.rod((x, 0, z), (x, 6.1, z), .5, .5, 8, "concrete", mul(C, .95)) for z in (-3.6, 0, 3.6)] if abs(x) < 30 else m.box((x, 0, 0), (1.6, 6.2, 10.6), "concrete", C)
-    for s in (-1, 1):      # chain link along the top
-        for k in range(12): m.rod((-33 + k * 6, 9.3, s * 5.35), (-33 + k * 6, 11.2, s * 5.35), .04, .04, 3, "rust", "8a8478")
+def overpass(m):      # a road over the road, high enough for the highest chase camera to pass under; earth banks at its ends (scripts/run_land.gd raises them)
+    m.tinted = 1; C = "c0bcb0"; H = 10.2
+    m.box((0, H + 1.2, 0), (84, .5, 11), "concrete", C); [m.box((0, H, z), (84, 1.2, .5), "concrete", mul(C, .9)) for z in (-4.6, -1.6, 1.6, 4.6)]
+    for s in (-1, 1): m.box((0, H + 1.7, s * 5.35), (84, .95, .3), "concrete", mul(C, 1.04))
+    for x in (-18.2, 18.2): m.box((x, H - .7, 0), (1.5, .8, 10.6), "concrete", C); [m.rod((x, 0, z), (x, H - .6, z), .55, .55, 8, "concrete", mul(C, .95)) for z in (-3.6, 0, 3.6)]
+    for s in (-1, 1): m.box((s * 41.5, H - 4, 0), (1.6, 4, 10.6), "concrete", C); [m.rod((-33 + k * 6, H + 2.6, s * 5.35), (-33 + k * 6, H + 4.5, s * 5.35), .04, .04, 3, "rust", "8a8478") for k in range(12)]
 
 # ---------------------------------------------------------------- writing them out
 def build(name):
@@ -449,7 +447,8 @@ def write(args):
         f.write(struct.pack("<2I", len(a["p"]), a["i"].size)); [f.write(a[k].tobytes()) for k in ("p", "n", "u", "w")]; f.write(a["c"].tobytes()); f.write(a["i"].tobytes())
     return name, info, time.time() - t
 if __name__ == "__main__":
-    import multiprocessing as mp
+    import multiprocessing as mp, models, models2; MODELS = models.MODELS      # (models2.py adds the second half to the same table)
+    write, build = models.write, models.build
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); names = sys.argv[2:] or list(MODELS); idx = json.load(open(f"{out}/index.json")) if os.path.exists(f"{out}/index.json") else {}
     with mp.Pool(2) as p:
         for n, i, t in p.imap_unordered(write, [(out, n) for n in names]): idx[n] = i; print(f"{n:16s} {i['tris']:5d} tris {i['verts']:5d} verts v{i['variants']} {'leaf' if i['leaf'] else ''} {t:.1f}s")
