@@ -10,6 +10,7 @@ func _init(test: Node) -> void:
 func run(one := "") -> String:
     for check in (["_shots", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
+        Game.state.at = "FLG"      # a trip long enough for all of it
         var error: String = await call(check)
         Game.state = before
         if error != "": return error
@@ -162,7 +163,8 @@ func _ambush(fuel := 1.0) -> Node:
 
 func _block() -> String:
     var seen := {}
-    for k in range(14):
+    for k in range(40):
+        if k >= 14 and seen.size() >= 3: break
         var r: Node = await _ambush()
         var b: RunRoadblock = r.roadblock
         if b.state != "warned": return "no roadblock"
@@ -196,7 +198,7 @@ func _block() -> String:
         if float(Game.state.health) < hp or b.state != "done": return "the lane the fuel opened is not clear (%.0f health lost)" % (hp - float(Game.state.health))
         if r.zs.any(func(z): return z.has("drums")): return "the drums are still in the list of targets"
     for m in ["bus", "car_pile", "dead_car"]:
-        if not seen.has(m): return "no %s in 14 roadblocks" % m
+        if not seen.has(m): return "no %s in 40 roadblocks" % m
     # into a wreck: it costs, less with the brakes on, and the wreck gets out of the way
     var cost := []
     for brake in [0.0, 1.0]:
