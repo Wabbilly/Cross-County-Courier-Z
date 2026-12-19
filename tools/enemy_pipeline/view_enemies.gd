@@ -1,7 +1,8 @@
 extends SceneTree
 # Pictures of one enemy as the game shows it (EnemyRig, the game's renderer), in its three damage looks from a few sides:
 #   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 720x480 -s tools/enemy_pipeline/view_enemies.gd -- <kind> <out.png> [yaws] [distance] [states] [look height]
-# yaws: comma list in degrees (0 = from behind). states: comma list of ok, damaged, wrecked, far.
+# yaws: comma list in degrees (0 = from behind). states: comma list of ok, damaged, wrecked, far, limp (the crew lying beside it, folded by the
+# rig's ragdoll data), apart (every loose part pulled away), aim_left, aim_right, hit_left, hit_right, pose_<name>.
 
 func _init() -> void:
     _go.call_deferred()
@@ -50,12 +51,14 @@ func _go() -> void:
             rig.set_state("damaged", null)
         if st == "wrecked":
             rig.set_state("wrecked", null)
+        _act(rig, st)
         for y in yaws:
             var r := deg_to_rad(float(y))
             var d := dist * (8.0 if st == "far" else 1.0)
             cam.fov = 40.0 / (8.0 if st == "far" else 1.0)
-            cam.position = Vector3(sin(r) * d, high + d * 0.22, cos(r) * d)
-            cam.look_at(Vector3(0, high, 0))
+            var to := Vector3(2.1, 0.2, 0.3) if st == "limp" else Vector3(0, high, 0)      # the crew lies on its right
+            cam.position = to + Vector3(sin(r) * d, d * (0.5 if st == "limp" else 0.22), cos(r) * d)
+            cam.look_at(to)
             for i in range(3): await process_frame
             await RenderingServer.frame_post_draw
             shots.append(root.get_texture().get_image())
@@ -70,3 +73,46 @@ func _go() -> void:
         sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
     sheet.save_png(a[1])
     quit()
+
+func _act(rig, st: String) -> void:
+    var parts = load("res://scripts/enemy_parts.gd")
+    if st.begins_with("aim_"):
+        var guns: int = rig.def.aim.size() if rig.def.aim is Array else 1
+        for g in range(guns):
+            parts.aim(rig, rig.model.global_transform * Vector3(1.0, 1.0, -4.0 if st == "aim_left" else 4.0), g)
+        rig.shot()
+        rig.flash_t = 99.0
+    elif st.begins_with("hit_"):
+        parts.side(rig, st.trim_prefix("hit_"))
+        parts.swing(rig, "rest", "bat_hit", 1.0)
+    elif st.begins_with("pose_"):
+        for i in range(rig.def.poses.size()):
+            parts.pose(rig, rig.def.poses.keys()[i], st.trim_prefix("pose_"))
+    elif st == "apart":
+        for b in rig.def.breakables:
+            parts.loosen(rig, b.node)
+            var n: Node3D = rig.part(b.node)
+            n.global_position += rig.model.global_transform.basis * Vector3(b.c0[0], 0.3, b.c0[2]).normalized() * 0.5
+    rig.pose_crew()
+    if st == "limp":
+        for i in range(rig.def.crew.size()):
+            parts.unseat(rig, rig.def.crew[i].node)
+            _lay(rig, rig.def.crew[i], i)
+
+# Folds one person at the joints, from the ragdoll data only.
+const FOLD := {"Chest": [0.3, 0.2, -0.45], "Head": [0.2, 0.5, 0.5], "LeftUpperArm": [-1.5, 0, 0.6], "LeftLowerArm": [0, 0, -1.6], "RightUpperArm": [1.2, 0, -1.0], "RightLowerArm": [0, 0, -0.9],
+    "LeftUpperLeg": [-0.3, 0, 1.2], "LeftLowerLeg": [0, 0, 1.5], "RightUpperLeg": [0.5, 0, -0.2], "RightLowerLeg": [0, 0, 0.5]}
+
+func _lay(rig, c: Dictionary, i: int) -> void:
+    var at := {}
+    var v := func(a) -> Vector3: return Vector3(a[0], a[1], a[2])
+    for b in c.ragdoll:
+        var n: Node3D = rig.part(b.node)
+        if b.parent == null:
+            at[b.bone] = rig.model.global_transform * Transform3D(Basis.from_euler(Vector3(1.4 if i % 2 else -1.3, i * 1.7, 0.0)), Vector3(-1.0 + i * 1.4, 0.16, 1.9 + (i % 2) * 0.4))
+        else:
+            var turn: Basis = Basis.from_euler(v.call(FOLD.get(b.bone, [0, 0, 0])), EULER_ORDER_XYZ) * Basis.from_euler(v.call(b.neutral), EULER_ORDER_XYZ)
+            at[b.bone] = at[b.parent] * Transform3D(turn, v.call(b.joint_in_parent)) * Transform3D(Basis.IDENTITY, -v.call(b.joint))
+        n.global_transform = at[b.bone]
+        if b.pieces.size() > 1:
+            rig.part(b.pieces[1]).global_transform = at[b.bone] * Transform3D(Basis.from_euler(v.call(c.foot_on_shin.turn), EULER_ORDER_XYZ), v.call(c.foot_on_shin.at))

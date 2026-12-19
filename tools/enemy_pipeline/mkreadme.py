@@ -73,11 +73,11 @@ for k,v in rig.items():
     o.append(f"\n## {v['name']} (`{v['file']}`)\n{v['role']}\n")
     o.append('### Moving parts\n| Node | Pivot (x, y, z) | How to move it |\n|---|---|---|')
     P=v['pieces']
-    for label,how in MOVE[k].items():
+    for label,how in MOVE.get(k,{}).items():
         first=label.replace(',',' /').split(' / ')[0].strip()
         pos=P.get(first) or next((n['w'] for n in v['nodes'] if n['n']==first),None)
         o.append(f"| `{label}` | {pos if pos else ''} | {how} |")
-    rest=', '.join(f"`{n}` {p}" for n,p in P.items() if not any(n in l for l in MOVE[k]))
+    rest=', '.join(f"`{n}` {p}" for n,p in P.items() if not any(n in l for l in MOVE.get(k,{})))
     o.append(f"\nOther pivots (breakable or hinged, at rest): {rest}")
     o.append('\n### Breakable parts\n| Node | Default states drop it | Centre | Box size |\n|---|---|---|---|')
     for b in v['breakables']: o.append(f"| `{b['node']}` | {b['at']} | {b['c0']} | {b['size']} |")

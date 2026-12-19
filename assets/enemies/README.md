@@ -6,7 +6,8 @@ All original designs: no real make, model, badge or logo.
 | File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
 |---|---|---|---|---|---|---|
 | `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 18,880 | 8 / 12,283 | 1 / 898 | 2.5 MB |
-| `raider_bike.glb` | `RaiderBike` | 19 / 6,787 | 19 / 6,752 | 5 / 3,674 | 1 / 598 | 0.8 MB |
+| `raider_bike.glb` | `RaiderBike` | 19 / 6,861 | 19 / 6,789 | 5 / 3,674 | 1 / 590 | 0.8 MB |
+| `raider_bike_smg.glb` | `RaiderBikeSmg` | 19 / 6,906 | 19 / 6,834 | 5 / 3,719 | 1 / 582 | 0.8 MB |
 | `rammer.glb` | `Rammer` | 24 / 14,953 | 23 / 18,155 | 10 / 11,410 | 1 / 999 | 2.5 MB |
 
 `enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle: `hidden`, `pieces` (pivot positions),
@@ -129,7 +130,7 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 - `t_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
 
 ## Raider bike (`raider_bike.glb`)
-Small and fast. Weaves between lanes and harasses the driver side. Dies to the handgun or a swerve.
+Small and fast. Comes up on either side and swings a bat or lobs fire bottles. Dies to gunfire or a swerve.
 
 ### Moving parts
 | Node | Pivot (x, y, z) | How to move it |
@@ -140,7 +141,7 @@ Small and fast. Weaves between lanes and harasses the driver side. Dies to the h
 | `Swingarm` | [-0.22, 0.46, 0] | pivot at the frame, rotate about Z for rear suspension |
 | `Pillion_Swing` | [-0.5, 1.47, 0.2] | sits at the pillion's right shoulder. Rotate it to swing: rest (0.55, 0, 0.3), wound back (-0.5, 0.2, 0.75), hit (1.85, -0.5, -0.25) as XYZ Euler. Weapon_Bat, Weapon_Bottle and IK_Pillion_HandR ride in it |
 
-Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank` [0.14, 0.92, 0], `Seat` [-0.5, 0.87, 0], `Fender_Rear` [-0.8, 0.74, 0], `Saddlebag` [-0.62, 0.74, -0.2], `Headlight` [0.6101, 0.9525, 0], `Shield` [0.5122, 1.0946, 0], `Fender_Front` [0.6527, 0.763, 0]
+Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank` [0.14, 0.92, 0], `Seat` [-0.5, 0.87, 0], `Fender_Rear` [-0.8, 0.74, 0], `Saddlebag` [-0.62, 0.74, -0.2], `Headlight` [0.6101, 0.9525, 0], `Shield` [0.5122, 1.0946, 0], `Mirror_R` [0.3913, 1.0944, 0.24], `Mirror_L` [0.3913, 1.0944, -0.24], `Fender_Front` [0.6527, 0.763, 0]
 
 ### Breakable parts
 | Node | Default states drop it | Centre | Box size |
@@ -150,18 +151,21 @@ Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank
 | `Seat` | wrecked | [-0.5, 0.885, 0] | [0.7627, 0.1165, 0.2785] |
 | `Exhaust` | wrecked | [-0.3305, 0.5492, 0.1432] | [1.4338, 0.4748, 0.2337] |
 | `Headlight` | wrecked | [0.609, 0.9483, 0] | [0.1689, 0.1931, 0.18] |
+| `Mirror_L` | damaged | [0.3338, 1.1918, -0.3077] | [0.1329, 0.215, 0.1486] |
+| `Mirror_R` | wrecked | [0.3339, 1.1916, 0.3083] | [0.1331, 0.2155, 0.1473] |
 | `Tank` | never | [0.1424, 0.9386, 0] | [0.6675, 0.3595, 0.3085] |
 | `Shield` | never | [0.5293, 1.0967, 0] | [0.1446, 0.174, 0.3] |
 | `Fender_Rear` | never | [-0.7015, 0.5933, 0] | [0.7622, 0.2926, 0.2] |
+| `Wheel_Front` | never | [0.7802, 0.3397, 0] | [0.9515, 0.9515, 0.11] |
 
 ### Damage-state nodes
 - Dented twins: `Tank_Dented` (each beside its `_OK` mesh)
-- Glass: `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Saddlebag` (gone / cracked / cracked), `Seat` (gone / gone / cracked), `Exhaust` (gone / gone / cracked), `Fork` (ok / cracked / gone), `Fork` (gone / gone / ok), `Fender_Front` (gone / gone / cracked), `Headlight` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Glass: `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Saddlebag` (gone / cracked / cracked), `Seat` (gone / gone / cracked), `Exhaust` (gone / gone / cracked), `Fork` (ok / cracked / gone), `Fork` (gone / gone / ok), `Fender_Front` (gone / gone / cracked), `Headlight` (gone / gone / cracked), `Mirror_L` (gone / cracked / cracked), `Mirror_R` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
 - Overlays from damaged: `Dmg_Holes`, `Dmg_Holes_Bag`
 - Sag when damaged: `Fender_Front` [0.25, 0, 0.12], `Shield` [0.2, 0.15, 0]
 - Wreck pose for `Body`: {"y": 0.2, "rx": -1.4}
 - Effect nodes: `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Exhaust` on `Body`
-- Hidden by default: every node in the rig's `hidden` list (42)
+- Hidden by default: every node in the rig's `hidden` list (48)
 
 ### Crew and IK targets
 | Crew node | Rides on | Limb | Target node | Target rides on |
@@ -177,10 +181,62 @@ Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank
 
 ### Animations in the Dev Tool
 - `b_drive` Driving: weaving: Weaving between lanes at speed: the bike leans into each turn, the fork steers, both riders lean with it and keep their heads level.
-- `b_swing` Attack: bat swing: The pillion winds the spiked bat back over the shoulder and swings it out at the car on the right side.
+- `b_swing` Attack: bat swing: The pillion winds the spiked bat back over the shoulder and swings it out at the car, on the right and then on the left.
 - `b_throw` Attack: fire bottle: The pillion lobs a burning bottle at the car side. It smashes and flares on the road.
+- `b_drop` Attack: caltrops and oil: Riding ahead of the car, the pillion swings a sack or an oil can down behind the bike and lets it go on the road.
 - `b_hit` Getting hit: Handgun rounds land: sparks, the bike wobbles and the riders flinch. After enough hits it goes to the damaged state, then starts over.
 - `b_wreck` Wrecking: The killing hit: the riders are thrown, the bike goes down on its side and scrapes to a stop, parts tear off and it burns. Then it resets.
+
+## Raider bike, machine pistol (`raider_bike_smg.glb`)
+The same bike, but the pillion sprays a machine pistol at the car, from either side.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+
+Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank` [0.14, 0.92, 0], `Seat` [-0.5, 0.87, 0], `Fender_Rear` [-0.8, 0.74, 0], `Saddlebag` [-0.62, 0.74, -0.2], `Swingarm` [-0.22, 0.46, 0], `Wheel_Rear` [-0.67, 0.33, 0], `Fork` [0.515, 0.92, 0], `Headlight` [0.6101, 0.9525, 0], `Shield` [0.5122, 1.0946, 0], `Mirror_R` [0.3913, 1.0944, 0.24], `Mirror_L` [0.3913, 1.0944, -0.24], `Fender_Front` [0.6527, 0.763, 0], `Wheel_Front` [0.7802, 0.3397, 0], `Gun_Yaw` [-0.42, 1.42, 0], `Gun_Pitch` [-0.42, 1.42, 0]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `Saddlebag` | damaged | [-0.64, 0.6612, -0.1864] | [0.373, 0.3701, 0.1852] |
+| `Fender_Front` | wrecked | [0.7346, 0.7776, 0] | [0.4366, 0.1296, 0.2] |
+| `Seat` | wrecked | [-0.5, 0.885, 0] | [0.7627, 0.1165, 0.2785] |
+| `Exhaust` | wrecked | [-0.3305, 0.5492, 0.1432] | [1.4338, 0.4748, 0.2337] |
+| `Headlight` | wrecked | [0.609, 0.9483, 0] | [0.1689, 0.1931, 0.18] |
+| `Mirror_L` | damaged | [0.3338, 1.1918, -0.3077] | [0.1329, 0.215, 0.1486] |
+| `Mirror_R` | wrecked | [0.3339, 1.1916, 0.3083] | [0.1331, 0.2155, 0.1473] |
+| `Tank` | never | [0.1424, 0.9386, 0] | [0.6675, 0.3595, 0.3085] |
+| `Shield` | never | [0.5293, 1.0967, 0] | [0.1446, 0.174, 0.3] |
+| `Fender_Rear` | never | [-0.7015, 0.5933, 0] | [0.7622, 0.2926, 0.2] |
+| `Wheel_Front` | never | [0.7802, 0.3397, 0] | [0.9515, 0.9515, 0.11] |
+
+### Damage-state nodes
+- Dented twins: `Tank_Dented` (each beside its `_OK` mesh)
+- Glass: `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Saddlebag` (gone / cracked / cracked), `Seat` (gone / gone / cracked), `Exhaust` (gone / gone / cracked), `Fork` (ok / cracked / gone), `Fork` (gone / gone / ok), `Fender_Front` (gone / gone / cracked), `Headlight` (gone / gone / cracked), `Mirror_L` (gone / cracked / cracked), `Mirror_R` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Holes_Bag`
+- Sag when damaged: `Fender_Front` [0.25, 0, 0.12], `Shield` [0.2, 0.15, 0]
+- Wreck pose for `Body`: {"y": 0.2, "rx": -1.4}
+- Effect nodes: `FX_Muzzle` on `Gun_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Exhaust` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (46)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_Rider` | `Body` | ArmL | `IK_Rider_HandL` | `Fork` |
+| `Crew_Rider` | `Body` | ArmR | `IK_Rider_HandR` | `Fork` |
+| `Crew_Rider` | `Body` | LegL | `IK_Rider_FootL` | `Body` |
+| `Crew_Rider` | `Body` | LegR | `IK_Rider_FootR` | `Body` |
+| `Crew_Pillion` | `Body` | ArmL | `IK_Pillion_HandL` | `Crew_Rider_Upper` |
+| `Crew_Pillion` | `Body` | ArmR | `IK_Pillion_HandR` | `Gun_Pitch` |
+| `Crew_Pillion` | `Body` | LegL | `IK_Pillion_FootL` | `Body` |
+| `Crew_Pillion` | `Body` | LegR | `IK_Pillion_FootR` | `Body` |
+
+### Animations in the Dev Tool
+- `s_drive` Driving: weaving: Weaving between lanes at speed: the bike leans into each turn, the fork steers, both riders lean with it and keep their heads level.
+- `s_fire` Attack: machine pistol: The pillion twists round and sprays bursts at the car, first on one side, then on the other. One hand on the gun, one on the rider.
+- `s_hit` Getting hit: Handgun rounds land: sparks, the bike wobbles and the riders flinch. After enough hits it goes to the damaged state, then starts over.
+- `s_wreck` Wrecking: The killing hit: the riders are thrown, the bike goes down on its side and scrapes to a stop, parts tear off and it burns. Then it resets.
 
 ## Rammer (`rammer.glb`)
 Heavy and armored. Comes from the front or behind and tries to ram the car off the road. Driving matters more than shooting.

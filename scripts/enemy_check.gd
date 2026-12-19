@@ -4,7 +4,7 @@ extends RefCounted
 # where the rig says, the looks can be switched, only the shared materials are used, and each vehicle stays cheap enough to draw.
 
 # the most surfaces and triangles a vehicle may put on screen, in its OK and in its damaged look
-const MOST := {"bike": [20, 7200], "technical": [45, 20000], "rammer": [40, 20000]}
+const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "rammer": [40, 20000]}
 const SHARED := "res://assets/enemies/enemy"
 
 static func run(parent: Node) -> String:
@@ -20,6 +20,11 @@ static func run(parent: Node) -> String:
             bad = _apart(kind)
         if bad != "":
             return "%s: %s" % [kind, bad]
+    var props: Node = load("res://assets/enemies/raider_props.glb").instantiate()
+    for n in ["Prop_Caltrops", "Prop_Caltrop", "Prop_OilSlick", "Prop_OilCan", "Prop_FireBottle"]:
+        if props.find_child(n, true, false) == null:
+            return "the prop %s is missing" % n
+    props.free()
     print("TRIP enemy models: " + ", ".join(told))
     return ""
 
@@ -39,6 +44,14 @@ static func _one(kind: String, r: EnemyRig, told: Array) -> String:
         var at: Vector3 = top.global_transform.affine_inverse() * r.part(d.n).global_position
         if at.distance_to(Vector3(d.w[0], d.w[1], d.w[2])) > 0.002:
             return "node %s is not where the rig says" % d.n
+    for c in r.def.crew:
+        var bad := _limp(r, c)
+        if bad != "":
+            return bad
+    if r.def.has("aim") or r.def.has("swing"):
+        var bad := _arms(r)
+        if bad != "":
+            return bad
     for g in r.def.glass:
         for k in ["ok", "cracked"]:
             if String(g[k]) != "" and r.part(g[k]) == null:
@@ -53,6 +66,60 @@ static func _one(kind: String, r: EnemyRig, told: Array) -> String:
             return "%d surfaces and %d triangles when %s, more than the %s allowed" % [c.surfaces, c.triangles, look, str(MOST[kind])]
         if look == "ok": line = "%s %d surfaces and %d triangles" % [kind, c.surfaces, c.triangles]
     told.append(line)
+    return ""
+
+# The ragdoll data: 11 bodies a person, on nodes that exist, whose joints meet in the pose the model is in.
+static func _limp(r: EnemyRig, c: Dictionary) -> String:
+    var at := {}
+    for b in c.ragdoll:
+        if r.part(b.node) == null:
+            return "ragdoll body %s of %s has no node" % [b.bone, c.node]
+        for n in b.pieces:
+            if r.part(n) == null:
+                return "ragdoll piece %s is missing" % n
+        at[b.bone] = r.part(b.node).global_transform
+        if b.parent != null:
+            var gap: float = (at[b.bone] * Vector3(b.joint[0], b.joint[1], b.joint[2])).distance_to(at[b.parent] * Vector3(b.joint_in_parent[0], b.joint_in_parent[1], b.joint_in_parent[2]))
+            if gap > 0.03:
+                return "%s of %s hangs %.2f m from its joint" % [b.bone, c.node, gap]
+    if at.size() != 11:
+        return "%s has %d ragdoll bodies, not 11" % [c.node, at.size()]
+    return ""
+
+# Hands stay on what they hold: a hand-held gun aimed all round, and the bat arm's poses on both sides.
+static func _arms(r: EnemyRig) -> String:
+    if r.def.has("aim"):
+        var guns: int = r.def.aim.size() if r.def.aim is Array else 1
+        for g in range(guns):
+            for z in [-3.0, 3.0]:
+                for x in [-2.0, 0.5, 3.0]:
+                    var want: Vector3 = r.model.global_transform * Vector3(x, 1.0, z)
+                    var muzzle := EnemyParts.aim(r, want, g)
+                    var pitch := r.part((r.def.aim[g] if r.def.aim is Array else r.def.aim).pitch)
+                    if (want - muzzle).normalized().dot(pitch.global_transform.basis.x.normalized()) < 0.97:
+                        return "gun %d does not point at what it aims at (%s)" % [g, str(Vector2(x, z))]
+                    var bad := _reach(r, "gun %d aimed at %s" % [g, str(Vector2(x, z))])
+                    if bad != "":
+                        return bad
+    if r.def.has("swing"):
+        for s in ["left", "right"]:
+            EnemyParts.side(r, s)
+            for p in ["rest", "bat_back", "bat_hit", "throw_back", "throw_forward"]:
+                EnemyParts.swing(r, "rest", p, 1.0)
+                var bad := _reach(r, "%s on the %s" % [p, s])
+                if bad != "":
+                    return bad
+        EnemyParts.swing(r, "rest", "rest", 0.0)
+    r.pose_crew()
+    return ""
+
+static func _reach(r: EnemyRig, doing: String) -> String:
+    r.pose_crew()
+    for l in r.limbs:
+        var lower: Node3D = l.lo
+        var hand: Vector3 = lower.global_transform * Vector3(0, float(l.l2) * 0.5, 0)
+        if l.arm and hand.distance_to(l.target.global_position) > 0.09:
+            return "%s ends %.2f m short of what it holds (%s)" % [lower.name, hand.distance_to(l.target.global_position), doing]
     return ""
 
 # Every part can be knocked off one by one, in the OK and in the damaged look, and people can be unseated, without losing anything else.

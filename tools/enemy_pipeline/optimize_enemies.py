@@ -30,9 +30,10 @@ RAW, OUT = sys.argv[1:3]
 ONLY = sys.argv[3:]
 
 # ---------------------------------------------------------------- tuning
-FILES = {"technical": "raider_technical.glb", "bike": "raider_bike.glb", "rammer": "rammer.glb"}
-BUDGET = {"technical": 16000, "bike": 6800, "rammer": 15000}      # triangles on screen when OK
-FAR = {"technical": 900, "bike": 600, "rammer": 1000}             # triangles of the far version
+FILES = {"technical": "raider_technical.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb"}
+BUDGET = {"technical": 16000, "bike": 6900, "bike_smg": 6900, "props": 900, "rammer": 15000}      # triangles on screen when OK
+FAR = {"technical": 900, "bike": 600, "bike_smg": 600, "rammer": 1000}             # triangles of the far version
+APART = {"props"}           # files that are not vehicles: no rig entry, no far version
 FAR_AT = 42.0              # metres from the camera where the far version takes over (post_import.gd reads it from the rig)
 ERR = 0.0025               # simplification error in metres at scale 1; a search scales it to meet BUDGET
 ERR_MAX = 0.02
@@ -47,15 +48,15 @@ CELLS = {
     "olive":   (512, 256, 256, 0.8, 0.20, 0.82), "crack":   (768, 256, 256, 1.0, 0.0,  0.5),  "grid":  (0,   512, 256, 1.0, 0.5,  0.8),
     "soot":    (256, 512, 128, 1.0, 0.0,  1.0),  "mud":     (384, 512, 128, 1.0, 0.0,  1.0),  "wood":  (512, 512, 128, 0.5, 0.0,  0.9),
     "burlap":  (640, 512, 128, 0.4, 0.0,  0.97), "brushed": (768, 512, 128, 0.5, 0.5,  0.62), "pit":   (896, 512, 128, 0.4, 0.6,  0.55),
-    "dirt":    (256, 640, 128, 1.0, 0.0,  0.28),
+    "dirt":    (256, 640, 128, 1.0, 0.0,  0.28), "oil":     (384, 640, 128, 1.0, 0.3,  0.12),
 }
 CELL_OF = {"cream": "worn", "tan": "worn", "oxide": "worn", "mustard": "worn", "dblue": "worn", "signY": "worn", "helmet": "worn", "rust": "rust", "prust": "prust", "plow": "prust",
-           "brushed": "brushed", "olive": "olive", "alu": "pit", "wheel": "pit", "wood": "wood", "burlap": "burlap", "glass": "dirt", "lens": "dirt", "grid": "grid", "mud": "mud", "soot": "soot", "crack": "crack"}
+           "brushed": "brushed", "olive": "olive", "alu": "pit", "wheel": "pit", "wood": "wood", "burlap": "burlap", "glass": "dirt", "lens": "dirt", "grid": "grid", "mud": "mud", "soot": "soot", "crack": "crack", "oil": "oil"}
 SWATCH = (0, 1008, 16)     # a row of plain white squares along the bottom, one per (metal, rough) pair
 M_STEPS, R_STEPS = [0.0, 0.25, 0.5, 0.8], [0.3, 0.45, 0.6, 0.75, 0.9]
-BLEND = {"glass", "mud", "soot", "crack"}
+BLEND = {"glass", "mud", "soot", "crack", "oil"}
 CUT = {"grid"}
-FLAT_QUAD = {"glass", "mud", "soot", "crack", "grid"}      # these keep the page's own texture coordinates
+FLAT_QUAD = {"glass", "mud", "soot", "crack", "grid", "oil"}      # these keep the page's own texture coordinates
 OPEN_SIDED = {"alu"}       # drawn from both sides in the page: open shapes get an inside face
 MATS = ["enemy", "enemy_blend", "enemy_cut", "enemy_burnt", "enemy_flash"]
 
@@ -326,7 +327,7 @@ class Vehicle:
         if mesh["kind"] == "over": return 0.0
         if "_Head" in name: return 0.4
         if name.startswith("Crew_"): return 1.0
-        if name.startswith("Look_Wheel"): return 0.8 if s.id == "bike" else 1.5
+        if name.startswith("Look_Wheel"): return 0.8 if s.id.startswith("bike") else 1.5
         return 1.0
     def cook(s, recipe, f):
         name, _, space, level, ms, hollow, _ = recipe; part = Part(); W = s.world[level]; jobs = []
@@ -341,6 +342,7 @@ class Vehicle:
                 if (np.unique(e, axis=0, return_counts=True)[1] == 1).any(): jobs.append((m, *(k * x.reshape(-1, 3, x.shape[1])[:, ::-1].reshape(-1, x.shape[1]) for k, x in ((1, P), (-1, N), (1, UV)))))
         if hollow:
             solid = [(k, j) for k, j in enumerate(jobs) if j[0]["m"] not in FLAT_QUAD and j[0]["kind"] != "over"]
+        if hollow and solid:
             T = np.concatenate([j[1].reshape(-1, 3, 3) for _, j in solid]); vis = seen_from_outside(T); o = 0
             for k, (m, P, N, UV) in solid:
                 n = len(P) // 3; v = np.repeat(vis[o:o + n], 3); o += n; keep = vis[o - n:o]
@@ -390,7 +392,7 @@ class Vehicle:
         for r in s.recipe:
             if r[0] not in parts: parts[r[0]] = s.cook(r, f)
         s.parts = parts
-        s.far_parts = {"Far": s.far(0, FAR[s.id]), "Far_Wrecked": s.far(2, FAR[s.id])}
+        s.far_parts = {} if s.id in APART else {"Far": s.far(0, FAR[s.id]), "Far_Wrecked": s.far(2, FAR[s.id])}
         return s
 
     # -------- write
@@ -408,10 +410,8 @@ class Vehicle:
         for name, parent, space, level, ms, hol, hid in s.recipe:
             if parent: add(name, index[parent], np.eye(4), s.parts[name])
             if hid: hidden.add(name)
-        for n in ("Far", "Far_Wrecked"): add(n, index["Body"], np.eye(4), s.far_parts[n])
-        hidden.add("Far_Wrecked"); s.switch.append({"node": "Body", "ok": "Far", "cracked": "Far", "shows": ["ok", "cracked", "gone"], "look": True}); s.switch[-1]["cracked"] = ""
-        # Far has to stay on in both the OK and the damaged look: one entry can only show one node, so it gets one per look
-        s.switch.pop(); s.switch += [{"node": "Body", "ok": "", "cracked": "Far_Wrecked", "shows": ["gone", "gone", "cracked"], "look": True}, {"node": "Body", "ok": "Far", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
+        for n in s.far_parts: add(n, index["Body"], np.eye(4), s.far_parts[n])
+        if s.far_parts: hidden.add("Far_Wrecked"); s.switch += [{"node": "Body", "ok": "", "cracked": "Far_Wrecked", "shows": ["gone", "gone", "cracked"], "look": True}, {"node": "Body", "ok": "Far", "cracked": "", "shows": ["ok", "ok", "gone"], "look": True}]
         # ---- glb
         blob = bytearray(); views, accs, meshes, gnodes = [], [], [], []; mats = [{"name": m, "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 0.8}} for m in MATS]
         def acc(a, ct, ty, target, norm=False, mm=False):
@@ -473,7 +473,7 @@ class Vehicle:
         C = {lv: count(l) for l, lv in enumerate(("ok", "damaged", "wrecked"))}
         meta = {k: v for k, v in me.items() if k not in ("movers", "solo", "hollow")}
         meta["glass"] = me["glass"] + s.switch; meta["looks"] = s.looks; meta["moves"] = me["movers"]
-        meta["far"] = {"from": FAR_AT, "ok": "Far", "wrecked": "Far_Wrecked", "triangles": s.far_parts["Far"].tris()}
+        meta["far"] = {"from": FAR_AT, "ok": "Far", "wrecked": "Far_Wrecked", "triangles": s.far_parts["Far"].tris()} if s.far_parts else {"triangles": 0}
         meta["triangles"] = sum(n["part"].tris() for n in nodes if n["part"] is not None); meta["triangles_default_look"] = C["ok"][1]
         meta["surfaces"] = sum(surf.values()); meta["surfaces_default_look"] = C["ok"][0]; meta["drawn"] = {k: {"surfaces": v[0], "triangles": v[1]} for k, v in C.items()}
         meta["hidden"] = sorted(hidden)
@@ -496,5 +496,8 @@ def quat(R):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); build_atlas(os.path.join(RAW, "tex"))
     rig_path = os.path.join(OUT, "enemies_rig.json"); rig = json.load(open(rig_path)) if ONLY and os.path.exists(rig_path) else {}
-    for vid in ONLY or [v for v in FILES if os.path.exists(os.path.join(RAW, v + ".json"))]: rig[vid] = Vehicle(vid).build().write()
+    for vid in ONLY or [v for v in FILES if os.path.exists(os.path.join(RAW, v + ".json"))]:
+        entry = Vehicle(vid).build().write()
+        if vid not in APART: rig[vid] = entry
+    rig = {k: rig[k] for k in FILES if k in rig}
     json.dump(rig, open(rig_path, "w"), separators=(",", ":"))

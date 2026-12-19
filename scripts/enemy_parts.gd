@@ -4,6 +4,10 @@ extends RefCounted
 # its loose parts when something comes off outside the three damage states.
 #   EnemyParts.knock_off(rig, "Headlight", run, v)   one part flies off, the rest stays as it was. False if it is already gone.
 #   EnemyParts.unseat(rig, "Crew_Rider")             swaps a seated person's one-piece lower body for loose pelvis, legs and feet
+#   EnemyParts.side(rig, "left")                     the bike's pillion swings and throws to that side ("right" is how the model starts)
+#   EnemyParts.swing(rig, "bat_back", "bat_hit", k)  his arm and chest between two poses of the rig's swing list, k = 0 to 1
+#   EnemyParts.hold(rig, "Weapon_OilCan")            what is in his swinging hand ("" = nothing)
+#   EnemyParts.aim(rig, at)                          points a hand-held gun at a place in the world, either side; returns the muzzle
 #   EnemyParts.refresh(rig)                          call after rig.set_state() on a vehicle that already lost a part this way
 
 static func knock_off(r: EnemyRig, piece: String, debris_parent: Node = null, drift := 0.0) -> bool:
@@ -45,3 +49,61 @@ static func unseat(r: EnemyRig, who: String) -> void:
             r.part(c.seated.node).visible = false
             for n in c.seated.instead_of:
                 r.part(n).visible = true
+
+static func _turn(n: Node3D, a: Array) -> void:
+    n.basis = Basis.from_euler(Vector3(a[0], a[1], a[2]), EULER_ORDER_XYZ)      # the Dev Tool's angles
+
+# The swing is mirrored: the pivot sits at the other shoulder, the angles about x and y change sign, and the arms swap what they reach for.
+static func side(r: EnemyRig, to: String) -> void:
+    if not r.def.has("swing") or r.get_meta("side", "right") == to:
+        return
+    r.set_meta("side", to)
+    var w: Dictionary = r.def.swing
+    var s: Dictionary = w[to]
+    r.part(w.node).position = Vector3(s.at[0], s.at[1], s.at[2])
+    swing(r, "rest", "rest", 0.0)
+    for c in r.def.crew:
+        if c.upper != w.torso:
+            continue
+        for l in c.limbs:
+            if s.targets.has(l.id):
+                for limb in r.limbs:
+                    if limb.up == r.part(l.nodes[0]):
+                        limb.target = r.part(s.targets[l.id])
+
+static func swing(r: EnemyRig, from: String, to: String, k: float) -> void:
+    var w: Dictionary = r.def.swing
+    var s: Dictionary = w[r.get_meta("side", "right")]
+    k = clampf(k, 0.0, 1.0)
+    var a: Array = []
+    for i in range(3):
+        a.append(lerpf(s[from][i], s[to][i], k))
+    _turn(r.part(w.node), a)
+    twist(r, w.torso, lerpf(s.torso_twist[from], s.torso_twist[to], k))
+
+static func hold(r: EnemyRig, what: String) -> void:
+    for n in r.def.swing.held:
+        r.part(n).visible = n == what
+
+# Turns a person's chest about his spine, on top of his lean.
+static func twist(r: EnemyRig, upper: String, by: float) -> void:
+    for c in r.def.crew:
+        if c.upper == upper:
+            _turn(r.part(upper), [0.0, by, -float(c.lean)])
+
+# Guns named in the rig's aim list: the bike's machine pistol, and the riflemen (pass which = 1 for the second).
+static func aim(r: EnemyRig, at: Vector3, which := 0) -> Vector3:
+    var a = r.def.aim
+    if a is Array:
+        a = a[which]
+    var yaw := r.part(a.yaw)
+    var pitch := r.part(a.pitch)
+    var local: Vector3 = (yaw.get_parent() as Node3D).global_transform.affine_inverse() * at - yaw.position
+    var y := clampf(atan2(-local.z, local.x), float(a.yaw_limits[0]), float(a.yaw_limits[1]))
+    yaw.rotation = Vector3(0.0, y, 0.0)
+    pitch.rotation = Vector3(0.0, 0.0, clampf(atan2(local.y, maxf(Vector2(local.x, local.z).length(), 0.5)), float(a.pitch_limits[0]), float(a.pitch_limits[1])))
+    if a.has("torso"):
+        twist(r, a.torso.node, y * float(a.torso.share))
+    if a.has("head"):
+        r.part(a.head.node).rotation.y = y * float(a.head.share)
+    return r.part(a.muzzle).global_position

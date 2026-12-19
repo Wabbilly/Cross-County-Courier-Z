@@ -40,7 +40,8 @@ const PREP = async (id) => {
     overlays_when_damaged: Vh.over.map(o => o.name),
     fx: Object.fromEntries(Object.keys(Vh.fx).map(k => ['FX_' + k, { parent: nearest(Vh.fx[k]).name.replace(/_Mesh$/, ''), at: rel(Vh.fx[k]) }])),
     crew: Vh.people.map(p => ({ node: p.name, parent: nearest(p.P).name, upper: p.U.name, head: p.H.name, limbs_node: p.Lg.name, lean: p.lean,
-      limbs: [...p.arms, ...p.legs].map(l => ({ id: l.id, from: l.root.name, joint: arr(l.at), target: l.tgt.name, target_parent: nearest(l.tgt).name.replace(/_Mesh$/, ''), pole: arr(l.pole), upper_len: l.l1, lower_len: l.l2, nodes: [l.up.name, l.lo.name, l.end.name] })), ...(p.more || {}) })),
+      limbs: [...p.arms, ...p.legs].map(l => ({ id: l.id, from: l.root.name, joint: arr(l.at), target: l.tgt.name, target_parent: nearest(l.tgt).name.replace(/_Mesh$/, ''), pole: arr(l.pole), upper_len: l.l1, lower_len: l.l2, nodes: [l.up.name, l.lo.name, l.end.name] })),
+      ragdoll: p.ragdoll.map(b => ({ ...b, neutral: b.neutral.map(r4) })), foot_on_shin: { at: [.07, .265, 0], turn: [r4(Math.PI), 0, 0] }, ...(p.more || {}) })),
     clips: Vh.clips.map(c => ({ id: c.id, name: c.n, about: c.d, settings: Object.fromEntries(Object.entries(c.P).map(([k, d]) => [k, { label: d[0], min: d[1], max: d[2], default: d[4] }])) })),
     ...(Vh.extra || {}),
   };
