@@ -23,6 +23,9 @@ var nose_shots := 0             # fired this run (tests and tuning)
 func setup(r: Node) -> void:
     run = r
 
+func _mid(z: Dictionary) -> Vector3:      # the middle of a target: a person on a raider sits higher than the rest
+    return Vector3(z.x, float(z.get("y", 1.0)), z.z)
+
 func has_nose() -> bool: return Game.fitted("headgun") > 0
 
 func mg_ready() -> bool:
@@ -76,7 +79,7 @@ func _main_gun(dt: float, firing: bool) -> void:
             var hit = null
             var best := Game.gun_range()
             for z in zs:
-                var center: Vector3 = run.bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
+                var center: Vector3 = run.bend.point(_mid(z))      # you aim at what you see
                 var t := (center - muzzle).dot(dir)
                 if t > 0.0 and t < best and (muzzle + dir * t).distance_to(center) < z.r + 0.55:
                     best = t
@@ -88,7 +91,7 @@ func _main_gun(dt: float, firing: bool) -> void:
         gun_swing = minf(PI / 2.0 + float(R.gun_back), PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + run.bend.at(tgt.z).x - muzzle.x)))
         if mg_ready():
             run._mg_shot()
-            run._tracer(muzzle, Vector3(tgt.x, 1.0, tgt.z), Color("ffd27a"))
+            run._tracer(muzzle, _mid(tgt), Color("ffd27a"))
             if randf() < Game.gun_hit(): run._damage(tgt, Game.gun_damage())
     elif firing:
         if mg_ready():
@@ -125,7 +128,7 @@ func _side_target(from_x: float):
         return tgt
     var best := reach
     for z in run.zs:
-        if z.z > 3.0 and z.z < best and absf(z.x - run.car_x) < 2.6 and (z.has("veh") or z.from == "B" or z.st == "grabT"):
+        if z.z > 3.0 and z.z < best and absf(z.x - run.car_x) < 2.6 and (z.has("veh") or z.from == "B" or z.st == "grabT") and not z.get("idle", false):
             best = z.z
             tgt = z
     return tgt
@@ -208,7 +211,7 @@ func _gunner_handgun(muzzle: Vector3) -> bool:
             var hit = null
             var best := float(g.range)
             for z in run.zs:
-                var center: Vector3 = run.bend.point(Vector3(z.x, 1.0, z.z))      # you aim at what you see
+                var center: Vector3 = run.bend.point(_mid(z))      # you aim at what you see
                 var t := (center - from).dot(dir)
                 if t > 0.0 and t < best and (from + dir * t).distance_to(center) < z.r + 0.5:
                     best = t
@@ -220,10 +223,10 @@ func _gunner_handgun(muzzle: Vector3) -> bool:
     var tgt = run._nearest(1.0, float(g.range), muzzle.x, false, true)
     if tgt == null:
         return run.rig.crew.gg > 0.0      # the window stays down until he is back inside
-    if run.rig.crew.gunner_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and gun_t <= 0.0 and run.over == "":      # he has to draw and lean out first
+    if run.rig.crew.gunner_gun(run.bend.point(_mid(tgt))) and gun_t <= 0.0 and run.over == "":      # he has to draw and lean out first
         gun_t = 1.0 / float(g.rate)
         run.rig.crew.shot("gunner")
-        run._tracer(run.rig.crew.muzzle("gunner"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        run._tracer(run.rig.crew.muzzle("gunner"), _mid(tgt), Color("fff3c4"))
         Sfx.play("pistol", 0.08)
         if randf() < float(g.hit_chance) + Game.aim_bonus(): run._damage(tgt, float(g.damage))
     return true
@@ -233,10 +236,10 @@ func _driver_gun() -> void:      # driver's handgun, small ones on the left only
     if not bool(Game.part("handgun").on):
         return
     var tgt = run._nearest(-1.0, float(C.handgun_range), run.car_x, true, false)
-    if tgt != null and run.rig.crew.driver_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and hand_t <= 0.0:
+    if tgt != null and run.rig.crew.driver_gun(run.bend.point(_mid(tgt))) and hand_t <= 0.0:
         hand_t = 1.0 / float(C.handgun_rate)
         run.rig.crew.shot("driver")
-        run._tracer(run.rig.crew.muzzle("driver"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        run._tracer(run.rig.crew.muzzle("driver"), _mid(tgt), Color("fff3c4"))
         Sfx.play("pistol", 0.08)
         if randf() < float(C.handgun_hit) + Game.aim_bonus(): run._damage(tgt, float(C.handgun_damage))
 
@@ -245,9 +248,9 @@ func _back_seat_gun() -> void:      # an armed passenger shoots out the rear dri
         return
     var b: Dictionary = Game.CFG.back_seat_gun
     var tgt = run._nearest(-1.0, float(b.range), run.car_x, true, false)
-    if tgt != null and run.rig.crew.armed_gun(run.bend.point(Vector3(tgt.x, 1.0, tgt.z))) and back_t <= 0.0:
+    if tgt != null and run.rig.crew.armed_gun(run.bend.point(_mid(tgt))) and back_t <= 0.0:
         back_t = 1.0 / float(b.rate)
         run.rig.crew.shot("armed")
-        run._tracer(run.rig.crew.muzzle("armed"), Vector3(tgt.x, 1.0, tgt.z), Color("fff3c4"))
+        run._tracer(run.rig.crew.muzzle("armed"), _mid(tgt), Color("fff3c4"))
         Sfx.play("pistol", 0.1, 0.0, 0.9)
         if randf() < float(b.hit_chance) + Game.aim_bonus(): run._damage(tgt, float(b.damage))

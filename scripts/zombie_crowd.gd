@@ -169,8 +169,19 @@ func fall(z: Dictionary, how: String, side := 0.0) -> void:
     if doll == null: return
     doll.go(z.xf, kit.poses, int(z.row), vel, spin, push, z.look, rng)
 
+# One cap for every body on the road, zombies and raiders together: at the cap the one that has been there longest goes.
+func make_room() -> void:
+    var lying: Array = dolls.filter(func(d): return d.on) + run.raiders.dolls.filter(func(d): return d.on)
+    if lying.size() < int(C.ragdolls): return
+    lying.sort_custom(func(a, b): return a.age > b.age)
+    lying[0].stop()
+
+func bodies() -> int:
+    return dolls.filter(func(d): return d.on).size() + run.raiders.dolls.filter(func(d): return d.on).size()
+
 # A free ragdoll of this body, or the oldest one when all are in use.
 func _doll(body: int) -> ZombieRagdoll:
+    make_room()
     var mine := dolls.filter(func(d): return d.body == body)
     for d in mine:
         if not d.on: return d

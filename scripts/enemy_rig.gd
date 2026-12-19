@@ -61,6 +61,24 @@ func _index(n: Node) -> void:
     for c in n.get_children():
         _index(c)
 
+# Where one node sits in another's space, both inside this model (works before the model is in the tree).
+static func between(home: Node3D, n: Node3D) -> Transform3D:
+    return _up(home).affine_inverse() * _up(n)
+
+static func _up(n: Node) -> Transform3D:
+    var t := Transform3D.IDENTITY
+    while n is Node3D and not n is EnemyRig:
+        t = (n as Node3D).transform * t
+        n = n.get_parent()
+    return t
+
+# Someone is off the vehicle: he is no longer drawn or posed.
+func lose(crew_node: String) -> void:
+    for n in [crew_node, crew_node + "_Limbs", crew_node + "_Seated"]:
+        if part(n): part(n).visible = false
+    var his := part(crew_node)
+    limbs = limbs.filter(func(l): return l.crew != his)
+
 func part(n: String) -> Node3D:
     return by_name.get(n)
 

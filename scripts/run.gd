@@ -407,8 +407,11 @@ func _mg_shot() -> void:      # (here so that the playtest tools can count the r
     guns.mg_shot()
 
 func _damage(z: Dictionary, dmg: float) -> void:
+    if z.has("veh"):      # a raider, or someone on one: scripts/raider.gd works out what the round hits
+        Sfx.play("bullet_metal", 0.1, 0.05, 1.0, Vector3(z.x, 1.0, z.z))
+        raiders.on_hit(z, dmg)
+        return
     z.hp = float(z.hp) - dmg
-    if z.has("veh"): Sfx.play("bullet_metal", 0.1, 0.05, 1.0, Vector3(z.x, 1.0, z.z))
     if z.hp <= 0.0: _kill(z)
     else: crowd.hit(z)
 
@@ -564,7 +567,7 @@ func _process(dt: float) -> void:
     if groan_t <= 0.0 and over == "":
         groan_t = randf_range(1.2, 3.0)
         for z in zs:
-            if z.st != "veh" and absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
+            if not z.has("veh") and absf(z.z) < 14.0 and absf(z.x - car_x) < 9.0:
                 Sfx.play("big_groan" if z.big else "groan", 0.12, 0.9, 1.0, Vector3(z.x, 1.5, z.z))
                 break
     # ----- guns (scripts/run_guns.gd)
@@ -618,7 +621,7 @@ func _nearest(side: float, reach: float, from_x: float, small_only: bool, prefer
     var tgt = null
     var best := reach
     for z in zs:
-        if z.st == "wait" or (small_only and z.big):
+        if z.st == "wait" or (small_only and z.big) or z.get("idle", false):
             continue
         if (side > 0.0 and z.x < car_x + 0.4) or (side < 0.0 and z.x > car_x - 0.4):
             continue

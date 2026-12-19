@@ -22,7 +22,7 @@ var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
-    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
+    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "bodies", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai"]
@@ -194,6 +194,13 @@ func _scene() -> int:
             run.raiders.force("technical")
             run.raiders.test_hp = 0.15 if scene == "technical_wreck" else 1.0
             return 300
+        "technical_gunner", "technical_driver":
+            run.raiders.force("technical")
+            return 720 if scene == "technical_gunner" else 330
+        "bike_pillion", "bike_rider":
+            run.raiders.force("bike")
+            return 540 if scene == "bike_pillion" else 270
+        "bodies": return 150      # the most bodies a run can have on the road: raiders and zombies
         "rammer_rear", "rammer_front":
             run.raiders.test_dir = scene.trim_prefix("rammer_")
             run.raiders.test_moves = ["charge"]
@@ -266,6 +273,18 @@ func _hands(i: int) -> void:
         "z_big_shot": run.fire_held = i > 5
         "trailer": run.car_tx = -5.0 if i > 20 else 1.85
         "bike_swerve": if r and r.st in ["pace", "wind"]: run.car_tx = r.x + r.side
+        "technical_gunner", "technical_driver", "bike_pillion", "bike_rider":
+            run.cool = 1e9      # nobody else shoots
+            Game.state.ammo = maxf(1.0, float(Game.state.ammo))
+            if r and r.t > 6.0 and not r.people.any(func(p): return not p.alive) and r.st != "loose":
+                for p in r.people:
+                    if p.is_driver() == (scene in ["technical_driver", "bike_rider"]): r.person_down(p, "shot"); break
+        "bodies":
+            if i % 10 == 5 and i < 60:
+                var b = run.raiders.spawn(["bike", "technical"][(i / 10) % 2], {"x": run.car_x + (-3.0 if i % 20 < 10 else 4.0), "z": -2.0, "quiet": true})
+                b.settle(0.0, run.road_v())
+                b.rig.drive(0.03, 1.0)
+                b.wreck()
         "rammer_swipe_out": run.brake = 1.0 if r and r.st in ["go", "hold"] and r.since > 0.2 else 0.0
         "rammer_block_out": if r and r.move == "block" and r.st == "ready" and r.since > 0.4 and r.since < 0.44: run.car_tx = 1.85 if run.car_x < 0.0 else -1.85
         "rammer_push_out": if r and r.move == "push" and r.st == "hold" and r.since > 0.8 and r.since < 0.84: run.car_tx = run.LANES[1] if run.car_x > 0.0 else run.LANES[2]

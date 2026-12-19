@@ -16,8 +16,6 @@ const RED := Color("ff3b30")
 
 var move := ""
 var dir := "rear"              # the charge: from behind or head-on
-var at := 0.0                  # seconds left of what it is doing
-var since := 0.0               # seconds since st changed
 var bag: Array = []
 var last := ""
 var hit := false
@@ -30,19 +28,14 @@ var half := 3.9
 
 func start(_opts: Dictionary) -> void:
     half = float(c.half_length)
-    _go("warn", float(c.warn))
+    go_to("warn", float(c.warn))
     dir = ev.test_dir if ev.test_dir != "" else ("rear" if randf() < float(c.rear_share) else "front")
     node.visible = false
     if dir == "front":
         move = "charge"
-        _go("turn", float(c.warn))
+        go_to("turn", float(c.warn))
 
 func title() -> String: return "Rammer"
-
-func _go(to: String, secs := 0.0) -> void:
-    st = to
-    at = secs
-    since = 0.0
 
 func camera() -> Vector2:
     if not node.visible and st != "warn": return Vector2.ZERO
@@ -75,9 +68,6 @@ func _nitrous_lately(secs: float) -> bool:
 
 # ---------- every frame
 func tick(dt: float, v: float) -> void:
-    since += dt
-    at -= dt
-    swipe_t -= dt
     var was_z := z
     var was_dx: float = x - run.car_x
     var boosting: bool = run.boost_t > 0.0
@@ -91,7 +81,7 @@ func tick(dt: float, v: float) -> void:
                 z = back_of_car() + half + 40.0
                 own = v + 12.0
                 _face(true)
-                _go("station", randf_range(float(c.breather[0]), float(c.breather[1])))
+                go_to("station", randf_range(float(c.breather[0]), float(c.breather[1])))
         "station": _station(dt, v, surge)
         "turn":      # out of sight, coming about
             if at <= 0.0: _come_back(v)
@@ -133,7 +123,7 @@ func _next_move() -> void:
     move = bag.pop_front()
     last = move
     hit = false
-    _go("line", float(c.line_time))
+    go_to("line", float(c.line_time))
     if move in ["swipe", "block"]: side = _open_side()
     if move == "charge":
         dir = ev.test_dir if ev.test_dir != "" else ("rear" if randf() < float(c.rear_share) else "front")
@@ -155,7 +145,7 @@ func _done(how: String) -> void:
     if mark: mark.visible = false
 
 func _breathe() -> void:
-    _go("station", randf_range(float(c.breather[0]), float(c.breather[1])))
+    go_to("station", randf_range(float(c.breather[0]), float(c.breather[1])))
 
 # Ahead of the car or beside it after a move: it pulls out to the open side and lets the car go by, then it is behind again.
 func _fall_back(how: String) -> void:
@@ -163,7 +153,7 @@ func _fall_back(how: String) -> void:
     side = signf(x - run.car_x) if absf(x - run.car_x) > 0.8 else _open_side()
     if absf(run.car_x + side * float(c.berth)) > run.ROAD_HALF + 1.2: side = -side
     seen_t = 0.0      # it gets a moment to find its speed again before it can be called outrun
-    _go("after", 6.0)
+    go_to("after", 6.0)
 
 func _after(dt: float, v: float) -> void:
     var clear: bool = absf(x - run.car_x) > float(c.width) + 0.35
@@ -196,7 +186,7 @@ func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
             _mark(run.car_x + side * 0.2, z - half - 9.0, z + half + 1.0, false)
             if not _overlaps(): _fall_back("braked")      # the car let it go by before it even started
             elif at <= 0.0:
-                _go("go", float(m.reach) / float(m.speed))
+                go_to("go", float(m.reach) / float(m.speed))
                 vx = -side * float(m.speed) * 0.4
         "go":      # it has committed: across it comes, whether the car is there or not
             vx = move_toward(vx, -side * float(m.speed), 60.0 * dt)
@@ -208,7 +198,7 @@ func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
                 if gone: return
                 hit = true
                 tick_t = 0.35
-                _go("hold", float(m.pin))
+                go_to("hold", float(m.pin))
             elif at <= 0.0: _fall_back("missed")
         "hold":      # pinned: it leans on the car and walks it toward the shoulder until the car slips out or it lets go
             run._say("PINNED · BRAKE TO GET OFF IT", 0.3)
@@ -245,7 +235,7 @@ func _block(dt: float, v: float, surge: float) -> void:
             if rig: rig.brake(fposmod(since * 5.0, 1.0) < 0.5)
             _mark(x, z + half, -HALF_CAR, false)
             if at <= 0.0:
-                _go("go", float(m.slam))
+                go_to("go", float(m.slam))
                 Sfx.play("skid", 0.05, 0.0, 0.85, Vector3(x, 0.5, z))
         "go":      # it stands on the brakes, on the line it was on
             vx = 0.0
@@ -282,7 +272,7 @@ func _push(dt: float, v: float, surge: float) -> void:
             _mark(x, back_of_car(), z - half, false)
             if st == "line" and absf(x - run.car_x) < 0.7 and z < tail + float(m.gap) + 2.0: _roar("ready", float(m.warn))
             elif st == "line" and at <= 0.0: _fall_back("never got there")
-            elif st == "ready" and at <= 0.0: _go("go", 2.5)
+            elif st == "ready" and at <= 0.0: go_to("go", 2.5)
         "go":
             vx = 0.0
             drive_to(-20.0, float(m.lunge), 4.0, surge, dt, v)
@@ -293,7 +283,7 @@ func _push(dt: float, v: float, surge: float) -> void:
                 tick_t = 0.35
                 _rear_hit(float(m.hit), float(m.cargo), "SHOVED FROM BEHIND · SWERVE OFF IT")
                 if gone: return
-                _go("hold", float(m.time))
+                go_to("hold", float(m.time))
             elif z < tail - 1.5: _fall_back("dodged")
             elif at <= 0.0: _fall_back("outrun" if run.boost_t > 0.0 else "never got there")
         "hold":      # locked on: it drives the car along, faster than it wants to go, and the tail wanders
@@ -330,7 +320,7 @@ func _charge(dt: float, v: float, surge: float) -> void:
             steer_to(run.car_x, float(c.track), dt)
             drive_to(-20.0, float(c.rear_close), 4.0, surge, dt, v)
             _mark(x, back_of_car(), minf(z - half, back_of_car() + 16.0), false)
-            if z - tail <= float(c.rear_commit): _go("go", 4.0)
+            if z - tail <= float(c.rear_commit): go_to("go", 4.0)
             elif at <= 0.0: _fall_back("never got there")
         "go":
             vx = 0.0
@@ -359,7 +349,7 @@ func _charge_front(dt: float, v: float, surge: float) -> void:
                 z += (v - own) * dt
             if z < -float(c.front_from):
                 node.visible = false
-                _go("turn", float(c.front_turn))
+                go_to("turn", float(c.front_turn))
             elif at <= -6.0: _fall_back("never got there")
         "ready", "go":
             own = -float(c.front_speed)
@@ -367,7 +357,7 @@ func _charge_front(dt: float, v: float, surge: float) -> void:
             if st == "ready":
                 run._say("RAMMER AHEAD · GET OUT OF ITS LANE", 0.3)
                 steer_to(run.car_x, float(c.track), dt)
-                if z >= -(v - own) * float(c.front_commit): _go("go", 9.0)      # it stops following your lane this many seconds out
+                if z >= -(v - own) * float(c.front_commit): go_to("go", 9.0)      # it stops following your lane this many seconds out
             else: vx = move_toward(vx, 0.0, 30.0 * dt)
             if z + half < -HALF_CAR: _mark(x, -HALF_CAR - 6.0, maxf(z + half, -HALF_CAR - 48.0), st == "go")
             elif mark: mark.visible = false
@@ -385,7 +375,7 @@ func _charge_front(dt: float, v: float, surge: float) -> void:
                 _done("hit" if hit else "dodged")
                 move = ""
                 node.visible = false
-                _go("turn", float(c.turn))
+                go_to("turn", float(c.turn))
 
 # Out of "turn": head-on for a front charge, else it is behind you again.
 func _come_back(v: float) -> void:
@@ -397,7 +387,7 @@ func _come_back(v: float) -> void:
         z = -190.0
         _face(false)
         if rig: rig.ram(1.0)
-        _go("ready", 9.0)
+        go_to("ready", 9.0)
         Sfx.play("rammer_roar", 0.03)
         return
     _face(true)
@@ -413,7 +403,7 @@ func _face(same_way: bool) -> void:
 # ---------- what the moves share
 # The last warning before it commits: smoke from the stacks, the roar, the plow down.
 func _roar(to: String, secs: float) -> void:
-    _go(to, secs)
+    go_to(to, secs)
     Sfx.play("rammer_roar", 0.03)
     if rig:
         rig.roar(secs)
@@ -504,9 +494,12 @@ func _mark(at_x: float, from_z: float, to_z: float, set_on: bool) -> void:
     mark.scale.z = maxf(0.5, long)
     mark.material_override.set_shader_parameter("albedo", Color(RED, 0.35 + 0.3 * absf(sin(t * (9.0 if set_on else 5.0)))))
 
+func lose_control() -> void:
+    if mark: mark.queue_free()
+    super()
+
 func leave(why: String, say := true) -> void:
     if mark: mark.queue_free()
-    if rig: rig.brake(false)
     super(why, say)
 
 func wreck() -> void:

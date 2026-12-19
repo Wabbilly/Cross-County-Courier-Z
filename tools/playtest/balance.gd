@@ -111,7 +111,7 @@ func _go() -> void:
             await get_tree().process_frame
             if run.raiders.busy(): chase = run.raiders.first()
             guard += 1
-        if arg.has("raider") and chase: print("CHASE %s: %.0f s, %s, %s" % [arg.raider, chase.t, str(chase.get("moves_done")), str(run.events.filter(func(e): return e.to_lower().contains(chase.title().to_lower())))])
+        if arg.has("raider") and chase: print("CHASE %s: %.0f s, %s, %s" % [arg.raider, chase.t, str(chase.get("moves_done")) if chase.kind == "rammer" else str(chase.downs), str(run.events.filter(func(e): return e.to_lower().contains(chase.title().to_lower())))])
         var conds := {}
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,

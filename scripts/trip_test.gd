@@ -89,6 +89,7 @@ func _go() -> void:
     if error == "": error = EnemyCheck.run(main.current)
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_rammer()
+    if error == "": error = await _check_people()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
@@ -566,6 +567,117 @@ func _check_raiders() -> String:
         await _frames(5)
     Game.state.cash = 99999.0
     Game.repair()
+    return ""
+
+# ----- the people on raider vehicles: each can be shot on his own; without his shooter a driver drops back and comes again to ram; without its
+# driver the vehicle crashes, full bounty; whoever comes off falls on the road, and all bodies together stay under the cap
+func _raider_ready(kind: String) -> Array:
+    var run: Node = await _stage()
+    Game.repair()
+    run.raiders.force(kind)
+    var r: Raider = null
+    for i in range(400):
+        await _frames(1)
+        r = run.raiders.first()
+        if r and r.st == "pace": break
+    return [run, r]
+
+func _check_people() -> String:
+    var told := []
+    for kind in ["bike", "technical"]:
+        var set_up: Array = await _raider_ready(kind)
+        var run: Node = set_up[0]
+        var r: Raider = set_up[1]
+        if r == null or r.people.size() != 2 or r.st != "pace": return "the %s did not turn up with two people on it" % kind
+        for p in r.people:
+            if not run.zs.has(p.tg): return "the %s's %s is not a target of his own" % [kind, p.def.name]
+        # from the gunner's seat a round goes where you aim: at a man it hits him, beside him it hits the vehicle
+        if kind == "technical":
+            run._swap_seat()
+            await _frames(45)
+            var man: RaiderPerson = r.people[0]
+            var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x)
+            var to: Vector3 = (run.bend.point(man.spot()) - from).normalized()
+            run.aim = Vector2(atan2(-to.z, to.x), asin(to.y))
+            from.z = -run.carriage.position.x
+            var body: float = r.tg.hp
+            run._damage(r.tg, 10.0)
+            if man.hp >= man.hp_max: return "a round aimed at the bed gunner missed him"
+            run.aim = Vector2(run.aim.x, -0.2)
+            run._damage(r.tg, 10.0)
+            if float(r.tg.hp) != body - 10.0: return "a round into the truck's side did not hurt the truck (%.0f of %.0f)" % [r.tg.hp, body]
+            run._swap_seat()
+            await _frames(45)
+        # the shooter dies: no more attacks, a bounty, a body; the driver drops back, then hits the car
+        var cash: float = Game.state.cash
+        var shooter: RaiderPerson = r.people[0]
+        shooter.hurt(1e4)
+        await _frames(2)
+        if shooter.alive or float(Game.state.cash) <= cash: return "shooting the %s paid nothing" % shooter.def.name
+        if run.raiders.dolls.filter(func(d): return d.on).size() != 1: return "the %s left no body" % shooter.def.name
+        if r.rig.part(String(shooter.def.node)).visible or (shooter.def.has("holds") and r.rig.part(String(shooter.def.holds)).visible): return "the dead %s is still on the vehicle" % shooter.def.name
+        var back := 0.0
+        var health := INF
+        var hit := false
+        var low := 9.0
+        for i in range(900):
+            await _frames(1)
+            run.car_tx = 1.85
+            back = maxf(back, r.z)
+            for d in run.raiders.dolls:
+                if d.on: low = minf(low, d.middle().y)
+            if r.fury and not r.st in ["react", "regroup"] and health == INF: health = Game.state.health
+            if health != INF and float(Game.state.health) < health - 1.0: hit = true
+            if hit or r.gone: break
+        if back < 8.0: return "the %s's driver never dropped back (%.1f m)" % [kind, back]
+        if not hit: return "the %s's driver came back and did nothing" % kind
+        if low < -0.2 or low > 0.5: return "the body ended up %.1f m off the road" % low
+        # then the driver: out of control, a crash, the full bounty once
+        cash = Game.state.cash
+        var count := int(Game.state.stats.get("raiders", 0))
+        r.driver().hurt(1e4)
+        var burnt := false
+        for i in range(120):
+            await _frames(1)
+            if r.gone and is_instance_valid(r.rig) and r.rig.state == "wrecked": burnt = true
+        if not burnt: return "the %s drove on without a driver" % kind
+        if absf(float(Game.state.cash) - cash - r.bounty) > 0.5 or int(Game.state.stats.raiders) != count + 1: return "a dead driver paid %.0f, not the bounty of %.0f" % [float(Game.state.cash) - cash, r.bounty]
+        told.append("%s drops back %.0f m, then hits" % [kind, back])
+    # the rammer's driver sits behind a cage
+    var rs: Node = await _stage()
+    var ram: Raider = rs.raiders.spawn("rammer", {"z": 0.0, "x": rs.car_x + 4.0})
+    ram.z = 0.0
+    var caged: RaiderPerson = ram.driver()
+    caged.hurt(100.0)
+    if not caged.alive or caged.hp < caged.hp_max - 11.0: return "the rammer's cage does not protect its driver"
+    # ramming a bike throws both of them
+    rs = await _stage()
+    var b: Raider = rs.raiders.spawn("bike", {"x": rs.car_x - 2.2, "z": 0.0})
+    b.st = "pace"
+    await _frames(2)
+    rs.car_tx = rs.car_x - 5.0
+    for i in range(40):
+        await _frames(1)
+        if b.gone: break
+    if not b.gone or rs.raiders.dolls.filter(func(d): return d.on).size() != 2: return "ramming the bike did not throw its two riders"
+    # the cap holds with zombies and raiders together
+    var most := 0
+    for i in range(8):
+        var q: Raider = rs.raiders.spawn(["bike", "technical"][i % 2], {"x": rs.car_x + 4.0, "z": -4.0, "quiet": true})
+        q.settle(0.0, 30.0)
+        q.fall_how = "ram"
+        q.wreck()
+        rs._kill(_put(rs, false, "R", rs.car_x + 3.0, -2.0))
+        await _frames(1)
+        most = maxi(most, rs.crowd.bodies())
+    rs.raiders.cars.clear()
+    if most > int(Game.CFG.zombies.ragdolls) or most < 8: return "%d bodies at once, the cap is %d" % [most, int(Game.CFG.zombies.ragdolls)]
+    await _frames(400)
+    if rs.crowd.bodies() > 0: return "bodies are still about 13 seconds later"
+    main.go("garage")
+    await _frames(5)
+    Game.repair()
+    print("TRIP people: %s; without a driver it crashes for the full bounty; %d bodies at most, all gone again" % ["; ".join(told), most])
     return ""
 
 # ----- the rammer: every move lands on a car that does nothing and can be got out of, it stays after a hit, and it can be outrun.
@@ -1250,6 +1362,7 @@ func _check_crowd() -> String:
         return "24 zombies share only %d looks" % looks.size()
     await _frames(2)
     var nodes := 0
+    var things := func() -> int: return crowd.find_children("*", "", true, false).size() + run.tracer_pool.size() + run.tracers.size()      # (not the whole tree: signs come and go)
     var most := 0
     var low := 99.0
     var high := -99.0
@@ -1268,13 +1381,13 @@ func _check_crowd() -> String:
                 for part in d.parts:
                     low = minf(low, part.global_position.y)
                     high = maxf(high, part.global_position.y)
-        if wave == 1: nodes = get_tree().get_node_count()
+        if wave == 4: nodes = things.call()      # (by now the pool of bodies is full)
     if most > int(C.ragdolls):
         return "%d ragdolls at once, the cap is %d" % [most, int(C.ragdolls)]
     if most < 4 or not is_finite(low) or not is_finite(high) or low < -0.6 or high > 12.0:
         return "ragdolls misbehave: %d at once, between %.1f and %.1f m up" % [most, low, high]
-    if get_tree().get_node_count() > nodes + 8:
-        return "a long fight piles up nodes: %d, then %d" % [nodes, get_tree().get_node_count()]
+    if things.call() > nodes + 8:
+        return "a long fight piles up nodes: %d, then %d" % [nodes, things.call()]
     run.zs = run.zs.filter(func(z): return z.st == "grab")
     for z in run.zs: run._kill(z, false, "drop")
     await _frames(240)

@@ -74,9 +74,9 @@ func build(def: Dictionary, which: int, cfg: Dictionary) -> void:
         add_child(j)
         j.node_a = j.get_path_to(by[PARENT[bone]])
         j.node_b = j.get_path_to(by[bone])
-    _freeze()
+    stop()
 
-func _freeze() -> void:
+func stop() -> void:
     on = false
     for b in parts:
         b.freeze = true
@@ -110,7 +110,7 @@ func tick(dt: float, v: float, car_x: float) -> bool:
     age += dt
     var p := middle()
     if p.z > float(C.gone_behind) or p.y < -4.0 or age > 14.0:
-        _freeze()
+        stop()
         return false
     if p.y > 0.95 and absf(p.x - car_x) < 1.5 and p.z < 10.0:      # on the roof or the trailer: the wind has it off again, backwards
         for b in parts: b.linear_velocity.z = move_toward(b.linear_velocity.z, v * 0.5, float(C.wind) * dt)
@@ -118,7 +118,7 @@ func tick(dt: float, v: float, car_x: float) -> bool:
     if still > float(C.settle):
         sink += dt / 1.5
         if sink >= 1.0:
-            _freeze()
+            stop()
             return false
     return true
 

@@ -197,6 +197,7 @@ func threats() -> Array:
     var on := {}
     for z in run.zs:
         var across: float = z.x - run.car_x
+        if z.has("who"): continue      # (someone on a raider: the vehicle is marked)
         if z.has("veh"):
             if z.z < -5.0 or z.z > 120.0: continue
             var e = z.get("car")      # (the raider it belongs to, scripts/raider.gd)

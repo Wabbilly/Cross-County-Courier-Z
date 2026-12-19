@@ -16,10 +16,14 @@ var husks: Array = []          # wrecks, quitters and burning bottles, carried a
 var bottles: Array = []        # fire bottles in the air
 var wrecked := 0
 var seen: Array = []           # kinds that showed up this run
+var look_t := 0.0              # the camera stays this much longer on a wreck
+var look_at_it := Vector2.ZERO
 var test_hp := 1.0             # testing: start the next raider at this share of its health
 var test_dir := ""             # testing: "front" or "rear" for the rammer's first charge
 var test_moves: Array = []     # testing: the rammer's moves, in this order, over and over
 var bar: RaiderBar
+var dolls: Array[RaiderDoll] = []      # raiders on the road, used again and again
+var rng := RandomNumberGenerator.new()      # its own dice, so how someone falls never changes how a run plays out
 
 func setup(r: Node) -> void:
     run = r
@@ -63,9 +67,9 @@ func first() -> Raider:      # the raider that matters most right now, or null
 
 # How the chase camera should make room for the raiders: x = shift sideways (metres), y = pull back and up.
 func camera() -> Vector2:
-    var out := Vector2.ZERO
+    var out := look_at_it if look_t > 0.0 else Vector2.ZERO      # (a moment longer on whatever just wrecked)
     for r in cars:
-        var c := r.camera()
+        var c := r.view()
         if absf(c.x) > absf(out.x): out.x = c.x
         out.y = maxf(out.y, c.y)
     return out
@@ -92,14 +96,21 @@ func tick(dt: float, v: float) -> void:
             plan.clear()      # too close to the depot to start anything
         elif not run.race.busy() and not run.roadblock.active():
             spawn(plan.pop_front().kind)
+    look_t -= dt
     for r in cars.duplicate():
         r.t += dt
-        if run.over != "": r.leave("Held off a %s all the way in" % r.title().to_lower() if run.over == "arrive" else "", false)
+        r.since += dt
+        r.at -= dt
+        r.swipe_t -= dt
+        if r.st == "loose": r._loose(dt, v)
+        elif run.over != "": r.leave("Held off a %s all the way in" % r.title().to_lower() if run.over == "arrive" else "", false)
         else: r.tick(dt, v)
         if r.gone: cars.erase(r)
         else: r.settle(dt, v)
     if bar: bar.follow(cars)
     _bottles(dt, v)
+    for d in dolls:
+        if d.on: d.tick(dt, v, run)
     for h in husks:
         h.own = move_toward(float(h.own), float(h.to), float(h.brake) * dt)
         h.node.position.z += (v - float(h.own)) * dt
@@ -132,9 +143,76 @@ func husk(node: Node3D, own: float, to: float, brake: float, vx: float, life: fl
 
 # Called by run._kill when the guns (or a swerve) finish one.
 func on_kill(tg: Dictionary) -> void:
+    if tg.has("who"):
+        if tg.who.alive: tg.car.person_down(tg.who, "shot")
+        cars = cars.filter(func(r): return not r.gone)
+        return
     if tg.has("car") and not tg.car.gone: tg.car.wreck()
     else: tg.st = "dead"
     cars = cars.filter(func(r): return not r.gone)
+
+# Called by run._damage for a round (or anything else) that hits an entry of a raider.
+func on_hit(tg: Dictionary, amount: float) -> void:
+    if tg.has("car") and not tg.car.gone: tg.car.shot_at(tg.get("who"), amount)
+
+# ---------- people on the road
+# He comes off the vehicle and falls. how: shot = he goes limp and drops, ram = the car hit the vehicle, thrown = the vehicle crashed.
+func throw_person(r: Raider, p: RaiderPerson, how: String) -> void:
+    if r.rig == null: return
+    var crew := r.p_rig(p)
+    var d := _doll(r.rig, crew)
+    var v: float = run.road_v()
+    var F: Dictionary = C.fall
+    var out := signf(r.x - run.car_x) if r.x != run.car_x else 1.0
+    var rel := clampf(v - r.own * r.rig.facing, -40.0, 60.0)      # he has the speed of what he was on
+    var up := float(Game.CFG.zombies.throw_up)
+    var vel := Vector3(r.vx, 0.0, rel)
+    var spin := Vector3.ZERO
+    var push := Vector3.ZERO
+    match how:
+        "shot":
+            var over := -out if rng.randf() < 0.5 else out      # over the side or over the tailgate, never straight down through it
+            push = Vector3(over * float(F.shot[0]), float(F.shot[1]), float(F.shot[2]))
+            vel += Vector3(over * rng.randf_range(0.6, 1.6), float(F.shot[1]) * 1.4 * up, float(F.shot[2]) * rng.randf_range(0.8, 1.4))
+            spin = Vector3(rng.randf_range(2.0, 4.0), rng.randf_range(-1.5, 1.5), -over * 1.5)
+        "ram":
+            vel += Vector3(out * rng.randf_range(float(F.ram[0]) * 0.7, float(F.ram[0])), float(F.ram[1]) * up, rng.randf_range(-1.0, 1.0) * float(F.ram[2]))
+            spin = Vector3(rng.randf_range(-6.0, 4.0), rng.randf_range(-4.0, 4.0), -out * rng.randf_range(2.0, 6.0))
+        "thrown":      # the vehicle stops, he does not
+            vel += Vector3(out * rng.randf_range(0.5, float(F.thrown[0])), float(F.thrown[1]) * up * rng.randf_range(0.7, 1.1), -rng.randf_range(0.4, 1.0) * float(F.thrown[2]))
+            spin = Vector3(-rng.randf_range(3.0, 8.0), rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+    d.go(r.rig, vel, spin, push, rng)
+    var held := r.rig.part(String(p.def.get("holds", "")))
+    if held: r.rig._drop(held, {"c0": [0.0, 0.0, r.side * r.rig.facing]}, run, v)      # and what he had in his hand
+    r.rig.lose(p.def.node)
+    run.crowd.splat(p.spot(), 14, vel * 0.3 + push)
+    Sfx.soon(float(Game.SOUND_MIX.thud_after), "body_thud", 0.12, 0.08, 1.0, Vector3(r.x, 0.3, r.z))
+
+# A free body for this person, or the one that has lain there longest. All ragdolls together, zombies too, stay under one cap.
+func _doll(rig: EnemyRig, crew: Dictionary) -> RaiderDoll:
+    var key := "%s %s" % [rig.kind, crew.node]
+    run.crowd.make_room()
+    for d in dolls:
+        if not d.on and d.who == key: return d
+    if dolls.size() >= int(Game.CFG.zombies.ragdolls):      # the pool is full of others: one of those that are not in use goes
+        for d in dolls:
+            if not d.on:
+                dolls.erase(d)
+                d.queue_free()
+                break
+    var n := RaiderDoll.new()
+    add_child(n)
+    n.build(rig, crew)
+    dolls.append(n)
+    return n
+
+func ran_over(d: RaiderDoll) -> void:
+    var F: Dictionary = C.fall
+    run.feel.heave[1] += float(F.bump)
+    run.feel.shake(float(F.shake))
+    run.speed *= float(F.slow)
+    run.crowd.splat(d.middle(), 10, Vector3(0, 1.6, 4.0))
+    Sfx.play("body_thud", 0.08, 0.1, 0.85)
 
 # ---------- fire bottles
 func throw_bottle(from: Vector3, to: Vector3, c: Dictionary) -> void:
