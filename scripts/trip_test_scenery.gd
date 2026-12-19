@@ -84,6 +84,7 @@ func country() -> String:
                 var long := float(s.to) - float(s.from)
                 if long > float(found.get(s.look, [0, 0, 0, 0.0])[3]): found[s.look] = [ends[0], ends[1], (float(s.from) + float(s.to)) / 2.0, long]
     var most := 0
+    var heaviest := 0
     var where := ""
     for look in S.looks:
         if not found.has(look): return "no road goes through the look %s" % look
@@ -115,6 +116,13 @@ func country() -> String:
                 if at.origin.x > 0.0 and absf(at.origin.x) < 60.0 and half < 3.0 and run.ramps.takes(-at.origin.z, at.origin.x, 0.0): return "in %s a %s stands in a ramp" % [look, shape]
         for k in range(4):
             var st: Dictionary = sc.stats()
+            for shape in sc.pools:      # whatever is standing in view is drawn, and places nobody uses are not sent to the graphics chip
+                for q in ([sc.pools[shape], sc.pools[shape].thin] if sc.pools[shape].has("thin") else [sc.pools[shape]]):
+                    for i in range(int(q.cap)):
+                        if i >= int(q.top) and q.until[i] >= float(run.prog) * mpm - float(S.keep_behind): return "in %s a %s in view is not drawn" % [look, shape]
+                    if q.mm.visible_instance_count != int(q.top): return "in %s the count of %s is wrong" % [look, shape]
+            if int(st.triangles) > int(S.most_triangles): return "%d triangles of scenery at once in %s; the limit is %d (CFG.scenery.most_triangles)" % [int(st.triangles), look, int(S.most_triangles)]
+            heaviest = maxi(heaviest, int(st.triangles))
             if int(st.in_view) > most:
                 most = int(st.in_view)
                 where = look
@@ -123,7 +131,7 @@ func country() -> String:
         if most > int(S.most_drawn): return "%d models are in view at once in %s; the limit is %d (CFG.scenery.most_drawn)" % [most, look, int(S.most_drawn)]
         t.main.go("garage")
         await t._frames(1)
-    print("TRIP country: every look driven through, level beside the road, nothing on the road or in a ramp, at most %d models drawn at once (%s)" % [most, where])
+    print("TRIP country: every look driven through, level beside the road, nothing on the road or in a ramp, at most %d models (%s) and %d triangles of scenery drawn at once" % [most, where, heaviest])
     return ""
 
 # The landmarks in data/world.json stand at their own mile on their own side, whichever way the road is driven.

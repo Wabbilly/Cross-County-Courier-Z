@@ -28,7 +28,7 @@ var metres_per_mile := 15.0
 var land: RunLand
 var near: Node3D                # everything beside the road hangs here
 var layers := []                # [{ahead, to}]  how far ahead each kind of thing is built, and how far it has been
-var pools := {}                 # model -> {mm, node, next, cap, live_to, ...}
+var pools := {}                 # model -> {mm, node, until, top, cap, live_to, ...}
 var spots := []                 # the sites and landmarks of the trip, in driving order: {d, x, side, shape, ...}
 var spot_next := 0
 var sets := []                  # [{from, to, look, set}] which prop set stands where
@@ -426,6 +426,7 @@ func _build_pools() -> void:
     sm.set_shader_parameter("bend_map", RunBend.texture())
     sm.set_shader_parameter("dark", float(S.shade_dark))
     shade.node.material_override = sm
+    shade.node.layers = NOT_MIRROR
 
 func _multi(of: Mesh, cap: int, mat: Material) -> Dictionary:
     var mm := MultiMesh.new()
@@ -446,8 +447,36 @@ func _multi(of: Mesh, cap: int, mat: Material) -> Dictionary:
     mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     mmi.visible = false
     near.add_child(mmi)
-    return {"mm": mm, "node": mmi, "next": 0, "cap": cap, "live_to": -INF}
+    mm.visible_instance_count = 0
+    var until := PackedFloat32Array()      # per place: how far down the road the thing standing in it is
+    until.resize(cap)
+    until.fill(-INF)
+    return {"mm": mm, "node": mmi, "until": until, "top": 0, "cap": cap, "live_to": -INF}
 
+# A free place in a pool: the first whose thing is well behind the car. So what is in view sits at the front, and only that much is drawn.
+func _slot(p: Dictionary, d: float) -> int:
+    var u: PackedFloat32Array = p.until
+    var gone := float(run.prog) * metres_per_mile - float(S.keep_behind)
+    var k := 0
+    var first := 0
+    while k < u.size() and u[k] >= gone:
+        if u[k] < u[first]: first = k
+        k += 1
+    if k == u.size(): k = first      # all taken: the one furthest back gives way
+    p.until[k] = d
+    if k >= int(p.top):
+        p.top = k + 1
+        p.mm.visible_instance_count = k + 1
+    return k
+
+func _trim(p: Dictionary, gone: float) -> void:
+    var top := int(p.top)
+    while top > 0 and p.until[top - 1] < gone: top -= 1
+    if top == int(p.top): return
+    p.top = top
+    p.mm.visible_instance_count = top
+
+const NOT_MIRROR := CarRig.ON_CAR | CarRig.ON_NOSE | CarRig.ON_CABIN      # every view of the road sees these, the driver's mirror (layer 1) does not, so they are not drawn twice
 const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
 func _pool(shape: String, cap: int, layer: int) -> void:
@@ -459,9 +488,11 @@ func _pool(shape: String, cap: int, layer: int) -> void:
     p.box = _bounds(shape)
     p.variants = int(info.get("variants", 1))
     p.foot = Vector2(p.box[1].x - p.box[0].x, p.box[1].z - p.box[0].z) / 2.0
+    if p.box[1].y < float(S.mirror_from): p.node.layers = NOT_MIRROR
     if thins:      # far off, a simpler one takes its place
         var t: Dictionary = models().get(info.thin, {})
         p.thin = _multi(mesh(String(info.thin)), cap, material(bool(t.get("leaf", false)), bool(t.get("rigid", false)), float(layers[layer].ahead)))
+        p.thin.node.layers = NOT_MIRROR      # (always well ahead of the car)
         p.wait = []
     pools[shape] = p
 
@@ -474,22 +505,19 @@ func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d
     var p: Dictionary = pools[shape]
     var data := pack(tint, variant, art)
     if p.has("thin"):
-        var k: int = p.thin.next
-        p.thin.next = (k + 1) % int(p.thin.cap)
+        var k := _slot(p.thin, d)
         p.thin.mm.set_instance_transform(k, at)
         p.thin.mm.set_instance_custom_data(k, data)
         p.wait.append([d, k, at, data])
         p.thin.live_to = maxf(float(p.thin.live_to), d)
     else:
-        var i: int = p.next
-        p.next = (i + 1) % int(p.cap)
+        var i := _slot(p, d)
         p.live_to = maxf(float(p.live_to), d)
         p.mm.set_instance_transform(i, at)
         p.mm.set_instance_custom_data(i, data)
     var r: Vector2 = p.foot * at.basis.get_scale().x
     if patch and maxf(r.x, r.y) > 0.45 and minf(r.x, r.y) < 14.0:
-        var k: int = shade.next
-        shade.next = (k + 1) % int(shade.cap)
+        var k := _slot(shade, d)
         shade.live_to = maxf(float(shade.live_to), d)
         var mid := at * Vector3((p.box[0].x + p.box[1].x) / 2.0, 0, (p.box[0].z + p.box[1].z) / 2.0)
         var b := at.basis.orthonormalized()
@@ -650,21 +678,26 @@ func tick(dt: float) -> void:
             _build_cell(li, float(layer.to))
             layer.to = float(layer.to) + row
     var close := float(S.thin_from)
+    var gone := car - float(S.keep_behind)
     for shape in pools:      # a shape with nothing left in view is not drawn at all
         var p: Dictionary = pools[shape]
         if p.has("thin"):
             while not p.wait.is_empty() and float(p.wait[0][0]) < car + close + 12.0:      # come near: the full model takes over
                 var w: Array = p.wait.pop_front()
-                p.mm.set_instance_transform(p.next, w[2])
-                p.mm.set_instance_custom_data(p.next, w[3])
-                p.next = (int(p.next) + 1) % int(p.cap)
+                var i := _slot(p, float(w[0]))
+                p.mm.set_instance_transform(i, w[2])
+                p.mm.set_instance_custom_data(i, w[3])
                 p.thin.mm.set_instance_transform(w[1], HIDDEN)
+                p.thin.until[w[1]] = -INF
                 p.full_to = maxf(float(p.get("full_to", -INF)), float(w[0]))
-            p.node.visible = float(p.get("full_to", -INF)) > car - behind
+            _trim(p.thin, gone)
+            p.node.visible = float(p.get("full_to", -INF)) > gone
             p.thin.node.visible = not p.wait.is_empty()
         else:
-            p.node.visible = float(p.live_to) > car - behind
-    shade.node.visible = float(shade.live_to) > car - behind
+            p.node.visible = float(p.live_to) > gone
+        _trim(p, gone)
+    _trim(shade, gone)
+    shade.node.visible = int(shade.top) > 0
     _air()
     weather.tick(dt, mix_at(run.prog))
 
@@ -678,7 +711,9 @@ func jump() -> void:
         for q in ([p, p.thin] if p.has("thin") else [p]):
             for i in range(int(q.cap)): q.mm.set_instance_transform(i, HIDDEN)
             q.live_to = -INF
-            q.next = 0
+            q.until.fill(-INF)
+            q.top = 0
+            q.mm.visible_instance_count = 0
         p.full_to = -INF
         if p.has("wait"): p.wait.clear()
     for layer in layers: layer.to = car - float(S.see_behind)
@@ -710,6 +745,6 @@ func stats() -> Dictionary:      # for tests and tuning: what is built right now
         for q in ([p, p.thin] if p.has("thin") else [p]):
             if not q.node.visible: continue      # only these are drawn: one draw call each
             out.in_view += 1
-            out.props += int(q.cap)
-            out.triangles += int(q.cap) * (q.mm.mesh.surface_get_array_index_len(0) / 3 if q.mm.mesh.surface_get_array_index_len(0) > 0 else q.mm.mesh.surface_get_array_len(0) / 3)
+            out.props += int(q.top)
+            out.triangles += int(q.top) * (q.mm.mesh.surface_get_array_index_len(0) / 3 if q.mm.mesh.surface_get_array_index_len(0) > 0 else q.mm.mesh.surface_get_array_len(0) / 3)
     return out

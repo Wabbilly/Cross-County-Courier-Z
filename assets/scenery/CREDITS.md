@@ -1,6 +1,6 @@
 # Scenery: where everything comes from
 
-All models in `models/` are our own work, built from code in `tools/scenery_pipeline/models.py`. Every business name on a billboard or sign is made up.
+All models in `models/` are our own work, built from code in `tools/scenery_pipeline` (`models.py`, `models2.py`). Every business name on a billboard or sign is made up.
 The pictures are made by `tools/scenery_pipeline/textures.py` and `far.py` from the CC0 (public domain) sources below. CC0 needs no credit; this list is for our own records.
 
 | File | Made from | Licence |

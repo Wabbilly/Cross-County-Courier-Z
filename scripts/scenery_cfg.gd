@@ -53,7 +53,10 @@ static var DATA := {
     "see_ahead_near": 400.0,     # the same for bushes, trees and wrecks
     "see_ahead_verge": 130.0,    # and for the small things at the road's edge
     "see_behind": 40.0,
+    "keep_behind": 70.0,         # what has been passed stays standing this far back (the gunner's view and the mirror look back)
+    "mirror_from": 1.6,      # metres: anything lower is left out of the driver's mirror (too small to see there)
     "thin_from": 120.0,          # heavy models are drawn in their simple version beyond this
+    "most_triangles": 70000,    # nor more triangles than this, all models together (also checked)
     "most_drawn": 36,            # no more models than this are ever in view at once (the trip test checks it)
     "level_rows": ["orchard", "vines", "corn", "wheat_field", "houses", "rowhouses", "soundwall", "palm_fan", "palm"],      # rows of these are left out where the land is not level
     "row": 8.0,                  # the land is laid in rows this far apart
