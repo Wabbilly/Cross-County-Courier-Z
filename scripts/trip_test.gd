@@ -97,6 +97,7 @@ func _go() -> void:
     if error == "": error = await _check_rules()
     if error == "": error = await _check_headguns()
     if error == "": error = await _check_cams()
+    if error == "": error = await _check_cabin()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
@@ -1622,6 +1623,80 @@ func _check_cams() -> String:
     main.go("garage")
     await _frames(3)
     print("TRIP cameras: %s; the new ones are last, remembered in the save, draw only what they can see, mark what is beside and behind, and hand over to the exit camera" % ", ".join(names))
+    return ""
+
+# ----- the driver's view: the cockpit is drawn there and nowhere else, its gauges read true, and glass, shutters, gloves, engine and mirror follow the car
+func _check_cabin() -> String:
+    var cabin := _cam_named("cabin")
+    if cabin != Game.CFG.run.cams.size() - 1 or float(Game.CFG.run.cams[cabin].get("cabin", 0.0)) <= 0.0:
+        return "the driver's view is not the last camera, or it does not tell the sound it is inside"
+    var keep: Dictionary = Game.state.duplicate(true)
+    Game.state.settings.cam = cabin - 1
+    var run: Node = await _stage()
+    var rig: CarRig = run.rig
+    var drawn := func(id: String) -> bool:
+        var n := rig.part(id)
+        return n != null and n.is_visible_in_tree() and (n.layers & run.cam.cull_mask) != 0
+    if drawn.call("Cabin_Detail") or drawn.call("Cabin_WheelTrim"):
+        return "the bumper camera draws the cockpit"
+    run.hud_ctl.tap("eye")
+    if run.cam_view != cabin or int(Game.state.settings.cam) != cabin: return "the eye button did not step to the driver's view"
+    Game.save_game()
+    if not Game.load_game() or int(Game.state.settings.cam) != cabin: return "the driver's view is not remembered"
+    await _frames(60)
+    for id in ["Cabin_Detail", "Cabin_Cluster", "Cabin_WheelTrim", "Cabin_Mirror_Glass", "Cabin_Glass_ws", "Steering_Wheel", "Crew_Driver_ArmR_Lo"]:
+        if not drawn.call(id): return "from the driver's seat there is no %s" % id
+    for id in ["Crew_Driver_Head", "Crew_Driver_Upper", "Glass_ws", "Crack_ws", "Cabin_Crack_ws", "Cabin_Shards_ws", "Cabin_Louvres"]:
+        if drawn.call(id): return "the driver's view draws %s" % id
+    var eye: Array = Game.CFG.run.cams[cabin].at
+    if (rig.body.global_transform.affine_inverse() * run.cam.position).distance_to(Vector3(float(eye[0]), float(eye[1]), float(eye[2]))) > 0.2:
+        return "the driver's view is not at his eyes"
+    if run.hud_ctl.widget_at(run.hud_ctl._c_wheel()) != "wheel": return "the thumb has no wheel to drag in the driver's view"
+    # the gauges: each needle's angle against what it should read
+    Game.state.ammo = 150.0
+    Game.state.gas = Game.tank_gal() * 0.5
+    await _frames(90)
+    for e in [["speed", run.speed * float(Game.CFG.world_speed) * 2.237 / 120.0, -135.0, 270.0], ["fuel", float(Game.state.gas) / Game.tank_gal(), -120.0, 240.0], ["ammo", float(Game.state.ammo) / float(Game.CFG.ammo_max), -120.0, 240.0]]:
+        var shows: float = (-rad_to_deg(rig.part("Cabin_Needle_" + e[0]).rotation.z) - e[2]) / e[3]
+        if absf(wrapf(shows - e[1], -0.5, 0.5)) > 0.04: return "the %s needle shows %.2f, it should be %.2f" % [e[0], shows, e[1]]
+    # blood on the windscreen, wiped off again
+    run.cams.ran_down(true)
+    await _frames(5)
+    if run.cams.cabin.drops.is_empty() or not run.cams.cabin.blood.visible: return "no blood on the windscreen after running one down"
+    var swept := 0.0
+    var wet: int = run.cams.cabin.drops.size()
+    for i in range(200):
+        await _frames(1)
+        swept = maxf(swept, absf(run.cams.cabin.wipe_a))
+    if swept < 1.0 or run.cams.cabin.drops.size() >= wet: return "the wipers did not clear the windscreen (swept %.2f, %d drops of %d left)" % [swept, run.cams.cabin.drops.size(), wet]
+    # what the car is fitted with and what has happened to it
+    Game.state.cash = 99999.0
+    for step in [["win", 3, "Cabin_Louvres", "Win_T3_0"], ["win", 4, "Win_T4_0", "Cabin_Louvres"], ["engine", 2, "Engine_T3", "EngineBay"], ["gloves", 1, "Crew_Driver_ArmR_Hand_Gloved", "Crew_Driver_ArmR_Hand_Bare"]]:
+        for i in range(1, int(step[1]) + 1): Game.buy_part(step[0], i)
+        Game.state.fit[step[0]] = int(step[1])
+        rig.apply()
+        await _frames(4)
+        if not drawn.call(step[2]) or drawn.call(step[3]): return "%s tier %d does not show from the driver's seat (%s %s, %s %s, look %s)" % [step[0], step[1], step[2], drawn.call(step[2]), step[3], drawn.call(step[3]), str(rig.look)]
+    for st in [[1, "Cabin_Crack_ws", "Cabin_Shards_ws"], [2, "Cabin_Shards_ws", "Cabin_Glass_ws"]]:
+        Game.state.glass.ws = 1.0 if st[0] == 2 else (1.0 + float(Game.CFG.damage.crack_at)) * 0.5
+        await _frames(4)
+        if Game.glass_state("ws") != st[0] or not drawn.call(st[1]) or drawn.call(st[2]): return "broken windscreen (state %d) does not show from the driver's seat" % st[0]
+    # out of his head: across to the gun and back, and away
+    run._swap_seat()
+    await _frames(50)
+    if run.cam.cull_mask != CarRig.SEEN[""] or rig.crew.from_seat or drawn.call("Cabin_Detail"): return "the gunner's seat still shows the cockpit as the driver sees it"
+    run._swap_seat()
+    await _frames(50)
+    if not drawn.call("Cabin_Detail"): return "the driver's view did not come back after the gunner's seat"
+    run.hud_ctl.tap("eye")
+    await _frames(3)
+    if run.cam_view != 0 or drawn.call("Cabin_Detail") or run.cams.cabin.eye_in.render_target_update_mode != SubViewport.UPDATE_DISABLED: return "the cockpit or its mirror is still drawn from behind the car"
+    if not drawn.call("Engine_T3"): return "the shaker does not stand up through the hood"
+    Game.state = keep
+    Game.state.settings.cam = 0
+    main.go("garage")
+    await _frames(3)
+    print("TRIP cockpit: drawn from the driver's seat only, last camera and remembered, needles read true, blood wiped off the glass, shutters, ballistic glass, big engine, gloves, cracked and smashed windscreen all show, across to the gun and back")
     return ""
 
 func _check_run_end() -> String:

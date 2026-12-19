@@ -303,9 +303,19 @@ func _draw_threats() -> void:
     var y0: float = top_origin().y + 50.0 + top_height() + 84.0
     var y1: float = 540.0 + _bot()
     var taken := {}
+    var inside: bool = run.cams.on == "cabin"
     for e in threats():
         var blink: float = 0.55 + 0.45 * absf(sin(t * 10.0)) if e.hot else 1.0
-        if e.side == "B":
+        if e.side == "B" and inside:      # over the mirror, so nothing lies on the wheel or the gauges; a mirror turns left and right round, this does not
+            var x: float = clampf(size.x - 96.0 + e.across * 12.0, size.x - 150.0, size.x - 62.0)
+            var c := Vector2(x, top_origin().y + 239.0)
+            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 24), c + Vector2(8, 24), c + Vector2(0, 16)]), Color(RED, blink))
+            _threat_badge(c, e, blink)
+            _text(c + Vector2(22, 6), "%d m" % int(maxf(0.0, e.along - 2.6)), 16, Color(CREAM, blink))
+            if e.get("lane", false):      # the lane it is coming down, along the top of the dash: in front of you means it is your lane
+                var mid: float = size.x * 0.5 + e.across * 46.0
+                draw_colored_polygon(PackedVector2Array([Vector2(mid - 78, 392 + _bot() * 0.5), Vector2(mid + 78, 392 + _bot() * 0.5), Vector2(mid + 92, 408 + _bot() * 0.5), Vector2(mid - 92, 408 + _bot() * 0.5)]), Color(RED, 0.8 * blink))
+        elif e.side == "B":
             var x: float = clampf(size.x * 0.5 + e.across * 30.0, 40.0, size.x - 40.0)
             var c := Vector2(x, y1 + 12.0)
             if e.get("lane", false):      # a rammer's lane, as the strip on the road shows it from behind the car
@@ -520,7 +530,8 @@ func _draw_trailer(at: Vector2) -> void:      # lit by the trailer load's condit
 func _draw_bottom() -> void:
     var b := _bot()
     var driving: float = 1.0 - clampf(run.view, 0.0, 1.0)
-    if driving > 0.02:      # the dash sill, only from the driver's seat
+    var inside: bool = run.cams.on == "cabin"      # looking through his eyes: the car's own dash and wheel are in the picture
+    if driving > 0.02 and not inside:      # the dash sill, only from the driver's seat
         draw_rect(Rect2(0, 790 + b, size.x, 54 + safe_bottom), Color(Color("19191b"), driving))
         draw_rect(Rect2(0, 790 + b, size.x, 3), Color(CHROME, driving))
         draw_rect(Rect2(0, 801 + b, size.x, 12), Color(Color("6b4426"), driving))
@@ -559,7 +570,9 @@ func _draw_bottom() -> void:
     var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
     _eye_icon(ec)
     # wheel or grips
-    if driving > 0.5:
+    if inside and driving > 0.5:
+        _draw_drag_mark(_c_wheel() + Vector2(clampf(wheel_turn, -1.0, 1.0) * 26.0, 26.0 + 12.0 * run.brake))
+    elif driving > 0.5:
         _draw_wheel(_c_wheel() + Vector2(0, 12.0 * run.brake), wheel_turn)
     else:
         _draw_grips(_c_grips() + Vector2(-run.aim.x * 10.0, -run.aim.y * 30.0))
@@ -646,6 +659,16 @@ func _draw_wheel(c: Vector2, ang: float) -> void:      # see-through: the road s
     draw_circle(Vector2.ZERO, 25.0, Color(0.7, 0.72, 0.74, a + 0.06), true, -1.0, true)
     draw_circle(Vector2.ZERO, 17.5, Color(0.08, 0.08, 0.09, a + 0.12), true, -1.0, true)
     draw_circle(Vector2.ZERO, 8.0, Color(0.78, 0.15, 0.12, a + 0.2), true, -1.0, true)
+
+# From the driver's eye the real wheel turns in front of you, so there is only a faint mark where your thumb steers: left, right, and back to brake.
+func _draw_drag_mark(c: Vector2) -> void:
+    var held: bool = down.get("wheel", false)
+    var col := Color(CREAM, 0.75 if held else 0.38)
+    draw_set_transform(c)
+    draw_circle(Vector2.ZERO, 21.0, Color(0.05, 0.05, 0.06, 0.4), true, -1.0, true)
+    draw_arc(Vector2.ZERO, 21.0, 0, TAU, 40, col, 2.0, true)
+    for s in [-1.0, 1.0]: draw_polyline(PackedVector2Array([Vector2(s * 34, -8), Vector2(s * 42, 0), Vector2(s * 34, 8)]), col, 2.6, true)
+    draw_polyline(PackedVector2Array([Vector2(-7, 30), Vector2(0, 37), Vector2(7, 30)]), Color(RED.lightened(0.2), 0.9) if run.brake > 0.05 else Color(col, col.a * 0.8), 2.4, true)
 
 func _draw_grips(c: Vector2) -> void:      # the gun's spade grips, where the wheel sits when you drive
     draw_set_transform(c)

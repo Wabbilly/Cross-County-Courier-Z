@@ -22,6 +22,10 @@ const ON_NOSE := 4
 const ON_CABIN := 8
 const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN}      # view -> cull mask (1 is the world)
 const NOSE_PARTS := ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"]
+# From the driver's seat: what is left out because his own head is there, because it is behind him, or because the cockpit has its own version of it
+# (the windscreen's glass and its crack, and the shutters, which are louvres he can see through). What is not listed is drawn if it is in the picture.
+const CABIN_HIDES := ["Crew_Driver_Upper", "Glass_", "Crack_ws", "Crack_rw", "Crack_dq", "Roof_", "Bumper_Rear", "TowHitch", "Seat_Gunner_Track", "Crew_Gunner_Arms", "Plate_", "Window_RL", "Quarter_", "TrunkLid",
+    "Fuel_", "Cargo_", "BackSeat_", "Win_T3_0", "Win_T3_1", "DoorHole_R", "Livery_Taxi_RoofSign", "Livery_Police_Lightbar", "Wheel_R", "Door_R", "Gun_", "Crack_dr", "Crack_pl", "HeadlightGun_", "Flash_HeadlightGun_"]
 
 # ---- damage: which nodes each zone of Game.CFG.damage.zones owns.
 #   pivot = hidden (and thrown) when a bolt-on part tears off; skin = the mesh that dents; ajar = how a dented part sits
@@ -41,6 +45,7 @@ const ZONE_NODES := {
     "roof": {"pivot": "Roof", "skin": "Roof"},
 }
 const GLASS_NODES := {"ws": ["ws"], "rw": ["rw"], "dw": ["df", "dr", "dq"], "gw": ["pl"]}
+const THROUGH_HOOD := 3           # from this engine tier on, it sticks out of the hood
 const DENTS := [3, 7]                 # pushes per panel when dented / ripped
 const DENT_DEPTH := [1.0, 2.1]
 
@@ -111,6 +116,9 @@ func _layers(n: Node, path: Array) -> void:
     if n is VisualInstance3D:
         n.layers = ON_CAR
         if path.any(func(id): return NOSE_PARTS.any(func(p): return id.begins_with(p))): n.layers |= ON_NOSE
+        if path.any(func(id): return id.begins_with("Cabin_")): n.layers = ON_CABIN      # the cockpit: nobody else ever draws it
+        elif not path.any(func(id): return CABIN_HIDES.any(func(p): return id.begins_with(p))): n.layers |= ON_CABIN
+    if String(n.name).begins_with("Cabin_"): n.visible = true      # (exported hidden)
     for c in n.get_children():
         _layers(c, path)
 
@@ -246,12 +254,14 @@ func _stance(s: int, roof_tier: int) -> void:
             n.position.y = float(Game.CFG.roof_sign_lift[clampi(roof_tier, 0, 4)])
 
 # The engine and its bay are hidden while the hood is shut: nothing can see them, so the phone skips drawing them.
+# The two big engines stand up through a hole in their hood (the shaker and the blower), so those stay.
 func engine_bay(on: bool) -> void:
     bay_open = on
+    var tier := int(look.get("engine", 1))
     for id in by_name:
-        if id == "EngineBay" or id == "Engine_T%d" % int(look.get("engine", 1)):
+        if id == "EngineBay" or id == "Engine_T%d" % tier:
             for n in by_name[id]:
-                n.visible = on
+                n.visible = on or (tier >= THROUGH_HOOD and id != "EngineBay")
 
 func open_part(id: String, angle: float) -> void:
     var n := part(id)

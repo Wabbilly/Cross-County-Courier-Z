@@ -54,6 +54,7 @@ var steer := 0.0                 # -1..1, + = toward the gun side
 var steer_goal := 0.0            # where the steering is heading; the driver's head goes there first
 var player_drives := true
 var first_person := false        # the camera is in the gunner's seat: leave his handgun to the camera
+var from_seat := false          # the camera is in the driver's head
 var brace := 0.0                 # 0..1: something big is about to hit
 var has_driver_gun := false
 var has_gloves := false          # driving gloves fitted: both leads show their gloved hands
@@ -449,6 +450,11 @@ func _driver_pose(it: Dictionary, k: int, th: float) -> Vector3:
             put(it, DR.P, HOLSTER_P, HOLSTER_D)
             return Vector3(-0.25, 0.45, -1)
         3:
+            if from_seat:      # looking through his eyes: further up the window, where he can see his own gun
+                var g: Array = Game.CFG.cabin.gun_at
+                th = maxf(th, float(Game.CFG.cabin.gun_ahead))
+                put(it, body, Vector3(float(g[0]), float(g[1]), float(g[2])), Vector3(sin(th), -0.03, -cos(th)))
+                return Vector3(-0.6, -0.6, -0.5)
             put(it, body, Vector3(0.2 + 0.1 * sin(th), 1.15, -0.98), Vector3(sin(th), -0.03, -cos(th)))
             return Vector3(-0.9, 0.25, -0.2)
     on_wheel(it, lerpf(-0.4, -THIRD, drive_mix) + wheel_a)

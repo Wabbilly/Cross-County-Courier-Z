@@ -135,7 +135,9 @@ var CFG := {
             {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0},
             # cameras that ride on the car (scripts/run_cams.gd). New ones go at the end: the save remembers the number.
             # at: car space, metres (forward, up, toward the gun side). look: degrees up. sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
-            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6}],
+            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6},
+            # cabin: how muffled the world outside is (scripts/run_sound.gd)
+            {"name": "Driver", "on_car": "cabin", "at": [0.1, 1.255, -0.4], "look": -15.0, "fov": 58.0, "tall": 74.0, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
         "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
@@ -337,6 +339,17 @@ var CFG := {
     "roof_sign_lift": [0.0, 0.0, 0.17, 0.045, 0.095],
     # where things sit on the car, in car space (x forward, y up, z toward the gun side), from the Dev Tool's rig notes
     "rig": {"window_drop": 0.37},
+    # the cockpit from the driver's seat (scripts/run_cabin.gd)
+    "cabin": {
+        "head": {"lean": 0.0042, "nod": 0.003, "most": Vector3(0.04, 0.0, 0.06), "stiff": 60.0, "damp": 11.0,      # metres his head is thrown per m/s2, and the limit
+            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun
+        "needle": 7.0, "shiver": 0.35, "temp": [0.4, 0.86], "oil": [0.66, 0.2],      # how quickly needles follow, degrees they tremble; temperature and oil: with a whole car and with a wreck
+        "revs": {"idle": 0.12, "change_up": 0.66, "change_down": 0.38},      # shares of the tachometer
+        "mirror": {"size": [288, 72], "every": 2, "fov": 42.0, "far": 120.0, "look": -0.05, "turn": 0.1},      # its picture, drawn every so many frames (0 = plain glass)
+        "wiper": {"wait": 0.35, "time": 0.95, "sweeps": 2, "sweep": 1.5, "reach": 0.6},      # seconds, radians, metres
+        "blood": {"small": 3, "big": 7, "most": 16, "dries": 9.0},
+        "tags": {"stiff": 70.0, "damp": 2.2}, "smoke": 0.3,      # smoke: how much of the engine's smoke he sees
+        "gun_at": [0.6, 1.03, -0.82], "gun_ahead": 0.95},      # where he holds his handgun out of the window when you look through his eyes
     # ads and the remove-ads purchase (scripts/store.gd). mode: "off" = none of it exists, "mock" = stand-in ads to try the flow,
     # "live" = real AdMob and StoreKit on a phone (needs the two plugins, see docs/ios-release.md).
     "store": {"mode": "off",

@@ -749,9 +749,9 @@ func _camera(k: float) -> void:
     for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
         var crew := rig.part(id)
         if crew: crew.visible = view < 0.5
-    cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI)      # changing seats, it swings round outside the gun side instead of through the roof
+    cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI) * (0.0 if cv.get("on_car", "") == "cabin" else 1.0)      # changing seats, it swings round outside the gun side instead of through the roof
     cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
-    cam.fov = lerpf(float(cv.fov), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
+    cam.fov = lerpf(cams.fov(), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     if test_cam.size() == 6:
