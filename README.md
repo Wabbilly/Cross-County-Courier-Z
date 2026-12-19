@@ -95,15 +95,19 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   window or app loses focus, and nothing more is lost once a run has ended. The garage shows a worn load or a hurt
   passenger and patches it up for cash (`CFG.cargo_fix_per_point`). Settings has Start over. The run's handling numbers
   moved out of `scripts/run.gd` into `CFG.run`.
-- Scenery by region (`scripts/run_scenery.gd`, every colour, prop and density in `CFG.scenery`): a run looks like the country
-  it crosses. Ten looks: desert (the low Sonoran, saguaros), high desert (sagebrush and red rock), coast, city, farm country,
-  forest (conifers), woods (the leafy East), mountains, plains, swamp. A state has a look
-  (`CFG.scenery.states`), a road can overrule it for a stretch (`biomes` in `data/world.json`), and big towns have city scenery
-  around them (`metro`, miles). Where a trip crosses from one look into another the ground and the roadside change on the road
-  at that mile, mixed over a short stretch, and the sky, fog and sun change as the car drives through. Dead cars, wrecked
-  trucks, leaning poles, faded billboards and the odd abandoned gas station stand along every road; cities have overpasses,
-  street lamps and barriers, mountains and swamps have guardrails, the plains have pumpjacks and wind turbines. The ground is one MultiMesh of strips and each prop shape is one MultiMesh,
-  all on one material with no shadows; the shapes are placeholders built from boxes, cones and blobs by `scripts/run_shapes.gd`.
+- Scenery by region (`scripts/run_scenery.gd`; every colour, prop and density in `scripts/scenery_cfg.gd`, `CFG.scenery`): a run looks
+  like the country it crosses. 36 looks, from saguaro desert, Mojave, salt flats and red rock over snowy passes, wheat plains, corn belt,
+  rust belt, hardwood hills and red clay pines to bayou, Florida, rain forest, California coast, suburbs, cities and a casino strip. A state has a look
+  (`CFG.scenery.states`), every road says which look each stretch has (`biomes` in `data/world.json`), and big towns have
+  city and suburbs around them (`metro`, `CFG.scenery.metro_looks`). A change is mixed over a short stretch of road. Each look has several prop
+  sets that take turns, big things one at a time (motels, wrecks, water towers), fences and power lines, its own billboards and weather.
+  Landmarks and some 200 real rivers stand at their own mile (`landmarks` in `data/world.json`, what each kind is made of: `CFG.scenery.marks`).
+  Every depot and exit has its bit of town. Higher danger means more wreckage.
+- The land (`scripts/run_land.gd`): hills, cuts with rock walls, banks, rivers with bridges, the highway on legs over swamp and bay, roads crossing
+  over, the sea, and the other half of the highway. One draw call. It is level within 15.5 m of the middle of the road; further out ask
+  `run.scenery.land.height(x, metre)`.
+- Weather (`scripts/run_weather.gd`): rain, snow, blown dust and mist where a look has them, and an hour of the day per trip. One draw call, none in clear air.
+- The models and pictures (`assets/scenery`, about 8 MB) are our own work or made from CC0 sources: `assets/scenery/CREDITS.md`, `tools/scenery_pipeline/README.md`.
 - Road signs (`scripts/run_signs.gd`, spacing, letter sizes and colours in `CFG.signs`), made to look like the real ones:
   Highway Gothic lettering (the open-source Overpass font, `assets/fonts/`), white on green guide signs with a white edge,
   blue for services and welcomes, black on white for shields and speed limits, mixed-case place names. A route shield with
@@ -121,13 +125,13 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 ## Where things live
 - `scripts/game.gd`: every tuning number (`CFG`), the parts catalogue (`CFG.slots`, `CFG.groups`), cargo types, jobs, routes, money, save data.
 - `data/world.json`: towns, which ones are depots, the roads between them, the state names and the map outline.
-  A road may carry `lines` (state lines: `at`, `from`, `to`), `exits` (`at`, `name`) and `biomes` (scenery that overrules
-  the states: `at`, `look`, each running to the next one or the end of the road). Every `at` is in miles from the road's `a`
+  A road may carry `lines` (state lines: `at`, `from`, `to`), `exits` (`at`, `name`) and `biomes` (the looks along
+  it: `at`, `look`, each running to the next one or the end of the road) and `landmarks` (`at`, `name`, `kind`, `side`). Every `at` is in miles from the road's `a`
   town; a trip that drives the road the other way reads them backwards (`Game.trip_track`). A town may carry `metro`: miles of
   city scenery around it. `godot --headless --path . -- --check-world` checks all of it (the trip test runs the same check).
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
 - `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`, `run_raiders.gd`: what happens on the road. `scripts/sfx.gd`: sound.
-- `scripts/run_scenery.gd`, `run_signs.gd`, `run_shapes.gd`: the roadside, the signs, and the builder of their placeholder shapes.
+- `scripts/run_scenery.gd`, `run_land.gd`, `run_weather.gd`, `scenery_cfg.gd`: the roadside, the land, the weather and all their numbers. `run_signs.gd`: the signs (`run_shapes.gd` builds their posts and panels).
 - Looking at a stretch of road: `godot --path . -- --screen=run --road=FLG:GAL --at=160 --calm` starts a run on that road (town
   codes from `data/world.json`), 160 miles in, with nothing spawning. Add `--shot=/tmp/run.png --stats` for a picture and the draw calls.
 - `tools/trip_test.sh`: plays a full trip by script with no screen (garage, load a job, map, drive, arrive) and fails on any error.
@@ -136,6 +140,6 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
   until it can be timed on a real iPhone.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
-- Zombies, scenery, trailer, roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
+- Trailer, roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
 - State-line and exit positions were written from memory of the real highways and scaled to the map's miles. They are approximate.
 - The sounds are generated and have not been listened to on real speakers yet; volumes are a first guess.

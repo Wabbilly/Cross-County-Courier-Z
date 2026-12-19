@@ -450,12 +450,14 @@ const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZE
 
 func _pool(shape: String, cap: int, layer: int) -> void:
     var info: Dictionary = models().get(shape, {})
-    var p := _multi(mesh(shape), cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), float(layers[layer].ahead)))
+    var thins: bool = info.has("thin") and float(layers[layer].ahead) > float(S.thin_from)
+    var near_by := (float(S.thin_from) + float(S.see_behind) + 20.0) / (float(layers[layer].ahead) + float(S.see_behind))      # only the ones close by need the full model
+    var p := _multi(mesh(shape), int(ceil(cap * near_by * 1.5)) + 4 if thins else cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), float(layers[layer].ahead)))
     p.info = info
     p.box = _bounds(shape)
     p.variants = int(info.get("variants", 1))
     p.foot = Vector2(p.box[1].x - p.box[0].x, p.box[1].z - p.box[0].z) / 2.0
-    if info.has("thin") and float(layers[layer].ahead) > float(S.thin_from):      # far off, a simpler one takes its place
+    if thins:      # far off, a simpler one takes its place
         var t: Dictionary = models().get(info.thin, {})
         p.thin = _multi(mesh(String(info.thin)), cap, material(bool(t.get("leaf", false)), bool(t.get("rigid", false)), float(layers[layer].ahead)))
         p.wait = []
@@ -467,17 +469,18 @@ static func pack(tint: Color, variant: int, art: int) -> Color:      # see the t
 
 func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d: float, patch := true) -> void:
     var p: Dictionary = pools[shape]
-    var i: int = p.next
-    p.next = (i + 1) % int(p.cap)
-    p.live_to = maxf(float(p.live_to), d)
     var data := pack(tint, variant, art)
     if p.has("thin"):
-        p.thin.mm.set_instance_transform(i, at)
-        p.thin.mm.set_instance_custom_data(i, data)
-        p.mm.set_instance_transform(i, HIDDEN)
-        p.wait.append([d, i, at, data])
+        var k: int = p.thin.next
+        p.thin.next = (k + 1) % int(p.thin.cap)
+        p.thin.mm.set_instance_transform(k, at)
+        p.thin.mm.set_instance_custom_data(k, data)
+        p.wait.append([d, k, at, data])
         p.thin.live_to = maxf(float(p.thin.live_to), d)
     else:
+        var i: int = p.next
+        p.next = (i + 1) % int(p.cap)
+        p.live_to = maxf(float(p.live_to), d)
         p.mm.set_instance_transform(i, at)
         p.mm.set_instance_custom_data(i, data)
     var r: Vector2 = p.foot * at.basis.get_scale().x
@@ -648,8 +651,9 @@ func tick(dt: float) -> void:
         if p.has("thin"):
             while not p.wait.is_empty() and float(p.wait[0][0]) < car + close + 12.0:      # come near: the full model takes over
                 var w: Array = p.wait.pop_front()
-                p.mm.set_instance_transform(w[1], w[2])
-                p.mm.set_instance_custom_data(w[1], w[3])
+                p.mm.set_instance_transform(p.next, w[2])
+                p.mm.set_instance_custom_data(p.next, w[3])
+                p.next = (int(p.next) + 1) % int(p.cap)
                 p.thin.mm.set_instance_transform(w[1], HIDDEN)
                 p.full_to = maxf(float(p.get("full_to", -INF)), float(w[0]))
             p.node.visible = float(p.get("full_to", -INF)) > car - behind
@@ -670,7 +674,7 @@ func jump() -> void:
         for q in ([p, p.thin] if p.has("thin") else [p]):
             for i in range(int(q.cap)): q.mm.set_instance_transform(i, HIDDEN)
             q.live_to = -INF
-        p.next = 0
+            q.next = 0
         p.full_to = -INF
         if p.has("wait"): p.wait.clear()
     for layer in layers: layer.to = car - float(S.see_behind)
