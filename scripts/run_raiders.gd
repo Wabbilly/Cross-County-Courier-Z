@@ -272,6 +272,7 @@ func throw_person(r: Raider, p: RaiderPerson, how: String) -> void:
             vel += Vector3(out * rng.randf_range(0.5, float(F.thrown[0])), float(F.thrown[1]) * up * rng.randf_range(0.7, 1.1), -rng.randf_range(0.4, 1.0) * float(F.thrown[2]))
             spin = Vector3(-rng.randf_range(3.0, 8.0), rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
     d.go(r.rig, vel, spin, push, rng)
+    d.set_meta("of", r.rig.get_meta("cast", -1))      # (for the playtest recorder)
     var held := r.rig.part(String(p.def.get("holds", "")))
     if held: r.rig._drop(held, {"c0": [0.0, 0.0, r.side * r.rig.facing]}, run, v)      # and what he had in his hand
     r.rig.lose(p.def.node)
@@ -314,6 +315,7 @@ func board(b: RaiderBike, man: RaiderPerson, lands: bool) -> void:
         off += 1
         return
     var d := _doll(b.rig, b.p_rig(man))
+    d.set_meta("of", b.rig.get_meta("cast", -1))
     b.rig.lose(man.def.node)
     var held := b.rig.part(String(man.def.get("holds", "")))
     if held: held.visible = false

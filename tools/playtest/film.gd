@@ -18,13 +18,15 @@ var flat := false   # --flat  a straight, level road
 var tow := false              # --tow: with a trailer on
 var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
 var pack := 5       # --pack=3  bikes in the pack scenes
+var record := ""    # --record=file.json  no pictures: write the raiders' movement down instead (recorder.gd), for the Dev Tool
+var tapes           # the recorder
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
-    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "bodies",
+    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "smg_pillion", "smg_rider", "rammer_driver", "bodies",
     "pack", "pack_bats", "pack_pincer", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle", "pack_leap", "pack_hit_run", "pack_smg", "bike_side", "bike_rear", "bike_head", "bike_tail", "flatbed", "flatbed_men", "flatbed_driver", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
@@ -50,6 +52,7 @@ func _ready() -> void:
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
         if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
+        if a.begins_with("--record="): record = a.trim_prefix("--record=")
         if a.begins_with("--pack="): pack = int(a.trim_prefix("--pack="))
         if a == "--bend": in_bend = true
     DirAccess.make_dir_recursive_absolute(out)
@@ -106,6 +109,15 @@ func _go() -> void:
     var frames: int = _scene()
     if gun: run._swap_seat()
     var name_out := scene + ("_gun" if gun else "") + ("_bend" if in_bend else "")
+    if record != "":
+        tapes = load("res://tools/playtest/recorder.gd").new()
+        tapes.run = run
+        for i in range(frames):
+            _hands(i)
+            await get_tree().process_frame
+            if i % 2 == 0: tapes.take()
+        tapes.save(record)
+        return get_tree().quit()
     for i in range(frames):
         _hands(i)
         RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
@@ -207,8 +219,15 @@ func _scene() -> int:
         "technical_gunner", "technical_driver":
             run.raiders.force("technical")
             return 720 if scene == "technical_gunner" else 330
+        "smg_pillion", "smg_rider":
+            run.raiders.spawn("bike_smg")
+            return 480 if scene == "smg_pillion" else 270
+        "rammer_driver":
+            run.raiders.test_dir = "rear"
+            run.raiders.force("rammer")
+            return 300
         "bike_pillion", "bike_rider":
-            run.raiders.force("bike")
+            run.raiders.spawn("bike")
             return 540 if scene == "bike_pillion" else 270
         "pack", "pack_bats", "pack_pincer", "pack_leap", "pack_hit_run", "pack_smg", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle":
             # --pack=3 sets how many. "pack" goes through its own plan; the others start the named tactic and stay on it
@@ -319,7 +338,9 @@ func _hands(i: int) -> void:
             run.cool = 1e9
             Game.state.ammo = maxf(1.0, float(Game.state.ammo))
             var k: String = "harass" if scene in ["pack_bats", "pack_smg"] else ("ahead" if scene.begins_with("pack_ahead") else scene.trim_prefix("pack_"))
-            if i == 75 and not run.raiders.packs.is_empty(): run.raiders.packs[0].begin(k)
+            if i == 75 and not run.raiders.packs.is_empty():
+                run.raiders.packs[0].begin(k)
+                if tapes: tapes.mark("begin")
             if not run.raiders.packs.is_empty(): run.raiders.packs[0].lasts = 99.0
             if scene == "pack_leap" and not run.raiders.boarders.is_empty() and run.raiders.boarders[0].held > 1.5: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
         "bike_side", "bike_rear", "bike_head", "bike_tail":      # the car runs a bike down: from the side, from behind, head-on, and by braking in front of one
@@ -336,6 +357,7 @@ func _hands(i: int) -> void:
             if not run.raiders.cars.is_empty():
                 var b: RaiderBike = run.raiders.cars[0]
                 b.pack.next = 99.0
+                if scene == "bike_side" and i == 44: b.strike()      # (busy swinging, he does not get out of the way)
                 if scene == "bike_side" and i == 50: run.car_tx = run.car_x - 5.0
                 if scene == "bike_head": b.x = run.car_x + 0.3
                 if b.st == "held":
@@ -350,6 +372,13 @@ func _hands(i: int) -> void:
             if r and r.st != "loose" and r.t > 5.0 + 3.0 * r.downs.size() and r.downs.size() < (2 if scene == "flatbed_men" else 1):
                 for p in r.people:
                     if p.alive and p.is_driver() == (scene == "flatbed_driver"): r.person_down(p, "shot"); break
+        "pack": if record != "": run.cool = 1e9      # (the crew holds its fire, so the whole pack stays in the clip)
+        "smg_pillion", "smg_rider", "rammer_driver":
+            run.cool = 1e9
+            Game.state.ammo = maxf(1.0, float(Game.state.ammo))
+            if r and r.t > 6.0 and r.downs.is_empty() and not r.gone:
+                for p in r.people:
+                    if p.is_driver() == (scene != "smg_pillion"): r.person_down(p, "shot"); break
         "bodies":
             if i % 10 == 5 and i < 60:
                 var b = run.raiders.spawn(["bike", "technical"][(i / 10) % 2], {"x": run.car_x + (-3.0 if i % 20 < 10 else 4.0), "z": -2.0, "quiet": true})

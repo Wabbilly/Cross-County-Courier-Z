@@ -50,11 +50,13 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   dent and rip but stay on, glass cracks and shatters, and a tired car picks up bullet holes, soot and engine smoke.
   `scripts/car_rig.gd` (`show_damage`) draws it; `scripts/debris.gd` is a part flying off. Service puts it back.
   The gun-side doors are welded shut for the gun rail and never open.
-- Raiders (`scripts/run_raiders.gd`, numbers in `CFG.raiders`): one vehicle at a time comes after the car. The bike rides the
-  driver side with a bat and fire bottles (swerve into it, or the driver's handgun). The technical paces the gun side and
-  fires bursts (the gunner shoots back; swerving spoils its aim). The rammer charges from behind or head-on down your lane
-  (a red strip marks the lane; get out of it). Wrecking one pays a bounty. `scripts/enemy_rig.gd` runs the models in
-  `assets/enemies/` (damage looks, wheels, gun, crew); `scripts/limb_ik.gd` keeps hands and feet on what they hold.
+- Raiders (`scripts/run_raiders.gd` runs the event, numbers in `CFG.raiders`): one event at a time comes after the car. What all of them
+  share is in `scripts/raider.gd`, each person on one (own health, can be shot off) is a `raider_person.gd`, a body on the road a
+  `raider_doll.gd`. Kinds: bikes in packs of 1 to 5 (`raider_pack.gd` picks the plan: side harassment, pincer, ride ahead, tailgate and
+  leap, hit and run; `raider_bike.gd` rides; `raider_drops.gd` is caltrops and oil; `raider_boarder.gd` the man on the trunk;
+  `bike_wreck.gd` a bike going down), the technical, the flatbed with two riflemen, and the rammer with four moves. Kill the shooters and
+  the driver drops back and comes again to ram or kick; kill the driver and it crashes. `scripts/enemy_rig.gd` and `enemy_parts.gd` run
+  the models in `assets/enemies/`; `scripts/limb_ik.gd` keeps hands and feet on what they hold.
 - Cameras (`CFG.run.cams`, the eye button, kept in the save by number, so new ones go at the end): three chase cameras and the
   ones that ride on the car (`scripts/run_cams.gd`, entries with `on_car`). Bumper: at the very front, with the fitted front end in
   frame and what you run down hitting the view. Those views draw only the parts of the car they can see (render layers, `CarRig.SEEN`),

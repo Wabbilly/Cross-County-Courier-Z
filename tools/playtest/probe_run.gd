@@ -9,6 +9,7 @@ var secs := 0.0
 var swerve_secs := 0.0
 var fired := 0
 var hits := 0
+var tape: Array = []        # tracers, hits and messages since recorder.gd last looked
 var why := ""               # set while a hit is being dealt, so _hurt knows who did it
 
 func _note(d: Dictionary, k: String, n := 1.0) -> void:
@@ -38,7 +39,16 @@ func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     super(big, from, at_x, at_z)
     _note(log_out, "%s %s spawned" % ["W" if from == "W" else from, "big" if big else "small"])
 
+func _tracer(a: Vector3, b: Vector3, color: Color, seen := false, wide := 1.0) -> void:
+    tape.append(["shot", int(a.z * -1000.0), int(a.y * 1000.0), int(a.x * 1000.0), int(b.z * -1000.0), int(b.y * 1000.0), int(b.x * 1000.0)])
+    super(a, b, color, seen, wide)
+
+func _say(text: String, secs := 2.0) -> void:
+    tape.append(["say", text, snappedf(secs, 0.1)])
+    super(text, secs)
+
 func _hurt(amount: float, source: String, side: float) -> void:
+    tape.append(["hurt", snappedf(amount, 0.1), source, int(side)])
     if over == "":
         var k := source
         if source.begins_with("side_"): k = "bike bat" if amount > 1.0 else "hanging on"

@@ -4,6 +4,9 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
 
 - `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes.
 - `film.tscn`: films one situation at 10 pictures a second (`--scene=`, `--out=`; `--list` prints the scenes) and prints draw calls and triangles. Needs a display, so on a server run it under `xvfb-run`.
+  With `--record=file.json` it writes down how the raiders move instead of taking pictures; `record_clips.py <godot> <raider_clips.json>`
+  does that for every move and cuts the clips the Dev Tool's Enemies tab plays. Run it again and publish the file there after any change to
+  how raiders move.
 - `proofs.tscn`: small staged situations that show whether a suspected rule problem is real.
 
 Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.

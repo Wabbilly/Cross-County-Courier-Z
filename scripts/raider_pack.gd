@@ -66,7 +66,7 @@ func tick(dt: float, _v: float) -> void:
         for b in bikes.duplicate(): b.leave(("Outlasted a raider bike" if only else "The bikes broke off") if b == bikes[0] else "")
         return
     var free := ready_bikes()
-    if since > lasts and free.size() == bikes.filter(func(b): return not b.fury).size(): _change(free)
+    if since > lasts and not free.is_empty() and free.size() == bikes.filter(func(b): return not b.fury).size(): _change(free)
     _rows()
     _apart(dt)
     match tactic:

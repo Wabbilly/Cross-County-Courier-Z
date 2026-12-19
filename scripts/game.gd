@@ -338,7 +338,7 @@ var CFG := {
                 # its gun: rounds in a burst, rounds a minute, seconds it takes aim first, how far off it rides to shoot, and what a round does
                 "smg": {"burst": 7, "rpm": 620.0, "wind": 0.5, "gap": 3.1, "hit_chance": 0.42, "swerve_dodge": 0.4, "round": 0.8, "cargo_per_hit": 0.25},
                 "lateral": 6.0, "surge": 16.0, "accel": 18.0, "brakes": 18.0, "eager": 1.8, "top": 1.25, "top_share": 1.0,      # surge: how much faster than the car it can go
-                "people": [{"node": "Crew_Pillion", "role": "shooter", "name": "pillion", "hp": 36.0, "cover": 1.0, "open": "all", "share": 0.45, "thrown": 1.0, "bounty": 15.0},
+                "people": [{"node": "Crew_Pillion", "holds": "Gun_Yaw", "role": "shooter", "name": "pillion", "hp": 36.0, "cover": 1.0, "open": "all", "share": 0.45, "thrown": 1.0, "bounty": 15.0},
                     {"node": "Crew_Rider", "role": "driver", "name": "rider", "hp": 44.0, "cover": 1.0, "open": "all", "share": 0.2, "share_alone": 0.5, "thrown": 1.0}],
                 "kick": {"stay": 14.0, "reach": 1.65, "time": 0.9, "hit": 2.5, "every": [1.4, 2.8]},      # the rider alone
                 "swerve_kill": 0.55, "swerve_cost": 2.0,      # swerve_kill: share of CFG.swerve_speed you must be moving at when you touch it
