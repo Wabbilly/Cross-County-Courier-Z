@@ -90,6 +90,9 @@ func _go() -> void:
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_rammer()
     if error == "": error = await _check_people()
+    if error == "": error = await _check_packs()
+    if error == "": error = await _check_crashes()
+    if error == "": error = await _check_flatbed()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
@@ -233,7 +236,8 @@ func _drive(force_events: bool) -> Dictionary:
 func _bot(run: Node, dt: float) -> void:
     if run.over != "" or run.mode != "drive":
         return
-    var grabbed := false
+    var grabbed: bool = run.raiders.boarded() > 0.25
+    var prey: Raider = run.raiders.prey()
     for z in run.zs:
         if z.st == "grab":
             grabbed = true
@@ -245,8 +249,8 @@ func _bot(run: Node, dt: float) -> void:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
-    elif run.raiders.busy() and run.raiders.first().kind == "bike" and run.raiders.first().st != "arrive":
-        run.car_tx = clampf(run.raiders.first().x + run.raiders.first().side, -run.ROAD_HALF - 0.6, run.ROAD_HALF)      # swerve into the bike
+    elif prey:
+        run.car_tx = clampf(prey.x + signf(prey.x - run.car_x) * 2.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)      # swerve into the bike
     else:
         run._ai_drive()
         run.brake = 1.0 if run.raiders.ai_brakes() else 0.0
@@ -502,8 +506,8 @@ func _check_raiders() -> String:
                 before[l[k]] = l[k].transform.origin
         r.pose_crew()
         for n in before:
-            if n.transform.origin.distance_to(before[n]) > 0.02:
-                return "%s: the crew's limbs do not solve back to their rest pose (%s)" % [kind, n.name]
+            if n.is_visible_in_tree() and n.transform.origin.distance_to(before[n]) > 0.02:      # (seated legs are one merged mesh: their loose parts are hidden)
+                return "%s: the crew's limbs do not solve back to their rest pose (%s, %.3f m)" % [kind, n.name, n.transform.origin.distance_to(before[n])]
         if r.limbs.is_empty() or r.wheels.is_empty():
             return "%s: no crew limbs or no wheels were found in the model" % kind
         r.set_state("damaged", main.current)
@@ -556,7 +560,7 @@ func _check_raiders() -> String:
             if String(e).to_lower().contains(String(Game.CFG.raiders.kinds[kind].name).to_lower().trim_prefix("raider ")):
                 line = e
         print("TRIP raider %s: %s to %s, health %d to %d, it went through %s, result: %s" % [kind, sum.kind, Game.towns[sum.to].name, int(health0), int(Game.state.health), str(states.keys()), line if line != "" else "none"])
-        if not run.raiders.seen.has(kind):
+        if not run.raiders.seen.any(func(k): return Game.CFG.raiders.kinds[k].get("drives", k) == Game.CFG.raiders.kinds[kind].get("drives", kind)):      # (a pack mixes its bikes)
             return "the %s never showed up" % kind
         if sum.kind == "arrive" and line == "":
             return "the %s never finished (not wrecked, not outlasted)" % kind
@@ -641,7 +645,7 @@ func _check_people() -> String:
         var burnt := false
         for i in range(120):
             await _frames(1)
-            if r.gone and is_instance_valid(r.rig) and r.rig.state == "wrecked": burnt = true
+            if r.gone and is_instance_valid(r.rig) and (r.rig.state == "wrecked" or not run.raiders.wrecks.is_empty()): burnt = true
         if not burnt: return "the %s drove on without a driver" % kind
         if absf(float(Game.state.cash) - cash - r.bounty) > 0.5 or int(Game.state.stats.raiders) != count + 1: return "a dead driver paid %.0f, not the bounty of %.0f" % [float(Game.state.cash) - cash, r.bounty]
         told.append("%s drops back %.0f m, then hits" % [kind, back])
@@ -680,6 +684,256 @@ func _check_people() -> String:
     await _frames(5)
     Game.repair()
     print("TRIP people: %s; without a driver it crashes for the full bounty; %d bodies at most, all gone again" % ["; ".join(told), most])
+    return ""
+
+# ----- bikes in packs: both sides at once, never on top of each other, and every plan does what it says to a car that does nothing
+# and can be got out of by a driver who does the right thing.
+func _pack(tactic: String, count: int, kinds: Array) -> Array:
+    var run: Node = await _stage()
+    Game.repair()
+    run.car_tx = 1.85
+    run.raiders.test_drop = ""
+    var p: RaiderPack = run.raiders.spawn_pack(count, {"kinds": kinds})
+    for i in range(300):
+        await _frames(1)
+        if p.ready_bikes().size() == count and p.bikes.all(func(b): return b.in_place()): break
+    if tactic != "": p.begin(tactic)
+    p.lasts = 99.0
+    return [run, p]
+
+func _check_packs() -> String:
+    var B: Array[String] = ["bike", "bike", "bike", "bike", "bike"]
+    # how many come
+    for tier in range(4):
+        var span: Array = Game.CFG.raiders.pack.size[tier]
+        if int(span[0]) < 1 or int(span[1]) > 5 or (tier > 0 and int(span[1]) < int(Game.CFG.raiders.pack.size[tier - 1][1])): return "pack sizes do not grow with the danger tier"
+    # five of them: one event, one bar, both sides, room between them, through every change of plan
+    var got: Array = await _pack("", 5, B)
+    var run: Node = got[0]
+    var p: RaiderPack = got[1]
+    if run.raiders.cars.size() != 5 or not run.raiders.busy(): return "a pack of five is %d raiders" % run.raiders.cars.size()
+    run.raiders.force("technical")
+    Game.repair()
+    var tight := 0.0
+    var worst := 9.0
+    var sides := {}
+    for k in ["harass", "pincer", "ahead", "leap", "hit_run"]:
+        p.begin(k)
+        p.lasts = 99.0
+        for i in range(150):
+            await _frames(1)
+            run.car_tx = 1.85
+            if i % 30 == 0: Game.repair()
+            for a in range(p.bikes.size()):
+                sides[p.bikes[a].side] = true
+                for b in range(a + 1, p.bikes.size()):
+                    var dx: float = absf(p.bikes[a].x - p.bikes[b].x)
+                    var dz: float = absf(p.bikes[a].z - p.bikes[b].z)
+                    var gap := maxf(dx / 0.7, dz / 1.9)      # under 1: inside each other
+                    if gap < 1.0: tight += 1.0 / 30.0
+                    worst = minf(worst, gap)
+    if sides.size() != 2: return "the pack stayed on one side"
+    if tight > 2.5: return "bikes rode inside each other for %.1f seconds" % tight
+    if run.raiders.seen.has("technical"): return "another raider turned up in the middle of a pack"
+    var told := ["five ride apart (%.1f s of touching in 25 s)" % tight]
+    # pincer: hit from both sides within a second
+    got = await _pack("pincer", 2, B)
+    run = got[0]
+    var times := {}
+    for i in range(400):
+        await _frames(1)
+        run.car_tx = 1.85
+        for b in got[1].bikes:
+            if b.st == "strike" and not times.has(b.side): times[b.side] = i
+        if times.size() == 2: break
+    if times.size() != 2 or absi(times[-1.0] - times[1.0]) > 30: return "the pincer did not strike from both sides at once (%s)" % str(times)
+    # ahead: what is dropped does its work on a car that stays, and misses one that changes lanes at the warning
+    for drop in ["caltrops", "oil", "bottle"]:
+        for play in ["stay", "dodge"]:
+            got = await _pack("", 1, B)
+            run = got[0]
+            run.raiders.test_drop = drop
+            got[1].begin("ahead")
+            got[1].lasts = 99.0
+            var b: RaiderBike = got[1].bikes[0]
+            var hp: float = Game.state.health
+            var slow := 9.0
+            var slid := 0.0
+            var lane: float = run.car_tx
+            var dropped := false
+            for i in range(420):
+                await _frames(1)
+                if play == "dodge" and b.st == "aim" and b.since > 0.7 and run.car_tx == 1.85: run.car_tx = run.LANES[1] if b.x > 0.0 else run.LANES[2]
+                if b.st == "aim": dropped = true
+                if run.raiders.drops.flat_t > 0.0: slow = minf(slow, run.speed / Game.top_speed())
+                if run.raiders.drops.slip_t > 0.0: slid = maxf(slid, absf(run.car_x - lane))
+                if dropped and b.st == "pace" and run.raiders.drops.items.is_empty() and run.raiders.bottles.is_empty(): break
+            if not dropped: return "the bike never got in front to drop its %s" % drop
+            var hit: bool = run.raiders.drops.hits.has(drop) if drop != "bottle" else float(Game.state.health) < hp - 4.0
+            if hit != (play == "stay"): return "%s: %s a car that did %s" % [drop, "hit" if hit else "missed", play]
+            if play == "stay" and drop == "caltrops" and slow > 0.8: return "a cut tire did not slow the car (%.2f of its top speed)" % slow
+            if play == "stay" and drop == "oil" and slid < 0.8: return "oil did not make the car slide (%.1f m)" % slid
+    # leap: he lands on a car that drives on, misses one that swerves, is thrown off by swerving and can be shot off
+    for play in ["stay", "dodge", "shoot"]:
+        got = await _pack("leap", 1, B)
+        run = got[0]
+        var b: RaiderBike = got[1].bikes[0]
+        var hp: float = Game.state.health
+        var landed := false
+        for i in range(400):
+            await _frames(1)
+            if play == "dodge" and b.st == "crouch" and b.at < 0.3: run.car_tx = run.car_x - 5.0 if b.x > 0.0 else run.car_x + 5.0
+            if not run.raiders.boarders.is_empty(): landed = landed or run.raiders.boarders[0].held > 0.0
+            if landed or run.raiders.off > 0: break
+        if landed != (play != "dodge"): return "leap: the pillion %s a car that did %s" % ["landed on" if landed else "missed", play]
+        if not landed: continue
+        await _frames(60)
+        if float(Game.state.health) >= hp: return "the man on the trunk does nothing"
+        if not run.zs.has(run.raiders.boarders[0].tg): return "the man on the trunk cannot be shot at"
+        if play == "shoot": run._damage(run.raiders.boarders[0].tg, 500.0)
+        for i in range(150):
+            if run.raiders.off > 0: break
+            if play == "stay" and i % 8 == 0: run.car_tx = clampf(run.car_x + (6.0 if (i / 8) % 2 == 0 else -6.0), -7.4, 7.4)
+            await _frames(1)
+        await _frames(2)
+        if run.raiders.off != 1 or not run.raiders.boarders.is_empty(): return "he could not be %s off the trunk" % ("shot" if play == "shoot" else "shaken")
+        if not run.raiders.dolls.any(func(d): return d.on): return "he left the trunk without falling"
+    # hit and run: past the car, and some come back head-on
+    seed(5)
+    got = await _pack("hit_run", 3, B)
+    run = got[0]
+    var st := {}
+    for i in range(900):
+        await _frames(1)
+        run.car_tx = 1.85
+        if i % 60 == 0: Game.repair()
+        got[1].lasts = 99.0
+        for b in got[1].bikes: st[b.st] = true
+        if st.has("oncoming") and st.has("peel"): break
+    if not st.has("run") or not st.has("peel") or not st.has("oncoming"): return "hit and run only did %s" % str(st.keys())
+    # the machine pistol: it hurts from either side, and stops when the pillion is dead
+    for side in [-1.0, 1.0]:
+        run = await _stage()
+        Game.repair()
+        var b: RaiderBike = run.raiders.spawn("bike_smg", {"side": side})
+        var hp: float = Game.state.health
+        for i in range(500):
+            await _frames(1)
+            run.car_tx = 1.85
+            if float(Game.state.health) < hp: break
+        if float(Game.state.health) >= hp: return "the machine pistol never hit the car from side %d" % side
+        b.people[0].hurt(1e4)
+        await _frames(30)
+        hp = Game.state.health
+        for i in range(40): await _frames(1)
+        if float(Game.state.health) < hp: return "the machine pistol fires without its pillion"
+    # he gets out of the way of a swerve most of the time, but not while he is swinging
+    var away := {"pace": 0, "wind": 0}
+    var steering := {"wheels": Game.fitted("wheels"), "gloves": Game.fitted("gloves")}      # (better steering catches more of them)
+    for s in steering: Game.fit_part(s, 0)
+    for when in away:
+        for i in range(12):
+            run = await _stage()
+            Game.repair()
+            run.car_tx = [1.85, -1.85][i % 2]
+            run.car_x = run.car_tx
+            var b: RaiderBike = run.raiders.spawn("bike", {"side": -1.0 if i % 4 < 2 else 1.0, "quiet": true, "x": run.car_x + (-2.6 if i % 4 < 2 else 2.6), "z": 0.4})
+            b.own = run.road_v()
+            b.pack.next = 99.0
+            await _frames(8)
+            if when == "wind": b.strike()
+            run.car_tx = run.car_x + b.side * 4.0
+            await _frames(24)
+            if not b.gone: away[when] += 1
+    for s in steering: Game.fit_part(s, steering[s])
+    if away.pace < 4 or away.pace > 11: return "a bike got away from %d of 12 swerves" % away.pace
+    if away.wind > 1: return "a bike that is swinging got away from %d of 12 swerves" % away.wind
+    told.append("dodges %d of 12 swerves, %d while swinging" % [away.pace, away.wind])
+    main.go("garage")
+    await _frames(5)
+    Game.repair()
+    print("TRIP packs: %s; pincer, caltrops, oil, bottle, leap, hit and run and machine pistol all land on a car that does nothing; drops and leap can be dodged" % "; ".join(told))
+    return ""
+
+# ----- running a bike down: from the side, from behind, head-on and by braking in front of it
+func _check_crashes() -> String:
+    var told := []
+    for how in ["side", "rear", "head", "tail"]:
+        var run: Node = await _stage()
+        Game.repair()
+        var b: RaiderBike = run.raiders.spawn("bike", {"side": -1.0, "quiet": true, "x": run.car_x + (-2.6 if how == "side" else 0.2), "z": {"side": 0.0, "rear": -7.0, "head": -40.0, "tail": 4.4}[how]})
+        b.pack.next = 99.0
+        b.go_to("held", 99.0)
+        b.own = run.road_v()
+        if how == "head":
+            b.rig.face(false)
+            b.own = -10.0
+        var cash: float = Game.state.cash
+        var speed: float = run.speed
+        if how == "side": run.car_tx = run.car_x - 5.0
+        if how == "tail": run.brake = 1.0
+        for i in range(90):
+            if how == "rear": b.own = run.road_v() - 8.0
+            b.z += (run.road_v() - b.own) / 30.0
+            await _frames(1)
+            if b.gone: break
+        run.brake = 0.0
+        if not b.gone: return "the car drove through a bike (%s)" % how
+        if b.crash_how != how: return "a %s crash was taken for a %s one" % [how, b.crash_how]
+        if run.raiders.dolls.filter(func(d): return d.on).size() != 2: return "a %s crash did not throw both riders" % how
+        if absf(float(Game.state.cash) - cash - b.bounty) > 0.5: return "a %s crash paid %.0f" % [how, float(Game.state.cash) - cash]
+        var lost: float = Game.max_health() - float(Game.state.health)
+        if lost <= 0.0 or lost > 6.0: return "a %s crash cost the car %.1f" % [how, lost]
+        if Game.state.dmg.values().max() < 0.08: return "a %s crash left no dent" % how
+        if run.raiders.wrecks.size() != 1: return "a %s crash left no wreck" % how
+        var w: BikeWreck = run.raiders.wrecks[0]
+        var top := 0.0
+        for i in range(75):
+            await _frames(1)
+            top = maxf(top, w.p.y)
+            if w.down and w.p.y == 0.0 and is_instance_valid(w.rig) and absf(w.rig.basis.y.normalized().y) > 0.8 and w.age > 1.5: return "the bike stands up again after a %s crash" % how
+        if not w.down: return "the bike never came down after a %s crash" % how
+        told.append("%s slides %.0f m, flies %.1f" % [how, w.slid, top])
+        for i in range(400):
+            if run.raiders.wrecks.is_empty(): break
+            await _frames(1)
+        if not run.raiders.wrecks.is_empty(): return "the wreck of a %s crash never went away" % how
+    main.go("garage")
+    await _frames(5)
+    Game.repair()
+    print("TRIP bike crashes: %s" % "; ".join(told))
+    return ""
+
+# ----- the flatbed: two riflemen who both hit, each with his own health; with both down the driver comes to ram
+func _check_flatbed() -> String:
+    for side in [-1.0, 1.0]:
+        var run: Node = await _stage()
+        Game.repair()
+        var f: RaiderFlatbed = run.raiders.spawn("flatbed", {"side": side})
+        var fired := {}
+        var hp: float = Game.state.health
+        for i in range(600):
+            await _frames(1)
+            run.car_tx = 1.85
+            for g in f.guns:
+                if g.flash > 0.0: fired[g.which] = true
+            if fired.size() == 2 and float(Game.state.health) < hp: break
+        if fired.size() != 2 or float(Game.state.health) >= hp: return "the flatbed's riflemen did not both fire (%s) from side %d" % [str(fired.keys()), side]
+        var other: float = f.people[1].hp
+        f.people[0].hurt(1e4)
+        if f.people[1].hp < other or f.fury or f.shooters_left() != 1: return "one dead rifleman took the other with him"
+        f.people[1].hurt(1e4)
+        await _frames(5)
+        if not f.fury or run.raiders.dolls.filter(func(d): return d.on).size() != 2: return "the flatbed's driver does not know his men are dead"
+        for i in range(900):
+            await _frames(1)
+            run.car_tx = 1.85
+            if f.rams > 0: break
+        if f.rams == 0: return "the flatbed's driver never came back to ram"
+    main.go("garage")
+    await _frames(5)
+    Game.repair()
+    print("TRIP flatbed: both riflemen fire from either side, die one at a time, then the driver rams")
     return ""
 
 # ----- the rammer: every move lands on a car that does nothing and can be got out of, it stays after a hit, and it can be outrun.

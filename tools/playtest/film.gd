@@ -16,13 +16,15 @@ var in_bend := false      # --bend  start any scene in the tightest bend of the 
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
 var flat := false   # --flat  a straight, level road
 var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
+var pack := 5       # --pack=3  bikes in the pack scenes
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
-    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "bodies", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
+    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "bodies",
+    "pack", "pack_bats", "pack_pincer", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle", "pack_leap", "pack_hit_run", "pack_smg", "bike_side", "bike_rear", "bike_head", "bike_tail", "flatbed", "flatbed_men", "flatbed_driver", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai"]
@@ -45,6 +47,7 @@ func _ready() -> void:
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
         if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
+        if a.begins_with("--pack="): pack = int(a.trim_prefix("--pack="))
         if a == "--bend": in_bend = true
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
@@ -117,6 +120,7 @@ func _go() -> void:
     tris.sort()
     print("FILM %s: %d pictures, draw calls %d middle %d most, triangles %d middle %d most, health %d, kills %d, over '%s', zombies %s, hurt %s" % [scene, draws.size(), draws[draws.size() / 2], draws[-1],
         tris[tris.size() / 2], tris[-1], int(Game.state.health), run.kills, run.over, str(run.log_out), str(run.log_hurt)])
+    if run.raiders.seen.size() > 0: print("FILM raiders: seen %s" % str(run.raiders.seen))
     if run.raiders.seen.size() > 0: print("FILM raiders: events %s" % str(run.events))
     get_tree().quit()
 
@@ -200,6 +204,18 @@ func _scene() -> int:
         "bike_pillion", "bike_rider":
             run.raiders.force("bike")
             return 540 if scene == "bike_pillion" else 270
+        "pack", "pack_bats", "pack_pincer", "pack_leap", "pack_hit_run", "pack_smg", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle":
+            # --pack=3 sets how many. "pack" goes through its own plan; the others start the named tactic and stay on it
+            var n := maxi(pack, 1)
+            var kinds := []
+            for i in range(n): kinds.append("bike_smg" if scene == "pack_smg" or (scene in ["pack", "pack_hit_run"] and i % 3 == 1) else "bike")
+            run.raiders.test_drop = scene.trim_prefix("pack_ahead_") if scene.begins_with("pack_ahead") else ""
+            var p: RaiderPack = run.raiders.spawn_pack(n, {"kinds": kinds})
+            return 900 if scene == "pack" else 420
+        "bike_side", "bike_rear", "bike_head", "bike_tail": return 170
+        "flatbed", "flatbed_men", "flatbed_driver":
+            run.raiders.force("flatbed")
+            return {"flatbed": 420, "flatbed_men": 660, "flatbed_driver": 330}[scene]
         "bodies": return 150      # the most bodies a run can have on the road: raiders and zombies
         "rammer_rear", "rammer_front":
             run.raiders.test_dir = scene.trim_prefix("rammer_")
@@ -279,6 +295,41 @@ func _hands(i: int) -> void:
             if r and r.t > 6.0 and not r.people.any(func(p): return not p.alive) and r.st != "loose":
                 for p in r.people:
                     if p.is_driver() == (scene in ["technical_driver", "bike_rider"]): r.person_down(p, "shot"); break
+        "pack_bats", "pack_pincer", "pack_leap", "pack_hit_run", "pack_smg", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle":
+            run.cool = 1e9
+            Game.state.ammo = maxf(1.0, float(Game.state.ammo))
+            var k: String = "harass" if scene in ["pack_bats", "pack_smg"] else ("ahead" if scene.begins_with("pack_ahead") else scene.trim_prefix("pack_"))
+            if i == 75 and not run.raiders.packs.is_empty(): run.raiders.packs[0].begin(k)
+            if not run.raiders.packs.is_empty(): run.raiders.packs[0].lasts = 99.0
+            if scene == "pack_leap" and not run.raiders.boarders.is_empty() and run.raiders.boarders[0].held > 1.5: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
+        "bike_side", "bike_rear", "bike_head", "bike_tail":      # the car runs a bike down: from the side, from behind, head-on, and by braking in front of one
+            run.cool = 1e9
+            if i == 20:
+                var b: RaiderBike = run.raiders.spawn("bike", {"side": -1.0, "quiet": true, "x": run.car_x + {"bike_side": -2.7, "bike_rear": 0.4, "bike_head": 0.3, "bike_tail": 0.2}[scene],
+                    "z": {"bike_side": 0.0, "bike_rear": -9.0, "bike_head": -45.0, "bike_tail": 4.6}[scene]})
+                b.own = run.road_v()
+                b.seen = true
+                if scene == "bike_head":
+                    b.rig.face(false)
+                    b.go_to("oncoming", 9.0)
+                elif scene != "bike_side": b.go_to("held", 99.0)
+            if not run.raiders.cars.is_empty():
+                var b: RaiderBike = run.raiders.cars[0]
+                b.pack.next = 99.0
+                if scene == "bike_side" and i == 50: run.car_tx = run.car_x - 5.0
+                if scene == "bike_head": b.x = run.car_x + 0.3
+                if b.st == "held":
+                    if scene == "bike_rear": b.own = run.road_v() - (8.0 if i > 40 else 0.0)
+                    b.z += (run.road_v() - b.own) * run.get_process_delta_time()
+                    if i == 50 and scene == "bike_tail": run.brake = 1.0
+            elif scene == "bike_tail": run.brake = 0.0
+        "flatbed": pass
+        "flatbed_men", "flatbed_driver":
+            run.cool = 1e9
+            Game.state.ammo = maxf(1.0, float(Game.state.ammo))
+            if r and r.st != "loose" and r.t > 5.0 + 3.0 * r.downs.size() and r.downs.size() < (2 if scene == "flatbed_men" else 1):
+                for p in r.people:
+                    if p.alive and p.is_driver() == (scene == "flatbed_driver"): r.person_down(p, "shot"); break
         "bodies":
             if i % 10 == 5 and i < 60:
                 var b = run.raiders.spawn(["bike", "technical"][(i / 10) % 2], {"x": run.car_x + (-3.0 if i % 20 < 10 else 4.0), "z": -2.0, "quiet": true})

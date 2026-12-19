@@ -281,6 +281,11 @@ func face(same_way: bool) -> void:
     facing = 1.0 if same_way else -1.0
     model.rotation.y = PI / 2.0 if same_way else -PI / 2.0
 
+# It catches fire where it lies, without the burnt look of a full wreck.
+func burn() -> void:
+    for n in by_name:
+        if String(n).begins_with("FX_Fire") and by_name[n] is Node3D: fires.append(Fx.fire(by_name[n], Vector3.ZERO, 0.8, 5.0))
+
 # Two red lamps at the back that light up when it brakes. Where they sit is in CFG (brake_lamps: x, y and z of the right one, and their size).
 var lamps: MeshInstance3D
 func brake(on: bool) -> void:

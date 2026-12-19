@@ -1,10 +1,10 @@
 class_name RunRaiders
 extends Node3D
 # Road event: raiders. One event at a time; an event owns a list of vehicles (cars), and each vehicle its people. Numbers are in
-# Game.CFG.raiders. What each vehicle does is in its own file: raider_bike.gd, raider_technical.gd, raider_rammer.gd; what they
-# share is in raider.gd.
+# Game.CFG.raiders. What each vehicle does is in its own file: raider_bike.gd (in packs, raider_pack.gd), raider_technical.gd,
+# raider_flatbed.gd, raider_rammer.gd; what they share is in raider.gd.
 # Each raider is also an entry in run.zs (marked "veh") so every gun on the car can aim at it like at a zombie.
-# Anything else that wants to send raiders at the car (the boss) calls spawn().
+# Anything else that wants to send raiders at the car (the boss) calls spawn() or spawn_pack().
 
 const HALF_CAR := 2.6          # the car's nose and tail, along the road
 
@@ -20,13 +20,30 @@ var look_t := 0.0              # the camera stays this much longer on a wreck
 var look_at_it := Vector2.ZERO
 var test_hp := 1.0             # testing: start the next raider at this share of its health
 var test_dir := ""             # testing: "front" or "rear" for the rammer's first charge
+var test_drop := ""            # testing: "caltrops", "oil" or "bottle" for whoever rides ahead
+var test_pack := 0             # testing: so many bikes in the next pack
 var test_moves: Array = []     # testing: the rammer's moves, in this order, over and over
 var bar: RaiderBar
+var packs: Array[RaiderPack] = []
+var event: Array[Raider] = []  # everyone who came this time, for the health bar
+var drops: RaiderDrops
+var warn: RaiderWarn
+var wrecks: Array[BikeWreck] = []
+var boarders: Array[RaiderBoarder] = []
+var ends: Array = []           # how each bike went down and when (tests and the playtest tools)
+var off := 0                   # boarders got rid of (tests)
+var pause_t := 0.0             # the moment everything stands still when the car hits a bike, seconds
 var dolls: Array[RaiderDoll] = []      # raiders on the road, used again and again
 var rng := RandomNumberGenerator.new()      # its own dice, so how someone falls never changes how a run plays out
 
 func setup(r: Node) -> void:
     run = r
+    drops = RaiderDrops.new()
+    add_child(drops)
+    drops.setup(r, C.drops)
+    warn = RaiderWarn.new()
+    run.hud.mid.get_parent().add_child(warn)
+    run.hud.mid.get_parent().move_child(warn, 0)
     var secs: float = Game.run_seconds(run.miles)
     if secs < float(C.min_run_seconds) or randf() >= float(C.chance) * _tier(C.tier.often, run.miles * 0.4):
         return
@@ -46,7 +63,7 @@ func _pick(mile: float) -> String:
     var weights := {}
     var total := 0.0
     for k in C.kinds:
-        if miles < float(C.kinds[k].from_miles): continue
+        if miles < float(C.kinds[k].from_miles) or float(C.kinds[k].weight) <= 0.0: continue
         weights[k] = float(C.kinds[k].weight) * _tier(C.kinds[k].tier_weight, mile)
         total += weights[k]
     var roll := randf() * total
@@ -84,7 +101,27 @@ func brace() -> float:
 func danger_lanes() -> Array:
     var out := []
     for r in cars: out.append_array(r.danger_lanes())
+    out.append_array(drops.lanes())
     return out
+
+# How long somebody has been holding on to the car, seconds (0 = nobody): the AI driver shakes him off.
+func boarded() -> float:
+    var most := 0.0
+    for b in boarders: most = maxf(most, b.held)
+    return most
+
+# The run's clock: it nearly stops for a moment when the car hits a bike. real = the frame's length.
+func slow(real: float) -> float:
+    if pause_t <= 0.0: return real
+    pause_t -= real
+    return real * float(C.crash.pause_speed)
+
+# The bike a player would swerve into right now, or null (the test drivers ask).
+func prey() -> Raider:
+    var best: Raider = null
+    for r in cars:
+        if r is RaiderBike and absf(r.z) < 2.6 and absf(r.x - run.car_x) < 4.6 and r.st != "loose" and (best == null or absf(r.x - run.car_x) < absf(best.x - run.car_x)): best = r
+    return best
 
 # Should the AI driver hit the brakes? (A rammer leaning on the car is let past that way.)
 func ai_brakes() -> bool:
@@ -95,7 +132,11 @@ func tick(dt: float, v: float) -> void:
         if run.miles - run.prog < run.mi_per_sec * float(C.quiet_end_seconds):
             plan.clear()      # too close to the depot to start anything
         elif not run.race.busy() and not run.roadblock.active():
-            spawn(plan.pop_front().kind)
+            var kind: String = plan.pop_front().kind
+            if kind == "bike": spawn_pack(test_pack if test_pack > 0 else _pack_size(run.prog))
+            else: spawn(kind)
+    for p in packs: p.tick(dt, v)
+    packs = packs.filter(func(p): return not p.bikes.is_empty())
     look_t -= dt
     for r in cars.duplicate():
         r.t += dt
@@ -107,7 +148,15 @@ func tick(dt: float, v: float) -> void:
         else: r.tick(dt, v)
         if r.gone: cars.erase(r)
         else: r.settle(dt, v)
-    if bar: bar.follow(cars)
+    if cars.is_empty(): _forget()
+    if bar: bar.follow(event)
+    warn.tick(dt)
+    drops.tick(dt, v)
+    for b in boarders.duplicate():
+        if run.over != "": b.fall("end")
+        else: b.tick(dt)
+        if b.over: boarders.erase(b)
+    wrecks = wrecks.filter(func(w): return w.tick(dt, v))
     _bottles(dt, v)
     for d in dolls:
         if d.on: d.tick(dt, v, run)
@@ -123,18 +172,43 @@ func tick(dt: float, v: float) -> void:
             return false
         return true)
 
+func _forget() -> void:
+    for r in event: r.forget()
+    event.clear()
+
+func _exit_tree() -> void:
+    _forget()
+    for p in packs: p.bikes.clear()
+    for b in boarders: b.tg.clear()
+
 # Puts a raider on the road. opts, all optional: x, z = where it starts (else it comes from where its kind comes from),
-# hp = share of its health, quiet = no horn and no message.
+# hp = share of its health, quiet = no horn and no message, side = -1 or 1 (bikes and the flatbed).
 func spawn(kind: String, opts := {}) -> Raider:
-    var r: Raider = {"bike": RaiderBike, "technical": RaiderTechnical, "rammer": RaiderRammer}[C.kinds[kind].get("drives", kind)].new()
+    if C.kinds[kind].get("drives", kind) == "bike": return spawn_pack(1, opts.merged({"kinds": [kind]})).bikes[0]
+    return _add(kind, opts)
+
+# A pack of 1 to 5 bikes with a plan of its own. opts as for spawn(), and kinds = ["bike", "bike_smg", ...], one for each.
+func spawn_pack(count: int, opts := {}) -> RaiderPack:
+    var p := RaiderPack.new()
+    packs.append(p)
+    p.setup(self, count, opts)
+    return p
+
+func _pack_size(mile: float) -> int:
+    var span: Array = C.pack.size[clampi(Game.danger_tier(run.run, mile), 1, 4) - 1]
+    return randi_range(int(span[0]), int(span[1]))
+
+func _add(kind: String, opts: Dictionary) -> Raider:
+    var r: Raider = {"bike": RaiderBike, "technical": RaiderTechnical, "flatbed": RaiderFlatbed, "rammer": RaiderRammer}[C.kinds[kind].get("drives", kind)].new()
     cars.append(r)
+    event.append(r)
     r.begin(self, kind, opts)
     seen.append(kind)
     if bar == null:
         bar = RaiderBar.new()
         run.hud.mid.add_child(bar)
         run.hud.mid.move_child(bar, run.hud.race.get_index() + 1)
-    bar.follow(cars)
+    bar.follow(event)
     return r
 
 # What is left of one is carried off by the road. own = how fast it still rolls, to = what it slows or speeds up to.
@@ -143,6 +217,9 @@ func husk(node: Node3D, own: float, to: float, brake: float, vx: float, life: fl
 
 # Called by run._kill when the guns (or a swerve) finish one.
 func on_kill(tg: Dictionary) -> void:
+    if tg.has("board"):
+        tg.board.fall("shot")
+        return
     if tg.has("who"):
         if tg.who.alive: tg.car.person_down(tg.who, "shot")
         cars = cars.filter(func(r): return not r.gone)
@@ -153,6 +230,9 @@ func on_kill(tg: Dictionary) -> void:
 
 # Called by run._damage for a round (or anything else) that hits an entry of a raider.
 func on_hit(tg: Dictionary, amount: float) -> void:
+    if tg.has("board"):
+        tg.board.hurt(amount)
+        return
     if tg.has("car") and not tg.car.gone: tg.car.shot_at(tg.get("who"), amount)
 
 # ---------- people on the road
@@ -178,6 +258,9 @@ func throw_person(r: Raider, p: RaiderPerson, how: String) -> void:
         "ram":
             vel += Vector3(out * rng.randf_range(float(F.ram[0]) * 0.7, float(F.ram[0])), float(F.ram[1]) * up, rng.randf_range(-1.0, 1.0) * float(F.ram[2]))
             spin = Vector3(rng.randf_range(-6.0, 4.0), rng.randf_range(-4.0, 4.0), -out * rng.randf_range(2.0, 6.0))
+        "over":      # over the bars
+            vel = Vector3(r.vx * 0.5 + rng.randf_range(-1.5, 1.5), float(F.over[0]) * up * rng.randf_range(0.8, 1.15), -float(F.over[1]) * rng.randf_range(0.6, 1.1))
+            spin = Vector3(-rng.randf_range(4.0, 9.0), rng.randf_range(-3.0, 3.0), rng.randf_range(-2.0, 2.0))
         "thrown":      # the vehicle stops, he does not
             vel += Vector3(out * rng.randf_range(0.5, float(F.thrown[0])), float(F.thrown[1]) * up * rng.randf_range(0.7, 1.1), -rng.randf_range(0.4, 1.0) * float(F.thrown[2]))
             spin = Vector3(-rng.randf_range(3.0, 8.0), rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
@@ -214,10 +297,49 @@ func ran_over(d: RaiderDoll) -> void:
     run.crowd.splat(d.middle(), 10, Vector3(0, 1.6, 4.0))
     Sfx.play("body_thud", 0.08, 0.1, 0.85)
 
+# The pillion lets go of his bike and jumps. lands = the car is still where he jumped to; otherwise he goes down on the road behind it.
+func board(b: RaiderBike, man: RaiderPerson, lands: bool) -> void:
+    man.gone()
+    if not lands or b.rig == null:
+        throw_person(b, man, "thrown")
+        run.events.append("A raider jumped for the car and missed")
+        run._say("HE MISSED", 1.6)
+        off += 1
+        return
+    var d := _doll(b.rig, b.p_rig(man))
+    b.rig.lose(man.def.node)
+    var held := b.rig.part(String(man.def.get("holds", "")))
+    if held: held.visible = false
+    boarders.append(RaiderBoarder.new(self, b, d))
+
+func drop(kind: String, x: float, z: float, _wait := 0) -> void: drops.drop(kind, x, z)
+
+func grip() -> float: return drops.grip()
+
+# One round at the car from a raider's gun. m has hit_chance, swerve_dodge, round (damage) and cargo_per_hit; side = where it comes from.
+func round_at_car(muzzle: Vector3, m: Dictionary, side: float) -> void:
+    var swerving: bool = absf(run.car_vx) > float(Game.CFG.swerve_speed)
+    if randf() < float(m.hit_chance) * (float(m.swerve_dodge) if swerving else 1.0):
+        run._tracer(muzzle, Vector3(run.car_x + 0.95 * side, randf_range(0.7, 1.3), randf_range(-1.6, 1.8)), Color("ff9a6b"))
+        run._hurt(float(m.round), "gunfire", side)
+        run._hurt_cargo(float(m.cargo_per_hit), float(m.cargo_per_hit))
+        Sfx.play("bullet_glass" if rng.randf() < 0.25 else "bullet_metal", 0.1, 0.04)
+        Sfx.play("ricochet", 0.08, 0.45)
+    else: run._tracer(muzzle, Vector3(run.car_x - 6.0 * side, randf_range(1.5, 2.6), randf_range(-6.0, 6.0)), Color("ff9a6b"))
+
+# The panel that hit something gets a dent of its own, beyond what the hit cost. source as in _hurt, side "L" or "R".
+func dent(source: String, side: String, amount: float) -> void:
+    var zones: Array = Game.CFG.damage.sources.get(source, {}).get("zones", [])
+    if zones.is_empty() or run.over != "": return
+    var id := String(zones[0][0]).replace("?", side)
+    Game.state.dmg[id] = clampf(float(Game.state.dmg.get(id, 0.0)) + amount, 0.0, 1.0 if not bool(Game.CFG.damage.zones[id].bolt_on) else 0.97)      # (a bike alone never tears a part off)
+    run.rig.show_damage(run, run.road_v())
+
 # ---------- fire bottles
-func throw_bottle(from: Vector3, to: Vector3, c: Dictionary) -> void:
+# at_x = where across the road it was meant for; a car that has moved off that line is missed (left out = wherever the car is now).
+func throw_bottle(from: Vector3, to: Vector3, c: Dictionary, at_x := INF) -> void:
     var n: MeshInstance3D = run._box(self, Vector3(0.12, 0.28, 0.12), from, Color("ffb347"), true)
-    bottles.append({"node": n, "from": from, "to": to, "t": 0.0, "fly": float(c.bottle_fly), "dmg": float(c.bottle)})
+    bottles.append({"node": n, "from": from, "to": to, "t": 0.0, "fly": float(c.bottle_fly), "dmg": float(c.bottle), "aim": run.car_x if at_x == INF else at_x})
     Sfx.play("bottle_throw", 0.08, 0.0, 1.0, from)
 
 func _bottles(dt: float, _v: float) -> void:
@@ -232,7 +354,7 @@ func _bottles(dt: float, _v: float) -> void:
             b.node.queue_free()
             Sfx.play("bottle_burst", 0.05, 0.0, 1.0, b.to)
             var side := -1.0 if b.from.x < b.to.x else 1.0
-            if absf(run.car_x + side * 0.7 - b.to.x) < 1.3 and run.over == "":      # it lands where the car was when it was thrown
+            if absf(run.car_x - float(b.aim)) < 1.3 and run.over == "":      # it lands where the car was when it was thrown
                 run._hurt(float(b.dmg), "fire", side)
                 Fx.fire(run.rig, Vector3(-0.95, 1.25, 0.1 * -side), 0.8, 1.6)
                 run._say("FIRE BOTTLE · SWERVE INTO THE BIKE", 1.8)

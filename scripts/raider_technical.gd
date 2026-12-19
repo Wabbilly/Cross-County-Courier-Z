@@ -67,7 +67,7 @@ func tick(dt: float, v: float) -> void:
             run._say("TRADING PAINT WITH THE TECHNICAL", 1.4)
             hurt_self(float(c.swipe_self))
 
-func _rolling(dt: float) -> void:
+func _rolling(dt: float) -> void:      # (shared with the flatbed)
     if rig == null: return
     rig.drive(dt, own * dt, clampf(vx * 0.2, -1.0, 1.0))
     rig.rotation.y = lerp_angle(rig.rotation.y, -atan2(vx, maxf(own, 9.0)) * 0.8, minf(1.0, dt * 8.0))
@@ -84,7 +84,7 @@ func _fury(dt: float, v: float) -> void:
     var m: Dictionary = c.ram
     fury_t += dt
     if fury_t > float(m.stay) and st != "lunge":
-        leave("Outlasted a raider technical")
+        leave("Outlasted a %s" % title().to_lower())
         return
     var beside: float = run.car_x + side * float(m.gap)
     var surge := v + 14.0
@@ -142,12 +142,4 @@ func _shoot(muzzle: Vector3) -> void:
     shots -= 1
     if rig: rig.shot()
     Sfx.play("raider_mg", 0.04, 0.0, 1.0, muzzle)
-    var swerving: bool = absf(run.car_vx) > float(Game.CFG.swerve_speed)
-    if randf() < float(c.hit_chance) * (float(c.swerve_dodge) if swerving else 1.0):
-        run._tracer(muzzle, Vector3(run.car_x + 0.95 * side, randf_range(0.7, 1.3), randf_range(-1.6, 1.8)), Color("ff9a6b"))
-        run._hurt(float(c.round), "gunfire", side)
-        run._hurt_cargo(float(c.cargo_per_hit), float(c.cargo_per_hit))
-        Sfx.play("bullet_metal", 0.1, 0.04)
-        Sfx.play("ricochet", 0.08, 0.45)
-    else:
-        run._tracer(muzzle, Vector3(run.car_x - 6.0 * side, randf_range(1.5, 2.6), randf_range(-6.0, 6.0)), Color("ff9a6b"))
+    ev.round_at_car(muzzle, c, side)

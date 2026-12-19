@@ -10,6 +10,7 @@ extends Node
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
 const MILES := {"stock": 0.0, "mid": 1500.0, "max": 6000.0}
 var arg := {"car": "stock", "play": "all", "runs": "10", "to": "LAX", "seed": "1", "trailer": "0"}
+var aim_t := 1.0
 var swerve_t := 0.0
 var swerve_dir := 1.0
 
@@ -111,7 +112,7 @@ func _go() -> void:
             await get_tree().process_frame
             if run.raiders.busy(): chase = run.raiders.first()
             guard += 1
-        if arg.has("raider") and chase: print("CHASE %s: %.0f s, %s, %s" % [arg.raider, chase.t, str(chase.get("moves_done")) if chase.kind == "rammer" else str(chase.downs), str(run.events.filter(func(e): return e.to_lower().contains(chase.title().to_lower())))])
+        if arg.has("raider") and chase: print("CHASE %s: %.0f s, %s, %s" % [arg.raider, chase.t, str(chase.get("moves_done")) if chase.kind == "rammer" else str(run.raiders.ends if chase is RaiderBike else chase.downs), str(run.events.filter(func(e): return e.to_lower().contains(chase.title().to_lower())))])
         var conds := {}
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
@@ -136,15 +137,19 @@ func _bot(run) -> void:
             run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), dx + run.bend.at(tgt.z).x), -1.3, 1.5)
             run.aim.y = 0.0
         return
-    var grabbed: bool = run.zs.any(func(z): return z.st in ["grab", "grabT"])
+    var grabbed: bool = run.zs.any(func(z): return z.st in ["grab", "grabT"]) or run.raiders.boarded() > 0.25
+    var prey = run.raiders.prey()      # goes for a bike about once a second and a half, as a person would, not the moment one is in reach
+    aim_t = maxf(0.0, aim_t - 1.0 / 30.0) if prey else 1.0
+    if prey and aim_t > 0.45: prey = null
+    elif prey and aim_t <= 0.0: aim_t = 1.5
     if grabbed and arg.play != "noswerve":
         swerve_t -= 1.0 / 30.0
         if swerve_t <= 0.0:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
-    elif run.raiders.busy() and run.raiders.first().kind == "bike" and run.raiders.first().st != "arrive" and arg.play != "noswerve":
-        run.car_tx = clampf(run.raiders.first().x + run.raiders.first().side, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
+    elif prey and arg.play != "noswerve":
+        run.car_tx = clampf(prey.x + signf(prey.x - run.car_x) * 2.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
     else:
         run._ai_drive()
     if arg.play != "noshoot":

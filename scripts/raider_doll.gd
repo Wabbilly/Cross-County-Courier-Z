@@ -161,13 +161,16 @@ func stop() -> void:
 
 # Lets go of him in the pose he is in on the vehicle. vel and spin: the whole body; push: an extra shove on the chest and head.
 func go(rig: EnemyRig, vel: Vector3, spin: Vector3, push: Vector3, rng: RandomNumberGenerator) -> void:
+    _start(vel, spin, push, rng, func(i: int) -> Transform3D: return (rig.part(defs[i].node).global_transform * Transform3D(Basis.IDENTITY, mid[i])).orthonormalized())
+
+func _start(vel: Vector3, spin: Vector3, push: Vector3, rng: RandomNumberGenerator, where: Callable) -> void:
     age = 0.0
     still = 0.0
     sink = 0.0
     run_over = false
-    var hips := rig.part(defs[0].node).global_position
+    var hips: Vector3 = where.call(0).origin
     for i in range(parts.size()):
-        var t := (rig.part(defs[i].node).global_transform * Transform3D(Basis.IDENTITY, mid[i])).orthonormalized()
+        var t: Transform3D = where.call(i)
         var wild := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
         var b := parts[i]
         b.global_transform = t
@@ -177,6 +180,23 @@ func go(rig: EnemyRig, vel: Vector3, spin: Vector3, push: Vector3, rng: RandomNu
         b.angular_velocity = spin + wild * 2.0
     on = true
     visible = true
+
+# Posed by hand (someone holding on to the car): root = his hips, bends = how far each joint is bent forward, radians.
+func hold(root: Transform3D, bends: Dictionary) -> void:
+    visible = true
+    var at := {}
+    for i in range(defs.size()):
+        var b: Dictionary = defs[i]
+        var t := root
+        if b.parent != null:
+            t = at[b.parent] * Transform3D(Basis(Vector3.BACK, float(bends.get(b.bone, 0.0))) * Basis.from_euler(_v(b.neutral), EULER_ORDER_XYZ), _v(b.joint_in_parent)) * Transform3D(Basis.IDENTITY, -_v(b.joint))
+        at[b.bone] = t
+        var body := t * Transform3D(Basis.IDENTITY, mid[i])
+        parts[i].global_transform = body.orthonormalized()
+        bones.set_bone_pose(i, body)
+
+func let_go(vel: Vector3, spin: Vector3, rng: RandomNumberGenerator) -> void:
+    _start(vel, spin, Vector3.ZERO, rng, func(i: int) -> Transform3D: return parts[i].global_transform)
 
 func middle() -> Vector3: return parts[1].global_position
 

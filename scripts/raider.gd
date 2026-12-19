@@ -273,6 +273,15 @@ func leave(why: String, say := true) -> void:
     ev.husk(node, own, float(Game.CFG.world_speed) * 0.45, 6.0, 0.0, 12.0)
     node.visible = true
 
+# It and its people point at each other; once the event is over they let go, or nothing would ever free them.
+func forget() -> void:
+    tg.erase("car")
+    for p in people:
+        p.tg.erase("who")
+        p.tg.erase("car")
+        p.car = null
+    people.clear()
+
 func pay(why: String, shout: String, money: float) -> void:
     Game.state.cash = float(Game.state.cash) + money
     run.events.append("%s: +%s" % [why, UI.money(money)])
@@ -297,6 +306,10 @@ func wreck() -> void:
         p.gone()
         if fall_how == "ram" or randf() < float(p.def.thrown): ev.throw_person(self, p, fall_how)
     Sfx.play(String(c.wreck.sound), 0.05, 0.0, 1.0, Vector3(x, 1.0, z))
+    left_behind()
+
+# What is left of it: a burnt hulk that rolls to a stop.
+func left_behind() -> void:
     if rig: rig.set_state("wrecked", run, run.road_v())
     var away: float = -1.0 if x < run.car_x else 1.0
     var w: Dictionary = c.wreck

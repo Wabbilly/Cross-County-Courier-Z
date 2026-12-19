@@ -262,19 +262,61 @@ var CFG := {
         # the driver is dead: seconds until it crashes, how hard it veers, how fast it slows, the chance it veers away from the car, what it costs if it hits you, and how the camera makes room to watch (aside at most, back)
         "loose": {"secs": [0.9, 1.5], "swerve": 6.5, "slows": 4.0, "away": 0.6, "off_road": 1.4, "knock": 3.0, "camera": [2.6, 6.0]},
         # how people fall (metres a second aside, up, along), how long the camera stays on it, and what running one over does to the car
-        "fall": {"shot": [0.8, 1.8, 2.6], "ram": [4.2, 4.6, 3.0], "thrown": [2.6, 4.4, 8.0], "look": 1.1, "bump": 1.3, "shake": 0.22, "slow": 0.985},
+        "fall": {"shot": [0.8, 1.8, 2.6], "ram": [4.2, 4.6, 3.0], "thrown": [2.6, 4.4, 8.0], "over": [5.4, 7.0], "look": 1.1, "bump": 1.3, "shake": 0.22, "slow": 0.985},
         "tier": {"often": [1.0, 1.25, 1.5, 1.8], "tough": [1.0, 1.15, 1.3, 1.5], "bounty": [1.0, 1.3, 1.7, 2.2]},
+        # ---- a pack of bikes (scripts/raider_pack.gd). It counts as one event.
+        "pack": {
+            "size": [[1, 3], [2, 4], [3, 5], [4, 5]],      # fewest and most bikes, for danger tier 1 to 4
+            "smg_share": [0.25, 0.35, 0.45, 0.5],          # chance that a bike is the one with the machine pistol, by danger tier
+            "left": 0.5,                                   # chance that a bike starts on the driver side (a pack always has one on each side)
+            "bounty": 0.6,                                 # in a pack each bike pays this share of its bounty
+            "stay": 24.0, "stay_each": 5.0,                # seconds before they give up, and more for every bike
+            "tactics": {"harass": 2.0, "pincer": 2.0, "ahead": 2.2, "leap": 1.6, "hit_run": 1.8},      # how often each is picked
+            "lasts": [6.0, 10.0], "first": 4.8, "pause": 1.3,      # seconds a tactic lasts, before the first strike, and after a change of plan
+            "every": 2.9, "gap_between": 1.6, "run_gap": 2.4, "swap": 0.5,      # seconds between strikes (one bike; a pack of four twice as often), between two specials, between two runs; chance that one swaps sides
+            "places": [[0.0, 0.4], [1.3, 4.4], [1.1, -4.6]],      # where the 1st, 2nd and 3rd bike on a side ride: metres further out than its gap, metres back
+            "room": [1.3, 2.6, 7.0],                       # two bikes closer than this (metres aside, metres along) push apart, at up to so many metres a second
+            "camera_back": 5.0,
+            # getting in front: how far, seconds it shows the spot before it lets go, how fast it follows your lane until then, and what it drops (caltrops, oil, bottle)
+            "ahead": 17.0, "aim": 1.25, "track": 3.2, "drops": [1.0, 0.8, 0.6],
+            # tailgating: metres off the bumper, seconds he crouches first, how far aside he can still reach the car
+            "leap_from": 2.0, "crouch": 0.95, "leap_reach": 1.3,
+            "run_speed": 15.0, "oncoming": 0.4, "turn_at": 110.0, "oncoming_speed": 13.0},      # hit and run: how fast it passes; chance it turns round ahead, how far up the road, and its speed coming back
+        # what they leave on the road. reach = how close to its middle you have to pass.
+        "drops": {"size": 1.15, "reach": 1.75,
+            "caltrops": {"secs": 4.5, "speed": 0.72, "pull": 0.8, "hurt": 3.0},      # seconds the tire is flat, the top speed left, metres a second it pulls aside
+            "oil": {"secs": 1.5, "grip": 0.18, "slide": 2.6, "spin": 5.0}},          # seconds, the share of grip left, metres a second it slides, how far the car turns
+        # a pillion on the trunk. along and height: where he lies, metres behind the middle of the car and up
+        "board": {"gun_side": 0.5, "hp": 30.0, "grip": 0.75, "jump": 0.5, "along": 1.75, "height": 1.12, "every": 1.5, "hurt": 2.2, "stay": 12.0, "bounty": 20.0},
+        # the car puts a bike down (scripts/bike_wreck.gd). full_at = the speed of a full-force hit; pause = seconds the picture holds, pause_speed = how slow;
+        # tail_speed = brake this much harder than a tailgater and he runs into you
+        "crash": {"full_at": 9.0, "pause": 0.09, "pause_speed": 0.12, "shake": 0.75, "slow": 0.93, "dent": 0.16, "tail_speed": 4.0,
+            "impulse": 7.5, "gravity": 15.0, "friction": 9.0, "flip": 4.6, "lie_height": 0.28, "burns": 0.5,
+            "parts": 3.0, "sparks": 1.0, "burst": 34.0, "dust": 12.0},
         "kinds": {
-            # bike: rides beside the car. gap = where it paces, reach = how close it comes to swing, contact = closer than this and you are touching.
-            "bike": {"name": "Raider bike", "from_miles": 150.0, "weight": 3.0, "tier_weight": [1.0, 1.0, 1.0, 1.0], "hp": 40.0, "with_car": 1.6, "in_sight": 2.6, "r": 0.9, "big": false, "bounty": 40.0, "arrives": "bike_rev", "stay": 20.0,
-                "gap": 2.6, "reach": 1.75, "contact": 1.55, "lateral": 6.0, "close_speed": 11.0, "attack_every": 3.2, "wind": 0.55,
-                "bat": 3.5, "bottle_chance": 0.3, "bottle": 6.0, "bottle_fly": 0.75,
-                "accel": 18.0, "brakes": 18.0, "eager": 1.8, "top": 1.25, "top_share": 1.0,
-                "people": [{"node": "Crew_Pillion", "holds": "Pillion_Swing", "role": "shooter", "name": "pillion", "hp": 22.0, "cover": 1.0, "open": "all", "share": 0.45, "thrown": 1.0, "bounty": 15.0},
-                    {"node": "Crew_Rider", "role": "driver", "name": "rider", "hp": 26.0, "cover": 1.0, "open": "all", "share": 0.2, "share_alone": 0.5, "thrown": 1.0}],
+            # bike: rides beside the car, alone or in a pack (see "pack" below). gap = where it paces, reach = how close it comes to swing,
+            # contact = closer than this and you are touching.
+            "bike": {"name": "Raider bike", "from_miles": 150.0, "weight": 3.0, "tier_weight": [1.0, 1.0, 1.0, 1.0], "hp": 80.0, "with_car": 2.4, "in_sight": 2.6, "r": 0.9, "big": false, "bounty": 40.0, "arrives": "bike_rev",
+                "gap": 2.6, "reach": 1.75, "contact": 1.55, "wind": 0.55, "bat": 3.5, "bottle_chance": 0.3, "bottle": 6.0, "bottle_fly": 0.75,
+                "lateral": 6.0, "surge": 16.0, "accel": 18.0, "brakes": 18.0, "eager": 1.8, "top": 1.25, "top_share": 1.0,      # surge: how much faster than the car it can go
+                "people": [{"node": "Crew_Pillion", "holds": "Pillion_Swing", "role": "shooter", "name": "pillion", "hp": 36.0, "cover": 1.0, "open": "all", "share": 0.45, "thrown": 1.0, "bounty": 15.0},
+                    {"node": "Crew_Rider", "role": "driver", "name": "rider", "hp": 44.0, "cover": 1.0, "open": "all", "share": 0.2, "share_alone": 0.5, "thrown": 1.0}],
                 "kick": {"stay": 14.0, "reach": 1.65, "time": 0.9, "hit": 2.5, "every": [1.4, 2.8]},      # the rider alone
                 "swerve_kill": 0.55, "swerve_cost": 2.0,      # swerve_kill: share of CFG.swerve_speed you must be moving at when you touch it
-                "wreck": {"brake": 14.0, "aside": 2.5, "sound": "bike_crash"}},
+                "dodge": {"chance": 0.72, "react": 0.06, "sees": 1.6, "speed": 13.0, "brake": 40.0, "time": 0.7},      # he sees your swerve coming and gets out of the way, unless he is busy swinging, shooting, kicking or jumping
+                "wreck": {"sound": "bike_crash"}},
+            # bike_smg: the same bike, its pillion has a machine pistol. It only comes as part of a pack (weight 0 = never picked by itself).
+            "bike_smg": {"name": "Raider bike", "drives": "bike", "from_miles": 300.0, "weight": 0.0, "tier_weight": [1.0, 1.0, 1.0, 1.0], "hp": 80.0, "with_car": 2.4, "in_sight": 2.6, "r": 0.9, "big": false, "bounty": 45.0, "arrives": "bike_rev",
+                "gap": 2.6, "reach": 1.75, "contact": 1.55, "wind": 0.55, "bat": 3.5, "bottle_chance": 0.0, "bottle": 6.0, "bottle_fly": 0.75,
+                # its gun: rounds in a burst, rounds a minute, seconds it takes aim first, how far off it rides to shoot, and what a round does
+                "smg": {"burst": 7, "rpm": 620.0, "wind": 0.5, "gap": 3.1, "hit_chance": 0.42, "swerve_dodge": 0.4, "round": 0.8, "cargo_per_hit": 0.25},
+                "lateral": 6.0, "surge": 16.0, "accel": 18.0, "brakes": 18.0, "eager": 1.8, "top": 1.25, "top_share": 1.0,      # surge: how much faster than the car it can go
+                "people": [{"node": "Crew_Pillion", "role": "shooter", "name": "pillion", "hp": 36.0, "cover": 1.0, "open": "all", "share": 0.45, "thrown": 1.0, "bounty": 15.0},
+                    {"node": "Crew_Rider", "role": "driver", "name": "rider", "hp": 44.0, "cover": 1.0, "open": "all", "share": 0.2, "share_alone": 0.5, "thrown": 1.0}],
+                "kick": {"stay": 14.0, "reach": 1.65, "time": 0.9, "hit": 2.5, "every": [1.4, 2.8]},      # the rider alone
+                "swerve_kill": 0.55, "swerve_cost": 2.0,      # swerve_kill: share of CFG.swerve_speed you must be moving at when you touch it
+                "dodge": {"chance": 0.72, "react": 0.06, "sees": 1.6, "speed": 13.0, "brake": 40.0, "time": 0.7},      # he sees your swerve coming and gets out of the way, unless he is busy swinging, shooting, kicking or jumping
+                "wreck": {"sound": "bike_crash"}},
             # technical: paces the gun side and fires bursts. swerve_dodge multiplies its hit chance while you swerve.
             "technical": {"name": "Raider technical", "from_miles": 300.0, "weight": 2.0, "tier_weight": [1.0, 1.2, 1.3, 1.4], "hp": 700.0, "with_car": 3.0, "r": 1.6, "bounty": 90.0, "arrives": "horn", "stay": 34.0,
                 "gap": 3.9, "contact": 2.3, "lateral": 4.0, "close_speed": 10.0, "burst": 6, "rpm": 480.0, "burst_gap": 2.6,
@@ -285,6 +327,18 @@ var CFG := {
                 # the driver alone: he comes back and rams. gap = where he lines up, wind = the warning, reach and speed = the lunge, shove = how far it pushes the car
                 "ram": {"stay": 20.0, "gun_side": 0.7, "gap": 3.6, "wind": [0.6, 1.1], "reach": 2.6, "speed": 7.5, "hit": 6.0, "cargo": 6.0, "shove": 1.6, "self": 60.0, "every": [1.2, 2.6]},
                 "brake_lamps": {"at": [-2.62, 0.84, 0.76], "size": [0.14, 0.16]},
+                "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}},
+            # flatbed: two riflemen on an open deck, either side of the car. They fire in turns and duck in between; when both are dead the driver comes back to ram.
+            "flatbed": {"name": "Raider flatbed", "from_miles": 500.0, "weight": 1.6, "tier_weight": [1.0, 1.2, 1.4, 1.5], "hp": 700.0, "with_car": 2.6, "r": 1.7, "bounty": 100.0, "arrives": "horn", "stay": 28.0,
+                "gap": 4.0, "contact": 2.3, "lateral": 3.6, "close_speed": 10.0, "gun_side": 0.65, "swipe": 5.0, "swipe_self": 80.0, "camera_back": 5.0,
+                # a rifle: rounds in a burst, rounds a minute, seconds he takes to get up and aim, seconds down between bursts, and how far the second man is behind the first
+                "rifle": {"burst": 3, "rpm": 150.0, "ready": 0.7, "gap": 2.6, "turns": 1.8, "hit_chance": 0.46, "swerve_dodge": 0.4, "round": 2.1, "cargo_per_hit": 0.5},
+                "accel": 14.0, "brakes": 14.0, "eager": 1.5, "top": 1.1, "top_share": 0.8,
+                "people": [{"node": "Crew_RiflemanA", "role": "shooter", "name": "rifleman", "hp": 110.0, "cover": 1.0, "open": "all", "share": 0.3, "thrown": 1.0, "bounty": 20.0},
+                    {"node": "Crew_RiflemanB", "role": "shooter", "name": "rifleman", "hp": 110.0, "cover": 1.0, "open": "all", "share": 0.3, "thrown": 1.0, "bounty": 20.0},
+                    {"node": "Crew_Driver", "role": "driver", "name": "driver", "hp": 260.0, "cover": 0.35, "open": "side", "share": 0.0, "share_alone": 0.25, "thrown": 0.5}],
+                "ram": {"stay": 14.0, "gun_side": 0.6, "gap": 3.6, "wind": [0.7, 1.2], "reach": 2.6, "speed": 7.0, "hit": 6.0, "cargo": 6.0, "shove": 1.6, "self": 60.0, "every": [1.4, 2.8]},
+                "brake_lamps": {"at": [-2.9, 0.8, 0.8], "size": [0.14, 0.16]},
                 "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}},
             # rammer: fights like a light boss until it is wrecked or outrun (the four moves are explained in scripts/raider_rammer.gd).
             # Speeds are metres a second, places metres. "track" is how fast it can follow your lane before it commits to its line.

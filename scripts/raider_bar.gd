@@ -21,12 +21,14 @@ func follow(cars: Array) -> void:
     var hp := 0.0
     var most := 0.0
     for r in cars:
-        hp += maxf(0.0, float(r.tg.hp))
+        hp += 0.0 if r.gone or r.paid else maxf(0.0, float(r.tg.hp))
         most += r.hp_max
-    var name_now: String = cars[0].title().to_upper() if cars.size() == 1 else "%s x%d" % [cars[0].title().to_upper(), cars.size()]
+    var name_now: String = cars[0].title().to_upper() if cars.size() == 1 else "RAIDER BIKES"
     var now := clampf(hp / maxf(1.0, most), 0.0, 1.0)
     var who := []
-    for r in cars:
+    if cars.size() > 1:      # a pack: one figure for each bike
+        for r in cars: who.append([0.0 if r.gone or r.paid else snappedf(clampf(float(r.tg.hp) / r.hp_max, 0.1, 1.0), 0.05), false])
+    else: for r in cars:
         for p in r.people: who.append([snappedf(clampf(p.hp / p.hp_max, 0.0, 1.0), 0.05), p.is_driver()])
     if name_now != title or absf(now - share) > 0.001 or who != crew:
         crew = who

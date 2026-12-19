@@ -90,12 +90,11 @@ static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> CP
     p.position = at
     parent.add_child(p)
     if seconds > 0.0:
-        var t := p.get_tree().create_timer(seconds)
-        t.timeout.connect(func():
-            if is_instance_valid(p):
-                p.emitting = false
-                p.get_tree().create_timer(1.0).timeout.connect(func():
-                    if is_instance_valid(p): p.queue_free()))
+        var end := p.create_tween()      # (it goes with the flames if what is burning is taken away first)
+        end.tween_interval(seconds)
+        end.tween_callback(p.set.bind("emitting", false))
+        end.tween_interval(1.0)
+        end.tween_callback(p.queue_free)
     return p
 
 # A burst of sparks off metal, thrown back by the road. v = how fast the road goes by.
@@ -129,5 +128,35 @@ static func sparks(parent: Node, at: Vector3, v: float, amount := 30) -> CPUPart
     p.position = at
     parent.add_child(p)
     p.emitting = true
+    p.finished.connect(p.queue_free)
+    return p
+
+# Sparks off something that scrapes along the road: switch emitting on and off and move it along. amount = 0..1.5.
+static func scrape(parent: Node, amount := 1.0) -> CPUParticles3D:
+    var p := sparks(parent, Vector3.ZERO, 20.0, int(26.0 * amount))
+    p.finished.disconnect(p.queue_free)
+    p.one_shot = false
+    p.explosiveness = 0.0
+    p.lifetime = 0.35
+    p.spread = 28.0
+    p.direction = Vector3(0, 0.35, 1)
+    p.emitting = false
+    return p
+
+# A puff of dust that the road carries back.
+static func dust(parent: Node, at: Vector3, v: float, color: Color, amount := 14) -> CPUParticles3D:
+    var p := smoke(parent, at, 1.5, maxi(4, amount))
+    p.one_shot = true
+    p.explosiveness = 0.9
+    p.lifetime = 0.8
+    p.direction = Vector3(0, 0.25, 1)
+    p.spread = 45.0
+    p.initial_velocity_min = v * 0.35
+    p.initial_velocity_max = v * 0.75
+    var fade := Gradient.new()
+    fade.set_color(0, Color(color, 0.5))
+    fade.set_color(1, Color(color, 0.0))
+    p.color_ramp = fade
+    p.restart()
     p.finished.connect(p.queue_free)
     return p

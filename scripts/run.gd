@@ -420,7 +420,7 @@ func _damage(z: Dictionary, dmg: float) -> void:
     else: crowd.hit(z)
 
 func _process(dt: float) -> void:
-    dt = minf(dt, 0.05)
+    dt = raiders.slow(minf(dt, 0.05))      # (a hit on a bike holds the picture for a blink)
     var C: Dictionary = Game.CFG
     # ----- speed and distance
     var drag := 0.0
@@ -690,6 +690,7 @@ func _steer(to_go: float, cap: float, dt: float) -> float:
     var grip: float = float(R.grip) * Game.steer()
     if absf(car_x) > ROAD_HALF - 0.3: grip *= float(R.grip_shoulder)
     if trailer: grip *= float(R.grip_towing)
+    grip *= raiders.grip()      # oil on the road
     var want := minf(minf(cap, absf(to_go) * float(R.steer_spring)), sqrt(2.0 * grip * 0.8 * absf(to_go))) * signf(to_go)
     return move_toward(car_vx, want, grip * dt)
 
@@ -700,6 +701,7 @@ func _ai_drive() -> void:
         if z.st in ["grab", "grabT"]:
             z.held = float(z.get("held", 0.0)) + get_process_delta_time()
             held = maxf(held, z.held)
+    held = maxf(held, raiders.boarded())
     ai_shaking = held > float(R.ai_shake_after) and mode == "gun"
     if ai_shaking:
         ai_shake_t -= get_process_delta_time()
@@ -839,6 +841,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             if rd.size() > 1: raiders.test_hp = float(rd[1])
             if rd.size() > 2: raiders.test_dir = rd[2]
             if rd.size() > 3: raiders.test_moves = Array(rd[3].split("+"))
+        if a.begins_with("--pack="): raiders.test_pack = int(a.trim_prefix("--pack="))      # --raider=bike --pack=5
         if a == "--noammo": Game.state.ammo = 0.0
         if a == "--nogas": Game.state.gas = 0.05
         if a == "--pause": _pause()
