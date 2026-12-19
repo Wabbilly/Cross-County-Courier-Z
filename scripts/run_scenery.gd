@@ -37,6 +37,8 @@ var env: Environment
 var sky: ShaderMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
+var note = null                 # an array here gets everything that is put down (tools/scenery_pipeline/flights.gd writes the Dev Tool's roads with it)
+var building := 0               # which layer is being built
 var sky_at := INF
 var hour := {}                  # the time of day of this trip (CFG.scenery.hours)
 var hour_tone := Color.WHITE
@@ -468,6 +470,7 @@ static func pack(tint: Color, variant: int, art: int) -> Color:      # see the t
     return Color(variant, floorf(art / 2.0), floorf(tint.b * 31.0 + 0.5) * 2.0 + (art % 2), floorf(tint.r * 31.0 + 0.5) * 32.0 + floorf(tint.g * 31.0 + 0.5))
 
 func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d: float, patch := true) -> void:
+    if note != null: note.append([shape, building, at, tint, variant, art, d])
     var p: Dictionary = pools[shape]
     var data := pack(tint, variant, art)
     if p.has("thin"):
@@ -601,6 +604,7 @@ func _part(shape: String, x: float, d: float, side: float, wide: float, tint: Co
 # Builds one cell of roadside (a row's length of one layer) in the look of its own mile. Where the look is changing,
 # each prop is drawn from the old look or the new one by the share of the change, so the two thin into one another.
 func _build_cell(li: int, d: float) -> void:
+    building = li
     var row := float(S.row)
     var m := mix_at((d + row / 2.0) / metres_per_mile)
     var s := set_at(d)

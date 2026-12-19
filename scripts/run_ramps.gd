@@ -29,12 +29,13 @@ var standing := []               # [ramp, its mesh]
 var edge := ROAD_HALF - 0.1      # a ramp's surface starts just under the road's own edge, so there is no seam
 
 # ---------- which ramps a trip has
+static var none := false        # roads without ramps, for the Dev Tool's pictures of the country
 func setup(r: Node) -> void:
     run = r
     mpm = Game.trip_mpm(run.run)
     road = Node3D.new()
     add_child(road)
-    list = plan(run.run, run.track)
+    list = plan(run.run, run.track) if not none else []
     queue = list.duplicate()
 
 func plan(trip: Dictionary, t: Dictionary) -> Array:

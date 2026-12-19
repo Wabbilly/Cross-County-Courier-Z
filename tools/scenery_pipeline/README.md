@@ -18,3 +18,11 @@ A new model: write a function with `@model(...)` in `models2.py`. Its front look
 
 Where things stand: `scripts/scenery_cfg.gd` (looks, densities, landmarks, weather), `data/world.json` (which look a stretch of road has, real places and rivers at their miles).
 Looking at it: `tools/playtest/looks.tscn`.
+
+## The Dev Tool's scenery page
+`scenery.html` in the Dev Tool flies along any road. Its data is written by the game, so make it again after a change to looks, models or `data/world.json`:
+
+    godot --headless --path . res://tools/scenery_pipeline/flights.tscn -- --out=/tmp/flights        (about 40 seconds)
+    python3 tools/scenery_pipeline/pack_flights.py /tmp/flights <folder of models.py> . <tool folder>
+
+and publish the files in `<tool folder>/scenery/` (about 17 MB: index, models, pictures, eleven packs of roads).
