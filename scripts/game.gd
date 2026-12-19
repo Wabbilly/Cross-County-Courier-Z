@@ -532,7 +532,9 @@ var CFG := {
             "rubble": [["box", [0, 0.3, 0], [1.6, 0.6, 1.2], "ffffff", [8, 25, 5]], ["box", [0.9, 0.2, 0.5], [1.0, 0.4, 0.8], "dcdcdc", [0, -30, 12]], ["box", [-0.6, 0.5, -0.3], [0.5, 1.0, 0.4], "c8c8c8", [20, 10, 30]]]}},
     # the map in data/world.json, for its check (world_problems): how many miles one step on the map stands for, and how much longer (real
     # roads wind) or shorter (no map is exact) than its straight line a road may be
-    "map_scale": {"miles_per_unit": 3.475, "longer": 0.2, "shorter": 0.1},
+    "map_scale": {"miles_per_unit": 3.475, "longer": 0.2, "shorter": 0.1,
+        "line_slack": 4.0,      # how far from 0 the real miles may be where a road crosses a state line
+        "clear_way": 0.35},     # a road's line on the map must run at least this much north-south (or east-west) to judge which way its miles count
     # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
     "signs": {
         "see_ahead": 250.0,          # metres ahead of the car a sign appears
@@ -736,15 +738,18 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
     return 0
 
 # Everything the signs and the scenery need to know about a trip, measured in miles from its start:
-#   towns  [{at, town, hwy}]             each town the trip reaches, and the highway that leads to it
+#   towns  [{at, town, hwy, control}]    each town the trip reaches, the highway that leads to it and the city that highway is signed for
 #   states [{from, to, st}]              which state the road is in
 #   lines  [{at, from, to}]              state lines, with the state on each side in driving order
-#   exits  [{at, name}]                  real towns passed between the map's towns
+#   exits  [{at, name, num}]             real towns passed between the map's towns, with the exit's real number ("" = none known)
+#   posts  [{from, to, hwy, real, by, mile0, mile1}]   the highway really followed, and (when real) its own miles at both ends: they
+#                                        start again at state lines and count down when it is driven south or west (mile_at)
+#   landmarks [{at, name, kind, side}]   things worth seeing, side "left" or "right" as driven
 #   looks  [{from, to, look}]            which scenery look each stretch has (CFG.scenery.looks)
 #   blend                                how many miles a change of look is spread over on this trip
 # Roads store their data from their "a" end; a leg driven the other way is read backwards.
 func trip_track(run: Dictionary) -> Dictionary:
-    var out := {"miles": float(run.miles), "towns": [], "states": [], "lines": [], "exits": [], "looks": []}
+    var out := {"miles": float(run.miles), "towns": [], "states": [], "lines": [], "exits": [], "looks": [], "posts": [], "landmarks": []}
     out.blend = float(CFG.scenery.blend_metres) / metres_per_mile(float(run.miles))      # how many miles a change of look is spread over
     var here: String = run.stops[0]
     var at := 0.0
@@ -781,13 +786,37 @@ func trip_track(run: Dictionary) -> Dictionary:
             looks.append({"from": at + float(s.from), "to": at + float(s.to), "look": s.look})
         var exits := []
         for e in road.get("exits", []):
-            var x := {"at": at + (length - float(e.at) if back else float(e.at)), "name": String(e.name)}
+            var x := {"at": at + (length - float(e.at) if back else float(e.at)), "name": String(e.name), "num": String(e.get("num", ""))}
             if back: exits.push_front(x)
             else: exits.append(x)
         out.exits.append_array(exits)
+        # the highway really followed and its real miles, stretch by stretch
+        var posts: Array = road.get("posts", [])
+        var legs_posts := []
+        for i in range(posts.size()):
+            var p: Dictionary = posts[i]
+            var p0 := float(p.at)
+            var p1 := float(posts[i + 1].at) if i + 1 < posts.size() else length
+            var q := {"from": at + (length - p1 if back else p0), "to": at + (length - p0 if back else p1), "hwy": String(p.hwy), "real": p.has("from"), "by": p.has("by")}
+            if q.real:
+                q.mile0 = float(p.to if back else p.from)
+                q.mile1 = float(p.from if back else p.to)
+            if back: legs_posts.push_front(q)
+            else: legs_posts.append(q)
+        if posts.is_empty(): legs_posts.append({"from": at, "to": at + length, "hwy": String(leg.hwy), "real": false})
+        out.posts.append_array(legs_posts)
+        var marks := []
+        for m in road.get("landmarks", []):
+            var k: Dictionary = m.duplicate()
+            k.at = at + (length - float(m.at) if back else float(m.at))
+            if back: k.side = {"left": "right", "right": "left"}.get(String(m.get("side", "")), m.get("side", ""))
+            if back: marks.push_front(k)
+            else: marks.append(k)
+        out.landmarks.append_array(marks)
+        var control: Array = road.get("control", [])
         at += length
         here = leg.to
-        out.towns.append({"at": at, "town": here, "hwy": String(leg.hwy)})
+        out.towns.append({"at": at, "town": here, "hwy": String(leg.hwy), "control": String(control[0 if back else 1]) if control.size() == 2 else String(towns[here].name)})
     # city scenery around the big towns the trip starts at, passes and ends at
     var mark := 0.0
     for i in range(run.stops.size()):
@@ -798,6 +827,25 @@ func trip_track(run: Dictionary) -> Dictionary:
             mark += float(run.legs[i].miles)
     out.looks = _tidy(looks, float(out.blend))
     return out
+
+# The stretch of highway at a mile of a trip ({} past its ends), and the real mile a marker there would show (-1 = not known).
+func post_at(t: Dictionary, at: float) -> Dictionary:
+    for p in t.posts:
+        if at < float(p.to): return p
+    return t.posts[-1] if not t.posts.is_empty() else {}
+
+# The direction on a sign at a mile of a trip: by the way the real miles count there, or by the map when they are not known.
+func sign_heading(t: Dictionary, at: float, fallback: String) -> String:
+    var p := post_at(t, at)
+    var num := route_number(String(p.get("hwy", "")))
+    if num <= 0 or num > 99 or not p.get("real", false) or p.get("by", false): return fallback
+    var up: bool = float(p.mile1) > float(p.mile0)
+    return ("EAST" if up else "WEST") if num % 2 == 0 else ("NORTH" if up else "SOUTH")
+
+func mile_at(t: Dictionary, at: float) -> float:
+    var p := post_at(t, at)
+    if not p.get("real", false): return -1.0
+    return lerpf(float(p.mile0), float(p.mile1), clampf((at - float(p.from)) / maxf(0.01, float(p.to) - float(p.from)), 0.0, 1.0))
 
 # Lays one stretch over a list of back-to-back stretches, replacing whatever was there.
 func _lay(spans: Array, from: float, to: float, look: String) -> Array:
@@ -840,7 +888,8 @@ func _tidy(spans: Array, shortest: float) -> Array:
 # What is wrong with the sign and scenery data in data/world.json, as a list of plain sentences (empty = all good).
 # Checks: every position lies inside its road and in order; the states along a road start with the state of its "a"
 # town, follow on from one another and end with the state of its "b" town; names and looks exist; a road's miles fit the
-# distance between its towns on the map (CFG.map_scale).
+# distance between its towns on the map (CFG.map_scale); exit numbers are text; the real miles run the right way and start
+# again at state lines (_post_problems); landmarks lie inside the road.
 func world_problems() -> Array:
     var out := []
     for id in towns:
@@ -878,7 +927,15 @@ func world_problems() -> Array:
                 out.append("%s: the exit at mile %s is outside the road or out of order" % [label, str(e.at)])
             if String(e.get("name", "")).strip_edges() == "":
                 out.append("%s: the exit at mile %s has no name" % [label, str(e.at)])
+            if e.has("num") and (typeof(e.num) != TYPE_STRING or String(e.num).strip_edges() == ""):
+                out.append("%s: the exit number at mile %s is empty or not text" % [label, str(e.at)])
             last = float(e.at)
+        out.append_array(_post_problems(r, label))
+        for m in r.get("landmarks", []):
+            if float(m.get("at", -1.0)) < 0.0 or float(m.get("at", -1.0)) > miles:
+                out.append("%s: the landmark \"%s\" is outside the road" % [label, m.get("name", "")])
+        if r.has("control") and (typeof(r.control) != TYPE_ARRAY or r.control.size() != 2 or String(r.control[0]) == "" or String(r.control[1]) == ""):
+            out.append("%s: control needs two cities, the one toward %s and the one toward %s" % [label, towns[r.a].name, towns[r.b].name])
         last = -1.0
         for b in r.get("biomes", []):
             if float(b.at) <= last or float(b.at) >= miles:
@@ -886,6 +943,40 @@ func world_problems() -> Array:
             if not CFG.scenery.looks.has(String(b.get("look", ""))):
                 out.append("%s: there is no scenery look called \"%s\"" % [label, b.get("look", "")])
             last = float(b.at)
+    return out
+
+# The real miles along a road ("posts"): stretches in order from its start, a new one at every state line; miles that count up to the
+# north and east as interstates do; and a new state starts (or ends) at 0, unless the count runs on over the line as Georgia's I-24
+# does. A stretch with "by" shows the miles of another highway it shares the road with, which may run the other way.
+func _post_problems(r: Dictionary, label: String) -> Array:
+    var out := []
+    var posts: Array = r.get("posts", [])
+    if posts.is_empty(): return out
+    var last := -1.0
+    if float(posts[0].at) != 0.0: out.append("%s: the mile data does not start at the road's start" % label)
+    var cuts := {}
+    for p in posts:
+        if float(p.at) <= last or float(p.at) >= float(r.miles): out.append("%s: the mile data at mile %s is outside the road or out of order" % [label, str(p.at)])
+        last = float(p.at)
+        cuts[float(p.at)] = true
+        if p.has("from") != p.has("to"): out.append("%s: the mile data at mile %s needs both its first and its last mile" % [label, str(p.at)])
+        if not p.has("from"): continue
+        if float(p.from) < 0.0 or float(p.to) < 0.0 or float(p.from) == float(p.to): out.append("%s: the mile data at mile %s does not count" % [label, str(p.at)])
+        var num := route_number(String(p.hwy))
+        if num <= 0 or num > 99 or p.has("by") or String(p.hwy) != String(r.hwy): continue      # only two-digit interstates follow the rule for sure
+        var way := Vector2(float(towns[r.b].x) - float(towns[r.a].x), float(towns[r.b].y) - float(towns[r.a].y)).normalized().abs()
+        if (way.x if num % 2 == 0 else way.y) < float(CFG.map_scale.clear_way): continue      # the map's straight line hardly goes that way
+        var up: bool = heading(r.a, r.b, String(p.hwy)) in ["EAST", "NORTH"]
+        if (float(p.to) > float(p.from)) != up: out.append("%s: the miles of %s count the wrong way at mile %s" % [label, p.hwy, str(p.at)])
+    for l in r.get("lines", []):
+        if not cuts.has(float(l.at)):
+            out.append("%s: no mile data starts at the state line at mile %s" % [label, str(l.at)])
+            continue
+        for i in range(1, posts.size()):
+            if float(posts[i].at) != float(l.at) or not posts[i].has("from") or not posts[i - 1].has("from") or posts[i].has("by") or posts[i - 1].has("by"): continue
+            var low := minf(float(posts[i].from), float(posts[i - 1].to))
+            if low > float(CFG.map_scale.line_slack) and absf(float(posts[i].from) - float(posts[i - 1].to)) > float(CFG.map_scale.line_slack):
+                out.append("%s: the miles do not start again at the state line at mile %s" % [label, str(l.at)])
     return out
 
 func run_days(miles: float) -> float: return maxf(0.5, roundf(miles / float(CFG.miles_per_day) * 2.0) / 2.0)
