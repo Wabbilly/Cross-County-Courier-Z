@@ -30,9 +30,9 @@ RAW, OUT = sys.argv[1:3]
 ONLY = sys.argv[3:]
 
 # ---------------------------------------------------------------- tuning
-FILES = {"technical": "raider_technical.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb"}
-BUDGET = {"technical": 16000, "bike": 6900, "bike_smg": 6900, "props": 900, "rammer": 15000}      # triangles on screen when OK
-FAR = {"technical": 900, "bike": 600, "bike_smg": 600, "rammer": 1000}             # triangles of the far version
+FILES = {"technical": "raider_technical.glb", "flatbed": "raider_flatbed.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb"}
+BUDGET = {"technical": 16000, "flatbed": 17500, "bike": 6900, "bike_smg": 6900, "props": 900, "rammer": 15000}      # triangles on screen when OK
+FAR = {"technical": 900, "flatbed": 1000, "bike": 600, "bike_smg": 600, "rammer": 1000}             # triangles of the far version
 APART = {"props"}           # files that are not vehicles: no rig entry, no far version
 FAR_AT = 42.0              # metres from the camera where the far version takes over (post_import.gd reads it from the rig)
 ERR = 0.0025               # simplification error in metres at scale 1; a search scales it to meet BUDGET
@@ -255,7 +255,7 @@ class Vehicle:
         return W
     def soup(s, mesh, level, into):
         n = s.tree[mesh["i"]]; a, c = n["at"], n["c"]; P = s.bin[a:a + 3 * c].reshape(-1, 3).astype(np.float64); N = s.bin[a + 3 * c:a + 6 * c].reshape(-1, 3).astype(np.float64); UV = s.bin[a + 6 * c:a + 8 * c].reshape(-1, 2).astype(np.float64)
-        W = s.world[level]; M = np.linalg.inv(W[s.ix[into]]) @ W[mesh["i"]]; R = M[:3, :3]
+        W = s.world[level]; M = mesh["rel"] if "rel" in mesh else np.linalg.inv(W[s.ix[into]]) @ W[mesh["i"]]; R = M[:3, :3]
         P = P @ R.T + M[:3, 3]; N = N @ np.linalg.inv(R); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
         if np.linalg.det(R) < 0: P, N, UV = (x.reshape(-1, 3, x.shape[1])[:, ::-1].reshape(-1, x.shape[1]) for x in (P, N, UV))
         return P, N, UV
@@ -306,7 +306,12 @@ class Vehicle:
         # -------- people
         for c in me["crew"]:
             P, legs = c["node"], [l for l in c["limbs"] if l["id"].startswith("Leg")]; pel = by.get(P, [])
-            s.recipe.append((P + "_Seated", P, P, 0, pel + [m for l in legs for n in l["nodes"] for m in by.get(n, [])], True, False))
+            seats = c.pop("seats", None); names = {}
+            if seats:      # one lower body per stance, the first one shown
+                for k, at in seats["at"].items():
+                    names[k] = P + "_Seated_" + k
+                    s.recipe.append((names[k], P, P, 0, pel + [dict(m, rel=np.array(at[n]).reshape(4, 4).T) for l in legs for n in l["nodes"] for m in by.get(n, [])], True, k != seats["first"]))
+            else: s.recipe.append((P + "_Seated", P, P, 0, pel + [m for l in legs for n in l["nodes"] for m in by.get(n, [])], True, False))
             s.recipe.append((P + "_Hips", P, P, 0, pel, False, True))
             for k in ("upper", "head"): s.recipe.append((c[k] + "_Look", c[k], c[k], 0, by.get(c[k], []), True, False))
             for l in c["limbs"]:
@@ -315,7 +320,8 @@ class Vehicle:
                     for n in l["nodes"]: s.recipe.append((n, None, n, 0, by[n], False, True))
                 else:
                     s.recipe.append((up, None, up, 0, by[up], False, False)); s.recipe.append((lo, None, lo, 0, by[lo] + [dict(m, hand=l["lower_len"]) for m in by[end]], False, False))
-            c["seated"] = {"node": P + "_Seated", "instead_of": [P + "_Hips"] + [n for l in legs for n in l["nodes"]]}
+            c["seated"] = {"node": names[seats["first"]] if seats else P + "_Seated", "instead_of": [P + "_Hips"] + [n for l in legs for n in l["nodes"]]}
+            if seats: c["seated"]["poses"] = names; c["pose"] = seats["first"]
     def path(s, i):
         r = []
         while i >= 0: r.append(s.tree[i]["n"]); i = s.tree[i]["p"]

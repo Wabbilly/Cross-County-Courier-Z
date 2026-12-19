@@ -4,7 +4,7 @@ extends RefCounted
 # where the rig says, the looks can be switched, only the shared materials are used, and each vehicle stays cheap enough to draw.
 
 # the most surfaces and triangles a vehicle may put on screen, in its OK and in its damaged look
-const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "rammer": [40, 20000]}
+const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "flatbed": [45, 21000], "rammer": [40, 20000]}
 const SHARED := "res://assets/enemies/enemy"
 
 static func run(parent: Node) -> String:
@@ -91,16 +91,22 @@ static func _arms(r: EnemyRig) -> String:
     if r.def.has("aim"):
         var guns: int = r.def.aim.size() if r.def.aim is Array else 1
         for g in range(guns):
-            for z in [-3.0, 3.0]:
-                for x in [-2.0, 0.5, 3.0]:
-                    var want: Vector3 = r.model.global_transform * Vector3(x, 1.0, z)
-                    var muzzle := EnemyParts.aim(r, want, g)
-                    var pitch := r.part((r.def.aim[g] if r.def.aim is Array else r.def.aim).pitch)
-                    if (want - muzzle).normalized().dot(pitch.global_transform.basis.x.normalized()) < 0.97:
-                        return "gun %d does not point at what it aims at (%s)" % [g, str(Vector2(x, z))]
-                    var bad := _reach(r, "gun %d aimed at %s" % [g, str(Vector2(x, z))])
-                    if bad != "":
-                        return bad
+            var gun: Dictionary = r.def.aim[g] if r.def.aim is Array else r.def.aim
+            var stances: Array = r.def.poses[gun.who].keys() if gun.has("spot") else [""]
+            for stance in stances:
+                if stance != "": EnemyParts.pose(r, gun.who, stance)
+                for z in [-4.0, 4.0]:
+                    if gun.has("spot"): EnemyParts.face(r, g, "left" if z < 0.0 else "right")
+                    for x in ([-3.5, -1.0, 1.5] if gun.has("spot") else [-2.0, 0.5, 3.0]):
+                        var doing := "gun %d %s aimed at %s" % [g, stance, str(Vector2(x, z))]
+                        var want: Vector3 = r.model.global_transform * Vector3(x, 1.0, z)
+                        var muzzle := EnemyParts.aim(r, want, g)
+                        var off: float = (want - muzzle).normalized().dot(r.part(gun.pitch).global_transform.basis.x.normalized())
+                        if off < 0.97:
+                            return "%s points %.0f degrees wide" % [doing, rad_to_deg(acos(off))]
+                        var bad := _reach(r, doing)
+                        if bad != "":
+                            return bad
     if r.def.has("swing"):
         for s in ["left", "right"]:
             EnemyParts.side(r, s)

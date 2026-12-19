@@ -23,6 +23,11 @@ const PREP = async (id) => {
       chunks.push(new Float32Array(g.attributes.position.array.slice(0, c * 3)), new Float32Array(g.attributes.normal.array.slice(0, c * 3)), e.uv ? new Float32Array(g.attributes.uv.array.slice(0, c * 2)) : new Float32Array(c * 2)); off += c * 8 }
     tree.push(e) });
   const bin = new Float32Array(off); { let o = 0; for (const c of chunks) { bin.set(c, o); o += c.length } }
+  // ---- people with several stances: where the leg pieces sit on the pelvis in each
+  const seats = {}; for (const m of Vh.men || []) { seats[m.p.name] = { first: m.first, at: {} };
+    for (const k of Z.STANCES) { Z.poseMan(m, k); Z.frame(0, true); root.updateMatrixWorld(true); const inv = m.p.P.matrixWorld.clone().invert(), o = seats[m.p.name].at[k] = {};
+      for (const l of m.p.legs) for (const q of [l.up, l.lo, l.end]) o[q.name] = inv.clone().multiply(q.matrixWorld).toArray() }
+    Z.poseMan(m, m.first) } Z.frame(0, true); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
   // ---- rig data
   const names = new Map(), dup = []; root.traverse(o => { if (!o.name) return; if (names.has(o.name)) dup.push(o.name); names.set(o.name, o) });
   const nearest = o => { for (let p = o.parent; p; p = p.parent) if (p.name) return p; return root };
@@ -41,7 +46,7 @@ const PREP = async (id) => {
     fx: Object.fromEntries(Object.keys(Vh.fx).map(k => ['FX_' + k, { parent: nearest(Vh.fx[k]).name.replace(/_Mesh$/, ''), at: rel(Vh.fx[k]) }])),
     crew: Vh.people.map(p => ({ node: p.name, parent: nearest(p.P).name, upper: p.U.name, head: p.H.name, limbs_node: p.Lg.name, lean: p.lean,
       limbs: [...p.arms, ...p.legs].map(l => ({ id: l.id, from: l.root.name, joint: arr(l.at), target: l.tgt.name, target_parent: nearest(l.tgt).name.replace(/_Mesh$/, ''), pole: arr(l.pole), upper_len: l.l1, lower_len: l.l2, nodes: [l.up.name, l.lo.name, l.end.name] })),
-      ragdoll: p.ragdoll.map(b => ({ ...b, neutral: b.neutral.map(r4) })), foot_on_shin: { at: [.07, .265, 0], turn: [r4(Math.PI), 0, 0] }, ...(p.more || {}) })),
+      ragdoll: p.ragdoll.map(b => ({ ...b, neutral: b.neutral.map(r4) })), ...(seats[p.name] ? { seats: seats[p.name] } : {}), foot_on_shin: { at: [.07, .265, 0], turn: [r4(Math.PI), 0, 0] }, ...(p.more || {}) })),
     clips: Vh.clips.map(c => ({ id: c.id, name: c.n, about: c.d, settings: Object.fromEntries(Object.entries(c.P).map(([k, d]) => [k, { label: d[0], min: d[1], max: d[2], default: d[4] }])) })),
     ...(Vh.extra || {}),
   };

@@ -6,6 +6,7 @@ All original designs: no real make, model, badge or logo.
 | File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
 |---|---|---|---|---|---|---|
 | `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 18,880 | 8 / 12,283 | 1 / 898 | 2.5 MB |
+| `raider_flatbed.glb` | `RaiderFlatbed` | 35 / 17,399 | 34 / 19,177 | 6 / 9,904 | 1 / 987 | 2.3 MB |
 | `raider_bike.glb` | `RaiderBike` | 19 / 6,861 | 19 / 6,789 | 5 / 3,674 | 1 / 590 | 0.8 MB |
 | `raider_bike_smg.glb` | `RaiderBikeSmg` | 19 / 6,906 | 19 / 6,834 | 5 / 3,719 | 1 / 582 | 0.8 MB |
 | `rammer.glb` | `Rammer` | 24 / 14,953 | 23 / 18,155 | 10 / 11,410 | 1 / 999 | 2.5 MB |
@@ -85,26 +86,26 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 | Node | Default states drop it | Centre | Box size |
 |---|---|---|---|
 | `Tailgate` | damaged | [-2.5106, 0.8603, 0] | [0.1108, 0.4895, 1.5055] |
+| `Armor_Bed_L` | wrecked | [-1.4826, 1.4186, -0.7585] | [1.8798, 0.6228, 0.082] |
+| `Armor_Bed_R` | never | [-1.4826, 1.4898, 0.7585] | [1.8798, 0.7196, 0.082] |
+| `BedSide_L` | never | [-1.5008, 0.8046, -0.7635] | [2.0896, 0.6609, 0.1805] |
+| `BedSide_R` | never | [-1.5003, 0.8056, 0.765] | [2.0854, 0.6588, 0.1399] |
 | `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.0239] | [0.3722, 0.4938, 1.3122] |
 | `Hood` | wrecked | [1.4538, 1.0582, 0] | [1.3311, 0.1872, 1.142] |
 | `Door_L` | wrecked | [0.1872, 1.0804, -0.8424] | [1.1545, 1.1702, 0.2929] |
 | `Fender_FL` | wrecked | [1.4625, 0.8108, -0.6784] | [1.3832, 0.6813, 0.2732] |
 | `Bumper_Front` | wrecked | [2.195, 0.7473, 0] | [0.35, 0.7174, 1.62] |
-| `Armor_Bed_L` | wrecked | [-1.4826, 1.4186, -0.7585] | [1.8798, 0.6228, 0.082] |
 | `Armor_Door_R` | wrecked | [0.18, 1.0424, 0.7814] | [0.8492, 1.0298, 0.1032] |
 | `Wheel_FR` | wrecked | [1.4, 0.4, 0.7] | [0.838, 0.838, 0.26] |
 | `Fender_FR` | never | [1.4422, 0.8109, 0.6796] | [1.4253, 0.6827, 0.2707] |
 | `Door_R` | never | [0.1872, 1.0804, 0.7645] | [1.1545, 1.1702, 0.137] |
 | `Armor_Door_L` | never | [0.18, 0.7, -0.819] | [0.8492, 0.3451, 0.028] |
-| `Armor_Bed_R` | never | [-1.4826, 1.4898, 0.7585] | [1.8798, 0.7196, 0.082] |
 | `Roof` | never | [-0.03, 1.692, 0] | [1.0294, 0.0669, 1.4632] |
 | `Bumper_Rear` | never | [-2.548, 0.5, 0] | [0.296, 0.11, 1.52] |
-| `BedSide_L` | never | [-1.5008, 0.8046, -0.7635] | [2.0896, 0.6609, 0.1805] |
-| `BedSide_R` | never | [-1.5003, 0.8056, 0.765] | [2.0854, 0.6588, 0.1399] |
 
 ### Damage-state nodes
 - Dented twins: `Fender_FR_Dented`, `Fender_FL_Dented`, `Hood_Dented`, `Roof_Dented`, `Door_R_Skin_Dented`, `Door_L_Skin_Dented`, `BedSide_R_Dented`, `BedSide_L_Dented`, `Tailgate_Dented` (each beside its `_OK` mesh)
-- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tailgate` (gone / cracked / cracked), `Armor_Windshield` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Armor_Bed_L` (gone / gone / cracked), `Armor_Door_R` (gone / gone / cracked), `Armor_Door_L` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tailgate` (gone / cracked / cracked), `Armor_Bed_L` (gone / gone / cracked), `Armor_Windshield` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Armor_Door_R` (gone / gone / cracked), `Armor_Door_L` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
 - Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Hood`, `Dmg_Soot_Side`
 - Sag when damaged: `Bumper_Front` [0.08, 0, 0], `Hood` [0, 0, 0.05], `Door_R` [0, 0.07, 0], `Bumper_Rear` [-0.07, 0, 0]
 - Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
@@ -128,6 +129,68 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 - `t_fire` Attack: gunner firing: The gunner sweeps the mounted gun across the car side and fires in bursts: muzzle flash, tracers, recoil.
 - `t_hit` Getting hit: Rounds land on the truck: sparks, the body rocks, the crew flinches. After enough hits it goes to the damaged state, then starts over.
 - `t_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
+
+## Raider flatbed (`raider_flatbed.glb`)
+The technical's cousin: two riflemen on a flat deck, shooting from different stances on either side.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+
+Other pivots (breakable or hinged, at rest): `Steer_FR` [1.4, 0.4, 0.7], `Wheel_FR` [1.4, 0.4, 0.7], `Steer_FL` [1.4, 0.4, -0.7], `Wheel_FL` [1.4, 0.4, -0.7], `Wheel_RR` [-1.4, 0.4, 0.7], `Wheel_RL` [-1.4, 0.4, -0.7], `Fender_FR` [1.5, 0.9, 0.67], `Fender_FL` [1.5, 0.9, -0.67], `Hood` [0.8, 1.13, 0], `Bumper_Front` [2.2, 0.6, 0], `Roof` [-0.03, 1.69, 0], `SteeringWheel` [0.36, 1.13, -0.36], `Door_R` [0.76, 0.84, 0.79], `Armor_Door_R` [0.18, 0.72, 0.81], `Door_L` [0.76, 0.84, -0.79], `Armor_Door_L` [0.18, 0.72, -0.81], `Armor_Windshield` [0.62, 1.41, 0], `Headboard` [-0.54, 1, 0], `Headboard_Plate` [-0.58, 1.72, 0.4], `Rail_R` [-1.6, 1, 0.93], `Rail_L` [-1.6, 1, -0.93], `Tail_Board` [-2.62, 1, 0], `Deck_Drum` [-0.84, 1, 0.1], `Spot_A` [-1.25, 1, -0.42], `RifleA_Yaw` [-1.0709, 2.3606, -0.4567], `RifleA_Pitch` [-1.0709, 2.3606, -0.4567], `Spot_B` [-2.2, 1, -0.42], `RifleB_Yaw` [-1.9963, 1.9848, -0.4014], `RifleB_Pitch` [-1.9963, 1.9848, -0.4014], `Bumper_Rear` [-2.6, 0.5, 0]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `Tail_Board` | damaged | [-2.61, 1.18, 0] | [0.07, 0.4, 1.7] |
+| `Rail_L` | wrecked | [-1.735, 1.2074, -0.8243] | [1.85, 0.4441, 0.2833] |
+| `Deck_Drum` | wrecked | [-0.8578, 1.3, 0.0134] | [0.4204, 0.6, 0.7492] |
+| `Headboard_Plate` | wrecked | [-0.5905, 1.72, 0.42] | [0.029, 0.4533, 0.8561] |
+| `Rail_R` | never | [-1.735, 1.2074, 0.8243] | [1.85, 0.4441, 0.2833] |
+| `Headboard` | never | [-0.545, 1.488, 0] | [0.12, 1.016, 1.9] |
+| `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.0239] | [0.3722, 0.4938, 1.3122] |
+| `Hood` | wrecked | [1.4538, 1.0582, 0] | [1.3311, 0.1872, 1.142] |
+| `Door_L` | wrecked | [0.1872, 1.0804, -0.8424] | [1.1545, 1.1702, 0.2929] |
+| `Fender_FL` | wrecked | [1.4625, 0.8108, -0.6784] | [1.3832, 0.6813, 0.2732] |
+| `Bumper_Front` | wrecked | [2.195, 0.7473, 0] | [0.35, 0.7174, 1.62] |
+| `Armor_Door_R` | wrecked | [0.18, 1.0424, 0.7814] | [0.8492, 1.0298, 0.1032] |
+| `Wheel_FR` | wrecked | [1.4, 0.4, 0.7] | [0.838, 0.838, 0.26] |
+| `Fender_FR` | never | [1.4422, 0.8109, 0.6796] | [1.4253, 0.6827, 0.2707] |
+| `Door_R` | never | [0.1872, 1.0804, 0.7645] | [1.1545, 1.1702, 0.137] |
+| `Armor_Door_L` | never | [0.18, 0.7, -0.819] | [0.8492, 0.3451, 0.028] |
+| `Roof` | never | [-0.03, 1.692, 0] | [1.0294, 0.0669, 1.4632] |
+| `Bumper_Rear` | never | [-2.548, 0.5, 0] | [0.296, 0.11, 1.52] |
+
+### Damage-state nodes
+- Dented twins: `Fender_FR_Dented`, `Fender_FL_Dented`, `Hood_Dented`, `Roof_Dented`, `Door_R_Skin_Dented`, `Door_L_Skin_Dented` (each beside its `_OK` mesh)
+- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tail_Board` (gone / cracked / cracked), `Rail_L` (gone / gone / cracked), `Deck_Drum` (gone / gone / cracked), `Headboard_Plate` (gone / gone / cracked), `Armor_Windshield` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Armor_Door_R` (gone / gone / cracked), `Armor_Door_L` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Hood`, `Dmg_Soot_Side`
+- Sag when damaged: `Bumper_Front` [0.08, 0, 0], `Hood` [0, 0, 0.05], `Door_R` [0, 0.07, 0], `Bumper_Rear` [-0.07, 0, 0]
+- Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
+- Effect nodes: `FX_Muzzle_A` on `RifleA_Pitch`, `FX_Muzzle_B` on `RifleB_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Bed` on `Body`, `FX_Exhaust` on `Body`, `FX_Sparks_Side` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (81)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_RiflemanA` | `Spot_A` | ArmL | `IK_RiflemanA_HandL` | `RifleA_Pitch` |
+| `Crew_RiflemanA` | `Spot_A` | ArmR | `IK_RiflemanA_HandR` | `RifleA_Pitch` |
+| `Crew_RiflemanA` | `Spot_A` | LegL | `IK_RiflemanA_FootL` | `Spot_A` |
+| `Crew_RiflemanA` | `Spot_A` | LegR | `IK_RiflemanA_FootR` | `Spot_A` |
+| `Crew_RiflemanB` | `Spot_B` | ArmL | `IK_RiflemanB_HandL` | `RifleB_Pitch` |
+| `Crew_RiflemanB` | `Spot_B` | ArmR | `IK_RiflemanB_HandR` | `RifleB_Pitch` |
+| `Crew_RiflemanB` | `Spot_B` | LegL | `IK_RiflemanB_FootL` | `Spot_B` |
+| `Crew_RiflemanB` | `Spot_B` | LegR | `IK_RiflemanB_FootR` | `Spot_B` |
+| `Crew_Driver` | `Body` | ArmL | `IK_Driver_HandL` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | ArmR | `IK_Driver_HandR` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | LegL | `IK_Driver_FootL` | `Body` |
+| `Crew_Driver` | `Body` | LegR | `IK_Driver_FootR` | `Body` |
+
+### Animations in the Dev Tool
+- `f_drive` Driving: Rolling at speed with the two riflemen riding the bumps, rifles up and watching their side.
+- `f_fire` Attack: rifles firing: Both riflemen fire short bursts at the car, each in his own time. Pick the side and a stance for each, or leave it on 0 to see them change.
+- `f_hit` Getting hit: Rounds land on the truck: sparks, the body rocks, the men flinch. After enough hits it goes to the damaged state, then starts over.
+- `f_wreck` Wrecking: It takes the killing hit: a blast, panels, a rail and a wheel torn off, the men gone, and a burning hulk. Then it resets.
 
 ## Raider bike (`raider_bike.glb`)
 Small and fast. Comes up on either side and swings a bat or lobs fire bottles. Dies to gunfire or a swerve.

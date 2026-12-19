@@ -8,6 +8,9 @@ extends RefCounted
 #   EnemyParts.swing(rig, "bat_back", "bat_hit", k)  his arm and chest between two poses of the rig's swing list, k = 0 to 1
 #   EnemyParts.hold(rig, "Weapon_OilCan")            what is in his swinging hand ("" = nothing)
 #   EnemyParts.aim(rig, at)                          points a hand-held gun at a place in the world, either side; returns the muzzle
+#   EnemyParts.face(rig, which, "right")             a rifleman on the flatbed crosses to that side of the deck and faces out (he starts on the left)
+#   EnemyParts.pose(rig, "Crew_RiflemanA", "kneel")  his stance: stand, kneel, brace or lean_out (the rig's poses list)
+#   EnemyParts.flash(rig, which, on)                 the muzzle flash of a gun in the aim list
 #   EnemyParts.refresh(rig)                          call after rig.set_state() on a vehicle that already lost a part this way
 
 static func knock_off(r: EnemyRig, piece: String, debris_parent: Node = null, drift := 0.0) -> bool:
@@ -47,6 +50,9 @@ static func unseat(r: EnemyRig, who: String) -> void:
     for c in r.def.crew:
         if c.node == who and c.has("seated"):
             r.part(c.seated.node).visible = false
+            for k in c.seated.get("poses", {}):
+                r.part(c.seated.poses[k]).visible = false
+            r.set_meta("unseated_" + who, true)
             for n in c.seated.instead_of:
                 r.part(n).visible = true
 
@@ -89,13 +95,15 @@ static func hold(r: EnemyRig, what: String) -> void:
 static func twist(r: EnemyRig, upper: String, by: float) -> void:
     for c in r.def.crew:
         if c.upper == upper:
-            _turn(r.part(upper), [0.0, by, -float(c.lean)])
+            _turn(r.part(upper), [0.0, by, -float(r.get_meta("lean_" + String(c.node), c.lean))])
 
 # Guns named in the rig's aim list: the bike's machine pistol, and the riflemen (pass which = 1 for the second).
 static func aim(r: EnemyRig, at: Vector3, which := 0) -> Vector3:
     var a = r.def.aim
     if a is Array:
         a = a[which]
+    if a.has("spot"):
+        return _aim_rifle(r, a, at)
     var yaw := r.part(a.yaw)
     var pitch := r.part(a.pitch)
     var local: Vector3 = (yaw.get_parent() as Node3D).global_transform.affine_inverse() * at - yaw.position
@@ -106,4 +114,62 @@ static func aim(r: EnemyRig, at: Vector3, which := 0) -> Vector3:
         twist(r, a.torso.node, y * float(a.torso.share))
     if a.has("head"):
         r.part(a.head.node).rotation.y = y * float(a.head.share)
+    return r.part(a.muzzle).global_position
+
+static func _gun(r: EnemyRig, which: int) -> Dictionary:
+    return r.def.aim[which] if r.def.aim is Array else r.def.aim
+
+static func flash(r: EnemyRig, which: int, on: bool) -> void:
+    r.part(_gun(r, which).flash).visible = on
+
+static func face(r: EnemyRig, which: int, to: String) -> void:
+    var a := _gun(r, which)
+    var s: Dictionary = a.sides[to]
+    r.part(a.spot).transform = Transform3D(Basis(Vector3.UP, float(s.turn)), Vector3(s.at[0], s.at[1], s.at[2]))
+
+static func pose(r: EnemyRig, who: String, to: String) -> void:
+    var s: Dictionary = r.def.poses[who][to]
+    for c in r.def.crew:
+        if c.node != who:
+            continue
+        r.set_meta("lean_" + who, s.lean)
+        r.set_meta("face_" + who, s.face)
+        r.part(who).transform = Transform3D(Basis(Vector3.UP, float(s.face)), Vector3(s.hip[0], s.hip[1], s.hip[2]))
+        twist(r, c.upper, 0.0)
+        for l in c.limbs:
+            for limb in r.limbs:
+                if limb.up != r.part(l.nodes[0]):
+                    continue
+                var i := 0 if String(l.id).ends_with("L") else 1
+                if limb.arm:
+                    if i == 0: limb.target = r.part(s.hold)
+                else:
+                    limb.target.position = Vector3(s.feet[i][0], s.feet[i][1], s.feet[i][2])
+                    limb.pole = Vector3(s.knee[i][0], s.knee[i][1], s.knee[i][2])
+        if not r.get_meta("unseated_" + who, false):
+            for k in c.seated.poses:
+                r.part(c.seated.poses[k]).visible = k == to
+
+# A rifleman: the chest takes most of the turn, the head follows, and the rifle, which hangs on the chest, makes up the rest.
+static func _aim_rifle(r: EnemyRig, a: Dictionary, at: Vector3) -> Vector3:
+    var spot := r.part(a.spot)
+    var upper := r.part(a.torso.node)
+    var yaw := r.part(a.yaw)
+    var pitch := r.part(a.pitch)
+    var local: Vector3 = spot.global_transform.affine_inverse() * at
+    var turn := clampf(atan2(-local.z, local.x), float(a.yaw_limits[0]), float(a.yaw_limits[1]))
+    twist(r, a.torso.node, turn * float(a.torso.share))
+    var from: Vector3 = spot.global_transform.affine_inverse() * pitch.global_position
+    turn = clampf(atan2(-(local.z - from.z), local.x - from.x), float(a.yaw_limits[0]), float(a.yaw_limits[1]))
+    var up := clampf(atan2(local.y - from.y, maxf(Vector2(local.x - from.x, local.z - from.z).length(), 0.5)), float(a.pitch_limits[0]), float(a.pitch_limits[1]))
+    var dir: Vector3 = upper.global_transform.basis.orthonormalized().inverse() * (spot.global_transform.basis.orthonormalized() * Vector3(cos(turn) * cos(up), sin(up), -sin(turn) * cos(up)))
+    yaw.rotation = Vector3(0.0, atan2(-dir.z, dir.x), 0.0)
+    pitch.rotation = Vector3(0.0, 0.0, atan2(dir.y, Vector2(dir.x, dir.z).length()))
+    var who := String(a.who)
+    var lean := 0.0
+    var turned := -0.5
+    for c in r.def.crew:
+        if c.node == who: lean = float(r.get_meta("lean_" + who, c.lean))
+    turned = float(r.get_meta("face_" + who, r.part(who).rotation.y))
+    _turn(r.part(a.head.node), [0.0, turn * 0.3 - turned * 0.8, lean * 0.8])
     return r.part(a.muzzle).global_position
