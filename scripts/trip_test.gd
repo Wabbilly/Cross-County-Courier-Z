@@ -104,6 +104,7 @@ func _go() -> void:
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_travel()
+    if error == "": error = await _check_scenery()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -1893,6 +1894,8 @@ func _near(c: Color, hex: String) -> bool:
     var h := Color(hex)
     return absf(c.r - h.r) + absf(c.g - h.g) + absf(c.b - h.b) < 0.03
 
+func _check_scenery() -> String: return await load("res://scripts/trip_test_scenery.gd").new(self).run()
+
 func _check_road() -> String:
     var problems: Array = Game.world_problems()
     if not problems.is_empty():
@@ -1980,8 +1983,8 @@ func _check_road() -> String:
     if run.scenery.look_now() != looks[1] or not _near(run.scenery.env.fog_light_color, L[looks[1]].fog) or not _near(run.scenery.ground_under_car(), L[looks[1]].ground):
         return "the look did not change to %s after the state line" % looks[1]
     var st: Dictionary = run.scenery.stats()
-    if int(st.in_view) > 14:
-        return "%d prop shapes are being drawn at once; the scenery is meant to stay under 15 draw calls" % int(st.in_view)
+    if int(st.in_view) > int(Game.CFG.scenery.most_drawn):
+        return "%d models are being drawn at once; the scenery is meant to stay under %d" % [int(st.in_view), int(Game.CFG.scenery.most_drawn)]
     run.prog = run.miles - 0.05
     var guard := 0
     while not run.hud.has("done") and guard < 600:

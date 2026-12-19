@@ -53,6 +53,8 @@ static func paint(color := Color.WHITE, see_through := false, glow := false, sid
         m.set_shader_parameter("albedo", color)
         m.set_shader_parameter("sideways", sideways)
         m.set_shader_parameter("relief", relief)
+        m.set_shader_parameter("grain", 1.0 if relief > 0.0 else 0.0)
+        if relief > 0.0: m.set_shader_parameter("tarmac", RunLand.pic("road"))
         _mats[key] = m
     return _mats[key]
 
@@ -141,6 +143,7 @@ func tick(at: float) -> void:
         rows[k] = side[j] + (side[j + 1] - side[j]) * r - x0 - heading * s
         rows[k + 1] = high[j] + (high[j + 1] - high[j]) * r - y0 - grade * s
         rows[k + 2] = slope[j] + (slope[j + 1] - slope[j]) * r
+    rows[3] = fposmod(at, 1600.0)      # how far down the road the car is, for pictures that lie on it (round and round: they all repeat within 1600 m)
     img.set_data(N, 1, false, Image.FORMAT_RGBAF, rows.to_byte_array())
     texture().update(img)
 

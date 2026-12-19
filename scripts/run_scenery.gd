@@ -1,41 +1,76 @@
 class_name RunScenery
 extends Node3D
-# The world a run drives through: sky, fog, sun, the ground and everything standing beside the road.
-# Each stretch of the trip has a "look" (desert, coast, city, farm, forest, mountain, plains, swamp). Which stretch
-# has which look comes from Game.trip_track(); what a look is made of, every colour, prop and density, is the table
-# Game.CFG.scenery. Nothing about how a region looks is decided in this file.
+# The world a run drives through: sky, fog, sun, the land (scripts/run_land.gd) and everything standing beside the road.
+# Each stretch of the trip has a "look" (red rock, Mojave, bayou, rust belt ...). Which stretch has which look comes from Game.trip_track(); what a look is made
+# of, every colour, prop and density, is the table Game.CFG.scenery (scripts/scenery_cfg.gd). Nothing about how a region looks is decided in this file.
+#
+# What stands beside the road comes from five lists, so that a long run does not repeat:
+#   base       small things everywhere in that look (bushes, rocks, grass), scattered by density
+#   sets       a look has several prop sets; every few hundred metres the next one is drawn (never the same twice running)
+#   rows       things at a fixed spacing: fences, power poles with their wires, guardrails, bridge rails
+#   sites      one big thing at a time (a motel, a wreck, a water tower): the land is levelled for it and nothing else is put there
+#   landmarks  the real places along a road, from data/world.json, each at its own mile
 #
 # How it stays cheap on a phone:
-#   - the ground is one MultiMesh of strips, each strip tinted for its own spot on the trip (one draw call);
-#   - every prop shape is one mesh with its colours in the vertices, drawn through one MultiMesh (one draw call per
-#     shape in view, however many trees there are), all sharing one material, none casting shadows;
-#   - nothing is moved one by one: the roadside hangs under two nodes that slide past (near, and a slower far layer),
-#     and a prop is only written once, when the road ahead is built.
-# A change of look happens on the road at its mile: ground strips and props ahead are already in the new look as they
-# come into view, mixed over CFG.scenery.blend_metres, and the sky, fog and sun change as the car drives through.
+#   - every model is one mesh drawn through one MultiMesh (one draw call per model in view, however many stand there), no shadows but one soft dark patch under
+#     each thing (all patches are one more draw call);
+#   - all models share one picture sheet and a few materials; a model can hold several variants and one is shown per instance (scripts/scenery_prop.gdshader);
+#   - nothing is moved one by one: the roadside hangs under one node that slides past, and a prop is written once, when the road ahead is built;
+#   - heavy models have a simple far version ("thin" in data/scenery_models.json).
 
 const ROAD_HALF := 7.4          # half the width of the asphalt, the same as in run.gd
-const DASH_GAP := 12.0
 
 var run: Node
 var S: Dictionary = Game.CFG.scenery
 var track := {}
 var rng := RandomNumberGenerator.new()
 var metres_per_mile := 15.0
-var near: Node3D
-var far: Node3D
-var layers := []                # [{node, drift, to}]  to = how far along the layer props have been placed, metres
-var ground: MultiMesh
-var ground_rows := 0
-var row_colors := PackedColorArray()      # the ground colour of each strip, kept for ground_under_car()
-var rows_laid := 0
-var row0 := 0.0                 # where ground row 0 starts, road metres
-var pools := {}                 # shape -> {mm, node, next, cap, layer, live_to}
-var dashes: Node3D
+var land: RunLand
+var near: Node3D                # everything beside the road hangs here
+var layers := []                # [{ahead, to}]  how far ahead each kind of thing is built, and how far it has been
+var pools := {}                 # model -> {mm, node, next, cap, live_to, ...}
+var spots := []                 # the sites and landmarks of the trip, in driving order: {d, x, side, shape, ...}
+var spot_next := 0
+var sets := []                  # [{from, to, look, set}] which prop set stands where
+var shade: Dictionary
 var env: Environment
-var sky: ProceduralSkyMaterial
+var sky: ShaderMaterial
 var sun: DirectionalLight3D
 var sky_key := ""
+var planned := false
+var weather: RunWeather
+
+static var _index := {}         # data/scenery_models.json
+static var _mats := {}
+static var _meshes := {}
+
+static func models() -> Dictionary:
+    if _index.is_empty(): _index = JSON.parse_string(FileAccess.get_file_as_string("res://data/scenery_models.json"))
+    return _index
+
+static func mesh(id: String) -> Mesh:
+    if not _meshes.has(id):
+        _meshes[id] = load("res://assets/scenery/models/%s.res" % id) if models().has(id) else RunShapes.build(Game.CFG.scenery.shapes[id])
+    return _meshes[id]
+
+static func material(leaf: bool, rigid: bool, ahead: float) -> ShaderMaterial:
+    var key := "%s %s %s" % [leaf, rigid, ahead]
+    if not _mats.has(key):
+        var kind := "shader %s" % leaf
+        if not _mats.has(kind):
+            var sh := Shader.new()
+            var code: String = load("res://scripts/scenery_prop.gdshader").code
+            sh.code = code.replace("//LEAF//", "#define LEAF") if leaf else code
+            _mats[kind] = sh
+        var m := ShaderMaterial.new()
+        m.shader = _mats[kind]
+        m.set_shader_parameter("bend_map", RunBend.texture())
+        m.set_shader_parameter("solid", RunLand.pic("solid"))
+        if leaf: m.set_shader_parameter("leaf", RunLand.pic("leaf"))
+        m.set_shader_parameter("rigid", 1.0 if rigid else 0.0)
+        m.set_shader_parameter("ahead", ahead)
+        _mats[key] = m
+    return _mats[key]
 
 func setup(r: Node) -> void:
     run = r
@@ -43,14 +78,15 @@ func setup(r: Node) -> void:
     metres_per_mile = Game.metres_per_mile(run.miles)
     rng.seed = hash("%s>%s#%d" % [run.run.stops[0], run.run.to, int(Game.state.runs)])
     _build_sky()
-    _build_road()
+    land = RunLand.new()
+    add_child(land)
+    land.setup(run, self)
     near = Node3D.new()
-    far = Node3D.new()
     add_child(near)
-    add_child(far)
-    layers = [{"node": near, "drift": 1.0, "to": 0.0, "ahead": float(S.see_ahead_near)}, {"node": far, "drift": float(S.far_drift), "to": 0.0, "ahead": float(S.see_ahead)}]
-    _build_ground()
-    _build_pools()
+    for a in [S.see_ahead_verge, S.see_ahead_near, S.see_ahead]: layers.append({"ahead": float(a), "to": 0.0})
+    weather = RunWeather.new()
+    add_child(weather)
+    weather.setup(run, self)
 
 # ---------- which look is where
 # The look at a mile of the trip: [look, the look it is turning into, how far along that change (0..1)].
@@ -79,262 +115,487 @@ func look_now() -> String:
 func _look(id: String) -> Dictionary:
     return S.looks[id]
 
-func _blend(m: Array, key: String) -> Color:
-    return Color(String(_look(m[0])[key])).lerp(Color(String(_look(m[1])[key])), float(m[2]))
+func _blend(m: Array, key: String, other := "") -> Color:
+    var a := _look(m[0])
+    var b := _look(m[1])
+    return Color(String(a.get(key, a.get(other, "808080")))).lerp(Color(String(b.get(key, b.get(other, "808080")))), float(m[2]))
 
-func _blend_num(m: Array, key: String) -> float:
-    return lerpf(float(_look(m[0])[key]), float(_look(m[1])[key]), float(m[2]))
+func _blend_num(m: Array, key: String, d := 0.0) -> float:
+    return lerpf(float(_look(m[0]).get(key, d)), float(_look(m[1]).get(key, d)), float(m[2]))
 
 # ---------- sky, fog and sun
 func _build_sky() -> void:
     env = Environment.new()
     env.background_mode = Environment.BG_SKY
-    sky = ProceduralSkyMaterial.new()
+    sky = ShaderMaterial.new()
+    sky.shader = preload("res://scripts/scenery_sky.gdshader")
+    sky.set_shader_parameter("clouds", RunLand.pic("clouds"))
+    sky.set_shader_parameter("far_land", RunLand.pic("far"))
     var s := Sky.new()
     s.sky_material = sky
     s.radiance_size = Sky.RADIANCE_SIZE_64      # small: the sky is repainted while the look changes
+    s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
     env.sky = s
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_white = float(S.white)
+    env.tonemap_exposure = float(S.exposure)
     env.fog_enabled = true
+    env.fog_sky_affect = 0.0
     var we := WorldEnvironment.new()
     we.environment = env
     add_child(we)
     sun = DirectionalLight3D.new()
-    sun.rotation = Vector3(float(S.sun_angle[0]), float(S.sun_angle[1]), 0)
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
     sun.directional_shadow_max_distance = 60.0
     add_child(sun)
 
-func _weather() -> void:
+func _air() -> void:
     var m := mix_at(run.prog)
     env.fog_light_color = _blend(m, "fog")
     env.fog_density = _blend_num(m, "fog_density")
+    env.ambient_light_color = _blend(m, "shade", "sky_top")
     env.ambient_light_energy = _blend_num(m, "ambient")
-    sun.rotation.y = float(S.sun_angle[1]) + run.bend.heading
+    sun.rotation = Vector3(-_blend_num(m, "sun_high", -float(S.sun_angle[0])), float(S.sun_angle[1]) + run.bend.heading, 0)
     sun.light_color = _blend(m, "sun")
     sun.light_energy = _blend_num(m, "sun_energy")
-    var steps := maxf(1.0, float(S.sky_steps))      # the sky itself changes in a few steps, not every frame
+    sky.set_shader_parameter("around", run.bend.heading)
+    var steps := maxf(1.0, float(S.sky_steps))      # the rest of the sky changes in a few steps, not every frame
     var stepped := [m[0], m[1], roundf(float(m[2]) * steps) / steps]
     var key := "%s>%s:%.3f" % stepped
-    if key != sky_key:
-        sky_key = key
-        sky.sky_top_color = _blend(stepped, "sky_top")
-        sky.sky_horizon_color = _blend(stepped, "sky_horizon")
-        sky.ground_horizon_color = _blend(stepped, "fog")
-        sky.ground_bottom_color = _blend(stepped, "ground")
+    if key == sky_key: return
+    sky_key = key
+    var far: Array = Game.SCENERY_LAYERS.far
+    var cl: Array = Game.SCENERY_LAYERS.clouds
+    var a := _look(m[0])
+    var b := _look(m[1])
+    var pair := func(k: String, d): return [a.get(k, d), b.get(k, d)]
+    sky.set_shader_parameter("top", _blend(stepped, "sky_top"))
+    sky.set_shader_parameter("middle", _blend(stepped, "sky_middle", "sky_top"))
+    sky.set_shader_parameter("low", _blend(stepped, "sky_horizon"))
+    sky.set_shader_parameter("under", _blend(stepped, "ground"))
+    sky.set_shader_parameter("glow", _blend(stepped, "sun"))
+    sky.set_shader_parameter("glow_size", _blend_num(stepped, "glow", 0.3))
+    sky.set_shader_parameter("cloud_light", _blend(stepped, "cloud_light", "sun"))
+    sky.set_shader_parameter("cloud_dark", _blend(stepped, "cloud_dark", "sky_horizon"))
+    var c: Array = pair.call("clouds", ["scattered", 0.6])
+    var f: Array = pair.call("horizon", ["none", 0.0, "ffffff"])
+    sky.set_shader_parameter("pick", Vector4(cl.find(c[0][0]), cl.find(c[1][0]), far.find(f[0][0]), far.find(f[1][0])))
+    sky.set_shader_parameter("cover", Vector2(c[0][1], c[1][1]))
+    sky.set_shader_parameter("near_haze", Vector2(f[0][1], f[1][1]))
+    for i in range(2):
+        var t := Color(String(f[i][2] if f[i].size() > 2 else "ffffff"))
+        sky.set_shader_parameter(["tint_a", "tint_b"][i], Vector3(t.r, t.g, t.b))
+    sky.set_shader_parameter("turn", float(stepped[2]))
+    land.dress(stepped, _blend(stepped, "sky_horizon").lerp(_blend(stepped, "sky_top"), 0.35))
 
-# ---------- the road itself (the same everywhere)
-func _slab(wide: float, pos: Vector3, color: String, relief := 0.0) -> void:      # its edges fall exactly on the points the bend is known at, so nothing painted on it sinks in
-    var mi := MeshInstance3D.new()
-    mi.mesh = RunBend.strip(wide, RunBend.STEP * (RunBend.N - 1))
-    mi.material_override = RunBend.paint(Color(color), false, false, 1.0, relief)
-    mi.position = pos + Vector3(0, 0, RunBend.BACK - RunBend.STEP * (RunBend.N - 1) / 2.0)
-    mi.custom_aabb = AABB(Vector3(-300, -200, -450), Vector3(600, 400, 900))
-    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(mi)
+# ---------- laying the trip out, once (the ramps have to be known first)
+func _plan() -> void:
+    planned = true
+    var length: float = run.miles * metres_per_mile
+    _plan_marks(length)
+    land.plan(rng, length)
+    # prop sets, one after the other, following the looks
+    var d := -float(S.see_behind) * 2.0
+    var last := ""
+    while d < length + float(S.see_ahead):
+        var look := look_of(clampf(d, 0.0, length) / metres_per_mile)
+        var of: Dictionary = _look(look).get("sets", {})
+        var names := of.keys().filter(func(n): return "%s %s" % [look, n] != last or of.size() == 1)
+        var pick := String(names[rng.randi() % names.size()]) if not names.is_empty() else ""
+        last = "%s %s" % [look, pick]
+        var long := rng.randf_range(float(S.set_long[0]), float(S.set_long[1]))
+        sets.append({"from": d, "to": d + long, "look": look, "set": pick})
+        d += long
+    _plan_sites(length)
+    spots.sort_custom(func(a, b): return float(a.d) < float(b.d))
+    _build_pools()
 
-func _build_road() -> void:
-    var c: Dictionary = S.road
-    var relief := float(Game.CFG.road_shape.relief)
-    _slab(ROAD_HALF * 2, Vector3.ZERO, c.asphalt, relief)
-    _slab(0.18, Vector3(-ROAD_HALF + 0.35, 0.02, 0), c.line_left)
-    _slab(0.18, Vector3(ROAD_HALF - 0.35, 0.02, 0), c.line_right)
-    dashes = Node3D.new()
-    add_child(dashes)
-    var mm := MultiMesh.new()
-    mm.transform_format = MultiMesh.TRANSFORM_3D
-    var dash := BoxMesh.new()
-    dash.size = Vector3(0.16, 0.02, 3.2)
-    mm.mesh = dash
-    mm.instance_count = 3 * 60
-    for i in range(60):
-        for l in range(3):
-            mm.set_instance_transform(i * 3 + l, Transform3D(Basis(), Vector3(-3.7 + 3.7 * l, 0.012, -620.0 + i * DASH_GAP)))
-    var mmi := MultiMeshInstance3D.new()
-    mmi.multimesh = mm
-    mmi.material_override = RunBend.paint(Color(String(c.dashes)))
-    mm.custom_aabb = AABB(Vector3(-300, -200, -700), Vector3(600, 400, 900))
-    mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    dashes.add_child(mmi)
+# The real places along the way: CFG.scenery.marks says what each kind looks like.
+func _plan_marks(length: float) -> void:
+    for k in track.landmarks:
+        var what: Dictionary = S.marks.get(String(k.kind), {})
+        if what.is_empty(): continue
+        var d := clampf(float(k.at) * metres_per_mile, 0.0, length)
+        if what.has("river"):
+            land.rivers.append({"at": d, "half": float(what.river.half), "deep": float(what.river.get("deep", 9.0)), "truss": String(what.river.get("truss", "")), "name": String(k.name)})
+        if what.has("raised"):
+            var long := float(what.raised.long)
+            land.raised.append({"from": d - long / 2.0, "to": d + long / 2.0})
+        var side := -1.0 if String(k.get("side", "right")) == "left" else 1.0
+        var parts: Array = what.get("parts", [])
+        if parts.is_empty(): continue
+        for shift in [0.0, 30.0, -30.0, 60.0, -60.0, 95.0, -95.0, 135.0, -135.0, 180.0, -180.0, 240.0, -240.0]:      # a ramp may be in the way: a little further on, then
+            if d + shift < 30.0 or d + shift > length - 20.0: continue
+            if not _spot(parts[0], d + shift + float(parts[0].get("along", 0.0)), side * float(parts[0].get("side", 1.0)), true, String(k.name)): continue
+            for i in range(1, parts.size()): _spot(parts[i], d + shift + float(parts[i].get("along", 0.0)), side * float(parts[i].get("side", 1.0)), true, String(k.name))
+            break
 
-# ---------- the ground: strips across the road, each in the colour of its own mile
-func _multimesh(mesh: Mesh, count: int, parent: Node3D) -> MultiMeshInstance3D:
-    var mm := MultiMesh.new()
-    mm.transform_format = MultiMesh.TRANSFORM_3D
-    mm.use_colors = true
-    mm.mesh = mesh
-    mm.instance_count = count
-    var hidden := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
-    for i in range(count):
-        mm.set_instance_transform(i, hidden)
-        mm.set_instance_color(i, Color.WHITE)
-    var length := float(Game.CFG.world_speed) * float(Game.CFG.run_max_sec) * 1.3 + float(S.see_ahead)      # the longest a run's road can get
-    mm.custom_aabb = AABB(Vector3(-float(S.ground_width), -200, -length), Vector3(float(S.ground_width) * 2.0, 600, length + 200.0))
-    var mmi := MultiMeshInstance3D.new()
-    mmi.multimesh = mm
-    mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    parent.add_child(mmi)
-    return mmi
+func set_at(d: float) -> Dictionary:
+    for s in sets:
+        if d < float(s.to): return s
+    return sets[-1]
 
-func _build_ground() -> void:
-    var unit := BoxMesh.new()
-    unit.size = Vector3(1, 0.1, 1)
-    ground_rows = int(ceil((float(S.see_ahead) + float(S.see_behind)) / float(S.row))) + 3
-    var node := _multimesh(unit, ground_rows * 3, near)
-    node.material_override = RunBend.paint(Color.WHITE, false, false, 1.0, float(Game.CFG.road_shape.relief))
-    ground = node.multimesh
-    row_colors.resize(ground_rows)
+func _plan_sites(length: float) -> void:
+    var d := 90.0 + rng.randf_range(0.0, 120.0)
+    var last := ""
+    while d < length - 60.0:
+        var s := set_at(d)
+        var L := _look(s.look)
+        var choice: Array = L.get("sites", []) + (L.get("sets", {}).get(s.set, {}).get("sites", []) if s.set != "" else []) + S.sites
+        var tier := 1.0 + (float(Game.danger_tier(run.run, d / metres_per_mile)) - 1.0) * float(S.tier_wreckage)      # rougher country, more wreckage
+        var sum := 0.0
+        for c in choice: sum += float(c.get("often", 1.0)) * (tier if bool(c.get("wreck", false)) else 1.0)
+        var dice := rng.randf() * sum
+        for c in choice:
+            dice -= float(c.get("often", 1.0)) * (tier if bool(c.get("wreck", false)) else 1.0)
+            if dice <= 0.0:
+                if String(c.shape) != last or choice.size() < 3:
+                    var side: float = float(c.side) if c.has("side") else (1.0 if rng.randf() < 0.6 else -1.0)
+                    if not _spot(c, d, side) and not c.has("side"): _spot(c, d, -side)
+                    last = String(c.shape)
+                break
+        var gap: Array = L.get("site_gap", S.site_gap)
+        d += rng.randf_range(float(gap[0]), float(gap[1])) / lerpf(1.0, tier, 0.5)
 
-func _lay_row(k: int) -> void:
-    var row := float(S.row)
-    var d := row0 + (k + 0.5) * row
-    var m := mix_at(d / metres_per_mile)
-    var slot := (k % ground_rows) * 3
-    var width := float(S.ground_width)
-    ground.set_instance_color(slot, _blend(m, "ground"))
-    row_colors[k % ground_rows] = _blend(m, "ground")
-    ground.set_instance_transform(slot + 1, Transform3D(Basis.from_scale(Vector3(ROAD_HALF * 2 + 3.0, 1, row)), Vector3(0, -0.08, -d)))
-    ground.set_instance_color(slot + 1, _blend(m, "shoulder"))
-    # open water beside the road (the coast): it fades in and out of the ground colour as the look changes
-    var wa: Dictionary = _look(m[0]).get("water", {})
-    var wb: Dictionary = _look(m[1]).get("water", {})
-    var w: Dictionary = wb if (wa.is_empty() or float(m[2]) >= 0.5) and not wb.is_empty() else wa
-    var cut: Vector2 = run.ramps.cut(d - row / 2.0, d + row / 2.0) if w.is_empty() else Vector2.ZERO
-    if cut != Vector2.ZERO:      # a ramp drops away here: the land stops at the edges of its cut
-        ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(cut.x + width / 2.0, 1, row)), Vector3((cut.x - width / 2.0) / 2.0, -0.12, -d)))
-        ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3(width / 2.0 - cut.y, 1, row)), Vector3((cut.y + width / 2.0) / 2.0, -0.12, -d)))
-        ground.set_instance_color(slot + 2, _blend(m, "ground"))
-        return
-    if w.is_empty():
-        ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width, 1, row)), Vector3(0, -0.12, -d)))
-        ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-        return
-    var share := 1.0
-    if wa.is_empty(): share = float(m[2])
-    elif wb.is_empty(): share = 1.0 - float(m[2])
-    var reach := width / 2.0 - float(w.from)
-    # the ground strip stops where the water starts, so the two never overlap (overlapping flat faces flicker far off on a phone)
-    ground.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3(width - reach, 1, row)), Vector3(-float(w.side) * reach / 2.0, -0.12, -d)))
-    ground.set_instance_transform(slot + 2, Transform3D(Basis.from_scale(Vector3(reach, 1, row)), Vector3(float(w.side) * (float(w.from) + reach / 2.0), -0.12, -d)))
-    ground.set_instance_color(slot + 2, _blend(m, "ground").lerp(Color(String(w.color)), share))
+# One big thing at its place, if there is room: on level ground of its own, clear of ramps, water and the other big things. sure = a landmark: it may push others out.
+func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") -> bool:
+    var size := rng.randf_range(float(c.size[0]), float(c.size[1])) if c.has("size") else 1.0
+    var box := _bounds(String(c.shape))
+    var deep: float = (box[1].x - box[0].x) / 2.0 * size      # away from the road, and along it
+    var long: float = (box[1].z - box[0].z) / 2.0 * size
+    if bool(c.get("any_turn", false)): deep = maxf(deep, long); long = deep
+    var x := 0.0
+    var across := bool(c.get("across", false))
+    if not across:
+        var L: Dictionary = _look(look_of(clampf(d, 0.0, run.miles * metres_per_mile) / metres_per_mile)).get("land", {})
+        var edge := RunLand.TWIN_OUT + 1.5 if side < 0.0 and float(L.get("twin", 0.0)) > 0.2 else RunLand.FLAT + 1.0
+        if bool(c.get("verge", false)): x = side * (rng.randf_range(float(c.x[0]), float(c.x[1])))      # right by the road (wrecks)
+        else:
+            var out := rng.randf_range(float(c.x[0]), float(c.x[1])) if c.has("x") else rng.randf_range(0.0, 8.0)
+            x = side * (edge + out - box[0].x * size) if not c.has("middle") else side * maxf(float(c.middle), edge + deep)
+    var clear: float = long + float(c.get("clear", 6.0))
+    if land.busy(d - long, d + long) and not bool(c.get("on_water", false)): return false
+    for q in spots:
+        if called != "" and q.name == called: continue      # parts of one landmark may touch
+        if (q.across and across) or signf(float(q.x)) == signf(x) or across or q.across:
+            if absf(float(q.d) - d) < clear + float(q.long) and (across == bool(q.across) or absf(x) < 45.0) and (across or q.across or absf(absf(float(q.x)) - absf(x)) < deep + float(q.deep) + 4.0): return false
+    var taken := false
+    for i in range(-2, 3):
+        if across:
+            if run.ramps.takes(d + i * long / 2.0, 12.0, 10.0): taken = true
+        elif x > 0.0 and (run.ramps.takes(d + i * long / 2.0, x - deep, 4.0) or run.ramps.takes(d + i * long / 2.0, x + deep, 4.0) or run.ramps.takes(d + i * long / 2.0, x, 4.0)): taken = true
+    if taken: return false
+    var face := bool(c.get("face", true))
+    var yaw := (0.0 if x >= 0.0 else PI) if face else 0.0
+    if c.has("turn"): yaw += deg_to_rad(rng.randf_range(-float(c.turn), float(c.turn)))
+    if bool(c.get("any_turn", false)): yaw = rng.randf() * TAU
+    var tints: Array = c.get("tint", ["ffffff"])
+    spots.append({"d": d, "x": x, "across": across, "long": clear, "deep": deep, "shape": String(c.shape), "size": size, "yaw": yaw, "tint": String(tints[rng.randi() % tints.size()]), "name": called, "art": int(c.get("art", -1)), "lift": float(c.get("lift", 0.0)), "mark": sure})
+    if not bool(c.get("verge", false)) and not across and not bool(c.get("no_pad", false)): land.pads.append({"d": d, "x": x, "rd": long + 2.0, "rx": deep + 2.0})
+    return true
 
-# ---------- props: one MultiMesh per shape this trip can meet
-func _props_of(look: String) -> Array:
-    return _look(look).props + S.everywhere
+func _bounds(id: String) -> Array:
+    if models().has(id): return [Vector3(models()[id].lo[0], models()[id].lo[1], models()[id].lo[2]), Vector3(models()[id].hi[0], models()[id].hi[1], models()[id].hi[2])]
+    var b := mesh(id).get_aabb()
+    return [b.position, b.end]
+
+func _clear(x: float, d: float, room: float) -> bool:      # no big thing stands here
+    for q in spots:
+        if absf(float(q.d) - d) > 90.0: continue
+        if bool(q.across): continue
+        if absf(float(q.d) - d) < float(q.long) - 2.0 + room and absf(float(q.x) - x) < float(q.deep) + 2.0 + room: return false
+    return true
+
+# ---------- the pools: one MultiMesh per model this trip can meet
+func _props_of(look: String, of_set: String) -> Array:
+    var L := _look(look)
+    return L.get("base", []) + (L.get("sets", {}).get(of_set, {}).get("props", []) if of_set != "" else []) + S.everywhere
+
+func _rows_of(look: String, of_set: String) -> Array:
+    var L := _look(look)
+    return L.get("rows", []) + (L.get("sets", {}).get(of_set, {}).get("rows", []) if of_set != "" else [])
+
+func _layer_of(p: Dictionary) -> int: return 0 if bool(p.get("verge", false)) else (2 if bool(p.get("far", false)) else 1)
+
+func _need(most: Dictionary, shape: String, n: float, layer: int) -> void:
+    if not most.has(shape): most[shape] = [0.0, layer]
+    most[shape][0] = maxf(float(most[shape][0]), n)
+    most[shape][1] = maxi(int(most[shape][1]), layer)
 
 func _build_pools() -> void:
-    var most := {}      # shape -> the most there can be standing at once
-    var where := {}     # shape -> which layer it lives on
+    var most := {}
     var seen := {}
-    for s in track.looks:
-        if seen.has(s.look):
-            continue
-        seen[s.look] = true
+    for s in sets:
+        var key := "%s %s" % [s.look, s.set]
+        if seen.has(key): continue
+        seen[key] = true
         var here := {}
-        for p in _props_of(s.look):
-            where[p.shape] = 1 if bool(p.get("far", false)) else 0
-            var window := float(layers[int(where[p.shape])].ahead) + float(S.see_behind)
-            here[p.shape] = float(here.get(p.shape, 0.0)) + float(p.per_100m) * window / 100.0
-        for shape in here:
-            most[shape] = maxf(float(most.get(shape, 0.0)), float(here[shape]))
-    for shape in most:
-        var cap := int(ceil(float(most[shape]) * 1.15)) + 4      # a little spare: the count per stretch is random
-        var layer: Dictionary = layers[int(where[shape])]
-        var node := _multimesh(RunShapes.build(S.shapes[shape]), cap, layer.node)
-        node.material_override = RunBend.paint() if int(where[shape]) == 0 else RunBend.paint(Color.WHITE, false, false, 0.0)
-        pools[shape] = {"mm": node.multimesh, "node": node, "next": 0, "cap": cap, "layer": int(where[shape]), "live_to": -INF}
+        for p in _props_of(s.look, s.set):
+            var li := _layer_of(p)
+            var clump := (float(p.clump[0]) + float(p.clump[1])) / 2.0 if p.has("clump") else 1.0
+            here[p.shape] = [float(here.get(p.shape, [0.0, li])[0]) + float(p.n) * clump * (float(layers[li].ahead) + float(S.see_behind)) / 100.0, maxi(li, int(here.get(p.shape, [0, 0])[1]))]
+        for p in _rows_of(s.look, s.set):
+            var li := _layer_of(p)
+            here[p.shape] = [float(here.get(p.shape, [0.0, li])[0]) + (float(layers[li].ahead) + float(S.see_behind)) / float(p.every) * (2.0 if not p.has("side") else 1.0) + 2.0, li]
+        for shape in here: _need(most, shape, float(here[shape][0]) * 1.25 + 4.0, int(here[shape][1]))
+    var together := {}
+    for q in spots: together[q.shape] = int(together.get(q.shape, 0)) + 1
+    for shape in together: _need(most, shape, minf(float(together[shape]), 6.0) + float(most.get(shape, [0.0])[0]), 2)
+    if not land.rivers.is_empty() or not land.raised.is_empty():
+        for p in S.bridge: _need(most, p.shape, (float(layers[2].ahead) + 60.0) / float(p.every) * 2.0 + 4.0, 2)
+    for shape in most: _pool(shape, int(ceil(float(most[shape][0]))), int(most[shape][1]))
+    var q := PlaneMesh.new()      # the soft dark patches under things
+    q.size = Vector2(2, 2)
+    shade = _multi(q, int(S.shades), null)
+    var sm := ShaderMaterial.new()
+    sm.shader = preload("res://scripts/scenery_shade.gdshader")
+    sm.set_shader_parameter("bend_map", RunBend.texture())
+    sm.set_shader_parameter("dark", float(S.shade_dark))
+    shade.node.material_override = sm
 
-func _place(p: Dictionary, layer: Dictionary, d: float, look: Dictionary) -> void:
-    var pool: Dictionary = pools[p.shape]
+func _multi(of: Mesh, cap: int, mat: Material) -> Dictionary:
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.use_colors = true      # (always white: without it the phone renderer reads black)
+    mm.use_custom_data = true
+    mm.mesh = of
+    mm.instance_count = cap
+    for i in range(cap):
+        mm.set_instance_transform(i, HIDDEN)
+        mm.set_instance_color(i, Color.WHITE)
+        mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+    var length := float(Game.CFG.world_speed) * float(Game.CFG.run_max_sec) * 1.3 + float(S.see_ahead)      # the longest a run's road can get
+    mm.custom_aabb = AABB(Vector3(-500, -200, -length), Vector3(1000, 600, length + 200.0))
+    var mmi := MultiMeshInstance3D.new()
+    mmi.multimesh = mm
+    mmi.material_override = mat
+    mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mmi.visible = false
+    near.add_child(mmi)
+    return {"mm": mm, "node": mmi, "next": 0, "cap": cap, "live_to": -INF}
+
+const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+
+func _pool(shape: String, cap: int, layer: int) -> void:
+    var info: Dictionary = models().get(shape, {})
+    var p := _multi(mesh(shape), cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), float(layers[layer].ahead)))
+    p.info = info
+    p.box = _bounds(shape)
+    p.variants = int(info.get("variants", 1))
+    p.foot = Vector2(p.box[1].x - p.box[0].x, p.box[1].z - p.box[0].z) / 2.0
+    if info.has("thin") and float(layers[layer].ahead) > float(S.thin_from):      # far off, a simpler one takes its place
+        var t: Dictionary = models().get(info.thin, {})
+        p.thin = _multi(mesh(String(info.thin)), cap, material(bool(t.get("leaf", false)), bool(t.get("rigid", false)), float(layers[layer].ahead)))
+        p.wait = []
+    pools[shape] = p
+
+# ---------- putting one thing down
+static func pack(tint: Color, variant: int, art: int) -> Color:      # see the top of scripts/scenery_prop.gdshader
+    return Color(variant, floorf(art / 2.0), floorf(tint.b * 31.0 + 0.5) * 2.0 + (art % 2), floorf(tint.r * 31.0 + 0.5) * 32.0 + floorf(tint.g * 31.0 + 0.5))
+
+func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d: float, patch := true) -> void:
+    var p: Dictionary = pools[shape]
+    var i: int = p.next
+    p.next = (i + 1) % int(p.cap)
+    p.live_to = maxf(float(p.live_to), d)
+    var data := pack(tint, variant, art)
+    if p.has("thin"):
+        p.thin.mm.set_instance_transform(i, at)
+        p.thin.mm.set_instance_custom_data(i, data)
+        p.mm.set_instance_transform(i, HIDDEN)
+        p.wait.append([d, i, at, data])
+        p.thin.live_to = maxf(float(p.thin.live_to), d)
+    else:
+        p.mm.set_instance_transform(i, at)
+        p.mm.set_instance_custom_data(i, data)
+    var r: Vector2 = p.foot * at.basis.get_scale().x
+    if patch and maxf(r.x, r.y) > 0.45 and minf(r.x, r.y) < 14.0:
+        var k: int = shade.next
+        shade.next = (k + 1) % int(shade.cap)
+        shade.live_to = maxf(float(shade.live_to), d)
+        var mid := at * Vector3((p.box[0].x + p.box[1].x) / 2.0, 0, (p.box[0].z + p.box[1].z) / 2.0)
+        var b := at.basis.orthonormalized()
+        var tall := minf(6.0, (p.box[1].y) * 0.25)
+        shade.mm.set_instance_transform(k, Transform3D(Basis(b.x * (r.x * 1.25 + 0.35), b.y, b.z * (r.y * 1.25 + 0.35)), mid + Vector3(-0.25 * tall, 0.05, -0.2 * tall)))
+
+func _tint(list: Array) -> Color:
+    var c := Color(String(list[rng.randi() % list.size()]))
+    var j := 1.0 + rng.randf_range(-1.0, 1.0) * float(S.tint_jitter)
+    return Color(minf(1.0, c.r * j), minf(1.0, c.g * j), minf(1.0, c.b * j))
+
+func _scatter(p: Dictionary, d: float, look: Dictionary) -> void:
     var side: float = float(p.side) if p.has("side") else (-1.0 if rng.randf() < 0.5 else 1.0)
-    var x := rng.randf_range(float(p.x[0]), float(p.x[1]))
-    var water: Dictionary = look.get("water", {})
-    if not water.is_empty() and side == float(water.side):      # nothing stands in the sea
-        x = minf(x, float(water.from) - 4.0)
-    if run.ramps.takes(d, side * x): return      # keep the ramps clear (scripts/run_ramps.gd)
+    var t := rng.randf()
+    var x := side * lerpf(float(p.x[0]), float(p.x[1]), t * t if float(p.x[1]) > 60.0 else t)      # (more of them near the road)
+    var n := rng.randi_range(int(p.clump[0]), int(p.clump[1])) if p.has("clump") else 1
+    for i in range(n):
+        var dd := d + (rng.randf_range(-1.0, 1.0) * float(p.clump[2]) if n > 1 else 0.0)
+        var xx := x + (rng.randf_range(-1.0, 1.0) * float(p.clump[2]) if n > 1 else 0.0)
+        if absf(xx) < float(p.x[0]) or signf(xx) != side: xx = side * (float(p.x[0]) + rng.randf())
+        _one(p, xx, dd, look)
+
+func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
+    var twin := float(look.get("land", {}).get("twin", 0.0)) > 0.2
+    if twin and x < -19.5 and x > -RunLand.TWIN_OUT and not bool(p.get("on_road", false)): return      # the other roadway is here
+    if run.ramps.takes(d, x): return      # keep the ramps clear (scripts/run_ramps.gd)
+    if not _clear(x, d, 0.5): return
+    if not bool(p.get("in_water", false)) and land.wet(x, d): return
+    if land.bridge(d) and (absf(x) < 24.0 or not bool(p.get("in_water", false))): return
+    var y := land.height(x, d)
+    if bool(p.get("in_water", false)) and land.wet(x, d): y -= float(p.get("sink", 0.2))
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
     var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
-    if bool(p.get("face_road", false)):      # its front (the shape's -x side) looks at the road from either side
-        yaw = (0.0 if side > 0.0 else PI) + deg_to_rad(rng.randf_range(-float(p.get("turn", 0.0)), float(p.get("turn", 0.0))))
+    if bool(p.get("face", false)): yaw = (0.0 if x > 0.0 else PI) + (deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else 0.0)      # its front (the model's -x side) looks at the road
     var stand := Basis(Vector3.UP, yaw)
-    if p.has("lean"):
-        stand = Basis(Vector3.BACK, rng.randf_range(-float(p.lean), float(p.lean))) * Basis(Vector3.RIGHT, rng.randf_range(-float(p.lean), float(p.lean))) * stand
-    stand = stand * Basis.from_scale(Vector3(size, 1.0 if bool(p.get("flat", false)) else size, size))
-    var i: int = pool.next
-    pool.next = (i + 1) % int(pool.cap)
-    pool.mm.set_instance_transform(i, Transform3D(stand, Vector3(side * x, 0, -d)))
-    var jitter := 1.0 + rng.randf_range(-1.0, 1.0) * float(S.tint_jitter)
-    var tint := Color(String(p.tint[rng.randi() % p.tint.size()]))
-    pool.mm.set_instance_color(i, Color(tint.r * jitter, tint.g * jitter, tint.b * jitter))
-    pool.live_to = maxf(float(pool.live_to), d)
+    if p.has("lean"): stand = Basis(Vector3.BACK, rng.randf_range(-float(p.lean), float(p.lean))) * Basis(Vector3.RIGHT, rng.randf_range(-float(p.lean), float(p.lean))) * stand
+    elif absf(x) > RunLand.FLAT and bool(p.get("lie", false)): stand = _slope(x, d) * stand
+    stand = stand * Basis.from_scale(Vector3(size, size * rng.randf_range(0.88, 1.12), size))
+    var pool: Dictionary = pools[p.shape]
+    var art := int(p.art[rng.randi() % p.art.size()]) if p.has("art") else 0
+    _put(p.shape, Transform3D(stand, Vector3(x, y - float(p.get("sink", 0.0)) * size, -d)), _tint(p.tint), 1 + rng.randi() % int(pool.variants), art, d, not bool(p.get("no_shade", false)))
+
+func _slope(x: float, d: float) -> Basis:
+    var dx := (land.height(x + 1.0, d) - land.height(x - 1.0, d)) / 2.0
+    var dz := (land.height(x, d + 1.0) - land.height(x, d - 1.0)) / 2.0
+    var up := Vector3(-dx, 1.0, dz).normalized()
+    return Basis(Quaternion(Vector3.UP, up)) if up.y < 0.9999 else Basis.IDENTITY
+
+# Things at a fixed spacing. They follow the land along their length, so a fence runs up and down with it.
+func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
+    var d := k * float(p.every) + float(p.get("shift", 0.0))
+    var here := RandomNumberGenerator.new()
+    here.seed = hash("%s %d" % [p.shape, k])
+    if share < 1.0 and here.randf() > share: return
+    for side in ([float(p.side)] if p.has("side") else [-1.0, 1.0]):
+        if here.randf() < float(p.get("gaps", 0.0)): continue
+        if p.has("stretch") and noise_at(d / float(p.stretch), hash(p.shape) % 97 + side * 3.0) < float(p.get("share", 0.5)): continue      # comes and goes
+        var x: float = side * float(p.x)
+        if side < 0.0 and float(look.get("land", {}).get("twin", 0.0)) > 0.2 and p.has("x_twin"): x = side * float(p.x_twin)
+        var half := float(p.every) / 2.0
+        if run.ramps.takes(d - half, x, 1.0) or run.ramps.takes(d, x, 1.0) or run.ramps.takes(d + half, x, 1.0): continue
+        if land.bridge(d) or land.bridge(d - half) or land.bridge(d + half) or land.wet(x, d): continue
+        if not _clear(x, d, 1.0): continue
+        _run_piece(p, x, d, side, here)
+
+func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumberGenerator) -> void:
+    var pool: Dictionary = pools[p.shape]
+    var half := float(p.every) / 2.0
+    var y0 := land.height(x, d - half) if absf(x) > 9.0 else 0.0
+    var y1 := land.height(x, d + half) if absf(x) > 9.0 else 0.0
+    var along := Vector3(0, (y0 - y1) / float(p.every), 1.0)
+    var b := Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), along)
+    if side < 0.0: b = b * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)) if not bool(p.get("same_way", false)) else b
+    if p.has("lean"): b = b * Basis(Vector3.BACK, here.randf_range(-float(p.lean), float(p.lean)))
+    var tints: Array = p.get("tint", ["ffffff"])
+    _put(p.shape, Transform3D(b, Vector3(x, (y0 + y1) / 2.0 + float(p.get("lift", 0.0)), -d)), Color(String(tints[here.randi() % tints.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
+
+func noise_at(a: float, b: float) -> float: return land.noise.get_noise_2d(a, b) * 0.5 + 0.5
+
+# Bridges: deck, rails and legs, piece by piece, wherever there is no ground beside the road.
+func _bridge_row(d0: float, d1: float) -> void:
+    if land.rivers.is_empty() and land.raised.is_empty(): return
+    for p in S.bridge:
+        var every := float(p.every)
+        for k in range(int(ceil(d0 / every)), int(ceil(d1 / every))):
+            var d := k * every
+            if not land.bridge(d - every / 2.0) and not land.bridge(d + every / 2.0): continue
+            var twin := float(land._at(d).twin) > 0.2
+            if bool(p.get("truss", false)):
+                var ok := false
+                for r in land.rivers: ok = ok or (String(r.truss) == p.shape and absf(d - float(r.at)) < float(r.half) + 4.0)
+                if not ok: continue
+            for side in ([-1.0, 1.0] if bool(p.get("both", true)) else [1.0]):
+                _put(p.shape, Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(0, 0, -d)), Color.WHITE, 1, 0, d, false)
+                if twin and bool(p.get("twin", true)): _put(p.shape, Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI) * Basis.from_scale(Vector3(float(p.get("twin_wide", 0.5)), 1, 1)), Vector3(RunLand.TWIN, 0, -d)), Color.WHITE, 1, 0, d, false)
 
 # Builds one cell of roadside (a row's length of one layer) in the look of its own mile. Where the look is changing,
 # each prop is drawn from the old look or the new one by the share of the change, so the two thin into one another.
 func _build_cell(li: int, d: float) -> void:
-    var layer: Dictionary = layers[li]
     var row := float(S.row)
-    var m := mix_at((d + row / 2.0) / (metres_per_mile * float(layer.drift)))
+    var m := mix_at((d + row / 2.0) / metres_per_mile)
+    var s := set_at(d)
     for which in range(2):      # 0 = the look being left, 1 = the look being entered
-        var share := 1.0 - float(m[2]) if which == 0 else float(m[2])
-        if share <= 0.0 or (which == 1 and m[0] == m[1]):
+        var part := 1.0 - float(m[2]) if which == 0 else float(m[2])
+        if part <= 0.0 or (which == 1 and m[0] == m[1]):
             continue
         var look: Dictionary = _look(m[which])
-        for p in _props_of(m[which]):
-            if (1 if bool(p.get("far", false)) else 0) != li:
+        var of_set := String(s.set) if s.look == m[which] else ""
+        for p in _props_of(m[which], of_set):
+            if _layer_of(p) != li or not pools.has(p.shape):
                 continue
-            var want := float(p.per_100m) * row / 100.0 * share
+            var want := float(p.n) * row / 100.0 * part
+            if p.has("thick"): want *= 2.0 * smoothstep(0.35, 0.7, noise_at(d / float(p.thick), hash(p.shape) % 89))      # grows in thickets
             var n := int(floor(want)) + (1 if rng.randf() < want - floor(want) else 0)
             for i in range(n):
-                _place(p, layer, d + rng.randf() * row, look)
+                _scatter(p, d + rng.randf() * row, look)
+        for p in _rows_of(m[which], of_set):
+            if _layer_of(p) != li or not pools.has(p.shape): continue
+            var every := float(p.every)
+            var off := float(p.get("shift", 0.0))
+            for k in range(int(ceil((d - off) / every)), int(ceil((d + row - off) / every))): _row(p, k, look, part)
+    if li == 2:
+        _bridge_row(d, d + row)
+        while spot_next < spots.size() and float(spots[spot_next].d) < d + row:
+            var q: Dictionary = spots[spot_next]
+            spot_next += 1
+            var y: float = 0.0 if q.across else land.height(float(q.x), float(q.d))
+            _put(q.shape, Transform3D(Basis(Vector3.UP, float(q.yaw)) * Basis.from_scale(Vector3.ONE * float(q.size)), Vector3(float(q.x), y + float(q.lift), -float(q.d))), Color(q.tint), 1 + rng.randi() % int(pools[q.shape].variants), maxi(0, int(q.art)), float(q.d) + float(q.long), not q.across)
 
 # ---------- every frame
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
     var car := float(run.prog) * metres_per_mile      # how far down the road the car is, metres
-    var ahead := float(S.see_ahead)
     var behind := float(S.see_behind)
     var row := float(S.row)
-    dashes.position.z = fmod(car, DASH_GAP)
-    # the ground
+    land.tick(car)
     near.position.z = car
-    rows_laid = maxi(rows_laid, int(floor((car - behind - row0) / row)) - 1)      # after a jump, start again where the car is
-    while row0 + rows_laid * row < car + ahead:
-        _lay_row(rows_laid)
-        rows_laid += 1
-    # the roadside, near and far
     for li in range(layers.size()):
         var layer: Dictionary = layers[li]
-        var at := car * float(layer.drift)
-        layer.node.position.z = at
-        if li == 1:      # the horizon swings round as the road turns
-            layer.node.transform = Transform3D(Basis(Vector3.UP, run.bend.heading), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, 0, at))
-        layer.to = maxf(float(layer.to), at - behind)
-        while float(layer.to) < at + float(layer.ahead):
+        layer.to = maxf(float(layer.to), car - behind)
+        while float(layer.to) < car + float(layer.ahead):
             _build_cell(li, float(layer.to))
             layer.to = float(layer.to) + row
+    var close := float(S.thin_from)
     for shape in pools:      # a shape with nothing left in view is not drawn at all
-        var pool: Dictionary = pools[shape]
-        pool.node.visible = float(pool.live_to) > car * float(layers[int(pool.layer)].drift) - behind
-    _weather()
+        var p: Dictionary = pools[shape]
+        if p.has("thin"):
+            while not p.wait.is_empty() and float(p.wait[0][0]) < car + close + 12.0:      # come near: the full model takes over
+                var w: Array = p.wait.pop_front()
+                p.mm.set_instance_transform(w[1], w[2])
+                p.mm.set_instance_custom_data(w[1], w[3])
+                p.thin.mm.set_instance_transform(w[1], HIDDEN)
+                p.full_to = maxf(float(p.get("full_to", -INF)), float(w[0]))
+            p.node.visible = float(p.get("full_to", -INF)) > car - behind
+            p.thin.node.visible = not p.wait.is_empty()
+        else:
+            p.node.visible = float(p.live_to) > car - behind
+    shade.node.visible = float(shade.live_to) > car - behind
+    _air()
+    weather.tick(dt, mix_at(run.prog))
 
 # Start again from where the car is now (the start of a run, or a test that jumps down the road).
 func jump() -> void:
     var car := float(run.prog) * metres_per_mile
+    if not planned: _plan()
     run.bend.tick(car)
-    row0 = -float(S.see_behind) - float(S.row)
-    rows_laid = 0
-    var hidden := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
-    for shape in pools:
-        var pool: Dictionary = pools[shape]
-        for i in range(int(pool.cap)):
-            pool.mm.set_instance_transform(i, hidden)
-        pool.next = 0
-        pool.live_to = -INF
-    for layer in layers:
-        layer.to = car * float(layer.drift) - float(S.see_behind)
+    land.jump()
+    for p in pools.values() + [shade]:
+        for q in ([p, p.thin] if p.has("thin") else [p]):
+            for i in range(int(q.cap)): q.mm.set_instance_transform(i, HIDDEN)
+            q.live_to = -INF
+        p.next = 0
+        p.full_to = -INF
+        if p.has("wait"): p.wait.clear()
+    for layer in layers: layer.to = car - float(S.see_behind)
+    spot_next = 0
+    while spot_next < spots.size() and float(spots[spot_next].d) + float(spots[spot_next].long) < car - float(S.see_behind): spot_next += 1
     sky_key = ""
     tick(0.0)
+
+func ground_here(m: Array) -> Color:
+    return _blend(m, "ground")
 
 func ground_at(d: float) -> Color:      # the country's colours at a metre of the road (exit ramps blend into them)
     return _blend(mix_at(d / metres_per_mile), "ground")
@@ -342,17 +603,17 @@ func ground_at(d: float) -> Color:      # the country's colours at a metre of th
 func shoulder_at(d: float) -> Color:
     return _blend(mix_at(d / metres_per_mile), "shoulder")
 
-func ground_under_car() -> Color:      # the colour of the ground strip the car is on
-    var k := int(floor((float(run.prog) * metres_per_mile - row0) / float(S.row)))
-    return row_colors[k % ground_rows]
+func ground_under_car() -> Color:      # the colour of the country the car is in
+    return ground_at(float(run.prog) * metres_per_mile)
 
 func stats() -> Dictionary:      # for tests and tuning: what is built right now
     var out := {"shapes": 0, "in_view": 0, "props": 0, "triangles": 0}
     for shape in pools:
-        var pool: Dictionary = pools[shape]
+        var p: Dictionary = pools[shape]
         out.shapes += 1
-        if pool.node.visible:      # only these are drawn: one draw call each
+        for q in ([p, p.thin] if p.has("thin") else [p]):
+            if not q.node.visible: continue      # only these are drawn: one draw call each
             out.in_view += 1
-            out.props += int(pool.cap)
-            out.triangles += int(pool.cap) * RunShapes.triangles(pool.mm.mesh)
+            out.props += int(q.cap)
+            out.triangles += int(q.cap) * (q.mm.mesh.surface_get_array_index_len(0) / 3 if q.mm.mesh.surface_get_array_index_len(0) > 0 else q.mm.mesh.surface_get_array_len(0) / 3)
     return out
