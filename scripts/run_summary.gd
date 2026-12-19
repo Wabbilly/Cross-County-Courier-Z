@@ -25,7 +25,7 @@ func open(r: Node3D) -> void:
     var over: String = run.over
     Sfx.stop_engine()
     run.race._hide_banner()
-    sum = Game.finish_run(over, {"driven": minf(run.prog, run.miles), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": run.cash0})
+    sum = Game.finish_run(over, {"driven": minf(run.prog, run.miles), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": run.cash0})
     Store.run_ended(sum)
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_STOP
@@ -121,7 +121,7 @@ func _board() -> void:
         elif not text.begins_with("New livery") and text != "Roadblock ambush": notes.append(text)
     var gas: float = run.run.get("gas_paid", 0.0)
     if gas > 0.5: _row("Gas before leaving", "", UI.money(-gas), SORE)
-    if sum.kind != "arrive": _row("Tow truck", "", UI.money(-float(Game.CFG.tow_fee)), SORE)
+    if sum.kind != "arrive": _row("Tow truck", "", UI.money(-Game.tow_fee()), SORE)
     var rule := UI.space(0, 9)
     rule.draw.connect(func(): rule.draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(rule.size.x * 0.3, 3), Vector2(rule.size.x * 0.7, 5), Vector2(rule.size.x, 3)]), CHALK, 2.4, true))
     list.add_child(rule)
@@ -216,6 +216,10 @@ func _next() -> void:
             Game.repair()
             Sfx.play("cash")
             run.get_parent().go("garage", {"tab": "jobs" if Game.state.cargo.is_empty() else "service"}))
+        frame.sheet.add_child(b)
+    elif String(Game.state.trip) != "":      # stopped on the way: the rest of the trip is still planned
+        var b := UI.go_button("Carry on", "to %s, %s miles on" % [Game.towns[Game.state.trip].name, UI.miles(Game.depot_miles(sum.at, Game.state.trip))])
+        b.pressed.connect(go.call("map", {}))
         frame.sheet.add_child(b)
     elif not Game.state.cargo.is_empty():
         var d: Dictionary = Game.drops()[0]

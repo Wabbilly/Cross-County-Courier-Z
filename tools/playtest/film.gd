@@ -15,6 +15,7 @@ var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
 var flat := false   # --flat  a straight, level road
+var tow := false              # --tow: with a trailer on
 var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
 var pack := 5       # --pack=3  bikes in the pack scenes
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
@@ -27,7 +28,8 @@ const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high"
     "pack", "pack_bats", "pack_pincer", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle", "pack_leap", "pack_hit_run", "pack_smg", "bike_side", "bike_rear", "bike_head", "bike_tail", "flatbed", "flatbed_men", "flatbed_driver", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
-    "nose", "nose_ai"]
+    "nose", "nose_ai",
+    "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
 
 func go(_to: String) -> void: pass
 
@@ -44,6 +46,7 @@ func _ready() -> void:
         if a.begins_with("--at="): at = float(a.trim_prefix("--at="))
         if a == "--gun": gun = true
         if a == "--flat": flat = true
+        if a == "--tow": tow = true
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
         if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
@@ -63,7 +66,7 @@ func _job(slot: String, person := "", fragile := false) -> void:
 func _go() -> void:
     seed(7)
     Game.new_game("FLG")
-    if scene in ["trailer", "trailer_grab", "busy"]: _job("trailer")
+    if tow or scene in ["trailer", "trailer_grab", "busy"]: _job("trailer")
     if scene in ["busy"]: _job("seat", "armed")
     if scene in ["boost", "busy"]: _own("boost", 1)
     if scene in ["z_left", "bike", "busy"]: _own("handgun", 1)
@@ -78,7 +81,9 @@ func _go() -> void:
     if scene == "lookchange": ends = "ABQ:AMA".split(":")
     if ends.size() < 2: ends = ["FLG", "ABQ"]
     Game.state.at = ends[0]
+    if scene in ["exit_take", "exit_pass", "exit_low"] and road == "FLG:ABQ": ends = ["FLG", "AMA"]      # past Albuquerque
     Game.pending_run = Game.route(ends[0], ends[1])
+    Game.pending_run.depart = scene == "depart"
     run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
     run.calm = not scene in ["busy"]
@@ -88,7 +93,7 @@ func _go() -> void:
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
-    if scene != "start":
+    if not scene in ["start", "depart"]:
         run.speed = Game.top_speed()
         run.prog = run.miles * 0.3
         if scene == "lookchange": run.prog = 230.4
@@ -110,6 +115,7 @@ func _go() -> void:
             draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
             tris.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
             get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, name_out, i / EVERY], 0.85)
+            if run.hud.has("done") and i > 30: break
     if scene.begins_with("crowd") and run.get("crowd") != null:      # what the crowd costs the processor, with every ragdoll in use
         for i in range(7): run._kill(run.zs[i], false, "ram", 1.0)
         await get_tree().process_frame
@@ -257,6 +263,18 @@ func _scene() -> int:
             for i in range(26):
                 _z(i % 4 == 3, "L" if i % 2 == 0 else "R", x + (-1.0 if i % 2 == 0 else 1.0) * (1.15 if i < 8 else 2.4 + (i % 5) * 1.3), -1.6 + (i / 2) * 1.1 if i < 8 else -6.0 - (i - 8) * 3.0)
             return 60
+        "depart": return 240
+        "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner":      # the last 14 seconds before a depot: a stop you must make, or Albuquerque on the way to Amarillo
+            var r: Dictionary = run.exits.depots[0]
+            run.prog = (float(r.from) - 330.0) / run.ramps.mpm
+            for s in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: s.jump()
+            if scene == "exit_low": Game.state.gas = Game.gallons_for((float(r.at) + 900.0) / run.ramps.mpm - run.prog)
+            elif scene == "exit_take": Game.state.gas = Game.tank_gal() * 0.45
+            Game.state.health = Game.max_health() * 0.62
+            _job("trunk", "", true)
+            Game.state.cargo[-1].cond = 80.0
+            if scene == "exit_gunner": run._swap_seat()
+            return 560 if scene in ["exit_pass", "exit_low"] else 640
         "arrive": run.prog = run.miles - run.mi_per_sec * 5.0
         "wreck": Game.state.health = 4.0
         "gas": Game.state.gas = 0.12
@@ -282,6 +300,8 @@ func _hands(i: int) -> void:
             var t = run._nearest(1.0, 40.0, run.car_x + 1.1, false, true)
             run.aim_down = t != null and i > 30
             if t != null: run.aim.x = lerpf(run.aim.x, clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x + run.bend.at(t.z).x - run.car_x - 1.12)), -1.3, 1.5), 0.2)
+        "exit_take": if not run.exits.next.is_empty() and run.exits.metre() > float(run.exits.next.from) + 50.0: run.car_tx = 12.0      # steers into the lane and stays
+        "exit_stop", "exit_pass", "exit_low": if run.over == "" and run.exits.metre() < float(run.exits.depots[0].at) - 101.0: run.car_tx = 1.85
         "swap": if i == 10 or i == 70: run._swap_seat()
         "z_left", "trailer_grab": if i > 90: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)
         "z_back": if i > 140: run.car_tx = clampf(run.car_x + (6.0 if (i / 9) % 2 == 0 else -6.0), -7.4, 7.4)

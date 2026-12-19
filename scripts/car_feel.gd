@@ -180,7 +180,7 @@ func tick(dt: float, v: float, braking: float) -> void:
     last_vx = vx
     last_v = v
     var fast := clampf(v / float(Game.CFG.world_speed), 0.0, 1.5)
-    var off: bool = absf(run.car_x) > run.ROAD_HALF - 0.3      # wheels on the shoulder
+    var off: bool = run.exits.on_shoulder()      # wheels on the shoulder
     # ----- the body
     var pull: float = run.bend.curve * v * v * float(F.bend)      # held in a bend it leans out of it all the way round
     var bump := (noise.get_noise_1d(clock * 9.0) * float(F.bump.road) + (noise.get_noise_1d(clock * 23.0 + 50.0) * float(F.bump.shoulder) if off else 0.0)) * fast
@@ -246,7 +246,7 @@ func camera(cam: Camera3D, view: float) -> void:
     var rumble := 0.0
     if run.over == "":
         if run.boost_t > 0.0: rumble = float(F.rumble.boost)
-        if absf(run.car_x) > run.ROAD_HALF - 0.3: rumble = maxf(rumble, float(F.rumble.shoulder) * clampf(run.speed, 0.0, 1.0))
+        if run.exits.on_shoulder(): rumble = maxf(rumble, float(F.rumble.shoulder) * clampf(run.speed, 0.0, 1.0))
     var s := (trauma * trauma + rumble) * float(F.shake) * lerpf(1.0, 0.45, view)
     if s <= 0.0001: return
     var t := clock * float(F.shake_speed)

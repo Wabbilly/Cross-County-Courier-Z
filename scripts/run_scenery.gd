@@ -75,7 +75,7 @@ static func material(leaf: bool, rigid: bool, ahead: float) -> ShaderMaterial:
 func setup(r: Node) -> void:
     run = r
     track = run.track
-    metres_per_mile = Game.metres_per_mile(run.miles)
+    metres_per_mile = Game.trip_mpm(run.run)
     rng.seed = hash("%s>%s#%d" % [run.run.stops[0], run.run.to, int(Game.state.runs)])
     _build_sky()
     land = RunLand.new()
@@ -397,7 +397,7 @@ func _multi(of: Mesh, cap: int, mat: Material) -> Dictionary:
         mm.set_instance_transform(i, HIDDEN)
         mm.set_instance_color(i, Color.WHITE)
         mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-    var length := float(Game.CFG.world_speed) * float(Game.CFG.run_max_sec) * 1.3 + float(S.see_ahead)      # the longest a run's road can get
+    var length := float(Game.CFG.world_speed) * Game.trip_seconds(run.run) + float(S.see_ahead) * 2.0      # the longest a run's road can get
     mm.custom_aabb = AABB(Vector3(-500, -200, -length), Vector3(1000, 600, length + 200.0))
     var mmi := MultiMeshInstance3D.new()
     mmi.multimesh = mm

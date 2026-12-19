@@ -26,8 +26,8 @@ var pan := Vector2.ZERO
 var aim := {}              # {"zoom", "pan"} the view is gliding to
 var sel := ""              # the depot the panel is about
 var info := ""             # the stop whose card is open on the map ("" for the plain "next stop" card)
-var plan := {}             # Game.plan_trip() for it
-var chain := []            # depots from here to there, in order, this one first
+var plan := {}             # Game.plan_drive() for it
+var chain := []            # where something happens on the way there, in order, this depot first: fuel stops, drops, the end
 var ways := []             # for each leg of the chain, the towns it passes
 var full_range := 0.0
 var range_now := {}        # MapRange.reach()
@@ -38,6 +38,7 @@ var frame: ScreenFrame
 var sheet: VBoxContainer
 var printed := {}          # the sheet: PRINT
 var state_names := []      # [name, place, size] for this zoom
+var region_names := []     # [name, place, size, skulls, width]
 var wide_font: FontVariation
 var land: Node2D
 var under: Control         # printed: state lines and names, highways, road numbers
@@ -70,6 +71,7 @@ func _ready() -> void:
     frame.move_child(legend, 0)
     var start: Dictionary = get_parent().get("opening") if get_parent().get("opening") is Dictionary else {}
     var first := String(start.get("town", ""))
+    if first == "": first = String(Game.state.trip)      # the rest of a trip that stopped on the way
     if first == "" and not drops.is_empty():
         first = Game.drops()[0].town
     _select(first, false)
@@ -183,6 +185,7 @@ func _to_screen(p: Vector2) -> Vector2:
     return p * zoom + pan
 
 func _moved() -> void:      # the view changed
+    _place_card()
     land.position = pan
     land.scale = Vector2(zoom, zoom)
     highlighter.set_shader_parameter("zoom", zoom)
@@ -194,7 +197,6 @@ func _moved() -> void:      # the view changed
         _place_names()
     under.queue_redraw()
     ink.queue_redraw()
-    _place_card()
 
 # ---------- names and shields: the important ones first, each where it covers nothing
 func _place_names() -> void:
@@ -267,6 +269,8 @@ func _place_names() -> void:
 # State names are printed large and faint, but only where they fit inside the state and clear of everything else.
 func _place_state_names(taken: Array) -> void:
     state_names = []
+    region_names = []
+    _place_region_names(taken)
     if zoom < 0.7: return
     var roads := []
     for r in Game.roads: roads.append([_town_pos(r.a) * zoom, _town_pos(r.b) * zoom])
@@ -287,6 +291,48 @@ func _place_state_names(taken: Array) -> void:
             taken.append(r)
             state_names.append([text, (c + off - Vector2(w / 2.0, -fs * 0.35)) / zoom, fs])
             break
+
+# The regions are stamped over the states they cover, with a skull for each danger tier above home. They take the first free spot near the
+# middle of their depots, before the state names do.
+func _place_region_names(taken: Array) -> void:
+    for r in Game.regions.list:
+        var mid := Vector2.ZERO
+        var n := 0
+        for id in Game.towns:
+            if Game.towns[id].depot and Game.regions.of_town(id).id == r.id:
+                mid += _town_pos(id)
+                n += 1
+        if n == 0: continue
+        mid *= zoom / n
+        var fs := clampi(int(14.0 + zoom * 3.5), 15, 21)
+        var text := String(r.name).to_upper()
+        var skulls: int = clampi(int(r.tier), 1, Regions.TIERS) - 1
+        var w := maxf(UI.text_width(text, fs, "heavy"), skulls * (fs + 2.0))
+        var h := fs * (2.0 if skulls > 0 else 1.0) + 4.0
+        var spots := [Vector2.ZERO]
+        for d in [26.0, 48.0, 72.0, 98.0, 126.0]:
+            for k in range(10): spots.append(Vector2.UP.rotated(TAU * k / 10.0) * Vector2(1.25, 1.0) * d)
+        for off in spots:
+            var box := Rect2(mid + off - Vector2(w / 2.0 + 4.0, h / 2.0), Vector2(w + 8.0, h))
+            if taken.any(func(t): return t.intersects(box)): continue
+            taken.append(box)
+            region_names.append([text, box.get_center() / zoom, fs, skulls, w])
+            break
+
+func _draw_region_names() -> void:
+    for s in region_names:
+        var c := _to_screen(s[1])
+        var fs: int = s[2]
+        var room := Rect2(c - Vector2(s[4] / 2.0, fs), Vector2(s[4], fs * 2.0))
+        if (card.visible and Rect2(card.position, card.size).intersects(room)) or (legend.visible and Rect2(legend.position, legend.size).intersects(room)) or room.position.x < 2.0 or room.end.x > size.x - 2.0: continue      # whole or not at all
+        var top: float = c.y - (fs if s[3] > 0 else fs * 0.5)
+        var at := Vector2(c.x - s[4] / 2.0 - 2.0, top + fs * 0.85)
+        under.draw_string_outline(UI.font("heavy"), at, s[0], HORIZONTAL_ALIGNMENT_CENTER, s[4] + 4.0, fs, 7, HALO)
+        under.draw_string(UI.font("heavy"), at, s[0], HORIZONTAL_ALIGNMENT_CENTER, s[4] + 4.0, fs, Color("7a2418"))
+        for i in range(s[3]):
+            var p := Vector2(c.x - s[3] * (fs + 2.0) / 2.0 + i * (fs + 2.0) + 1.0, top + fs * 1.08)
+            under.draw_circle(p + Vector2(fs, fs) * 0.47, fs * 0.6, HALO)
+            UI.icon(under, "skull", p, fs, Color("7a2418"))
 
 func _name_size(id: String) -> int:
     return 23 if id == sel and sel != Game.state.at else (19 if id == Game.state.at or chain.has(id) or drops.has(id) else 17)
@@ -322,6 +368,7 @@ func _draw_print() -> void:
         for p in roads: under.draw_circle(p, wide / 2.0, ROAD_EDGE)
         if wide > 3.6: under.draw_multiline(roads, ROAD_FILL, wide - 2.6)
     for s in shields: _shield(_to_screen(s[0]), s[1])
+    _draw_region_names()
 
 func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
     var last := _to_screen(Vector2(flat[0][0], flat[0][1]))
@@ -460,9 +507,30 @@ func _fill_card() -> void:
         if drops.has(id):
             for j in drops[id].jobs: add.call("%s, %s, due %s" % [j.name, UI.money(j.pay), UI.day(float(j.due))], 17, "bold", UI.DARK_GOOD)
             add.call("late: %d%% less a day" % int(round(float(Game.CFG.late_fee_per_day) * 100.0)), 16, "body")
-        if id != Game.state.at: add.call("there %s" % UI.day(_arrival(chain.find(id))), 17, "bold")
-        add.call("gas $%.2f, 100 rounds %s" % [float(t.gas), UI.money(t.ammo)], 17, "body")
+        add.call("gas $%.2f, 100 rounds %s" % [float(t.gas), UI.money(t.ammo)], 17, "bold")
+        if not drops.has(id): _region_lines(v, id)
     card.reset_size()
+
+# What kind of country a depot is in, and what its region sells that no other does.
+func _region_lines(v: VBoxContainer, id: String) -> void:
+    var r: Dictionary = Game.regions.of_town(id)
+    var tier: int = Game.regions.tier_of(id)
+    var row := UI.hbox(4)
+    row.alignment = BoxContainer.ALIGNMENT_CENTER
+    var l := UI.label(String(r.name), 17, UI.DARK, "body")
+    l.autowrap_mode = TextServer.AUTOWRAP_OFF
+    row.add_child(l)
+    for i in range(tier - 1): row.add_child(UI.middle(UI.icon_box("skull", 15, UI.DARK_BAD)))
+    v.add_child(row)
+    var only := []
+    for what in ["part", "paint", "livery"]:
+        var thing: String = r.sells.get(what, "")
+        if thing != "" and not Game.extra_owned(what, thing): only.append(String(Game.extra_def(what, thing).name).to_lower() if what == "part" else thing + (" paint" if what == "paint" else ""))
+    if not only.is_empty():
+        var s := UI.label("sells: " + ", ".join(only.slice(0, 2)), 17, UI.DARK, "body")
+        s.autowrap_mode = TextServer.AUTOWRAP_OFF
+        s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(s)
 
 func _place_card() -> void:
     if not card.visible: return
@@ -486,12 +554,13 @@ func _place_card() -> void:
 func _select(id: String, glide := true) -> void:
     sel = "" if id == Game.state.at else id
     info = ""
-    plan = {} if sel == "" else Game.plan_trip(sel)
+    plan = {} if sel == "" else Game.plan_drive(sel)
     chain = []
     ways = []
     if not plan.is_empty() and plan.kind != "far":
-        chain = [Game.state.at] + (plan.stops if plan.kind == "leg" else [sel])
+        chain = [Game.state.at] + plan.marks.map(func(m): return m.town)
         for i in range(1, chain.size()): ways.append(Game.route(chain[i - 1], chain[i]).stops)
+    if sel != "" and not drops.has(sel): info = sel      # a depot with no drop: its card says what is there
     strip_at = 0.0
     _fill_sheet()
     _fill_card()
@@ -501,9 +570,7 @@ func _select(id: String, glide := true) -> void:
     if is_inside_tree(): _fit(glide)
 
 func _arrival(stop: int) -> float:      # the day the car gets to a stop of the chain, driving there without a break
-    var d: float = Game.state.day
-    for i in range(1, stop + 1): d += Game.run_days(Game.depot_miles(chain[i - 1], chain[i]))
-    return d
+    return float(plan.marks[stop - 1].day) if stop > 0 else float(Game.state.day)
 
 # Frame where you are and the whole way to the drop (or the depots around when nothing is picked).
 func _fit(glide: bool) -> void:
@@ -573,19 +640,11 @@ func _fill_sheet() -> void:
         _far_sheet(town)
         return
     var n := chain.size() - 1
-    var spare := ""
+    var there := "there " + UI.day(_arrival(n)).replace("Day", "day").replace(", evening", " evening")
     var late := 0.0
     if drops.has(sel):
-        var due := INF
-        for j in drops[sel].jobs: due = minf(due, float(j.due))
-        var left := due - _arrival(n)
-        if left >= 0.0: spare = "just in time" if left < 0.25 else _days(left) + " to spare"
-        else:
-            late = maxf(1.0, ceilf(-left))
-            spare = "%s late, %d%% off" % [_days(late), int(round((1.0 - maxf(float(Game.CFG.late_floor), 1.0 - late * float(Game.CFG.late_fee_per_day))) * 100.0))]
-    else:
-        spare = "nothing to drop there"
-    _title("%s is %s away" % [town, "one drive" if n == 1 else "%d drives" % n], spare, UI.BAD if late > 0.0 else (UI.GOOD if drops.has(sel) else UI.MUT))
+        for j in drops[sel].jobs: late = maxf(late, Game.days_late(j, _arrival(n)))
+    _title("%s, %s miles" % [town, UI.miles(plan.marks[-1].total)], there, UI.BAD if late > 0.0 else (UI.GOOD if drops.has(sel) else UI.MUT))
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 8.0 * (clampi(n, 1, 3) - 1)) / clampi(n, 1, 3))
     var strip := UI.space(maxf(0.0, n * (w + 8.0) - 8.0), 98)
     for i in range(1, n + 1):
@@ -601,22 +660,39 @@ func _fill_sheet() -> void:
     var back := strip_at
     (func(): scroll.scroll_horizontal = int(back)).call_deferred()
     sheet.add_child(scroll)
+    _loads_sheet(late > 0.0)
     if plan.kind == "leg" and plan.risk:
         var risk := UI.button("Risk it: straight there, %d miles on a %d mile tank" % [int(plan.miles), int(full_range)], false, 17)
         risk.accessibility_name = "Risk it to " + town
-        risk.pressed.connect(_drive.bind(sel))
+        risk.pressed.connect(_drive.bind(true))
         sheet.add_child(risk)
-        sheet.add_child(UI.label("You need gas cans off the road, or you get towed back for %s." % UI.money(Game.CFG.tow_fee), 16, UI.BAD))
-    var first: String = plan.first
-    var r: Dictionary = Game.route(Game.state.at, first)
+        sheet.add_child(UI.label("You need gas cans off the road, or you get towed back for %s." % UI.money(Game.tow_fee()), 16, UI.BAD))
+    var r: Dictionary = plan.run
+    var cost: float = plan.gas
+    var fuel: int = r.fuel.size()
     var hwys := []
     for leg in r.legs:
         if not hwys.has(leg.hwy): hwys.append(leg.hwy)
-    var cost: float = Game.gas_to_buy(r.miles) * Game.gas_price()
-    var line := "%d miles on %s" % [int(r.miles), ", ".join(hwys.slice(0, 3)) + (" and more" if hwys.size() > 3 else "")]
+    var line := UI.count(fuel, "fuel stop") if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
     if cost >= 0.5:
-        line += ", gas %s" % UI.money(cost) + (" on the tab" if float(Game.state.cash) < cost else "")
-    _go("Drive to %s" % Game.towns[first].name, line, _drive.bind(first))
+        line += ", gas %s%s" % ["about " if fuel > 0 else "", UI.money(cost)] + (" on the tab" if float(Game.state.cash) < cost else "")
+    _go("Drive to %s" % Game.towns[r.to].name if drops.has(r.to) else "Drive here", line, _drive.bind(false))
+
+# What this drive does to the loads: for a drop only when it would be late, for anywhere else every load on board (note N14).
+func _loads_sheet(late: bool) -> void:
+    var rows: Array = Game.after_detour(plan).filter(func(a): return not drops.has(sel) or (late and a.job.dest == sel))
+    if rows.is_empty(): return
+    var v := UI.vbox(0)
+    for a in rows:
+        var h := UI.hbox(6)
+        h.add_child(UI.grow(UI.line("%s, due %s" % [a.job.name, UI.day(float(a.job.due)).to_lower().get_slice(",", 0)], 18, UI.INK, "body")))
+        var ok: bool = float(a.late) <= 0.0
+        var says := "there %s" % UI.day(float(a.day)).to_lower().get_slice(",", 0) + ("" if ok else ", %d%% off" % int(round((1.0 - float(a.share)) * 100.0)))
+        var w := UI.line(says, 18, UI.GOOD if ok else UI.BAD, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+        w.custom_minimum_size.x = UI.text_width(says, 18, "bold") + 4.0
+        h.add_child(w)
+        v.add_child(h)
+    sheet.add_child(v)
 
 func _far_sheet(town: String) -> void:
     if plan.has("after_trailer"):
@@ -624,6 +700,10 @@ func _far_sheet(town: String) -> void:
         _title("%s: too far while towing" % town, "")
         sheet.add_child(UI.label("It is %d miles, and a tank goes %d with the trailer on. Drop the trailer in %s first, then you can make it." % [int(plan.miles), int(full_range), Game.towns[drop].name], 18, UI.INK))
         _go("%s first" % Game.towns[drop].name, "drop the trailer there", _select.bind(drop))
+    elif plan.miles == INF:
+        _title("The road to %s is closed" % town, "", UI.BAD)
+        sheet.add_child(UI.label("Every way there goes through a road that is being held. Beat whoever holds it and it stays open.", 18, UI.INK))
+        _go("Pick a load", "back in the garage", func(): get_parent().go("garage", {"tab": "jobs"}))
     else:
         _title("%s is out of reach" % town, "", UI.BAD)
         sheet.add_child(UI.label("It is %d miles, and no chain of depots gets you there on a %d mile tank." % [int(plan.miles), int(full_range)], 18, UI.INK))
@@ -651,9 +731,10 @@ func _stop_plate(i: int, w: float) -> Button:
     var id: String = chain[i]
     var pay := 0.0
     if drops.has(id):
-        for j in drops[id].jobs: pay += float(j.pay)
-    var what := "get %s" % UI.money(pay) if pay > 0.0 else ("fuel up" if i < chain.size() - 1 else "the depot")
-    var b := UI.skin_button("plate", "Stop %d, %s, %d miles, %s" % [i, Game.towns[id].name, int(Game.depot_miles(chain[i - 1], id)), what])
+        for j in drops[id].jobs: pay += float(j.pay) * Game.late_share(j, _arrival(i))
+    var mark: Dictionary = plan.marks[i - 1]
+    var what := "get %s" % UI.money(pay) if pay > 0.0 else ("fuel up" if mark.what == "fuel" else "the depot")
+    var b := UI.skin_button("plate", "Stop %d, %s, %d miles, %s" % [i, Game.towns[id].name, int(mark.miles), what])
     b.mouse_filter = Control.MOUSE_FILTER_PASS
     b.size = Vector2(w, 98)
     b.custom_minimum_size = b.size
@@ -672,7 +753,7 @@ func _stop_plate(i: int, w: float) -> Button:
         l.size = Vector2(w - 6.0, fs * 1.15)
         b.add_child(l)
     put.call("%d %s" % [i, Game.towns[id].name], 4, 19, "heavy", ink_, false)
-    put.call("%d miles" % int(Game.depot_miles(chain[i - 1], id)), 35, 23, "heavy", UI.DARK, true)
+    put.call("%d miles" % int(mark.miles), 35, 23, "heavy", UI.DARK, true)
     put.call(what, 64, 19, "bold", UI.DARK_GOOD if pay > 0.0 else UI.DARK, true)
     b.pressed.connect(func():
         info = "" if info == id else id
@@ -681,12 +762,8 @@ func _stop_plate(i: int, w: float) -> Button:
         _fit(true))
     return b
 
-func _drive(to: String) -> void:
-    var r: Dictionary = Game.route(Game.state.at, to)
-    var before: float = Game.state.cash
-    Game.buy_gas(Game.gas_to_buy(r.miles), true)      # gas for the leg goes on the tab even if cash is short, so you are never stranded
-    r.gas_paid = before - float(Game.state.cash)
-    Game.pending_run = r
+func _drive(straight: bool) -> void:
+    Game.set_off(Game.plan_drive(sel, true).run if straight else plan.run)
     get_parent().go("run")
 
 # ---------- fingers, mouse and trackpad

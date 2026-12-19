@@ -52,7 +52,7 @@ func begin(owner: RunRaiders, k: String, opts: Dictionary) -> void:
     run.bend.hold(node)
     var mile: float = run.prog
     hp_max = float(c.hp) * owner._tier(owner.C.tier.tough, mile) * lerpf(1.0, float(c.get("with_car", 1.0)), Game.upgrade_share())
-    bounty = roundf(float(c.bounty) * owner._tier(owner.C.tier.bounty, mile) / 5.0) * 5.0
+    bounty = roundf(float(c.bounty) * owner._tier(owner.C.tier.bounty, mile) * Game.perk("bounty") / 5.0) * 5.0
     tg = {"veh": true, "car": self, "kind": k, "big": bool(c.get("big", true)), "hp": hp_max * owner.test_hp * float(opts.get("hp", 1.0)), "st": "veh", "x": 0.0, "z": 300.0, "r": float(c.r), "node": node, "from": "V"}
     run.zs.append(tg)
     x = run.car_x

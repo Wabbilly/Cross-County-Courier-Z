@@ -197,7 +197,7 @@ func ramps() -> String:
     for road in Game.roads:
         for ends in [[road.a, road.b], [road.b, road.a]]:
             var trip: Dictionary = Game.route(ends[0], ends[1])
-            R.mpm = Game.metres_per_mile(trip.miles)
+            R.mpm = Game.trip_mpm(trip)
             var list: Array = R.plan(trip, Game.trip_track(trip))
             n += list.size()
             for i in range(list.size()):

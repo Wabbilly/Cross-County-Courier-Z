@@ -30,7 +30,7 @@ func _many(mesh: Mesh, count: int, mat: Material) -> MultiMesh:
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.mesh = mesh
     mm.instance_count = count
-    mm.custom_aabb = AABB(Vector3(-300, -200, -20000), Vector3(600, 400, 21000))
+    mm.custom_aabb = AABB(Vector3(-300, -200, -90000), Vector3(600, 400, 91000))
     var n := MultiMeshInstance3D.new()
     n.multimesh = mm
     n.material_override = mat

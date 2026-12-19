@@ -252,6 +252,12 @@ static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
         "cross":
             c.draw_line(at + Vector2(3, 3) * k, at + Vector2(13, 13) * k, color, 3.2 * k, true)
             c.draw_line(at + Vector2(13, 3) * k, at + Vector2(3, 13) * k, color, 3.2 * k, true)
+        "skull":      # how dangerous a region is
+            c.draw_circle(at + Vector2(8, 6.6) * k, 5.8 * k, color, true, -1.0, true)
+            c.draw_rect(Rect2(at + Vector2(4.6, 9.4) * k, Vector2(6.8, 4.8) * k), color)
+            var hole := Color("1b1512") if color.get_luminance() > 0.3 else Color("d8d2c2")
+            for x in [5.5, 10.5]: c.draw_circle(at + Vector2(x, 7.0) * k, 1.75 * k, hole, true, -1.0, true)
+            for x in [6.6, 9.4]: c.draw_line(at + Vector2(x, 11.4) * k, at + Vector2(x, 14.4) * k, hole, 0.9 * k)
         "ring":
             c.draw_arc(at + Vector2(8, 8) * k, 5.6 * k, 0, TAU, 24, color, 2.4 * k, true)
             c.draw_circle(at + Vector2(8, 8) * k, 2.2 * k, color)

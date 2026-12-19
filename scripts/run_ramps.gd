@@ -31,7 +31,7 @@ var edge := ROAD_HALF - 0.1      # a ramp's surface starts just under the road's
 # ---------- which ramps a trip has
 func setup(r: Node) -> void:
     run = r
-    mpm = Game.metres_per_mile(run.miles)
+    mpm = Game.trip_mpm(run.run)
     road = Node3D.new()
     add_child(road)
     list = plan(run.run, run.track)
@@ -80,16 +80,17 @@ func near_from(r: Dictionary) -> float: return float(r.from) if r.kind == "off" 
 func near_to(r: Dictionary) -> float: return float(r.at) + float(C.clear_after) if r.kind == "off" else float(r.to)
 
 # Up, down or level: by the dice, but never down where there is water beside the road, and level in the swamp.
+# A depot stands at the top of its ramps (scripts/run_depot.gd): both climb, by the same, and stay up.
 func _rise(r: Dictionary) -> float:      # (the same at a place on every trip)
     var rng := RandomNumberGenerator.new()
-    rng.seed = hash("ramp %s %s %s" % [r.kind, r.name, r.num])
+    rng.seed = hash("ramp %s %s %s" % [r.kind, r.name, r.num]) if not r.depot else hash("ramp " + String(r.town))
     rng.randi()
     var dice := rng.randf()
     var high := rng.randf_range(float(C.rise[0]), float(C.rise[1]))
     var m: Array = run.scenery.mix_at(float(r.at) / mpm)
     for look in [m[0], m[1]]:
         if C.level_looks.has(look) or (Game.CFG.scenery.looks.has(look) and not Game.CFG.scenery.looks[look].get("water", {}).is_empty()): return 0.0
-    if dice < float(C.up): return high
+    if dice < float(C.up) or r.depot: return high
     return -high if dice < float(C.up) + float(C.down) else 0.0
 
 # ---------- its shape
@@ -119,6 +120,7 @@ func height(r: Dictionary, m: float) -> float:      # up over a crest and down b
     var s := _past(r, m)
     if float(r.rise) == 0.0 or s <= float(C.rise_after): return 0.0
     var up := smoothstep(float(C.rise_after), float(C.rise_by), s)
+    if r.depot: return float(r.rise) * up
     # its end comes back to the level of the land: a climbing one over its crest, a dropping one in the last metres, where it has melted into the country
     up *= 1.0 - smoothstep(float(C.crest) if float(r.rise) > 0.0 else float(C.long) - float(C.end_bank), float(C.long), s)
     return float(r.rise) * up
@@ -129,6 +131,11 @@ func place(r: Dictionary, m: float, across := 0.5) -> Transform3D:
     var b := edges(r, clampf(m + 1.0, float(r.from), float(r.to)))
     var ahead := Vector3(lerpf(b.x, b.y, across) - lerpf(a.x, a.y, across), height(r, m + 1.0) - height(r, m - 1.0), -2.0)
     return Transform3D(Basis.looking_at(ahead, Vector3.UP), Vector3(lerpf(e.x, e.y, across), height(r, m), -m))
+
+func start() -> Dictionary:      # the ramp the trip starts on
+    for r in list:
+        if r.get("start", false): return r
+    return {}
 
 func next_off(m: float, depot := false) -> Dictionary:
     for r in list:
@@ -144,6 +151,9 @@ func takes(m: float, x: float, room := 4.0) -> bool:
         var bank := absf(height(r, m)) * float(C.bank) + float(C.gravel)
         if e.x < ROAD_HALF + 1.5 and x > ROAD_HALF - 1.0 and x < ROAD_HALF + 3.0: return true      # nothing stands in the mouth of it
         if x > e.x - bank - room and x < e.y + bank + room: return true
+    var plot := RunDepot.plot()      # and the yard the ramp leads to
+    for r in list:
+        if r.kind == "off" and r.depot and m > float(r.at) + plot.position.y - 14.0 and m < float(r.at) + plot.end.y + 14.0 and x > plot.position.x - 16.0 - room and x < plot.end.x + 12.0 + room: return true
     return false
 
 # Where the ground has to open for a ramp that goes down, for the strip of land from metre a to metre b: from x to x (Vector2.ZERO = nowhere).
@@ -195,7 +205,7 @@ func _build(r: Dictionary) -> MeshInstance3D:
     for i in range(n + 1):
         var m := minf(float(r.from) + i * step, float(r.to))
         var s := _past(r, m)
-        var fade := smoothstep(float(C.long) - float(C.fade), float(C.long) - float(C.end_bank), s)      # its far end melts into the country
+        var fade := smoothstep(float(C.long) - float(C.fade), float(C.long) - float(C.end_bank), s) if not r.depot else 0.0      # its far end melts into the country; a depot's runs up to the gate
         var land: Color = ground.call(m)
         var e := edges(r, m)
         var h := height(r, m)

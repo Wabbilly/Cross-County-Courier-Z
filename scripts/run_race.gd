@@ -25,9 +25,18 @@ var result := ""
 
 func setup(r: Node) -> void:
     run = r
+    var first: Dictionary = Game.stretches(run.run)[0]
+    roll(float(first.from), float(first.to))
+
+# Is there a race on the stretch between two depots? Rolled again for every stretch (scripts/run_exits.gd).
+func roll(from: float, to: float) -> void:
+    if not state in ["idle", "done"]: return
+    state = "idle"
+    result = ""
+    at_miles = -1.0
     var c: Dictionary = Game.CFG.race
-    if Game.run_seconds(run.miles) >= float(c.min_run_seconds) and randf() < float(c.chance) and float(Game.state.cash) >= 20.0:
-        at_miles = run.miles * randf_range(float(c.at[0]), float(c.at[1]))
+    if Game.run_seconds(to - from) >= float(c.min_run_seconds) and randf() < float(c.chance) and float(Game.state.cash) >= 20.0:
+        at_miles = from + (to - from) * randf_range(float(c.at[0]), float(c.at[1]))
         stake = minf(roundf(randf_range(float(c.stake[0]), float(c.stake[1])) / 10.0) * 10.0, floorf(float(Game.state.cash) / 10.0) * 10.0)
 
 func busy() -> bool:
@@ -117,7 +126,7 @@ func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.race
     match state:
         "idle":
-            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and run.miles - run.prog > run.mi_per_sec * (float(c.seconds) * float(c.room) + 12.0):
+            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and run.exits.road_left() > run.mi_per_sec * (float(c.seconds) * float(c.room) + 12.0):
                 state = "offer"
                 t = 0.0
                 _spawn_rival()

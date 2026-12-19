@@ -15,9 +15,17 @@ var warn_t := 0.0
 
 func setup(r: Node) -> void:
     run = r
+    var first: Dictionary = Game.stretches(run.run)[0]
+    roll(float(first.from), float(first.to))
+
+# Is there one on the stretch between two depots? Rolled again for every stretch (scripts/run_exits.gd).
+func roll(from: float, to: float) -> void:
+    if active(): return
+    state = "idle"
+    at_miles = -1.0
     var c: Dictionary = Game.CFG.roadblock
     if randf() < float(c.chance):
-        at_miles = run.miles * randf_range(float(c.at[0]), float(c.at[1]))
+        at_miles = from + (to - from) * randf_range(float(c.at[0]), float(c.at[1]))
 
 func active() -> bool:
     return state == "warned" or state == "live"
@@ -35,7 +43,7 @@ func blocked_lanes() -> Array:
 func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.roadblock
     if state == "idle":
-        var room: bool = run.miles - run.prog > run.mi_per_sec * (float(c.warn_seconds) + 10.0)      # never right on top of the depot
+        var room: bool = run.exits.road_left() > run.mi_per_sec * (float(c.warn_seconds) + 10.0)      # never right on top of the depot
         if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and room:
             state = "warned"
             warn_t = float(c.warn_seconds)

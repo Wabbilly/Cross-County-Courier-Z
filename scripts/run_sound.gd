@@ -94,7 +94,7 @@ func _road() -> void:
     var fast: float = clampf(v / float(Game.CFG.world_speed), 0.0, 1.6)
     var windy := maxf(0.0, fast - float(M.wind_from)) / (1.0 - float(M.wind_from))
     Sfx.loop("wind", "wind", minf(1.5, windy * windy), 0.85 + 0.2 * fast)
-    var off: bool = absf(run.car_x) > run.ROAD_HALF - 0.3
+    var off: bool = run.exits.on_shoulder()
     Sfx.loop("gravel", "gravel", clampf(fast, 0.0, 1.0) if off else 0.0, 0.75 + 0.3 * fast)
     var hard: float = run.thrown / float(Game.CFG.swerve_speed) - float(M.skid_from)
     var braking: float = maxf(run.brake, run._keys().y) if run.mode == "drive" and run.over == "" else 0.0

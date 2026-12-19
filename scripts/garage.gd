@@ -12,6 +12,7 @@ const SPOTS := [
     ["engine", "Engine", Vector3(1.75, 1.0, 0.0), "group", "custom", -1],
     ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), "paint", "custom", -1],
     ["gun", "Gun", Vector3(0.45, 1.2, 0.9), "group", "custom", -1],
+    ["extras", "Extras", Vector3(-1.9, 1.08, 0.0), "extras", "custom", -1],
     ["armor", "Armor", Vector3(-0.6, 0.62, 1.05), "group", "custom", 1],
     ["crew", "Crew", Vector3(0.55, 1.2, -0.1), "group", "custom", 1],
     ["wheels", "Wheels", Vector3(1.55, 0.4, 1.02), "group", "custom", 1],
@@ -27,6 +28,7 @@ const VIEWS := {
     "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.15, 0.22, 6.6, Vector3(0.2, 0.9, -0.2)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
     "wheels": [2.2, 0.12, 6.6, Vector3(0.1, 0.6, -0.5)], "tank": [0.75, 0.24, 7.0, Vector3(0, 0.75, 1.2)], "paint": [2.45, 0.22, 7.8, Vector3(0, 0.7, 0.0)],
     "headgun": [2.72, 0.08, 3.3, Vector3(0.1, 0.72, -2.2)],
+    "tail": [0.42, 0.3, 5.6, Vector3(0.0, 0.75, 1.7)], "nose": [2.75, 0.24, 5.4, Vector3(0.1, 0.75, -1.6)], "flank": [0.95, 0.1, 6.8, Vector3(0.1, 0.55, 0.2)],      # the extras
     "crew": [2.82, 0.06, 5.6, Vector3(1.75, 1.0, -2.2)]}
 const CAR_BOX := AABB(Vector3(-3.1, 0.0, -1.1), Vector3(5.7, 1.5, 2.3))      # what the car fills: placards stand clear of it
 const TAG_GAP := 6.0
@@ -125,6 +127,7 @@ func refresh() -> void:
         "inventory": _inventory_sheet()
         "settings": _settings_sheet()
         "paint": _paint_sheet()
+        "extras": _extras_sheet()
 
 func _spot(id: String) -> Array:
     for s in SPOTS:
@@ -152,7 +155,17 @@ func _show_car() -> void:
         if paint_page == "color":
             look.paint = String(Game.CFG.paints[_picked_paint()].color)
         else:
-            look.livery = _picked_livery()
+            look.livery = Game.livery_look(_picked_livery())[0]
+            look.stripe = Game.livery_look(_picked_livery())[1]
+    elif sel == "extras" and trying and not _picked_extra().is_empty():
+        var e := _picked_extra()
+        match String(e[0]):
+            "part":
+                if not look.extras.has(e[1]): look.extras.append(e[1])
+            "paint": look.paint = String(Game.extra_def("paint", e[1]).color)
+            "livery":
+                look.livery = Game.livery_look(e[1])[0]
+                look.stripe = Game.livery_look(e[1])[1]
     rig.apply(look)
     rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
@@ -251,6 +264,9 @@ func _look_at_tab() -> void:
         _view(slot if VIEWS.has(slot) else open)
     elif open == "paint":
         _view("paint")
+    elif open == "extras":
+        var e := _picked_extra()
+        _view("paint" if e.is_empty() or e[0] != "part" else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
     else:
         _view(tab)
 
@@ -302,9 +318,8 @@ func _loaded_sheet() -> void:
     _button_row(title, _hint(UI.money(total) + ("" if jobs.size() == 1 else (" for both" if jobs.size() == 2 else " for all"))))
     for slot in ORDER:
         sheet.add_child(_slot_plate(slot))
-    var plan: Dictionary = Game.plan_trip(drops[0].town)
-    var first: String = plan.first if plan.kind != "far" else drops[0].town
-    _go("Open the map", "next stop %s, %d miles" % [Game.towns[first].name, int(Game.depot_miles(Game.state.at, first))] if plan.kind != "far" else "to %s" % Game.towns[first].name, func(): get_parent().go("map"))
+    var plan: Dictionary = Game.plan_drive(drops[0].town)
+    _go("Open the map", "first drop %s, %s miles" % [Game.towns[plan.run.to].name, UI.miles(plan.run.miles)] if plan.kind != "far" else "to %s" % Game.towns[drops[0].town].name, func(): get_parent().go("map"))
 
 func _slot_plate(slot: String) -> Button:
     var j = Game.slot_job(slot)
@@ -473,7 +488,7 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
             b.draw_colored_polygon(Transform2D(0, Vector2(2 + q * 0.6, 4 + q * 2.0)) * shape, Color(0, 0, 0, 0.16))
         if on:
             b.draw_colored_polygon(Transform2D(0, Vector2(1.035, 1.022), 0, Vector2(-w * 0.0175, -2.6)) * shape, UI.ACC)
-        b.draw_texture_rect(pic, Rect2(0, 0, w, 236), false, Color(0.62, 0.62, 0.62) if far else Color.WHITE))
+        b.draw_texture_rect(pic, Rect2(0, 0, w, 236), false, Color(0.62, 0.62, 0.62) if far else (Color("ffdfa0") if String(j.get("special", "")) != "" else Color.WHITE)))      # what only this region ships hangs on a brass tag
     var put := func(text: String, y: float, fs: int, face: String):
         var l := UI.stamped(UI.line(text, UI.fit_size(text, w - 10.0, fs, 13, face), UI.DARK, face, HORIZONTAL_ALIGNMENT_CENTER))
         l.position = Vector2(3, y)
@@ -485,20 +500,24 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
     var stops: int = 0 if float(r.miles) <= 0.0 else r.stops.size()
     var far_text := "%s miles" % UI.miles(j.miles)
     put.call(far_text, 133, 20, "bold")
-    if stops > 0:      # one pump for each fuel stop on the way
-        var pumps := UI.space(w, 16)
-        pumps.position = Vector2(0, 157)
-        var n := mini(stops, 4)
-        pumps.draw.connect(func():
-            for q in range(n): UI.icon(pumps, "pump", Vector2(w / 2.0 - n * 9.5 + q * 19.0 + 2.0, 0), 15, UI.DARK))
-        b.add_child(pumps)
-    put.call("by " + UI.day(float(j.due)), 178 if stops > 0 else 160, 20, "bold")
+    var signs := []      # one pump for each fuel stop on the way, then a skull for each danger tier above home
+    for q in range(mini(stops, 3)): signs.append("pump")
+    for q in range(Game.regions.tier_of(j.dest) - 1): signs.append("skull")
+    if not signs.is_empty():
+        var row := UI.space(w, 16)
+        row.position = Vector2(0, 157)
+        row.draw.connect(func():
+            for q in range(signs.size()): UI.icon(row, signs[q], Vector2(w / 2.0 - signs.size() * 8.5 + q * 17.0 + 1.0, 0), 15, UI.DARK if signs[q] == "pump" else UI.DARK_BAD))
+        b.add_child(row)
+    put.call("by " + UI.day(float(j.due)), 178 if not signs.is_empty() else 160, 20, "bold")
     if far: _chip(b, "too far", "red", 205, w, 8)
     elif r.after != "": _chip(b, "after the trailer", "amber", 205, w, 5)
     elif j.fragile: _chip(b, "fragile", "red", 205, w, 8)
     elif j.person == "helpless": _chip(b, "passenger", "dark", 205, w, 8)
     elif j.person == "armed": _chip(b, "shoots left", "dark", 205, w, 8)
     elif _along(j) != "": _chip(b, "on your way", "green", 205, w, 8)
+    elif String(j.get("special", "")) != "": _chip(b, "only from here", "amber", 205, w, 5)
+    elif bool(j.get("long", false)): _chip(b, "long haul", "dark", 205, w, 8)
     return b
 
 func _chip(on: Control, text: String, color: String, y: float, w: float, side_gap: float) -> void:
@@ -904,6 +923,7 @@ func _paint_sheet() -> void:
     for i in range(Game.CFG.paints.size()):
         var p: Dictionary = Game.CFG.paints[i]
         var mine: bool = Game.paint_owned(i)
+        if p.has("cost") and not mine: continue      # sold in one region: it hangs under Extras there until it is yours
         var note := "on the car" if i == int(Game.state.paint) else ("yours" if mine else "%d of %d" % [Game.cans_of(i), int(Game.CFG.paint_cans_needed)])
         tiles.append(_tile("%s, %s" % [p.name, note], i == at, String(p.name).trim_prefix("Factory ").capitalize(), note, UI.GOOD if mine else UI.MUT, func():
             choice["paint"] = i
@@ -928,8 +948,9 @@ func _livery_page() -> void:
     var tiles := []
     for l in [{"id": "", "name": "None"}] + Game.CFG.liveries:
         var mine: bool = l.id == "" or Game.livery_owned(l.id)
+        if l.has("cost") and not mine: continue
         var on: bool = String(Game.state.livery) == l.id
-        var name_: String = {"": "None", "Stripes": "Stripes", "Bumblebee": "Bumblebee", "Taxi": "Taxi", "Police": "Police"}.get(l.id, l.name)
+        var name_: String = "None" if l.id == "" else String(l.id)
         tiles.append(_tile(name_, at == l.id, name_, "on the car" if on else ("yours" if mine else _livery_progress(l)), UI.GOOD if mine else UI.MUT, func():
             choice["livery"] = l.id
             trying = true
@@ -952,14 +973,16 @@ func _livery_page() -> void:
 func _livery_swatch(b: Button, r: Rect2, id: String, mine: bool) -> void:
     var h := Rect2(r.position + Vector2(r.size.x / 2.0 - 32, 3), Vector2(64, r.size.y - 6))      # a hood panel
     var base := Color(String(Game.paint().color))
+    var own := Color(String(Game.livery_look(id)[1])) if Game.livery_look(id)[1] != "" else Color(0, 0, 0, 0)
+    id = Game.livery_look(id)[0]
     b.draw_rect(Rect2(h.position + Vector2(4, 5), h.size), Color(0, 0, 0, 0.35))
     b.draw_rect(h, base)
     match id:
         "Stripes":
-            for x in [-11.0, 4.0]: b.draw_rect(Rect2(h.position.x + 32 + x, h.position.y, 8, h.size.y), Color("e9e6da"))
+            for x in [-11.0, 4.0]: b.draw_rect(Rect2(h.position.x + 32 + x, h.position.y, 8, h.size.y), own if own.a > 0.0 else Color("e9e6da"))
         "Bumblebee":
-            b.draw_rect(Rect2(h.position.x + 40, h.position.y, 14, h.size.y), Color("15171a"))
-            b.draw_rect(Rect2(h.position.x + 57, h.position.y, 3, h.size.y), Color("15171a"))
+            b.draw_rect(Rect2(h.position.x + 40, h.position.y, 14, h.size.y), own if own.a > 0.0 else Color("15171a"))
+            b.draw_rect(Rect2(h.position.x + 57, h.position.y, 3, h.size.y), own if own.a > 0.0 else Color("15171a"))
         "Taxi":
             b.draw_rect(h, Color("efbd2c"))
             for i in range(8): b.draw_rect(Rect2(h.position.x + i * 8.0, h.position.y + h.size.y / 2.0 - (6.0 if i % 2 == 0 else 0.0), 8, 6), Color("15171a"))
@@ -976,6 +999,95 @@ func _livery_progress(l: Dictionary) -> String:
         "race": return "%d of %d wins" % [int(have), int(l.need)]
         "passengers": return "%d of %d riders" % [int(have), int(l.need)]
     return "%s of %s mi" % [UI.miles(have), UI.miles(l.need)]
+
+# ---------- extras: what only this region sells, and the bolt-on parts you own from anywhere
+var extras_page := "here"
+
+# The things on the page that is open: [[kind, id], ...].
+func _extras_shown() -> Array:
+    var out := []
+    if extras_page == "here":
+        for what in ["part", "paint", "livery"]:
+            var id: String = Game.regions.sells(Game.state.at, what)
+            if id != "": out.append([what, id])
+    else:
+        for id in Game.state.extras: out.append(["part", id])
+    return out
+
+func _picked_extra() -> Array:
+    var all := _extras_shown()
+    if all.is_empty(): return []
+    return all[clampi(int(choice.get("extra", 0)), 0, all.size() - 1)]
+
+func _extras_sheet() -> void:
+    var where: String = Game.regions.of_town(Game.state.at).name
+    _chips([["here", "Only in this region"], ["mine", "Yours (%d)" % Game.state.extras.size()]], extras_page, func(id: String):
+        extras_page = id
+        choice.erase("extra")
+        trying = true
+        _look_at_tab()
+        refresh())
+    var all := _extras_shown()
+    if all.is_empty():
+        sheet.add_child(_card("No bolt-on extras yet. Every region sells its own, and they fit at any depot once they are yours."))
+        _go("See what is sold here", where, func():
+            extras_page = "here"
+            _look_at_tab()
+            refresh())
+        return
+    var e := _picked_extra()
+    var tiles := []
+    for i in range(all.size()):
+        var what := String(all[i][0])
+        var id := String(all[i][1])
+        var d: Dictionary = Game.extra_def(what, id)
+        var mine: bool = Game.extra_owned(what, id)
+        var on := _extra_on(what, id)
+        var name_ := String(d.name) if what == "part" else id + (" paint" if what == "paint" and id.length() < 9 else "")
+        tiles.append(_tile("%s, %s" % [name_, "on the car" if on else ("yours" if mine else UI.money(d.cost))], all[i] == e, name_, "on the car" if on else ("yours" if mine else UI.money(d.cost)), UI.GOOD if mine else (UI.WARN if float(Game.state.cash) >= float(d.cost) else UI.MUT), func():
+            choice["extra"] = i
+            trying = true
+            _look_at_tab()
+            refresh(), func(b: Button, r: Rect2): _extra_picture(b, r, what, id)))
+    _board(tiles, 3)
+    var d: Dictionary = Game.extra_def(e[0], e[1])
+    var lid := String(e[1]).to_lower()
+    var about: String = String(d.says) if e[0] == "part" else ("a color nobody else mixes" if e[0] == "paint" else "for looks")
+    var on := _extra_on(e[0], e[1])
+    if not on: _switch(String(d.name))
+    match Game.extra_state(e[0], e[1]):
+        "buy": _go("Buy the %s" % String(d.name if e[0] != "paint" else lid + " paint").to_lower(), "%s, %s" % [UI.money(d.cost), about], func():
+            if Game.buy_extra(e[0], e[1]): Sfx.play("buy")
+            refresh())
+        "short": _go("%s short" % UI.money(float(d.cost) - float(Game.state.cash)), "costs %s, %s" % [UI.money(d.cost), about], func(): pass, false)
+        _:
+            if not on: _go("Put it on", "free, " + about, _extra_put.bind(e, true))
+            elif e[0] == "part": _go("Take it off", about, _extra_put.bind(e, false))
+            else: _go("Back to the car", "%s is on it" % lid, _pick.bind(""))
+
+func _extra_on(what: String, id: String) -> bool:
+    match what:
+        "part": return Game.state.extras_on.has(id)
+        "paint": return int(Game.state.paint) == Game.paint_named(id)
+    return String(Game.state.livery) == id
+
+func _extra_put(e: Array, on: bool) -> void:
+    match String(e[0]):
+        "part": Game.fit_extra(e[1], on)
+        "paint": Game.set_paint(Game.paint_named(e[1]))
+        "livery": Game.set_livery(e[1])
+    Sfx.play("fit")
+    refresh()
+
+func _extra_picture(b: Button, r: Rect2, what: String, id: String) -> void:
+    if what == "paint": return _can(b, r, Color(String(Game.extra_def(what, id).color)), false)
+    if what == "livery": return _livery_swatch(b, r, id, true)
+    var pic := UI.art("extra_" + id)      # taken from the part itself by tools/view_extras.gd
+    if pic == null: return
+    var s := pic.get_size() * minf(r.size.x / pic.get_width(), r.size.y / pic.get_height())
+    var at := r.position + (r.size - s) / 2.0
+    b.draw_texture_rect(pic, Rect2(at + Vector2(4, 5), s), false, Color(0, 0, 0, 0.42))
+    b.draw_texture_rect(pic, Rect2(at, s), false)
 
 # ---------- Service: what is low, what it costs, and what happens if you leave it
 func _service() -> void:

@@ -101,12 +101,12 @@ func _take(it: Dictionary) -> void:
     Sfx.play("pickup")
     match String(it.kind):
         "gas":
-            var g: float = minf(float(Game.CFG.pickups.gas.gallons), Game.tank_gal() - float(Game.state.gas))
+            var g: float = minf(float(Game.CFG.pickups.gas.gallons) * Game.perk("pickup"), Game.tank_gal() - float(Game.state.gas))
             Game.state.gas = float(Game.state.gas) + g
             run.taken.gas += g
             run._say("GAS CAN · +%.1f GAL" % g if g > 0.05 else "GAS CAN · TANK IS FULL", 1.6)
         "ammo":
-            var r: float = minf(float(Game.CFG.pickups.ammo.rounds), float(Game.CFG.ammo_max) - float(Game.state.ammo))
+            var r: float = minf(float(Game.CFG.pickups.ammo.rounds) * Game.perk("pickup"), float(Game.CFG.ammo_max) - float(Game.state.ammo))
             Game.state.ammo = float(Game.state.ammo) + r
             run.taken.ammo += r
             run._say("AMMO PACK · +%d ROUNDS" % int(r), 1.6)

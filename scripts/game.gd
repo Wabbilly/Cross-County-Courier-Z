@@ -21,6 +21,33 @@ var CFG := {
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
+    # what pushes the player outward (note N12). long: pay per mile climbs from its normal rate at from_miles up to 1 + extra times that rate at
+    # full_miles. tier: pay by the danger tier of the drop; step_up: more for every tier it lies above this depot; homeward: less when it lies below.
+    # Every board has one long haul toward a farther region (at least long_min miles if there is one, long_max at most) that this car can finish, and
+    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships.
+    "jobs": {"long": {"from_miles": 250.0, "full_miles": 1200.0, "extra": 0.5}, "tier": [1.0, 1.12, 1.27, 1.45], "step_up": 0.08, "homeward": 0.9,
+        "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25},
+    # extras: bolt-on parts sold in one region only (data/regions.json says where). Never part of a T1 to T4 track, so no tier needs one. Once bought
+    # they are yours and go on or off for free at any depot. Each has its own place on the car (scripts/car_extras.gd), so all can be on at once.
+    # gives: what it does, as a factor (Game.perk). says: the same in a few words.
+    "extras": {
+        "skull": {"name": "Cow skull", "cost": 260, "gives": {"bounty": 1.1}, "says": "raiders pay 10% more"},
+        "ducktail": {"name": "Ducktail spoiler", "cost": 380, "gives": {"steer": 1.04}, "says": "lane changes 4% quicker"},
+        "spare": {"name": "Spare wheel", "cost": 320, "gives": {"tow": 0.6}, "says": "a tow costs 40% less"},
+        "horns": {"name": "Longhorn horns", "cost": 420, "gives": {"shake": 1.12}, "says": "zombies lose their grip 12% sooner"},
+        "flaps": {"name": "Mud flaps", "cost": 340, "gives": {"shoulder": 1.12}, "says": "12% more speed on the shoulder"},
+        "toolbox": {"name": "Road toolbox", "cost": 480, "gives": {"repair": 0.88}, "says": "repairs cost 12% less"},
+        "locker": {"name": "Ammo locker", "cost": 460, "gives": {"pickup": 1.35}, "says": "gas cans and ammo packs give 35% more"},
+        "sidepipes": {"name": "Side pipes", "cost": 620, "gives": {"speed": 1.02}, "says": "top speed up 2%"},
+        "airhorn": {"name": "Train horn", "cost": 700, "gives": {"crowd": 0.94}, "says": "6% fewer zombies come near"},
+        "straps": {"name": "Gator straps", "cost": 660, "gives": {"cargo": 1.12}, "says": "cargo takes 12% more"}},
+    # loads only one region ships
+    "special_jobs": {
+        "silver": {"slot": "trunk", "name": "Silver and turquoise"}, "film": {"slot": "trunk", "name": "Film reels", "fragile": true},
+        "blood": {"slot": "seat", "name": "Blood supply", "fragile": true}, "cattle": {"slot": "trailer", "name": "Longhorn cattle", "trailer": "Box", "fragile": true},
+        "cedar": {"slot": "trailer", "name": "Old cedar logs", "trailer": "Flatbed"}, "seedcorn": {"slot": "trunk", "name": "Seed corn"},
+        "amps": {"slot": "seat", "name": "Blues amps", "fragile": true}, "engines": {"slot": "trailer", "name": "V8 blocks", "trailer": "Flatbed"},
+        "guard": {"slot": "seat", "name": "Bank guard", "person": "armed"}, "gators": {"slot": "trailer", "name": "Live gators", "trailer": "Box"}},
     "pay_base": 60.0, "pay_per_mile": {"trailer": 1.15, "trunk": 0.7, "seat": 0.9},
     "fragile_bonus": 1.2, "person_bonus": 1.25, "arrival_restore": 25.0,
     "cargo_fix_per_point": 1.0,      # dollars per point of cargo condition (or passenger health) patched up at a depot
@@ -127,7 +154,7 @@ var CFG := {
     "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25]},
     # danger tiers (data/regions.json, scripts/regions.gd): what tier 1 to 4 does to zombies, on top of "threat". The two together never
     # go past "most", or a car with everything in a top region would meet a crowd nobody gets through. Raiders: raiders.tier. Pay: jobs.
-    "danger": {"count": [1.0, 1.15, 1.35, 1.6], "tough": [1.0, 1.06, 1.14, 1.25], "most": {"count": 2.3, "tough": 1.45}},
+    "danger": {"count": [1.0, 1.1, 1.22, 1.38], "tough": [1.0, 1.04, 1.09, 1.16], "most": {"count": 2.3, "tough": 1.45}},
     # how the car and the crew handle in a run (scripts/run.gd)
     "run": {
         "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
@@ -400,7 +427,13 @@ var CFG := {
         {"name": "Desert tan", "color": "#c4a272", "region": "desert"}, {"name": "Oxidized red", "color": "#9a3b2b", "region": "desert"},
         {"name": "Seafoam", "color": "#79c2ae", "region": "coast"}, {"name": "Taxi yellow", "color": "#efbd2c", "region": "city"},
         {"name": "Gloss black", "color": "#0f1012", "region": "city"}, {"name": "Barn red", "color": "#7a1d18", "region": "farm"},
-        {"name": "Tractor green", "color": "#2e6a3a", "region": "farm"}],
+        {"name": "Tractor green", "color": "#2e6a3a", "region": "farm"},
+        # sold at the depots of one region (data/regions.json), never found as cans. New ones go at the end: the save remembers the number.
+        {"name": "Turquoise", "color": "#1d7f80", "region": "", "cost": 180}, {"name": "Sunset orange", "color": "#c9581f", "region": "", "cost": 240},
+        {"name": "Spruce", "color": "#1f4a3d", "region": "", "cost": 240}, {"name": "Bluebonnet", "color": "#4a4fae", "region": "", "cost": 240},
+        {"name": "Blackberry", "color": "#4b2547", "region": "", "cost": 300}, {"name": "Prairie green", "color": "#8a9a3c", "region": "", "cost": 300},
+        {"name": "Magnolia pink", "color": "#c08f8c", "region": "", "cost": 300}, {"name": "Forge grey", "color": "#3a3f46", "region": "", "cost": 300},
+        {"name": "Harbor navy", "color": "#1b2c50", "region": "", "cost": 360}, {"name": "Flamingo", "color": "#b04c62", "region": "", "cost": 360}],
     "region_names": {"desert": "desert highways", "coast": "coastal roads", "city": "city corridors", "farm": "farm country"},
     "regions": {
         "desert": ["AZ", "NM", "NV", "UT", "CO", "WY", "MT", "ID"],
@@ -411,7 +444,12 @@ var CFG := {
         {"id": "Stripes", "name": "Racing stripes", "how": "race", "need": 1, "hint": "Win a street race"},
         {"id": "Bumblebee", "name": "Bumblebee stripe", "how": "race", "need": 2, "hint": "Win 2 street races"},
         {"id": "Taxi", "name": "Taxi", "how": "passengers", "need": 5, "hint": "Deliver 5 passengers"},
-        {"id": "Police", "name": "Police", "how": "miles", "need": 3000, "hint": "Drive 3,000 miles"}],
+        {"id": "Police", "name": "Police", "how": "miles", "need": 3000, "hint": "Drive 3,000 miles"},
+        # sold in one region only: the stripes of another livery in their own colour
+        {"id": "Surfline", "name": "Surfline stripes", "how": "sold", "need": 1, "cost": 300, "like": "Stripes", "stripe": "#f1e6c8", "hint": "Sold in California"},
+        {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Sold in the Deep South"},
+        {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Sold in the Northeast"},
+        {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Sold in Florida"}],
     # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt
     "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
@@ -465,6 +503,22 @@ var CFG := {
         "on_gap": 10.0, "clear_after": 96.0,      # between an exit's far end and the on-ramp's; how far past its nose a ramp is clear of the road
         "see_ahead": 420.0,
         "paint": "c9c9c4", "paint_left": "b98f2e", "rail": "8d9194"},
+    # ---- driving past depots and choosing an exit (scripts/run_exits.gd), metres
+    "exits": {
+        "info_from": 360.0,        # the card about the depot ahead comes up this far before its lane opens
+        "pull_from": 170.0, "pull_speed": 6.0,        # a stop you have to make: the car steers itself into the lane this far before the ramp leaves the road
+        "take_at": 0.75,           # the exit is taken when the middle of the car is this far past the road's edge where the ramp leaves
+        "lane_room": 1.15,         # how close to the far side of the lane the middle of the car gets
+        "quiet_from": 260.0, "quiet_after": 30.0,      # no new zombies from this far before the ramp until this far after it
+        "spare": 1.03,             # the gas has to last this much longer than the way to count as enough
+        "flash": 0.7},             # seconds of a LOW FUEL flash
+    # coming and going (scripts/run_ramp_drive.gd, note N18). hold = where the camera stays: metres along from where the ramp leaves (or joins) the
+    # road, metres across from the ramp's near edge, height. Any tap skips it.
+    "ramp_drive": {
+        "out": {"hold": [12.0, -1.0, 2.6], "settle": 1.0, "frame": 17.0, "fov": 12.0, "speed": 0.86, "seconds": 6.2, "to": 200.0, "fade": 0.35, "depot": 0.6, "cut_near": 5.0},      # seconds until the camera stands still; it zooms after the car to keep this many metres across in the picture, down to fov, and turns this share of the way from the car to the depot; the car's speed, at most; it ends after this long or this far up the ramp; a camera nearer to the car than cut_near is left with a cut
+        "in": {"hold": [-48.0, -2.6, 2.1], "from": -9.0, "speed": [0.6, 0.95], "lane": 3, "merge": [44.0, 94.0], "follow": -2.0, "hand_over": 94.0, "frame": 14.0, "fov": 20.0}},      # the car starts here (metres of the trip); speeds up; changes over into this lane between these metres; the camera sets off after it at follow and is behind it by hand_over; frame and fov as above
+    # the walled depots at the top of their ramps (scripts/run_depot.gd), metres: across the road, and along it past where the ramp leaves
+    "depot": {"see_ahead": 460.0, "x": [97.0, 141.0], "from": 212.0, "to": 262.0, "gate": 11.0, "wall": 5.2},
     # ---- road signs (scripts/run_signs.gd). Where state lines and exits are is in data/world.json; how the signs look is here.
     "signs": {
         "see_ahead": 250.0,          # metres ahead of the car a sign appears
@@ -633,10 +687,14 @@ func owns(slot: String, i: int) -> bool:
 func stance() -> Dictionary: return CFG.stances[clampi(int(state.stance), 0, CFG.stances.size() - 1)]
 func max_health() -> float: return float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)
 func tank_gal() -> float: return float(part("tank").gallons) + float(part("roof").cans_gal)
-func top_speed() -> float: return float(part("engine").speed)
+func top_speed() -> float: return float(part("engine").speed) * perk("speed")
 func accel() -> float: return float(part("trans").accel)
-func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer)
-func shake() -> float: return float(CFG.shake_power) * float(part("gloves").shake)
+func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer) * perk("steer")
+func shake() -> float: return float(CFG.shake_power) * float(part("gloves").shake) * perk("shake")
+func shoulder() -> float: return minf(1.0, float(stance().shoulder) * perk("shoulder"))      # share of top speed left off the asphalt
+func durability() -> float: return float(CFG.cargo.durability) * perk("cargo")
+func tow_fee() -> float: return roundf(float(CFG.tow_fee) * perk("tow") / 5.0) * 5.0
+func repair_price() -> float: return float(CFG.repair_per_point) * perk("repair")      # a health point
 func gun_damage() -> float: return float(part("gun").damage) * float(part("ammo").mult)
 func gun_range() -> float: return float(part("sight").range)
 func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
@@ -704,7 +762,7 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
 # Roads store their data from their "a" end; a leg driven the other way is read backwards.
 func trip_track(run: Dictionary) -> Dictionary:
     var out := {"miles": float(run.miles), "towns": [], "states": [], "lines": [], "exits": [], "looks": [], "posts": [], "landmarks": []}
-    out.blend = float(CFG.scenery.blend_metres) / metres_per_mile(float(run.miles))      # how many miles a change of look is spread over
+    out.blend = float(CFG.scenery.blend_metres) / trip_mpm(run)      # how many miles a change of look is spread over
     var here: String = run.stops[0]
     var at := 0.0
     var looks := []
@@ -943,6 +1001,24 @@ func run_seconds(miles: float) -> float: return clampf(miles * float(CFG.run_sec
 # How much road slides past per mile of a trip, metres: a run squeezes its miles into run_seconds at world_speed.
 func metres_per_mile(miles: float) -> float: return float(CFG.world_speed) * run_seconds(miles) / maxf(1.0, miles)
 
+# One run can go on past depots (note N17). Its time grows with the stretches between them, so a long trip is not squeezed into the time of a
+# short one and its signs, exits and events keep their room.
+func stretches(trip: Dictionary) -> Array:      # [{from, to, town}] in miles of the trip; town = the depot at its end
+    var out := []
+    var at := 0.0
+    var from := 0.0
+    for i in range(trip.legs.size()):
+        at += float(trip.legs[i].miles)
+        if towns[trip.legs[i].to].depot or i == trip.legs.size() - 1:
+            out.append({"from": from, "to": at, "town": String(trip.legs[i].to)})
+            from = at
+    return out
+func trip_seconds(trip: Dictionary) -> float:
+    var secs := 0.0
+    for s in stretches(trip): secs += run_seconds(float(s.to) - float(s.from))
+    return secs
+func trip_mpm(trip: Dictionary) -> float: return float(CFG.world_speed) * trip_seconds(trip) / maxf(1.0, float(trip.miles))      # metres of road for a mile of this trip
+
 # What the car looks like right now, for CarRig: which part is fitted in each slot and what is on board.
 func look() -> Dictionary:
     var trunk = slot_job("trunk")
@@ -952,7 +1028,7 @@ func look() -> Dictionary:
         seat_kind = "item" if seat.person == "" else String(seat.person)
     return {"front": fitted("front"), "plate": fitted("plate"), "win": fitted("win"), "roof": fitted("roof"), "engine": fitted("engine") + 1,
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
-        "paint": paint().color, "livery": String(state.livery), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
+        "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
         "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun")}
 
@@ -1097,7 +1173,7 @@ func danger_tier(trip: Dictionary, mile: float) -> int:
 # Zombies at a danger tier against this car: x = how many times as often, y = how many times as tough. Car and country together are capped.
 func zombie_threat(tier: int) -> Vector2:
     var d: Dictionary = CFG.danger
-    return Vector2(minf(float(d.most.count), zombie_count_mult() * float(d.count[tier - 1])), minf(float(d.most.tough), zombie_tough_mult() * float(d.tough[tier - 1])))
+    return Vector2(minf(float(d.most.count), zombie_count_mult() * float(d.count[tier - 1])) * perk("crowd"), minf(float(d.most.tough), zombie_tough_mult() * float(d.tough[tier - 1])))
 
 # Is this road (index into roads) held shut by a boss that has not been beaten (note N9)? Every search for a way asks this one function:
 # routes, range, job boards, free travel and where a wreck is towed. False everywhere while data/regions.json has no gates.
@@ -1226,6 +1302,82 @@ func plan_trip(to: String) -> Dictionary:
     out.stops = chain.slice(1)
     return out
 
+# A drive through these depots in order, as one trip: {to, miles, stops, legs}.
+func trip_through(chain: Array) -> Dictionary:
+    var out := {"to": chain[-1], "miles": 0.0, "stops": [chain[0]], "legs": []}
+    for i in range(1, chain.size()):
+        var r := route(chain[i - 1], chain[i])
+        out.legs += r.legs
+        out.stops += r.stops.slice(1)
+        out.miles += float(r.miles)
+    return out
+
+# The same trip, ending at the first place this is true for (or where it ended anyway).
+func cut_trip(trip: Dictionary, ends_at: Callable) -> Dictionary:
+    var miles := 0.0
+    for i in range(trip.legs.size()):
+        miles += float(trip.legs[i].miles)
+        if ends_at.call(String(trip.legs[i].to)): return {"to": String(trip.legs[i].to), "miles": miles, "stops": trip.stops.slice(0, i + 2), "legs": trip.legs.slice(0, i + 1)}
+    return trip
+
+# Planning a drive to any depot, loaded or empty (notes N14 and N17). On top of plan_trip:
+#   run    the next run, ready for pending_run. It goes past every depot on the way up to the first one with a drop, or to the end of the trip.
+#          run.fuel = the depots on it where the tank has to be filled; run.final = where the whole trip ends
+#   gas    about what the gas of the whole drive costs
+#   marks  what happens on the way, in order: [{town, miles since the one before, what "fuel" | "drop" | "end", day}]
+# straight = risk it: the shortest way, hoping for gas cans.
+func plan_drive(to: String, straight := false) -> Dictionary:
+    var out := plan_trip(to)
+    if out.kind == "far" and not straight: return out
+    var chain: Array = [state.at] + (out.stops if out.kind == "leg" and not straight else [to])
+    var whole := trip_through(chain)
+    var fuel: Array = chain.slice(1, -1)
+    var has_drop := func(id: String) -> bool: return state.cargo.any(func(j): return j.dest == id)
+    out.run = cut_trip(whole, has_drop)
+    out.run.final = to
+    out.run.fuel = fuel.filter(func(id): return id != out.run.to and out.run.stops.has(id))
+    out.marks = []
+    var since := 0.0
+    var day: float = state.day
+    var total := 0.0
+    for leg in whole.legs:
+        since += float(leg.miles)
+        var id := String(leg.to)
+        var what := "drop" if has_drop.call(id) else ("end" if id == to else ("fuel" if fuel.has(id) else ""))
+        if what == "" or out.marks.any(func(m): return m.town == id): continue
+        day += run_days(since)
+        total += since
+        out.marks.append({"town": id, "miles": since, "what": what, "day": day, "total": total})
+        since = 0.0
+    # what the gas of the whole drive comes to: this depot's price now, then each fuel stop's for the stretch after it
+    out.gas = gas_to_buy(out.run.miles) * gas_price()
+    for i in range(1, out.marks.size()):
+        if out.marks[i - 1].what != "end": out.gas += minf(tank_gal(), gallons_for(out.marks[i].miles)) * float(towns[out.marks[i - 1].town].gas)
+    return out
+
+# What a drive does to every load on board: [{job, day = when it can be at its drop, late = days, share = of its pay}], in the order loaded.
+func after_detour(plan: Dictionary) -> Array:
+    var out := []
+    for j in state.cargo:
+        var day: float = plan.marks[-1].day + run_days(depot_miles(plan.to, j.dest)) if plan.to != j.dest else plan.marks[-1].day
+        for m in plan.marks:
+            if m.town == j.dest: day = m.day
+        out.append({"job": j, "day": day, "late": days_late(j, day), "share": late_share(j, day)})
+    return out
+
+func set_off(run: Dictionary) -> void:      # leave on a run from plan_drive()
+    var before: float = state.cash
+    buy_gas(gas_to_buy(run.miles), true)      # its gas goes on the tab even if cash is short, so you are never stranded
+    run.gas_paid = before - float(state.cash)
+    run.depart = true      # it starts on the on-ramp (note N18)
+    state.trip = String(run.final)
+    pending_run = run
+    save_game()
+
+func days_late(j: Dictionary, day: float) -> float: return maxf(0.0, ceilf(day - float(j.due)))
+func late_share(j: Dictionary, day: float) -> float:
+    return maxf(float(CFG.late_floor), 1.0 - days_late(j, day) * float(CFG.late_fee_per_day)) if days_late(j, day) > 0.0 else 1.0
+
 # Gallons to buy before leaving so the tank covers "miles" (never more than the tank holds).
 func gas_to_buy(miles: float) -> float:
     return maxf(0.0, minf(tank_gal(), gallons_for(miles) * 1.02) - float(state.gas))
@@ -1284,6 +1436,66 @@ func check_liveries() -> Array:
             earned.append(l.name)
     return earned
 
+# How a livery is drawn: [the stripes on the model it uses, their own colour or ""].
+func livery_look(id: String) -> Array:
+    for l in CFG.liveries:
+        if l.id == id and l.has("like"): return [String(l.like), String(l.stripe)]
+    return [id, ""]
+
+# ---------- extras: what only one region sells (note N12). kind = "part" | "paint" | "livery"; id = its key, or a paint's name
+func perk(what: String) -> float:      # everything bolted on that changes this, multiplied together
+    var out := 1.0
+    for id in state.get("extras_on", []):
+        if CFG.extras.has(id): out *= float(CFG.extras[id].gives.get(what, 1.0))
+    return out
+
+func paint_named(id: String) -> int:
+    for i in range(CFG.paints.size()):
+        if CFG.paints[i].name == id: return i
+    return -1
+
+func extra_def(kind: String, id: String) -> Dictionary:      # {} when there is no such thing
+    match kind:
+        "part": return CFG.extras.get(id, {})
+        "paint": return CFG.paints[paint_named(id)] if paint_named(id) >= 0 else {}
+        "livery":
+            for l in CFG.liveries:
+                if l.id == id: return l
+    return {}
+
+func extra_owned(kind: String, id: String) -> bool:
+    match kind:
+        "part": return state.extras.has(id)
+        "paint": return paint_owned(paint_named(id))
+    return livery_owned(id)
+
+# "owned" | "buy" | "short" (not enough cash) | "elsewhere" (this depot does not sell it)
+func extra_state(kind: String, id: String) -> String:
+    if extra_owned(kind, id): return "owned"
+    if regions.sells(state.at, kind) != id: return "elsewhere"
+    return "buy" if float(state.cash) >= float(extra_def(kind, id).cost) else "short"
+
+func buy_extra(kind: String, id: String) -> bool:      # bought and put on the car
+    if extra_state(kind, id) != "buy": return false
+    state.cash = float(state.cash) - float(extra_def(kind, id).cost)
+    match kind:
+        "part":
+            state.extras.append(id)
+            state.extras_on.append(id)
+        "paint":
+            state.paints.append(paint_named(id))
+            state.paint = paint_named(id)
+        "livery":
+            state.liveries.append(id)
+            state.livery = id
+    save_game()
+    return true
+
+func fit_extra(id: String, on: bool) -> void:      # a part you own goes on or off, free
+    state.extras_on.erase(id)
+    if on and state.extras.has(id): state.extras_on.append(id)
+    save_game()
+
 func set_paint(i: int) -> void:
     if paint_owned(i):
         state.paint = i
@@ -1295,23 +1507,49 @@ func set_livery(id: String) -> void:
         save_game()
 
 # ---------- jobs
-func make_job(from: String, dist: Dictionary) -> Dictionary:
-    var slot: String = ["trailer", "trunk", "trunk", "seat", "seat"].pick_random()
-    var c: Dictionary = CARGO[slot].pick_random()
+# Does a drop lead away from home? Into a tougher region; from the toughest ones, into another of them.
+func outward(from: String, to: String) -> bool:
+    var a := regions.tier_of(from)
+    var b := regions.tier_of(to)
+    return b > a or (b == a and a == Regions.TIERS and regions.of_town(from).id != regions.of_town(to).id)
+
+# What a load pays: by the mile, more a mile the farther it goes, more for dangerous country and for going up into it (CFG.jobs).
+func job_pay(slot: String, from: String, to: String, miles: float) -> float:
+    var c: Dictionary = CFG.jobs
+    var far := 1.0 + float(c.long.extra) * clampf((miles - float(c.long.from_miles)) / (float(c.long.full_miles) - float(c.long.from_miles)), 0.0, 1.0)
+    var up := regions.tier_of(to) - regions.tier_of(from)
+    return (float(CFG.pay_base) + miles * float(CFG.pay_per_mile[slot]) * far) * float(c.tier[regions.tier_of(to) - 1]) * (1.0 + float(c.step_up) * up if up > 0 else (float(c.homeward) if up < 0 else 1.0))
+
+# One job from this depot. want: "long" = a long haul into a farther region, "special" = what only this region ships, "" = anything.
+func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
+    var special: String = regions.sells(from, "job") if want == "special" else ""
+    var slots: Array = ["trailer", "trunk", "trunk", "seat", "seat"]
+    slots.shuffle()
+    if special != "": slots = [CFG.special_jobs[special].slot]
+    var slot := ""
     var options := []
-    var leg: float = tank_gal() * float(CFG.mpg) / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
-    for id in dist:
-        if id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= float(CFG.job_max_miles) and not _fair_chain(from, id, leg).is_empty():
-            options.append(id)
-    if options.is_empty():
-        return {}
+    for any_way in [false, true]:      # a long haul goes outward; from a corner of the map where this car gets no further out, into any other region
+        for pick in slots:      # (and it tries the other spots when this car cannot tow that far)
+            slot = pick
+            var leg: float = tank_gal() * float(CFG.mpg) / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
+            var most := float(CFG.jobs.long_max if want == "long" else CFG.job_max_miles)
+            options = dist.keys().filter(func(id): return id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= most \
+                and (want != "long" or (regions.of_town(id).id != regions.of_town(from).id if any_way else outward(from, id))) and not _fair_chain(from, id, leg).is_empty())
+            if not options.is_empty() or want != "long": break
+        if not options.is_empty() or want != "long": break
+    if options.is_empty(): return {}
+    if want == "long":
+        var far := options.filter(func(id): return dist[id] >= float(CFG.jobs.long_min))
+        if not far.is_empty(): options = far
+    var c: Dictionary = CFG.special_jobs[special] if special != "" else CARGO[slot].pick_random()
     var dest: String = options.pick_random()
     var miles: float = dist[dest]
-    var pay: float = (float(CFG.pay_base) + miles * float(CFG.pay_per_mile[slot])) * randf_range(0.85, 1.2)
+    var pay: float = job_pay(slot, from, dest, miles) * randf_range(0.85, 1.2)
+    if special != "": pay *= float(CFG.jobs.special_pay)
     if c.get("fragile", false): pay *= float(CFG.fragile_bonus)
     if c.has("person"): pay *= float(CFG.person_bonus)
     state.seq = int(state.seq) + 1
-    return {"id": int(state.seq), "name": c.name, "slot": slot, "trailer": c.get("trailer", ""), "person": c.get("person", ""),
+    return {"id": int(state.seq), "name": c.name, "slot": slot, "trailer": c.get("trailer", ""), "person": c.get("person", ""), "special": special, "long": want == "long",
         "fragile": c.get("fragile", false), "from": from, "dest": dest, "miles": miles, "pay": roundf(pay / 5.0) * 5.0,
         "due": ceilf(float(state.day) + run_days(miles) * 1.6 + 1.0), "cond": 100.0}
 
@@ -1319,9 +1557,15 @@ func refresh_board() -> void:
     var dist: Dictionary = distances(state.at).dist
     state.board = []
     for i in range(randi_range(int(CFG.board_jobs[0]), int(CFG.board_jobs[1]))):
-        var j := make_job(state.at, dist)
+        var j := make_job(state.at, dist, ["long", "special"][i] if i < 2 else "")
         if not j.is_empty():
             state.board.append(j)
+    if state.board.is_empty() or not state.board[0].long: return
+    var lead: Dictionary = state.board[0]      # the best money on every board leads away from home
+    var best := 0.0
+    for j in state.board:
+        if j.id != lead.id and not outward(state.at, j.dest): best = maxf(best, float(j.pay))
+    lead.pay = maxf(float(lead.pay), ceilf(best * float(CFG.jobs.lead) / 5.0) * 5.0)
 
 func board_for(slot: String) -> Array:
     return state.board.filter(func(j): return j.slot == slot)
@@ -1423,7 +1667,7 @@ func fill_cost() -> Dictionary:
     var hp: float = ceilf(max_health() - float(state.health))
     if hp <= 0.0 and body_damaged():      # marks left on a car at full health: a token charge to clear them
         hp = 5.0
-    return {"ammo": rounds / 100.0 * float(t.ammo), "repair": hp * float(CFG.repair_per_point), "gas": (tank_gal() - float(state.gas)) * float(t.gas)}
+    return {"ammo": rounds / 100.0 * float(t.ammo), "repair": hp * repair_price(), "gas": (tank_gal() - float(state.gas)) * float(t.gas)}
 
 func buy_ammo() -> void:
     var price: float = float(towns[state.at].ammo)
@@ -1436,9 +1680,9 @@ func repair() -> void:
     var missing: float = ceilf(max_health() - float(state.health))
     if missing <= 0.0 and body_damaged():
         missing = 5.0
-    var n: float = minf(missing, floorf(maxf(0.0, state.cash) / float(CFG.repair_per_point)))
+    var n: float = minf(missing, floorf(maxf(0.0, state.cash) / repair_price()))
     state.health = minf(max_health(), float(state.health) + n)
-    state.cash = float(state.cash) - n * float(CFG.repair_per_point)
+    state.cash = float(state.cash) - n * repair_price()
     # the body work is fixed in step with the health you pay for: a full repair puts every panel and pane back
     var left: float = 0.0 if missing <= 0.0 or n >= missing else 1.0 - n / missing
     for z in state.dmg:
@@ -1471,13 +1715,18 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     state.stats.miles = float(state.stats.miles) + driven
     var depots := route_depots(run)
     if kind == "arrive":
-        state.at = run.to
-        state.day = float(state.day) + run_days(run.miles)
+        state.at = String(info.get("stop", run.to))      # any exit on the way can be taken (note N17)
+        for d in depots:
+            if d.town == state.at: driven = float(d.at)
+        sum.driven = driven
+        sum.to = state.at
+        state.stats.miles = float(state.stats.miles) + driven - float(info.get("driven", driven))
+        state.day = float(state.day) + run_days(driven)
         for j in state.cargo.duplicate():
             if j.dest != state.at:
                 continue
-            var late: float = maxf(0.0, ceilf(float(state.day) - float(j.due)))
-            var share: float = 1.0 if late <= 0.0 else maxf(float(CFG.late_floor), 1.0 - late * float(CFG.late_fee_per_day))
+            var late := days_late(j, float(state.day))
+            var share := late_share(j, float(state.day))
             var net: float = roundf(float(j.pay) * share)
             state.cash = float(state.cash) + net
             if j.person != "":
@@ -1495,7 +1744,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         for j in state.cargo:
             sum.lost.append({"name": j.name, "why": "lost in the wreck"})
         state.cargo = []
-        state.cash = float(state.cash) - float(CFG.tow_fee)
+        state.cash = float(state.cash) - tow_fee()
         state.health = roundf(max_health() * float(CFG.wreck_health))
         wreck_damage()
     else:   # out of gas: towed back to the last depot already passed (or where the run started); cargo kept
@@ -1505,7 +1754,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
                 back = d
         state.at = back.town
         state.day = float(state.day) + 0.5
-        state.cash = float(state.cash) - float(CFG.tow_fee)
+        state.cash = float(state.cash) - tow_fee()
     state.health = maxf(1.0, float(state.health))
     state.gas = maxf(0.0, float(state.gas))
     var broke: Dictionary = CFG.broke
@@ -1517,6 +1766,8 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         j.cond = minf(100.0, float(j.cond) + float(CFG.arrival_restore))
     sum.earned = check_liveries()
     sum.at = state.at
+    state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or plan_trip(String(run.get("final", run.to))).kind == "far" else String(run.get("final", run.to))      # the rest of the trip stays planned
+    sum.trip = state.trip
     refresh_board()
     save_game()
     last_summary = sum
@@ -1532,6 +1783,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
+        "extras": [], "extras_on": [], "gates": [], "trip": "",      # bolt-on extras owned and fitted, bosses beaten, where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true}}
@@ -1614,10 +1866,14 @@ func _repaired(data: Dictionary) -> Dictionary:
         data.at = start_town
     data.cargo = data.cargo.filter(_job_ok)
     data.board = data.board.filter(_job_ok)
+    data.extras = data.extras.filter(func(id): return CFG.extras.has(id))
+    data.extras_on = data.extras_on.filter(func(id): return data.extras.has(id))
+    if data.trip != "" and not towns.has(data.trip): data.trip = ""
     for j in data.cargo + data.board:
-        for key in ["trailer", "person", "from"]:
+        for key in ["trailer", "person", "from", "special"]:
             if not j.has(key): j[key] = ""
         if not j.has("fragile"): j.fragile = false
+        if not j.has("long"): j.long = false
         if not j.has("miles"): j.miles = 0.0
     state = data                                    # the sums below read the fitted parts from the save
     data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())

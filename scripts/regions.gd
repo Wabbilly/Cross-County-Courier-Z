@@ -74,6 +74,10 @@ func problems() -> Array:
             if seen.has(st): out.append("%s is in two regions: %s and %s" % [st, seen[st], r.name])
             if not Game.states.has(st): out.append("region %s lists a state with no name: %s" % [r.name, st])
             seen[st] = r.name
+        for what in r.sells:
+            var id := String(r.sells[what])
+            if not (Game.CFG.special_jobs.has(id) if what == "job" else Game.extra_def(what, id).has("cost")): out.append("region %s sells a %s nobody knows: %s" % [r.name, what, id])
+            elif seller(what, id).id != r.id: out.append("%s is sold in two regions" % id)
     for st in Game.states:
         if not seen.has(st): out.append("%s is in no region" % Game.state_name(st))
     if not list.is_empty() and tier_of(Game.start_town) != 1: out.append("the start depot is not in a region of tier 1")

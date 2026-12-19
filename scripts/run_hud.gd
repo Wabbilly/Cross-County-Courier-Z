@@ -418,13 +418,14 @@ func _draw_dial(c: Vector2) -> void:
             _text(lp + Vector2(0, 3.8), str(mph), 11, CREAM, 1)
     # gas, in the gap at the bottom of the dial: empty on the left, full on the right
     var gf: float = clampf(float(Game.state.gas) / Game.tank_gal(), 0.0, 1.0)
-    var short: bool = Game.range_miles() < run.miles - run.prog
+    var short: bool = run.exits.short()
     var a0 := deg_to_rad(122.0)
     var a1 := deg_to_rad(58.0)
     draw_arc(c, R - 7.0, a0, a1, 20, Color("4a4a4d"), 5.5, true)
     if gf > 0.0:
         draw_arc(c, R - 7.0, a0, lerpf(a0, a1, gf), 20, Color(RED if gf < 0.22 else CREAM, _flash() if short else 1.0), 5.5, true)
     draw_arc(c, R - 7.0, a0, deg_to_rad(108.0), 8, RED, 5.5, true)
+    _gas_mark(c, R, a0, a1)
     _pump(c + Vector2(0, 12.5), CREAM)
     _text(c + Vector2(0, 31), str(int(Game.range_miles())), 12, RED if short else CREAM, 1)
     # speed
@@ -432,6 +433,19 @@ func _draw_dial(c: Vector2) -> void:
     var nd := _dir(135.0 + 270.0 * clampf(mph_now / 120.0, 0.0, 1.0))
     draw_line(c, c + nd * (R - 12.0), NEEDLE, 3.0, true)
     draw_circle(c, 4.2, CHROME, true, -1.0, true)
+
+# Where the next depot sits on the gas gauge (note N17): gas past the mark gets you there. Green lasts to the end of this run, amber to the
+# depot after that one, red means fill up there.
+func _gas_mark(c: Vector2, R: float, a0: float, a1: float) -> void:
+    if run.over != "" or run.exits.next.is_empty(): return
+    var col: Color = {"good": GREEN, "tight": YELLOW, "low": RED}[run.exits.tag]
+    if run.exits.short(): col = RED
+    var d := _dir(rad_to_deg(lerpf(a0, a1, run.exits.gauge_mark())))
+    var side := d.orthogonal()
+    var tip := c + d * (R - 10.5)
+    draw_line(c + d * (R - 11.0), c + d * (R - 2.5), Color("0b0b0c"), 4.4)
+    draw_line(c + d * (R - 11.0), c + d * (R - 2.5), Color(col, _flash() if col == RED else 1.0), 2.4)
+    draw_colored_polygon(PackedVector2Array([tip, tip - d * 6.0 + side * 4.0, tip - d * 6.0 - side * 4.0]), Color(col, _flash() if col == RED else 1.0))
 
 func _pump(c: Vector2, col: Color) -> void:      # a small gas pump, about 10 wide
     draw_rect(Rect2(c.x - 4.6, c.y - 5.0, 6.2, 9.6), col, false, 1.2)

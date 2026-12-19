@@ -213,6 +213,7 @@ func apply(new_look: Dictionary = {}) -> void:
             for n in by_name[id]:
                 if n is Node3D:
                     n.visible = show == 1
+    CarExtras.fit(self, look.get("extras", []))      # what only one region sells (scripts/car_extras.gd)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))
     engine_bay(bay_open)
@@ -232,6 +233,7 @@ func _paint(c: Color) -> void:
         if mats.has(id):
             mats[id].albedo_color = c
     var stripe := Color("e9e8e3") if c.get_luminance() < 0.12 else Color("101112")
+    if String(look.get("stripe", "")) != "": stripe = Color(String(look.stripe))      # a livery with its own colour
     for id in STRIPE_MATS:
         if mats.has(id):
             mats[id].albedo_color = stripe

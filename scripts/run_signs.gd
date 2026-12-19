@@ -33,7 +33,7 @@ var heavy: Font                  # the heavier cut, for route numbers and speed 
 func setup(r: Node) -> void:
     run = r
     track = run.track
-    metres_per_mile = Game.metres_per_mile(run.miles)
+    metres_per_mile = Game.trip_mpm(run.run)
     font = load(String(C.font)) if ResourceLoader.exists(String(C.font)) else ThemeDB.fallback_font
     heavy = load(String(C.font_heavy)) if ResourceLoader.exists(String(C.font_heavy)) else font
     road = Node3D.new()
@@ -232,6 +232,10 @@ func _stand(s: Dictionary) -> void:
     g.position = Vector3(0, 0, -float(s.at) * metres_per_mile)
     if String(s.kind) in ["shield", "marker", "speed"]:      # the small roadside signs have been left to lean
         g.rotation.z = (float(posmod(salt, 2001)) / 1000.0 - 1.0) * float(C.lean)
+    if bool(s.get("depot", false)) and s.kind in ["advance", "exit"]:      # LOW FUEL flashes over these (scripts/run_exits.gd)
+        g.set_meta("depot", s.town)
+        g.set_meta("x", 8.2 if s.kind == "exit" else float(C.side_x) - 3.8)
+        g.set_meta("top", (10.75 if s.kind == "exit" else 10.15) + k.lift)
     road.add_child(g)
     run.bend.hold(g)
     standing.append(g)

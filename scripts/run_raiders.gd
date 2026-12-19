@@ -44,13 +44,19 @@ func setup(r: Node) -> void:
     warn = RaiderWarn.new()
     run.hud.mid.get_parent().add_child(warn)
     run.hud.mid.get_parent().move_child(warn, 0)
-    var secs: float = Game.run_seconds(run.miles)
-    if secs < float(C.min_run_seconds) or randf() >= float(C.chance) * _tier(C.tier.often, run.miles * 0.4):
+    var first: Dictionary = Game.stretches(run.run)[0]
+    roll(float(first.from), float(first.to))
+
+# Who comes on the stretch between two depots, miles of the trip. Rolled again for every stretch when the car gets to it (scripts/run_exits.gd).
+func roll(from: float, to: float) -> void:
+    var long := to - from
+    var secs: float = Game.run_seconds(long)
+    if secs < float(C.min_run_seconds) or randf() >= float(C.chance) * _tier(C.tier.often, from + long * 0.4):
         return
-    var at: float = run.miles * randf_range(float(C.at[0]), float(C.at[1]))
+    var at: float = from + long * randf_range(float(C.at[0]), float(C.at[1]))
     plan.append({"at": at, "kind": _pick(at)})
-    if secs >= float(C.second_min_seconds) and randf() < float(C.second_chance) * _tier(C.tier.often, run.miles * 0.7):
-        at += run.miles * randf_range(0.2, 0.3)
+    if secs >= float(C.second_min_seconds) and randf() < float(C.second_chance) * _tier(C.tier.often, from + long * 0.7):
+        at += long * randf_range(0.2, 0.3)
         plan.append({"at": at, "kind": _pick(at)})
 
 # A number that depends on how dangerous the country is there: one value per danger tier, 1 to 4.
@@ -129,7 +135,7 @@ func ai_brakes() -> bool:
 
 func tick(dt: float, v: float) -> void:
     if cars.is_empty() and not plan.is_empty() and run.over == "" and run.prog >= float(plan[0].at):
-        if run.miles - run.prog < run.mi_per_sec * float(C.quiet_end_seconds):
+        if run.exits.road_left() < run.mi_per_sec * float(C.quiet_end_seconds):
             plan.clear()      # too close to the depot to start anything
         elif not run.race.busy() and not run.roadblock.active():
             var kind: String = plan.pop_front().kind
@@ -144,6 +150,7 @@ func tick(dt: float, v: float) -> void:
         r.at -= dt
         r.swipe_t -= dt
         if r.st == "loose": r._loose(dt, v)
+        elif run.exits.breaks_off(): r.leave("Held off a %s all the way in" % r.title().to_lower())
         elif run.over != "": r.leave("Held off a %s all the way in" % r.title().to_lower() if run.over == "arrive" else "", false)
         else: r.tick(dt, v)
         if r.gone: cars.erase(r)

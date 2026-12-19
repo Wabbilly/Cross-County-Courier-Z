@@ -4,7 +4,8 @@ extends Node
 # car:  stock | mid | max        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
 # --raider=bike|technical|rammer puts that one in every run.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
-# buys the cheapest next part when it can, and prints a CAREER line per run.
+# buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
+# --style=out the long haul and whatever is dropped on its way.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
@@ -50,15 +51,19 @@ func _career(n: int) -> void:
     for i in range(n):
         var board: Array = Game.state.board.duplicate()
         board.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
+        if arg.get("style", "") == "home": board = board.filter(func(j): return Game.regions.tier_of(j.dest) == 1)
+        if arg.get("style", "") == "out": board = _outward(board)
         for j in board: Game.take_job(int(j.id))
         var drops: Array = Game.drops()
-        var to: String = "PHX" if drops.is_empty() else String(drops[0].town)
-        var plan: Dictionary = Game.plan_trip(to)
-        var r: Dictionary = Game.route(Game.state.at, plan.first)
+        if drops.is_empty(): print("NO JOB at %s: %s" % [Game.state.at, str(board.map(func(j): return [j.dest, j.slot, j.pay]))])
+        var to: String = String(Game.state.trip)      # the rest of a trip that was broken off, then the nearest drop, then anywhere
+        if to == "" or Game.plan_trip(to).kind == "far":
+            var near: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot and id != Game.state.at and Game.plan_trip(id).kind != "far")
+            near.sort_custom(func(a, b): return Game.depot_miles(Game.state.at, a) < Game.depot_miles(Game.state.at, b))
+            to = String(near[0]) if drops.is_empty() else String(drops[0].town)
         var cash0: float = Game.state.cash
-        Game.buy_gas(Game.gas_to_buy(r.miles), true)
-        r.gas_paid = cash0 - float(Game.state.cash)
-        Game.pending_run = r
+        var plan: Dictionary = Game.plan_drive(to)
+        Game.set_off(plan.run)
         var ammo0: float = Game.state.ammo
         var hp0: float = float(Game.state.health) / Game.max_health()
         var run = load("res://tools/playtest/probe_run.gd").new()
@@ -69,7 +74,7 @@ func _career(n: int) -> void:
             await get_tree().process_frame
             guard += 1
         var hp: float = float(Game.state.health) / Game.max_health()
-        var sum: Dictionary = Game.finish_run(run.over, {"driven": minf(run.prog, run.miles), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
+        var sum: Dictionary = Game.finish_run(run.over, {"driven": minf(run.prog, run.miles), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
         run.over = "done"
         var earned: float = float(Game.state.cash) - cash0
         Game.repair()
@@ -82,13 +87,13 @@ func _career(n: int) -> void:
                     if Game.part_state(slot, k) == "buy" and float(Game.CFG.slots[slot].parts[k].cost) < cost:
                         best = slot
                         cost = float(Game.CFG.slots[slot].parts[k].cost)
-            if best == "" or cost > float(Game.state.cash) - 100.0: break
+            if best == "" or cost > float(Game.state.cash) - 250.0: break      # money for gas, bolts and belts comes first
             for k in range(Game.CFG.slots[best].parts.size()):
                 if Game.part_state(best, k) == "buy":
                     Game.buy_part(best, k)
                     break
             bought.append(best)
-        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "secs": run.secs, "at": Game.state.at, "home": Game.depot_miles("FLG", Game.state.at)}))
+        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "plan": run.miles, "past": run.exits.depots.filter(func(d): return float(d.at) < run.prog * run.ramps.mpm - 5.0).size(), "tier": Game.regions.tier_of(Game.state.at), "secs": run.secs, "at": Game.state.at, "home": Game.depot_miles("FLG", Game.state.at)}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame
@@ -123,11 +128,20 @@ func _go() -> void:
         await get_tree().process_frame
     get_tree().quit()
 
+func _outward(board: Array) -> Array:
+    var goal := String(Game.state.trip)
+    var lead: Array = Game.state.cargo.filter(func(j): return j.long) + board.filter(func(j): return j.long)
+    if not lead.is_empty(): goal = String(lead[0].dest)
+    if goal == "": return board
+    var way: Array = Game.route(Game.state.at, goal).stops
+    return board.filter(func(j): return (lead.size() > 0 and j.id == lead[0].id) or way.has(j.dest))
+
 # A decent player: holds a safe lane, shakes grabbers off, shoots what is ahead, brakes for a rammer ahead, fights the bike.
 func _bot(run) -> void:
     run.fire_held = false
     run.brake = 0.0
     if run.race.state == "offer": run.race.decline()
+    if run.ramp_drive.doing == "in": run.ramp_drive.skip()
     if arg.play == "idle": return
     if arg.play == "gunner":      # in the gunner's seat: aims at the closest thing on the gun side and fires
         var tgt = run._nearest(1.0, Game.gun_range(), run.car_x + 1.1, false, true)
@@ -152,8 +166,15 @@ func _bot(run) -> void:
         run.car_tx = clampf(prey.x + signf(prey.x - run.car_x) * 2.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
     else:
         run._ai_drive()
+    _exit(run)
     if arg.play != "noshoot":
         for z in run.zs:
             if z.big and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
     if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0
+
+# Takes the exit where the plan needs gas, where the gas will not last, and where the car is badly hurt.
+func _exit(run) -> void:
+    var e: RunExits = run.exits
+    if e.next.is_empty() or run.mode != "drive" or e.metre() < float(e.next.at) - 140.0: return
+    if e.kind(e.next) == "fuel" or e.tag == "low" or float(Game.state.health) < Game.max_health() * 0.4: run.car_tx = e.lane_middle(e.next)

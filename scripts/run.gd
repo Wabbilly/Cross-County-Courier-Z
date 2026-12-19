@@ -35,6 +35,9 @@ var scenery: RunScenery
 var bend := RunBend.new()       # curves and hills: where the straight road of the rules is drawn (scripts/run_bend.gd)
 var signs: RunSigns
 var ramps := RunRamps.new()     # every way off and on, for what is passed and what is driven (scripts/run_ramps.gd)
+var exits := RunExits.new()     # driving past depots: the lane, the choice, the gas (scripts/run_exits.gd)
+var depots := RunDepot.new()    # the depots beside the road (scripts/run_depot.gd)
+var ramp_drive := RunRampDrive.new()      # the car comes down an on-ramp at the start and up an exit at the end (scripts/run_ramp_drive.gd)
 var cams := RunCams.new()       # the cameras that ride on the car (scripts/run_cams.gd)
 var takeover := Callable()      # the exit camera (note N18): a func(cam: Camera3D, k: float) set here has the camera until it is cleared, whatever view is on
 var guns := RunGuns.new()       # every gun on the car (scripts/run_guns.gd)
@@ -93,7 +96,7 @@ func _ready() -> void:
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
     miles = float(run.miles)
-    mi_per_sec = miles / Game.run_seconds(miles)
+    mi_per_sec = miles / Game.trip_seconds(run)
     track = Game.trip_track(run)
     scenery = RunScenery.new()
     add_child(scenery)
@@ -143,6 +146,13 @@ func _ready() -> void:
     for m in [pickups, race, roadblock, raiders]:
         add_child(m)
         m.setup(self)
+    add_child(depots)
+    depots.setup(self)
+    add_child(exits)
+    exits.setup(self)
+    add_child(ramp_drive)
+    ramp_drive.setup(self)
+    if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
     add_child(RunSound.new())      # engine, wind, tires, the engines of others, the place (scripts/run_sound.gd)
@@ -242,7 +252,7 @@ func _resume() -> void:
 # Dragging the wheel: sideways steers.
 func steer_by(dx: float) -> void:
     if mode == "drive" and over == "":
-        car_tx = clampf(car_tx + dx * float(R.steer_drag), -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+        car_tx = clampf(car_tx + dx * float(R.steer_drag), -ROAD_HALF - 0.6, exits.right())
 
 # Dragging the grips, or anywhere on the view from the gunner's seat: swings the gun.
 func aim_by(rel: Vector2) -> void:
@@ -359,8 +369,8 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
     if over != "":      # the run is decided: nothing more is lost while the summary is up
         return
-    dps_fragile /= float(Game.CFG.cargo.durability)
-    dps_person /= float(Game.CFG.cargo.durability)
+    dps_fragile /= Game.durability()
+    dps_person /= Game.durability()
     for j in Game.state.cargo.duplicate():
         if j.person != "":
             j.cond = float(j.cond) - dps_person
@@ -407,6 +417,14 @@ func _tracer(a: Vector3, b: Vector3, color: Color, seen := false, wide := 1.0) -
     m.visible = true
     tracers.append({"node": m, "life": 0.06})
 
+func _fade_tracers(dt: float) -> void:
+    for t in tracers:
+        t.life -= dt
+        if t.life <= 0.0:
+            t.node.visible = false
+            tracer_pool.append(t.node)
+    tracers = tracers.filter(func(t): return t.life > 0.0)
+
 func _mg_shot() -> void:      # (here so that the playtest tools can count the rounds)
     guns.mg_shot()
 
@@ -421,6 +439,7 @@ func _damage(z: Dictionary, dmg: float) -> void:
 
 func _process(dt: float) -> void:
     dt = raiders.slow(minf(dt, 0.05))      # (a hit on a bike holds the picture for a blink)
+    if ramp_drive.drive(dt): return      # coming down the on-ramp or up the exit: the run waits
     var C: Dictionary = Game.CFG
     # ----- speed and distance
     var drag := 0.0
@@ -434,7 +453,7 @@ func _process(dt: float) -> void:
     boost_t -= dt
     boost_cool -= dt
     var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(float(R.grab_drag.max), drag))
-    if absf(car_x) > ROAD_HALF - 0.3: target *= float(Game.stance().shoulder)
+    if exits.on_shoulder(): target *= Game.shoulder()
     if over == "wreck": target = 0.0
     if over == "gas": target = 0.0
     var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
@@ -448,7 +467,7 @@ func _process(dt: float) -> void:
     # ----- gas
     if over == "":
         Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles))
-        if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and Game.range_miles() < miles - prog:
+        if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and exits.short():
             gas_warned = true
             _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
     rig.smoke_wind(speed)
@@ -456,9 +475,10 @@ func _process(dt: float) -> void:
     if over == "":
         if mode == "drive":
             # in a bend the car runs wide unless it is held in
-            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt - bend.curve * v * v * float(R.bend_pull) * dt, -ROAD_HALF - 0.6, ROAD_HALF + 0.6)
+            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt - bend.curve * v * v * float(R.bend_pull) * dt, -ROAD_HALF - 0.6, exits.right())
         else:
             _ai_drive()
+        exits.steer()
         var cap: float = float(C.max_lateral) * Game.steer() if mode == "drive" or ai_shaking else float(R.ai_lateral)
         cap = minf(cap, float(R.creep) + v * float(R.turn_in))      # a slow car cannot jump sideways
         var was := car_vx
@@ -491,7 +511,7 @@ func _process(dt: float) -> void:
     # ----- spawns
     if over == "" and not calm:
         _danger()
-        var ramp := 1.0 + prog / miles * float(R.spawn_ramp)
+        var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0)
         spawn_small -= dt * float(C.small_rate) * ramp * threat_n
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
@@ -577,12 +597,7 @@ func _process(dt: float) -> void:
                 break
     # ----- guns (scripts/run_guns.gd)
     guns.tick(dt)
-    for t in tracers:
-        t.life -= dt
-        if t.life <= 0.0:
-            t.node.visible = false
-            tracer_pool.append(t.node)
-    tracers = tracers.filter(func(t): return t.life > 0.0)
+    _fade_tracers(dt)
     # ----- road events and pickups
     pickups.tick(dt, v)
     race.tick(dt, v)
@@ -592,6 +607,8 @@ func _process(dt: float) -> void:
     scenery.tick(dt)
     signs.tick(dt)
     ramps.tick()
+    depots.tick()
+    exits.tick(dt)
     # ----- how it ends
     if over == "":
         if float(Game.state.health) <= 0.0:
@@ -602,12 +619,13 @@ func _process(dt: float) -> void:
             Sfx.play("crash")
             Game.wreck_damage()
             rig.show_damage(self, 0.0)
-        elif prog >= miles:
+        elif not exits.taken.is_empty() or prog >= miles:
             over = "arrive"
             over_t = float(R.end_wait.arrive)
             for z in zs:      # the depot's guns clear whatever is still hanging on
                 if z.st in ["grab", "grabT"]: _kill(z, false, "drop")
-            _say("%s DEPOT" % Game.towns[run.to].name.to_upper(), 3.0)
+            if exits.taken.is_empty(): _say("%s DEPOT" % Game.towns[run.to].name.to_upper(), 3.0)      # (only a test that jumps to the last mile gets here without its exit)
+            else: ramp_drive.leave(exits.taken)
         elif float(Game.state.gas) <= 0.0:
             over = "gas"
             over_t = float(R.end_wait.gas)
@@ -666,7 +684,7 @@ func _side_source(along: float) -> String:
 func _hurt_trailer(amount: float) -> void:
     if over != "":
         return
-    amount /= float(Game.CFG.cargo.durability)
+    amount /= Game.durability()
     for j in Game.state.cargo.duplicate():
         if j.slot != "trailer":
             continue
@@ -688,7 +706,7 @@ func _rail() -> float:
 # so it neither snaps to your thumb nor swings past the spot you steered to. Tires, gloves and stance set how hard it can turn.
 func _steer(to_go: float, cap: float, dt: float) -> float:
     var grip: float = float(R.grip) * Game.steer()
-    if absf(car_x) > ROAD_HALF - 0.3: grip *= float(R.grip_shoulder)
+    if exits.on_shoulder(): grip *= float(R.grip_shoulder)
     if trailer: grip *= float(R.grip_towing)
     grip *= raiders.grip()      # oil on the road
     var want := minf(minf(cap, absf(to_go) * float(R.steer_spring)), sqrt(2.0 * grip * 0.8 * absf(to_go))) * signf(to_go)
@@ -816,6 +834,8 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             scenery.jump()
             signs.jump()
             ramps.jump()
+            depots.jump()
+            exits.jump()
         if a == "--flat": bend.flat = true      # a straight, level road
         if a == "--calm":                # no zombies, events or raiders: a plain run, for looking at the road and counting draw calls
             calm = true
