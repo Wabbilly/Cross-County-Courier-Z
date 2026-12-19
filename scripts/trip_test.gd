@@ -165,7 +165,7 @@ func _trip() -> String:
         if main.screen != "run":
             error = "the run did not start"
             return ""
-        var sum: Dictionary = await _drive(runs == 0)
+        var sum: Dictionary = await _drive(not seen.race)      # (forced until it has happened: a first stretch can be too short for a race)
         if error != "":
             return ""
         if not _press("Continue"):
