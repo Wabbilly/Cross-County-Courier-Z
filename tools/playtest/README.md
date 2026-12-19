@@ -20,6 +20,7 @@ the trip. `--bend` starts any other scene inside the tightest bend, `--flat` str
 Arrivals and departures: `depart`, `exit_stop` (a stop you must make), `exit_take` (low on gas, off at Albuquerque), `exit_pass`,
 `exit_low` (low on gas and driving on) and `exit_gunner`. `--tow` adds a trailer to any scene. Careers take `--style=home` (only jobs in the
 home region) and `--style=out` (the long haul and what is dropped on its way).
+
 Scenery: `looks.tscn` takes pictures of every look and sub-look from the same spots and cameras, with the draw calls and triangles of each
 (`--out= --only=mojave,plains --views=chase,bumper,gunner --spots=A:B@mile --steps= --stride=`). `--plan` prints where the rivers, ramps and big things of a road are,
 `--air=rain:1` forces weather. With `--headless -- --marks` it starts every road both ways and lists landmarks that found no room: run it after changing `data/world.json`.
