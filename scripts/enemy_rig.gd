@@ -262,3 +262,46 @@ func ram(down: float) -> void:
 func face(same_way: bool) -> void:
     facing = 1.0 if same_way else -1.0
     model.rotation.y = PI / 2.0 if same_way else -PI / 2.0
+
+# Two red lamps at the back that light up when it brakes. Where they sit is in CFG (brake_lamps: x, y and z of the right one, and their size).
+var lamps: MeshInstance3D
+func brake(on: bool) -> void:
+    var k: Dictionary = Game.CFG.raiders.kinds.get(kind, {})
+    if lamps == null:
+        if not on or not k.has("brake_lamps"): return
+        var st := SurfaceTool.new()
+        st.begin(Mesh.PRIMITIVE_TRIANGLES)
+        for s in [-1.0, 1.0]:
+            var b := BoxMesh.new()
+            b.size = Vector3(0.06, float(k.brake_lamps.size[1]), float(k.brake_lamps.size[0]))
+            st.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(float(k.brake_lamps.at[0]), float(k.brake_lamps.at[1]), float(k.brake_lamps.at[2]) * s)))
+            var halo := QuadMesh.new()      # and a glow round each, so they read from a distance
+            halo.size = Vector2(1.5, 1.2)
+            st.append_from(halo, 0, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(float(k.brake_lamps.at[0]) - 0.12, float(k.brake_lamps.at[1]), float(k.brake_lamps.at[2]) * s)))
+        lamps = MeshInstance3D.new()
+        lamps.mesh = st.commit()
+        var m := Fx.puff_material(true)
+        m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+        m.vertex_color_use_as_albedo = false
+        m.cull_mode = BaseMaterial3D.CULL_DISABLED
+        m.albedo_color = Color(1.0, 0.16, 0.08)
+        lamps.material_override = m
+        lamps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        body.add_child(lamps)
+    lamps.visible = on and state != "wrecked"
+
+# The engine bellows: thick smoke out of the stacks for a moment.
+var stacks: Array = []
+func roar(secs: float) -> void:
+    if stacks.is_empty():
+        for n in by_name:
+            if String(n).begins_with("FX_Exhaust"):
+                var p := Fx.smoke(by_name[n], Vector3.ZERO, 0.9, 16)
+                p.lifetime = 0.9
+                p.emitting = false
+                stacks.append(p)
+    for p in stacks: p.emitting = true
+    if is_inside_tree():
+        get_tree().create_timer(secs).timeout.connect(func():
+            if is_instance_valid(self):
+                for p in stacks: p.emitting = false)

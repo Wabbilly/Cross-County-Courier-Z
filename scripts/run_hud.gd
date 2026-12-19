@@ -199,9 +199,9 @@ func threats() -> Array:
         var across: float = z.x - run.car_x
         if z.has("veh"):
             if z.z < -5.0 or z.z > 120.0: continue
-            var e: Dictionary = run.raiders.cur if run.raiders.cur.get("tg") == z else {}
+            var e = z.get("car")      # (the raider it belongs to, scripts/raider.gd)
             var kind := "bike" if not z.big else "truck"
-            out.append({"side": "B" if z.z > 6.0 else ("L" if across < 0.0 else "R"), "along": z.z, "across": across, "kind": kind, "n": 1, "lane": e.get("kind", "") == "rammer", "hot": bool(e.get("committed", false)) or e.get("st", "") == "wind"})
+            out.append({"side": "B" if z.z > 6.0 else ("L" if across < 0.0 else "R"), "along": z.z, "across": across, "kind": kind, "n": 1, "lane": e != null and e.kind == "rammer", "hot": e != null and e.about_to_hit()})
         elif z.st in ["grab", "grabT"]:
             var key := "B" if z.st == "grabT" else ("L" if z.side < 0.0 else "R")
             if not on.has(key):

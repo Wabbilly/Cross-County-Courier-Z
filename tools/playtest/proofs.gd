@@ -100,22 +100,19 @@ func _go() -> void:
         n += 1
         await get_tree().process_frame
     print("PROOF shaking one small zombie off: %.1f s, crate %d%%, passenger %d%%" % [n / 30.0, int(Game.state.cargo[0].cond), int(Game.state.cargo[1].cond)])
-    # 6. the rammer alongside: steer into it after it has gone by
+    # 6. the rammer alongside: steer into it while it is there
     await _fresh()
     run.raiders.test_dir = "rear"
+    run.raiders.test_moves = ["block"]
     run.raiders.force("rammer")
     var overlap := 0
-    var hp0 := 0.0
-    for i in range(600):
-        var e: Dictionary = run.raiders.cur
-        if not e.is_empty() and e.st == "charge":
-            if e.committed and e.z > 8.0: run.car_tx = e.x + (3.7 if e.x < 0 else -3.7)
-            elif e.committed and e.z < 0.0 and not e.hit:
-                if hp0 == 0.0: hp0 = float(Game.state.health)
-                run.car_tx = e.x
-                if absf(run.car_x - e.x) < 1.5 and absf(e.z) < 6.0: overlap += 1
+    var hp0 := float(Game.state.health)
+    for i in range(700):
         await get_tree().process_frame
-        if hp0 > 0.0 and e.get("z", 0.0) < -60.0: break
+        var e = run.raiders.first()
+        if e == null or e.st != "line": continue
+        run.car_tx = e.x
+        if absf(run.car_x - e.x) < 1.5 and absf(e.z) < 6.0: overlap += 1
     print("PROOF steering into the rammer as it goes by: car inside the truck for %d frames, %.0f health lost" % [overlap, hp0 - float(Game.state.health)])
     # 7. driving through the street racer
     await _fresh()

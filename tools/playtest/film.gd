@@ -13,6 +13,7 @@ var road := "FLG:ABQ"
 var f := 0
 var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
+var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
 var flat := false   # --flat  a straight, level road
 var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
@@ -21,7 +22,7 @@ var draws := []
 var tris := []
 
 const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
-    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
+    "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai"]
@@ -39,6 +40,7 @@ func _ready() -> void:
         if a.begins_with("--car="): car = float(a.trim_prefix("--car="))
         if a.begins_with("--road="): road = a.trim_prefix("--road=")
         if a.begins_with("--at="): at = float(a.trim_prefix("--at="))
+        if a == "--gun": gun = true
         if a == "--flat": flat = true
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
         if a.begins_with("--view="): view = int(a.trim_prefix("--view="))
@@ -94,6 +96,8 @@ func _go() -> void:
         run.signs.jump()
         for i in range(20): await get_tree().process_frame
     var frames: int = _scene()
+    if gun: run._swap_seat()
+    var name_out := scene + ("_gun" if gun else "") + ("_bend" if in_bend else "")
     for i in range(frames):
         _hands(i)
         RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
@@ -102,7 +106,7 @@ func _go() -> void:
             await RenderingServer.frame_post_draw
             draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
             tris.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
-            get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, scene, i / EVERY], 0.85)
+            get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, name_out, i / EVERY], 0.85)
     if scene.begins_with("crowd") and run.get("crowd") != null:      # what the crowd costs the processor, with every ragdoll in use
         for i in range(7): run._kill(run.zs[i], false, "ram", 1.0)
         await get_tree().process_frame
@@ -113,6 +117,7 @@ func _go() -> void:
     tris.sort()
     print("FILM %s: %d pictures, draw calls %d middle %d most, triangles %d middle %d most, health %d, kills %d, over '%s', zombies %s, hurt %s" % [scene, draws.size(), draws[draws.size() / 2], draws[-1],
         tris[tris.size() / 2], tris[-1], int(Game.state.health), run.kills, run.over, str(run.log_out), str(run.log_hurt)])
+    if run.raiders.seen.size() > 0: print("FILM raiders: events %s" % str(run.events))
     get_tree().quit()
 
 # The scenes about the road's shape start just before the strongest bend, rise or dip of the trip, or an exit.
@@ -191,8 +196,18 @@ func _scene() -> int:
             return 300
         "rammer_rear", "rammer_front":
             run.raiders.test_dir = scene.trim_prefix("rammer_")
+            run.raiders.test_moves = ["charge"]
             run.raiders.force("rammer")
-            return 330
+            return 420
+        "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out":      # (_out: the player does the right thing)
+            run.raiders.test_dir = "rear"
+            run.raiders.test_moves = [scene.split("_")[1]]
+            run.raiders.force("rammer")
+            return 480
+        "rammer_fight":
+            run.raiders.test_dir = "rear"
+            run.raiders.force("rammer")
+            return 1500
         "race":
             run.race.at_miles = run.prog
             run.race.stake = 80.0
@@ -234,6 +249,7 @@ func _scene() -> int:
 
 # What the player does on frame i.
 func _hands(i: int) -> void:
+    var r = run.raiders.first()
     match scene:
         "bend_right", "bend_left", "crest", "dip", "exit": run.car_tx = 1.85      # held in its lane
         "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
@@ -249,7 +265,11 @@ func _hands(i: int) -> void:
         "nose": run.fire_held = i > 8 and i < 110
         "z_big_shot": run.fire_held = i > 5
         "trailer": run.car_tx = -5.0 if i > 20 else 1.85
-        "bike_swerve": if run.raiders.cur.get("st", "") in ["pace", "wind"]: run.car_tx = run.raiders.cur.x - 1.0
+        "bike_swerve": if r and r.st in ["pace", "wind"]: run.car_tx = r.x + r.side
+        "rammer_swipe_out": run.brake = 1.0 if r and r.st in ["go", "hold"] and r.since > 0.2 else 0.0
+        "rammer_block_out": if r and r.move == "block" and r.st == "ready" and r.since > 0.5: run.car_tx = 1.85 if run.car_x < 0.0 else -1.85
+        "rammer_push_out": if r and r.move == "push" and r.st == "hold" and r.since > 0.8: run.car_tx = run.LANES[1] if run.car_x > 0.0 else run.LANES[2]
+        "rammer_fight": run._ai_drive()
         "technical_wreck": pass
         "race": if i == 60: run.race.accept()
         "roadblock": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[run.roadblock.open_lanes[0]]

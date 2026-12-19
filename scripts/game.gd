@@ -237,26 +237,45 @@ var CFG := {
         "rival_pace": 0.985, "rival_surge": 0.035, "min_run_seconds": 70.0},
     "roadblock": {"chance": 0.5, "at": [0.55, 0.85], "warn_seconds": 5.0, "open_lanes": 1, "zombies": [4, 7],
         "hit_damage": 18.0, "hit_slow": 0.35, "cargo_jolt": 12.0},
-    # raiders: one vehicle at a time comes after the car. A run rolls "chance" for one; long runs can get a second.
+    # what you carry. durability: every hit on a load, whatever did it, is divided by this (2 = it takes twice as much to ruin it).
+    "cargo": {"durability": 2.0},
+    # raiders: one event at a time comes after the car (scripts/run_raiders.gd). A run rolls "chance" for one; long runs can get a second.
     # A kind only shows up once the player has driven "from_miles" in total. hp is against the car's guns; r is how big a target it is.
+    # tier: what the danger tier of the country (Game.danger_tier, 1 to 4) does: how often they come, how tough they are, what they pay.
+    # with_car: health times this against a car with every upgrade (in between in step), so a strong gun does not make driving pointless.
+    # Each kind's tier_weight shifts the mix. "arrives": the sound it turns up with. "wreck": how a wreck slows and slides aside.
     "raiders": {"chance": 0.5, "second_chance": 0.45, "second_min_seconds": 150.0, "min_run_seconds": 60.0, "at": [0.2, 0.6],
         "quiet_end_seconds": 16.0, "damaged_at": 0.5,
+        "tier": {"often": [1.0, 1.25, 1.5, 1.8], "tough": [1.0, 1.15, 1.3, 1.5], "bounty": [1.0, 1.3, 1.7, 2.2]},
         "kinds": {
-            # bike: rides the driver side. gap = where it paces, reach = how close it comes to swing, contact = closer than this and you are touching.
-            "bike": {"name": "Raider bike", "from_miles": 150.0, "weight": 3.0, "hp": 40.0, "r": 0.9, "bounty": 40.0, "stay": 20.0,
+            # bike: rides beside the car. gap = where it paces, reach = how close it comes to swing, contact = closer than this and you are touching.
+            "bike": {"name": "Raider bike", "from_miles": 150.0, "weight": 3.0, "tier_weight": [1.0, 1.0, 1.0, 1.0], "hp": 40.0, "r": 0.9, "big": false, "bounty": 40.0, "arrives": "bike_rev", "stay": 20.0,
                 "gap": 2.6, "reach": 1.75, "contact": 1.55, "lateral": 6.0, "close_speed": 11.0, "attack_every": 3.2, "wind": 0.55,
                 "bat": 3.5, "bottle_chance": 0.3, "bottle": 6.0, "bottle_fly": 0.75,
-                "swerve_kill": 0.55, "swerve_cost": 2.0},      # swerve_kill: share of CFG.swerve_speed you must be moving at when you touch it
+                "swerve_kill": 0.55, "swerve_cost": 2.0,      # swerve_kill: share of CFG.swerve_speed you must be moving at when you touch it
+                "wreck": {"brake": 14.0, "aside": 2.5, "sound": "bike_crash"}},
             # technical: paces the gun side and fires bursts. swerve_dodge multiplies its hit chance while you swerve.
-            "technical": {"name": "Raider technical", "from_miles": 300.0, "weight": 2.0, "hp": 700.0, "r": 1.6, "bounty": 90.0, "stay": 34.0,
+            "technical": {"name": "Raider technical", "from_miles": 300.0, "weight": 2.0, "tier_weight": [1.0, 1.2, 1.3, 1.4], "hp": 700.0, "r": 1.6, "bounty": 90.0, "arrives": "horn", "stay": 34.0,
                 "gap": 3.9, "contact": 2.3, "lateral": 4.0, "close_speed": 10.0, "burst": 6, "rpm": 480.0, "burst_gap": 2.6,
-                "round": 1.3, "hit_chance": 0.5, "swerve_dodge": 0.45, "cargo_per_hit": 0.4, "swipe": 5.0, "swipe_self": 80.0},
-            # rammer: a few passes, from behind or head-on. It follows your lane at "track" m/s until it commits, then holds its line.
-            "rammer": {"name": "Rammer", "from_miles": 800.0, "weight": 1.5, "hp": 1400.0, "r": 2.0, "bounty": 160.0, "passes": 3,
-                "half_length": 3.9, "width": 1.9, "lateral": 0.0, "warn": 2.5, "track": 2.4, "pass_gap": 5.0,
-                "front_speed": 16.0, "front_commit": 1.1, "front_hit": 22.0, "front_slow": 0.3, "front_self": 90.0,
-                "rear_close": 9.0, "rear_commit": 15.0, "rear_lunge": 10.0, "rear_hit": 14.0, "rear_shove": 2.4,
-                "trailer_hit": 18.0, "cargo_jolt": 12.0, "swipe": 6.0, "camera_back": 9.0}}},
+                "round": 1.3, "hit_chance": 0.5, "swerve_dodge": 0.45, "cargo_per_hit": 0.4, "swipe": 5.0, "swipe_self": 80.0,
+                "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}},
+            # rammer: fights like a light boss until it is wrecked or outrun (the four moves are explained in scripts/raider_rammer.gd).
+            # Speeds are metres a second, places metres. "track" is how fast it can follow your lane before it commits to its line.
+            "rammer": {"name": "Rammer", "from_miles": 800.0, "weight": 1.5, "tier_weight": [1.0, 1.2, 1.5, 1.8], "hp": 1400.0, "with_car": 2.6, "r": 2.0, "bounty": 160.0, "arrives": "rammer_roar",
+                "half_length": 3.9, "width": 1.9, "warn": 2.0, "camera_back": 9.0, "camera_beside": 3.0,
+                "lateral": 4.5, "track": 2.4, "berth": 3.5,      # berth: how far off the car's middle it drives beside it
+                "accel": 15.0, "brakes": 15.0, "eager": 1.5, "top": 1.04, "top_share": 0.6, "surge": 16.0, "fresh": 30.0, "fresh_top": 1.04,      # top: its own top speed against a stock car's; top_share: how much of your engine upgrades it makes up for; surge: what it has in hand during a move; for its first "fresh" seconds it is always fresh_top times as fast as your car
+                "breather": [1.6, 2.8], "station": 4.5, "close": 12.0, "line_time": 6.0,      # seconds between moves; how far behind it hangs meanwhile; a move it cannot get into place for is dropped after line_time
+                "lost_gap": 11.0, "lost_time": 0.6, "give_up": 75.0,      # outrun: this far clear for this long. It gives up by itself after give_up seconds
+                "swipe": {"along": 0.3, "warn": 0.9, "speed": 8.5, "reach": 3.6, "hit": 7.0, "cargo": 8.0, "pin": 2.0, "push": 3.2, "follow": 4.5, "dps": 3.5, "cargo_dps": 3.0},
+                "block": {"ahead": 9.0, "close": 13.0, "track_ready": 1.4, "warn": 1.1, "slam": 1.5, "brake": 26.0, "down_to": 0.3, "hit": 16.0, "least": 0.35, "full_at": 14.0, "slow": 0.45, "cargo": 12.0, "self": 70.0},
+                "push": {"gap": 6.0, "track": 2.8, "track_ready": 1.4, "warn": 1.1, "lunge": 10.0, "hit": 6.0, "cargo": 6.0, "time": 2.6, "dps": 3.5, "cargo_dps": 3.0, "speed": 1.1, "follow": 3.2, "slip": 1.35, "wander": 2.2},
+                # the charge: from behind it drops back rear_run metres, closes, and commits rear_commit metres out; head-on it commits front_commit seconds out
+                "rear_share": 0.5, "rear_run": 18.0, "rear_close": 9.0, "rear_commit": 11.0, "rear_lunge": 11.0, "rear_hit": 14.0, "rear_shove": 2.4, "trailer_hit": 18.0,
+                "away_speed": 42.0, "away_accel": 26.0, "front_from": 150.0, "front_turn": 1.2, "turn": 2.2,
+                "front_speed": 16.0, "front_commit": 1.1, "front_hit": 22.0, "front_slow": 0.3, "front_self": 90.0, "cargo_jolt": 12.0,
+                "bump": 6.0, "swipe_hurt": 4.0, "swipe_self": 40.0, "ai_react": 0.35,
+                "brake_lamps": {"at": [-3.68, 1.15, 0.95], "size": [0.34, 0.2]}, "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}}}},
     # ---- visible damage (a proposal, see the overview). Every hit lowers health as before AND lands on zones of the car.
     # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
     "damage": {
@@ -1161,6 +1180,16 @@ func upgrade_share() -> float:
     return clampf(float(have) / float(maxi(1, all)), 0.0, 1.0)
 func zombie_count_mult() -> float: return lerpf(float(CFG.threat.count[0]), float(CFG.threat.count[1]), upgrade_share())
 func zombie_tough_mult() -> float: return lerpf(float(CFG.threat.tough[0]), float(CFG.threat.tough[1]), upgrade_share())
+
+# How dangerous the country is at this mile of a trip: 1 (home) to 4. Raiders come more often, tougher and better paid with it.
+# The real tiers arrive with the regions work; until then everywhere is 1. Testing:  -- --tier=3
+var _test_tier := -1
+func danger_tier(_trip: Dictionary, _mile: float) -> int:
+    if _test_tier < 0:
+        _test_tier = 0
+        for a in OS.get_cmdline_user_args():
+            if a.begins_with("--tier="): _test_tier = clampi(int(a.trim_prefix("--tier=")), 1, 4)
+    return _test_tier if _test_tier > 0 else 1
 
 func owned_count(slot: String) -> int:
     var n := 0

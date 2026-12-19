@@ -59,6 +59,14 @@ func _go() -> void:
     await _frames(5)
     if main.screen != "garage":
         return _fail("did not start in the garage")
+    for a in OS.get_cmdline_user_args():      # --only=rammer  just that check, for working on it
+        if a.begins_with("--only="):
+            Game.state.cash = 99999.0
+            for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
+            error = await call("_check_" + a.trim_prefix("--only="))
+            if error != "": return _fail(error)
+            print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
+            return get_tree().quit(0)
     var cash0: float = Game.state.cash
     var result := ""
     for attempt in range(TRIES):
@@ -80,6 +88,7 @@ func _go() -> void:
     if error == "": error = await _check_damage()
     if error == "": error = EnemyCheck.run(main.current)
     if error == "": error = await _check_raiders()
+    if error == "": error = await _check_rammer()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()
     if error == "": error = await _check_crowd()
@@ -232,10 +241,11 @@ func _bot(run: Node, dt: float) -> void:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
-    elif not run.raiders.cur.is_empty() and run.raiders.cur.kind == "bike" and run.raiders.cur.st != "arrive":
-        run.car_tx = clampf(run.raiders.cur.x - 1.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)      # swerve into the bike
+    elif run.raiders.busy() and run.raiders.first().kind == "bike" and run.raiders.first().st != "arrive":
+        run.car_tx = clampf(run.raiders.first().x + run.raiders.first().side, -run.ROAD_HALF - 0.6, run.ROAD_HALF)      # swerve into the bike
     else:
         run._ai_drive()
+        run.brake = 1.0 if run.raiders.ai_brakes() else 0.0
         if not run.roadblock.active():
             for it in run.pickups.items:
                 if it.node.position.z > -70.0 and it.node.position.z < 0.0:
@@ -529,8 +539,8 @@ func _check_raiders() -> String:
         var guard := 0
         while not run.hud.has("done"):
             _bot(run, 1.0 / 30.0)
-            if not run.raiders.cur.is_empty():
-                states[run.raiders.cur.st] = true
+            if run.raiders.busy():
+                states[run.raiders.first().st] = true
             await get_tree().process_frame
             guard += 1
             if guard > 30 * 600:
@@ -548,13 +558,90 @@ func _check_raiders() -> String:
             return "the %s never finished (not wrecked, not outlasted)" % kind
         if kind == "technical" and (not states.has("pace") or not bool(Game.state.holed)):
             return "the technical never got to pace the car and put rounds into it"
-        if kind == "rammer" and not states.has("charge"):
-            return "the rammer never charged"
+        if kind == "rammer" and not states.has("go"):
+            return "the rammer never committed to a move"
         if not _press("Continue"):
             return "no continue button after the %s run" % kind
         await _frames(5)
     Game.state.cash = 99999.0
     Game.repair()
+    return ""
+
+# ----- the rammer: every move lands on a car that does nothing and can be got out of, it stays after a hit, and it can be outrun.
+# And the load takes CFG.cargo.durability times as much as it used to, whatever hits it.
+func _rammer_move(move: String, dir: String, play: String) -> Dictionary:
+    var run: Node = await _stage()
+    Game.repair()
+    run.raiders.test_dir = dir
+    run.raiders.test_moves = [move]
+    run.raiders.force("rammer")
+    await _frames(2)
+    var e: RaiderRammer = run.raiders.first()
+    var health0: float = Game.state.health
+    for i in range(1500):
+        await _frames(1)
+        run.brake = 0.0
+        if play == "out":
+            match move:
+                "swipe": run.brake = 1.0 if e.st in ["ready", "go"] else 0.0
+                "block", "push": if e.st == "ready" and e.move == move and e.since < 0.05: run.car_tx = run.LANES[1 if e.x > 0.0 else 2]      # at the first warning
+                "charge": if e.st == "go" and e.since < 0.05: run.car_tx = run.LANES[1 if e.x > 0.0 else 2]      # (once it has committed: before that it follows)
+        if not e.moves_done.is_empty() or e.gone: break
+    run.brake = 0.0
+    return {"run": run, "e": e, "how": e.moves_done[0][1] if not e.moves_done.is_empty() else "nothing", "cost": health0 - float(Game.state.health)}
+
+func _check_rammer() -> String:
+    var told := []
+    for m in [["swipe", "rear"], ["block", "rear"], ["push", "rear"], ["charge", "rear"], ["charge", "front"]]:
+        var name: String = m[0] + (" " + m[1] if m[0] == "charge" else "")
+        var still: Dictionary = await _rammer_move(m[0], m[1], "still")
+        if still.cost < 4.0 or still.how in ["nothing", "missed", "never got there", "dodged"]:
+            return "the rammer's %s never landed on a car that did nothing (%s, %.0f health)" % [name, still.how, still.cost]
+        await _frames(120)
+        if still.e.gone:
+            return "the rammer left after its %s" % name
+        var out: Dictionary = await _rammer_move(m[0], m[1], "out")
+        if out.cost > still.cost * 0.35:
+            return "there is no way out of the rammer's %s (%s, %.0f health; doing nothing %.0f)" % [name, out.how, out.cost, still.cost]
+        told.append("%s %.0f (%s) or %.0f (%s)" % [name, still.cost, still.how, out.cost, out.how])
+    # nitrous leaves it behind
+    var run: Node = await _stage()
+    run.raiders.test_dir = "rear"
+    run.raiders.force("rammer")
+    await _frames(2)
+    var e: RaiderRammer = run.raiders.first()
+    for i in range(900):
+        await _frames(1)
+        run.car_tx = 1.85      # (back on the road after a shove)
+        if e.seen_t > 4.5 and e.st == "station" and absf(run.car_x - 1.85) < 0.5 and run.speed > 0.95: break
+    var engine: Array = [Game.fitted("engine"), Game.fitted("boost")]
+    Game.fit_part("engine", 0)      # the smallest shot on the slowest car
+    Game.fit_part("boost", 1)
+    run.boost_cool = 0.0
+    run._boost()
+    for i in range(300):
+        await _frames(1)
+        run.car_tx = 1.85
+        if e.gone: break
+    Game.fit_part("engine", engine[0])
+    Game.fit_part("boost", engine[1])
+    if not e.gone:
+        return "nitrous does not shake the rammer off (it is %.0f m back)" % e.z
+    # the load: the same knock costs a load 1 / durability of what it did
+    var kept: Array = Game.state.cargo
+    Game.state.cargo = []
+    _rule_job(990020, "trunk", "", true)
+    run._hurt_cargo(10.0, 10.0)
+    var cond: float = Game.state.cargo[0].cond
+    Game.state.cargo = kept
+    if absf(100.0 - cond - 10.0 / float(Game.CFG.cargo.durability)) > 0.01:
+        return "a knock of 10 took %.1f off a crate" % (100.0 - cond)
+    if Game.danger_tier(run.run, 0.0) != 1:
+        return "the danger tier is not 1 yet"
+    main.go("garage")
+    await _frames(5)
+    Game.repair()
+    print("TRIP rammer: health lost doing nothing or getting out of the way: %s; stays after a hit, nitrous loses it" % ", ".join(told))
     return ""
 
 # ----- crew: hands on the wheel, the gunner's hands on the grips when the gun is out, and both handguns come out and aim
@@ -1264,16 +1351,16 @@ func _check_rules() -> String:
     # the rammer and the roadster are solid
     run = await _stage()
     run.raiders.test_dir = "rear"
+    run.raiders.test_moves = ["block"]
     run.raiders.force("rammer")
     var inside := 0
-    for i in range(700):
+    for i in range(900):
         await _frames(1)
-        var e: Dictionary = run.raiders.cur
-        if e.is_empty(): break
-        if e.st != "charge": continue
-        if e.committed: run.car_tx = e.x + (3.7 if e.x < 0.0 else -3.7) if e.z > 6.0 else e.x
-        if not e.hit and absf(e.z) < 4.0 and absf(run.car_x - e.x) < 1.6: inside += 1
-        if e.z < -20.0: break
+        var e: Raider = run.raiders.first()
+        if e == null: break
+        if e.st == "line" and e.move == "block": run.car_tx = e.x      # it is going by: steer into it
+        if e.node.visible and absf(e.z) < 4.0 and absf(run.car_x - e.x) < 1.6: inside += 1
+        if e.moves_done.size() > 0: break
     if inside > 1:
         return "the car drove through the rammer for %d frames" % inside
     run = await _stage()

@@ -2,6 +2,7 @@ extends Node
 # Plays many runs with a bot and prints one JSON line per run, for measuring balance:
 #   godot --headless --fixed-fps 30 --path . res://tools/playtest/balance.tscn -- --car=stock --play=all --runs=20 --to=LAX
 # car:  stock | mid | max        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
+# --raider=bike|technical|rammer puts that one in every run.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
@@ -100,12 +101,17 @@ func _go() -> void:
         _prepare(int(arg.seed) * 1000 + i)
         var run = load("res://tools/playtest/probe_run.gd").new()
         add_child(run)
+        if arg.has("raider"):      # --raider=rammer  that raider in every run, a quarter of the way in
+            run.raiders.plan = [{"at": run.miles * 0.25, "kind": arg.raider}]
         if arg.play == "gunner": run._swap_seat()
         var guard := 0
+        var chase = null
         while run.over == "" and guard < 30 * 600:
             _bot(run)
             await get_tree().process_frame
+            if run.raiders.busy(): chase = run.raiders.first()
             guard += 1
+        if arg.has("raider") and chase: print("CHASE %s: %.0f s, %s, %s" % [arg.raider, chase.t, str(chase.get("moves_done")), str(run.events.filter(func(e): return e.to_lower().contains(chase.title().to_lower())))])
         var conds := {}
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
@@ -137,11 +143,12 @@ func _bot(run) -> void:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
         run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
-    elif run.raiders.cur.get("kind", "") == "bike" and run.raiders.cur.st != "arrive" and arg.play != "noswerve":
-        run.car_tx = clampf(run.raiders.cur.x - 1.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
+    elif run.raiders.busy() and run.raiders.first().kind == "bike" and run.raiders.first().st != "arrive" and arg.play != "noswerve":
+        run.car_tx = clampf(run.raiders.first().x + run.raiders.first().side, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
     else:
         run._ai_drive()
     if arg.play != "noshoot":
         for z in run.zs:
             if z.big and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
+    if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0

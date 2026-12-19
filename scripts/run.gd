@@ -355,6 +355,8 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
     if over != "":      # the run is decided: nothing more is lost while the summary is up
         return
+    dps_fragile /= float(Game.CFG.cargo.durability)
+    dps_person /= float(Game.CFG.cargo.durability)
     for j in Game.state.cargo.duplicate():
         if j.person != "":
             j.cond = float(j.cond) - dps_person
@@ -656,6 +658,7 @@ func _side_source(along: float) -> String:
 func _hurt_trailer(amount: float) -> void:
     if over != "":
         return
+    amount /= float(Game.CFG.cargo.durability)
     for j in Game.state.cargo.duplicate():
         if j.slot != "trailer":
             continue
@@ -717,7 +720,7 @@ func _ai_drive() -> void:
         if danger[i] + absf(i - ai_lane) * 0.6 < danger[best] + absf(best - ai_lane) * 0.6 - 0.3: best = i
     ai_lane = best
     car_tx = LANES[ai_lane]
-    ai_brake = 1.0 if mode == "gun" and danger[ai_lane] >= 6.0 else 0.0      # nowhere clear to go: he lifts off, so it hurts less
+    ai_brake = 1.0 if mode == "gun" and (danger[ai_lane] >= 6.0 or raiders.ai_brakes()) else 0.0      # nowhere clear to go: he lifts off, so it hurts less. He also lets a rammer that leans on the car shoot past
 
 func _camera(k: float) -> void:
     if takeover.is_valid():      # THE hook for the exit and merge cameras: nothing below runs while it is set
@@ -822,11 +825,12 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             race.tick(0.0, 0.0)
             race.accept()
         if a == "--roadblock": roadblock.at_miles = prog
-        if a.begins_with("--raider="):      # --raider=bike | technical | rammer, optionally :hp share, e.g. --raider=technical:0.4
+        if a.begins_with("--raider="):      # --raider=bike | technical | rammer, optionally :hp share, e.g. --raider=technical:0.4, then :front or :rear, then :move+move for the rammer (swipe, block, push, charge)
             var rd := a.trim_prefix("--raider=").split(":")
             raiders.force(rd[0])
             if rd.size() > 1: raiders.test_hp = float(rd[1])
             if rd.size() > 2: raiders.test_dir = rd[2]
+            if rd.size() > 3: raiders.test_moves = Array(rd[3].split("+"))
         if a == "--noammo": Game.state.ammo = 0.0
         if a == "--nogas": Game.state.gas = 0.05
         if a == "--pause": _pause()

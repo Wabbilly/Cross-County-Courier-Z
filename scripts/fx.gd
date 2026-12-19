@@ -97,3 +97,37 @@ static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> CP
                 p.get_tree().create_timer(1.0).timeout.connect(func():
                     if is_instance_valid(p): p.queue_free()))
     return p
+
+# A burst of sparks off metal, thrown back by the road. v = how fast the road goes by.
+static func sparks(parent: Node, at: Vector3, v: float, amount := 30) -> CPUParticles3D:
+    var p := CPUParticles3D.new()
+    p.amount = amount
+    p.lifetime = 0.45
+    p.one_shot = true
+    p.explosiveness = 0.75
+    p.local_coords = false
+    p.direction = Vector3(0, 0.5, 1)
+    p.spread = 50.0
+    p.initial_velocity_min = 3.0
+    p.initial_velocity_max = 5.0 + v * 0.45
+    p.gravity = Vector3(0, -14.0, 0)
+    p.scale_amount_min = 0.5
+    p.scale_amount_max = 1.5
+    p.particle_flag_align_y = true      # each is a streak along the way it flies
+    var fade := Gradient.new()
+    fade.set_color(0, Color(1.0, 0.92, 0.65, 1.0))
+    fade.add_point(0.6, Color(1.0, 0.6, 0.15, 1.0))
+    fade.set_color(fade.get_point_count() - 1, Color(1.0, 0.4, 0.05, 0.0))
+    p.color_ramp = fade
+    var q := QuadMesh.new()
+    q.size = Vector2(0.13, 0.5)
+    var m := puff_material(true)
+    m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+    m.cull_mode = BaseMaterial3D.CULL_DISABLED
+    q.material = m
+    p.mesh = q
+    p.position = at
+    parent.add_child(p)
+    p.emitting = true
+    p.finished.connect(p.queue_free)
+    return p

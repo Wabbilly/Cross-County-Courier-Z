@@ -43,7 +43,7 @@ func _hurt(amount: float, source: String, side: float) -> void:
         var k := source
         if source.begins_with("side_"): k = "bike bat" if amount > 1.0 else "hanging on"
         _note(log_hurt, k, amount)
-        if source in ["ram", "ram_big"] and raiders.cur.get("kind", "") != "rammer": _note(log_out, "%s" % source)
+        if source in ["ram", "ram_big"] and (not raiders.busy() or raiders.first().kind != "rammer"): _note(log_out, "%s" % source)
     super(amount, source, side)
 
 func _hurt_cargo(f: float, p: float) -> void:
