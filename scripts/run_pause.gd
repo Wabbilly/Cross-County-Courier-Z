@@ -32,7 +32,7 @@ func open(run: Node3D) -> void:
     var head := UI.hbox(8)
     head.custom_minimum_size.y = 30
     head.add_child(UI.middle(UI.grow(UI.shaded(UI.line("Pulled over", 25, UI.INK, "heavy")))))
-    var left := "%d miles to %s" % [int(ceil(maxf(0.0, run.miles - run.prog))), Game.towns[run.run.to].name]
+    var left := "%d miles to %s" % [int(ceil(run.miles_left(run.miles))), Game.towns[run.run.to].name]
     var l := UI.shaded(UI.line(left, 18, UI.MUT, "body", HORIZONTAL_ALIGNMENT_RIGHT))
     l.custom_minimum_size.x = minf(200.0, UI.text_width(left, 18) + 4.0)
     head.add_child(UI.middle(l))

@@ -16,7 +16,7 @@ extends Node3D
 # The exit of a depot is planned like any other exit, for every depot on the way, so a trip can end at any of them.
 
 const ROAD_HALF := 7.4
-const PRIORITY := {"exit": 9, "guide": 8, "advance": 6, "welcome": 7, "shield": 4, "mileage": 3, "speed": 2, "marker": 1, "gore": 0}
+const PRIORITY := {"closed": 10, "exit": 9, "guide": 8, "advance": 6, "welcome": 7, "shield": 4, "mileage": 3, "speed": 2, "marker": 1, "gore": 0}
 const MOVABLE := ["shield", "mileage", "speed"]      # these step further down the road when their spot is taken; the rest are left out
 
 var run: Node
@@ -48,6 +48,7 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
     for l in t.lines:
         want.append({"at": float(l.at), "kind": "welcome", "st": String(l.to), "name": Game.state_name(l.to)})
     want.append_array(_markers(t))
+    for b in t.get("boards", []): want.append({"at": float(b.at), "kind": "closed", "says": b.says, "boss": b.boss})
     # the important signs take their spots first; a lesser one that would crowd them moves on or is left out
     var weight := func(s): return float(PRIORITY[s.kind]) + (1.5 if bool(s.get("depot", false)) else 0.0)
     want.sort_custom(func(a, b): return weight.call(a) > weight.call(b) or (weight.call(a) == weight.call(b) and float(a.at) < float(b.at)))
@@ -59,8 +60,8 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
         if s.kind == "gore" or s.kind == "exit":      # they stand where their ramp is
             if s.kind == "gore" or float(s.at) >= first: out.append(s)
             continue
-        if s.kind in ["welcome", "guide", "advance"]:      # these belong to a spot: there, or just before or after it
-            var must: bool = s.kind != "advance" or bool(s.depot)      # a state line, a town and a depot always get theirs, if need be close to another sign
+        if s.kind in ["welcome", "guide", "advance", "closed"]:      # these belong to a spot: there, or just before or after it
+            var must: bool = s.kind != "advance" or bool(s.depot) or s.name == RunBoss.EXIT      # a state line, a town and a depot always get theirs, if need be close to another sign
             var spot := _spot(out, float(s.at), gap, first, last, true)
             if spot < 0.0 and must: spot = _spot(out, float(s.at), gap * 0.5, first, last, false)
             if spot >= 0.0:
@@ -254,7 +255,20 @@ func draw(s: Dictionary, salt := 0) -> SignKit:
         "gore": _gore(k, s)
         "welcome": _welcome(k, s)
         "guide": _guide(k, s)
+        "closed": _closed(k, s)
     return k
+
+# Somebody holds the road ahead: the real ROAD CLOSED board first, then one the boss had painted.
+func _closed(k: SignKit, s: Dictionary) -> void:
+    k.truss(-ROAD_HALF - 1.8, ROAD_HALF + 1.8, 9.4)
+    if int(s.says) == 0:
+        k.face(0, 7.2, 13.0, 4.0, "white", "black")
+        k.text("ROAD CLOSED", k.tall("welcome"), 0, 8.0, 0.22, "text_dark", 11.6, true)
+        k.text("LOCAL TRAFFIC ONLY", k.tall("line"), 0, 6.1, 0.22, "text_dark", 11.0)
+    else:
+        k.face(0, 7.2, 13.6, 4.2, "shield_red", "black")
+        k.text("TURN BACK", k.tall("welcome"), 0, 8.1, 0.22, "text", 12.0, true)
+        k.text(String(s.boss).to_upper(), k.tall("line"), 0, 6.1, 0.22, "text", 12.4)
 
 # The direction plate over the shield: blue and white with an interstate, white and black with the others.
 func _shield(k: SignKit, s: Dictionary) -> void:

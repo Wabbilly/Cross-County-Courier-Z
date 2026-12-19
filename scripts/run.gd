@@ -77,6 +77,7 @@ var pickups: RunPickups
 var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
+var boss := RunBoss.new()       # the one who holds the road into a region (scripts/run_boss.gd); idle on every run that does not go through his gate
 var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
 var groan_t := 2.0
@@ -92,13 +93,14 @@ var R: Dictionary = Game.CFG.run      # how the car handles: every number is in 
 
 func _ready() -> void:
     run = Game.pending_run
+    if run.has("gate"): run = RunBoss.widen(run)      # room for the fight
     _danger()
     Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
     cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
     miles = float(run.miles)
     mi_per_sec = miles / Game.trip_seconds(run)
-    track = Game.trip_track(run)
+    track = run.track if run.has("track") else Game.trip_track(run)
     scenery = RunScenery.new()
     add_child(scenery)
     scenery.setup(self)
@@ -156,6 +158,8 @@ func _ready() -> void:
     exits.setup(self)
     add_child(ramp_drive)
     ramp_drive.setup(self)
+    add_child(boss)
+    boss.setup(self)
     if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
@@ -372,7 +376,7 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
     return false
 
 func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
-    if over != "":      # the run is decided: nothing more is lost while the summary is up
+    if over != "" or boss.safe():      # the run is decided: nothing more is lost while the summary is up
         return
     dps_fragile /= Game.durability()
     dps_person /= Game.durability()
@@ -412,6 +416,7 @@ func _tracer(a: Vector3, b: Vector3, color: Color, seen := false, wide := 1.0) -
     if not seen:
         a = bend.point(a)
         b = bend.point(b)
+    if a.distance_squared_to(b) < 0.01: return      # what was hit is right at the barrel
     var m: MeshInstance3D = tracer_pool.pop_back() if not tracer_pool.is_empty() else _box(self, Vector3(0.05, 0.05, 1.0), Vector3.ZERO, color, true)
     if tracer_mesh == null: tracer_mesh = m.mesh
     m.mesh = tracer_mesh
@@ -443,7 +448,7 @@ func _damage(z: Dictionary, dmg: float) -> void:
     else: crowd.hit(z)
 
 func _process(dt: float) -> void:
-    dt = raiders.slow(minf(dt, 0.05))      # (a hit on a bike holds the picture for a blink)
+    dt = boss.slow(raiders.slow(minf(dt, 0.05)))      # (a hit on a bike holds the picture for a blink)
     if ramp_drive.drive(dt): return      # coming down the on-ramp or up the exit: the run waits
     var C: Dictionary = Game.CFG
     # ----- speed and distance
@@ -472,7 +477,7 @@ func _process(dt: float) -> void:
     bend.tick(prog * scenery.metres_per_mile)
     # ----- gas
     if over == "":
-        Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles))
+        Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles - boss.extra(prog - step_miles, prog)))
         if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and exits.short():
             gas_warned = true
             _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
@@ -511,13 +516,13 @@ func _process(dt: float) -> void:
     rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7 + held_in, -1.0, 1.0)
     rig.crew.player_drives = mode == "drive"
     rig.crew.first_person = view > 0.5
-    rig.crew.brace = raiders.brace() if over == "" else 0.0
+    rig.crew.brace = maxf(raiders.brace(), boss.brace()) if over == "" else 0.0
     rig.crew.roll(v * dt)
     if trailer: trailer.tick(dt, v)
     # ----- spawns
     if over == "" and not calm:
         _danger()
-        var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0)
+        var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0) * boss.crowd()
         spawn_small -= dt * float(C.small_rate) * ramp * threat_n
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
@@ -610,6 +615,7 @@ func _process(dt: float) -> void:
     race.tick(dt, v)
     roadblock.tick(dt, v)
     raiders.tick(dt, v)
+    boss.tick(dt, v)
     # ----- scenery and signs (scripts/run_scenery.gd, scripts/run_signs.gd): both follow the miles driven
     scenery.tick(dt)
     signs.tick(dt)
@@ -665,9 +671,9 @@ func _nearest(side: float, reach: float, from_x: float, small_only: bool, prefer
 # Every hit on the car goes through here: health comes off, the hit lands on a zone of the body, and anything
 # that just dented, tore off or cracked is drawn (torn parts fly off behind the car).
 func _hurt(amount: float, source: String, side: float) -> void:
-    if over != "":      # the run is decided: the car takes no more damage while the summary is up
+    if over != "" or boss.safe():      # the run is decided: the car takes no more damage while the summary is up
         return
-    var head_on: bool = source in ["ram", "ram_big", "roadblock"]
+    var head_on: bool = source in ["ram", "ram_big", "roadblock", "mine"]
     feel.hit(source, side)
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     hud_ctl.hit_from("front" if head_on else ("rear" if source == "rear" else ("left" if side < 0.0 else "right")))
@@ -751,12 +757,13 @@ func _ai_drive() -> void:
         danger[lane] += 100.0
     for lane in raiders.danger_lanes():
         danger[lane] += 60.0
+    boss.danger(danger)
     var best := ai_lane
     for i in range(4):
         if danger[i] + absf(i - ai_lane) * 0.6 < danger[best] + absf(best - ai_lane) * 0.6 - 0.3: best = i
     ai_lane = best
     car_tx = LANES[ai_lane]
-    ai_brake = 1.0 if mode == "gun" and (danger[ai_lane] >= 6.0 or raiders.ai_brakes()) else 0.0      # nowhere clear to go: he lifts off, so it hurts less. He also lets a rammer that leans on the car shoot past
+    ai_brake = 1.0 if mode == "gun" and ((danger[ai_lane] >= 6.0 and not boss.busy()) or danger[ai_lane] >= 60.0 or raiders.ai_brakes() or boss.ai_brakes()) else 0.0      # nowhere clear to go: he lifts off, so it hurts less. He also lets a rammer that leans on the car shoot past
 
 func _camera(k: float) -> void:
     if takeover.is_valid():      # THE hook for the exit and merge cameras: nothing below runs while it is set
@@ -766,6 +773,7 @@ func _camera(k: float) -> void:
     view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
     var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
     if trailer: room.y = maxf(room.y, float(R.tow_camera))
+    room = boss.camera(room)
     cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
     var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
     var chase_pos := Vector3.ZERO
@@ -814,6 +822,10 @@ func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud
             hud.msg.text = "DRAG TO AIM · HOLD FIRE" if mode == "gun" and not (aim_down or fire_held) else ""
     if over != "" and not hud_ctl.touches.is_empty():
         hud_ctl.release_all()
+
+# Real miles from here to a mile of the trip, and those driven so far (the road put in for a boss does not count).
+func miles_left(to: float) -> float: return maxf(0.0, to - prog - boss.extra(prog, to))
+func driven() -> float: return minf(prog, miles) - boss.extra(0.0, minf(prog, miles))
 
 func _highway_now() -> String:      # a trip can change highways at a junction town
     var at := 0.0

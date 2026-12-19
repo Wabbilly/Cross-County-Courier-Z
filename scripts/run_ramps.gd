@@ -46,7 +46,7 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
         if Game.towns[town.town].depot:
             out.append(_ramp("off", float(town.at) * mpm - float(C.depot_before), true, {"town": town.town, "name": Game.towns[town.town].name, "num": String(town.get("num", "")), "last": i == t.towns.size() - 1}))
     var ons := [_ramp("on", float(C.start_at), false, {"town": trip.stops[0], "name": "", "num": "", "last": false, "start": true})]      # the way a trip starts
-    for e in t.exits:
+    for e in t.get("turns", []) + t.exits:      # (turns: the last way off before a boss)
         var x := _ramp("off", float(e.at) * mpm, false, {"town": "", "name": String(e.name), "num": String(e.num), "last": false})
         if _room(out + ons, x): out.append(x)
     out.sort_custom(func(a, b): return float(a.at) < float(b.at))

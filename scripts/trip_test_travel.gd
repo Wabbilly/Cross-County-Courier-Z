@@ -1,5 +1,5 @@
 extends RefCounted
-# The trip test's checks of travel and progression (notes N12, N14, N17, N18): regions and gates, pay and boards, what only one region
+# The trip test's checks of travel and progression (notes N12, N14, N17, N18): regions, pay and boards (the gates: scripts/trip_test_boss.gd), what only one region
 # sells, free travel, driving past depots, arrivals and departures. Run by scripts/trip_test.gd;  --only=travel  runs just these.
 
 var t: Node
@@ -8,7 +8,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run() -> String:
-    for check in ["_regions", "_gates", "_boards", "_extras", "_free_travel", "_depart", "_past", "_exit", "_dry", "_no_miss", "_depot", "_each_tier"]:
+    for check in ["_regions", "_boards", "_extras", "_free_travel", "_depart", "_past", "_exit", "_dry", "_no_miss", "_depot", "_each_tier"]:
         var before: Dictionary = Game.state.duplicate(true)
         var error: String = await call(check)
         Game.state = before
@@ -60,66 +60,6 @@ func _regions() -> String:
     await t._frames(2)
     if r.threat_n < home.x or r.threat_t < home.y or (r.threat_n == home.x and r.threat_t == home.y): return "a run does not get harder past the line"
     print("TRIP regions: %d regions, depots by danger %s; the Texas line turns 1 into 2 both ways; capped at %.1fx zombies, %.2fx as tough" % [Game.regions.list.size(), str(tiers), float(Game.CFG.danger.most.count), float(Game.CFG.danger.most.tough)])
-    return ""
-
-# ----- gates (note N9): a road shut by a gate is shut for everything
-func _gates() -> String:
-    var regions: Regions = Game.regions
-    for i in range(Game.roads.size()):
-        if Game.gate_closed(i): return "a road is closed and there is no gate"
-    var data := {"regions": regions.list, "gates": [{"id": "test", "a": "AMA", "b": "ABQ", "boss": "hauler"}]}
-    var real := {"regions": regions.list, "gates": regions.gates}
-    var road := -1
-    var chain: Array = Game.route("ABQ", "AMA").stops      # the gate goes on the last road of the way to Amarillo
-    data.gates[0].b = chain[-2]
-    Game.state.at = "ABQ"
-    Game.state.cargo = [t._test_job("trunk", "AMA")]
-    var open_way: Dictionary = Game.route("ABQ", "AMA")
-    regions.read(data)
-    road = regions.road_of(data.gates[0])
-    Game.gates_changed()
-    var error := _shut(road, open_way)
-    regions.read(real)
-    Game.state["gates"] = []
-    Game.gates_changed()
-    if error == "" and Game.route("ABQ", "AMA").legs != open_way.legs: error = "the road did not open again"
-    if error != "": return error
-    print("TRIP gates: a gate at Amarillo is driven round by routes, boards and the map, moves no load out of reach, tows nobody past it, and opens when beaten")
-    return ""
-
-func _shut(road: int, open_way: Dictionary) -> String:
-    if road < 0 or not Game.gate_closed(road): return "the test gate does not close its road"
-    var uses := func(r: Dictionary) -> bool: return r.legs.any(func(l): return int(l.road) == road)
-    var round_way: Dictionary = Game.route("ABQ", "AMA")
-    if round_way.is_empty() or uses.call(round_way) or float(round_way.miles) <= float(open_way.miles): return "the route still goes through the gate"
-    for at in ["ABQ", "FLG", "OKC"]:
-        Game.state.at = at
-        for i in range(6):
-            Game.refresh_board()
-            for j in Game.state.board:
-                if uses.call(Game.route(at, j.dest)): return "a job to %s goes through the gate" % j.dest
-                if not is_equal_approx(float(j.miles), Game.depot_miles(at, j.dest)): return "a job counts the miles of the closed road"
-    Game.state.at = "ABQ"
-    var reach: Dictionary = MapRange.reach("ABQ", Game.full_range())
-    var a := Vector2(Game.towns[Game.roads[road].a].x, Game.towns[Game.roads[road].a].y)
-    var b := Vector2(Game.towns[Game.roads[road].b].x, Game.towns[Game.roads[road].b].y)
-    if reach.one.any(func(s): return (s[0] == a and s[1] == b) or (s[0] == b and s[1] == a)): return "the map marks the closed road as in reach"
-    # every way to one depot shut: the load for it is left at an open depot instead
-    var shut := []
-    for e in Game.adj["AMA"]: shut.append({"id": "g%d" % e.road, "a": "AMA", "b": e.to, "boss": "hauler"})
-    var job: Dictionary = Game.state.cargo[0]
-    Game.regions.read({"regions": Game.regions.list, "gates": shut})
-    Game.gates_changed()
-    if Game.plan_trip("AMA").kind != "far": return "a depot behind gates can still be picked"
-    if job.dest == "AMA" or Game.depot_miles("ABQ", job.dest) == INF: return "a load is stranded behind the gate (%s)" % job.dest
-    # a wreck just past a gate tows back, not on
-    Game.pending_run = open_way
-    Game.state.health = 0.0
-    var sum: Dictionary = Game.finish_run("wreck", {"driven": float(open_way.miles) - 1.0})
-    if sum.at == "AMA": return "a wreck was towed past the gate"
-    Game.state["gates"] = shut.map(func(g): return g.id)
-    Game.gates_changed()
-    if Game.gate_closed(int(Game.adj["AMA"][0].road)): return "a beaten gate stays shut"
     return ""
 
 # ----- pay and boards: more a mile the farther and the more dangerous, a long haul on every board that this car can finish, and it pays best
@@ -195,12 +135,12 @@ func _extras() -> String:
     var was: Array = Game.state.extras.duplicate()
     if not Game.load_game() or Game.state.extras != was or Game.state.extras_on.size() != was.size(): return "extras are lost in the save"
     var old: Dictionary = Game.state.duplicate(true)
-    for key in ["extras", "extras_on", "gates", "trip"]: old.erase(key)
+    for key in ["extras", "extras_on", "gates", "gates_known", "trip"]: old.erase(key)
     for j in old.cargo + old.board:
         j.erase("long")
         j.erase("special")
     var fixed: Dictionary = Game._repaired(JSON.parse_string(JSON.stringify(old)))
-    if fixed.extras != [] or fixed.trip != "" or fixed.gates != [] or float(fixed.cash) != float(old.cash) or fixed.owned.size() != old.owned.size(): return "a save from before the regions does not load whole"
+    if fixed.extras != [] or fixed.trip != "" or typeof(fixed.gates) != TYPE_ARRAY or float(fixed.cash) != float(old.cash) or fixed.owned.size() != old.owned.size(): return "a save from before the regions does not load whole"
     print("TRIP extras: %d things, each sold in one region only, kept in the save, on and off for free; an older save loads without them" % n)
     return ""
 

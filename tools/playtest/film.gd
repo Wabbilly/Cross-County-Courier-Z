@@ -21,6 +21,9 @@ var fit := ""       # --fit=headgun:2,front:3  own and fit these parts
 var pack := 5       # --pack=3  bikes in the pack scenes
 var record := ""    # --record=file.json  no pictures: write the raiders' movement down instead (recorder.gd), for the Dev Tool
 var tapes           # the recorder
+var region := "heartland"      # --region=south  whose boss, in the boss scenes
+var bot: BossBot
+var long := 0                  # --frames=900  film this many frames
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var draws := []
@@ -32,6 +35,7 @@ const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high"
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai",
+    "boss", "boss_road", "boss_exit", "boss_zombies", "boss_bikes", "boss_gunmen", "boss_swing", "boss_mines", "boss_last", "boss_crash", "boss_lost", "boss_busy",
     "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
 
 func go(_to: String) -> void: pass
@@ -57,6 +61,8 @@ func _ready() -> void:
         if a.begins_with("--record="): record = a.trim_prefix("--record=")
         if a.begins_with("--pack="): pack = int(a.trim_prefix("--pack="))
         if a == "--bend": in_bend = true
+        if a.begins_with("--region="): region = a.trim_prefix("--region=")
+        if a.begins_with("--frames="): long = int(a.trim_prefix("--frames="))
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
 
@@ -92,6 +98,9 @@ func _go() -> void:
     Game.state.at = ends[0]
     if scene in ["exit_take", "exit_pass", "exit_low"] and road == "FLG:ABQ": ends = ["FLG", "AMA"]      # past Albuquerque
     Game.pending_run = Game.route(ends[0], ends[1])
+    if scene.begins_with("boss"):
+        Game.state.stats.miles = 2000.0
+        Game.pending_run = BossBot.stage(region)
     Game.pending_run.depart = scene == "depart"
     run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
@@ -113,6 +122,7 @@ func _go() -> void:
         run.signs.jump()
         for i in range(20): await get_tree().process_frame
     var frames: int = _scene()
+    if long > 0: frames = long
     if gun: run._swap_seat()
     var name_out := scene + ("_gun" if gun else "") + ("_bend" if in_bend else "")
     if record != "":
@@ -133,7 +143,7 @@ func _go() -> void:
             draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
             tris.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
             get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [out, name_out, i / EVERY], 0.85)
-            if run.hud.has("done") and i > 30: break
+            if run.hud.has("done") and i > 30 and scene != "boss_lost": break
     if scene.begins_with("crowd") and run.get("crowd") != null:      # what the crowd costs the processor, with every ragdoll in use
         for i in range(7): run._kill(run.zs[i], false, "ram", 1.0)
         await get_tree().process_frame
@@ -294,6 +304,12 @@ func _scene() -> int:
             for i in range(26):
                 _z(i % 4 == 3, "L" if i % 2 == 0 else "R", x + (-1.0 if i % 2 == 0 else 1.0) * (1.15 if i < 8 else 2.4 + (i % 5) * 1.3), -1.6 + (i / 2) * 1.1 if i < 8 else -6.0 - (i - 8) * 3.0)
             return 60
+        # the boss. "boss": the whole fight with the test driver at the wheel; the others start the named attack over and over, or jump to that part
+        "boss", "boss_road", "boss_exit", "boss_zombies", "boss_bikes", "boss_gunmen", "boss_swing", "boss_mines", "boss_last", "boss_crash", "boss_lost", "boss_busy":
+            bot = BossBot.new(run)
+            BossBot.skip_to_fight(run, 700.0 if scene in ["boss_road", "boss_exit"] else 150.0)
+            bot.fight = scene in ["boss", "boss_last", "boss_crash"]
+            return {"boss": 3600, "boss_road": 700, "boss_exit": 620, "boss_last": 700, "boss_crash": 420, "boss_lost": 520}.get(scene, 420)
         "depart": return 240
         "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner":      # the last 14 seconds before a depot: a stop you must make, or Albuquerque on the way to Amarillo
             var r: Dictionary = run.exits.depots[0]
@@ -324,6 +340,28 @@ func _hands(i: int) -> void:
     var r = run.raiders.first()
     match scene:
         "bend_right", "bend_left", "crest", "dip", "exit": run.car_tx = 1.85      # held in its lane
+        "boss", "boss_road", "boss_exit", "boss_zombies", "boss_bikes", "boss_gunmen", "boss_swing", "boss_mines", "boss_last", "boss_crash", "boss_lost", "boss_busy":
+            var b: RunBoss = run.boss
+            if scene == "boss_exit" and run.over == "" and run.exits.metre() > float(b.exit.from) + 30.0: run.car_tx = 12.0
+            elif not bot.hands(1.0 / 30.0): run.car_tx = 1.85
+            if scene == "boss_crash" and b.state == "last" and not b.hauler.driver.is_empty(): b.hauler.driver.hp = minf(b.hauler.driver.hp, 40.0)
+            if b.state != "fight": return
+            var what: String = scene.trim_prefix("boss_")
+            if what in ["zombies", "bikes", "gunmen", "swing"]:
+                b.lead_left = [what]
+                b.mine_next = 9.0
+                b.next = minf(b.next, 0.6)
+            elif what == "mines":
+                b.next = 9.0
+                b.mine_next = minf(b.mine_next, 1.0)
+            elif what == "busy":      # everything he has, on a car that only drives
+                b.next = minf(b.next, 0.2)
+                b.mine_next = minf(b.mine_next, 0.8)
+                Game.state.health = Game.max_health()
+            elif what in ["last", "crash"] and b.hauler.left() > 0 and b.t > 0.5:
+                for k in b.hauler.spots: b.hauler.break_spot(k)
+            elif what == "lost" and b.t > 4.0: Game.state.health = minf(Game.state.health, 1.0)
+
         "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
         "brake": run.brake = 1.0 if i > 15 and i < 60 else 0.0
         "shoulder": run.car_tx = 8.0 if i > 10 else 1.85

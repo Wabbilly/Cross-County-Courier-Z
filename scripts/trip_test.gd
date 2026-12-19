@@ -64,6 +64,7 @@ func _go() -> void:
             Game.state.cash = 99999.0
             for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
             var name: String = a.trim_prefix("--only=")
+            _open_gates()
             error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
@@ -82,6 +83,7 @@ func _go() -> void:
     for k in seen:
         if not seen[k] and k != "race":      # (a trip of short stretches has no room for one; _check_fight races five times over)
             return _fail("the %s never happened in the test runs" % k)
+    _open_gates()
     error = await _check_paint()
     if error == "": error = await _check_tabs()
     if error == "": error = await _check_range()
@@ -109,6 +111,7 @@ func _go() -> void:
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_travel()
+    if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
@@ -2280,6 +2283,13 @@ func _road_by_states() -> String:
     return ""
 
 # ----- cargo care: the garage shows a worn load and patches it up for cash
+func _open_gates() -> void:      # the checks that are not about the gates may go anywhere; the trip above them has every gate shut
+    Game.state.gates = Game.regions.guarded()
+    Game.gates_changed()
+
+func _check_boss() -> String:      # the gates and the boss fight
+    return await load("res://scripts/trip_test_boss.gd").new(self).run()
+
 func _check_travel() -> String:      # regions, gates, pay, free travel, depots on the way, arrivals and departures
     return await load("res://scripts/trip_test_travel.gd").new(self).run()
 
@@ -2342,6 +2352,7 @@ func _check_screens() -> String:
     var looked := 0
     for mood in ["new", "broke", "debt", "rich", "loaded", "far", "no board"]:
         Game.new_game("ABQ" if mood != "new" else Game.start_town)
+        if mood == "far": _open_gates()
         match mood:
             "broke": Game.state.merge({"cash": 12.0, "health": 20.0, "gas": 0.5, "ammo": 0.0}, true)
             "debt": Game.state.merge({"cash": -320.0, "health": 9.0, "day": 112.5}, true)

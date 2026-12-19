@@ -63,14 +63,14 @@ func road_left() -> float:
 
 # The miles the gas has to last from here: to the depot ahead, to the one after it, and to the end of the run.
 func needs() -> Dictionary:
-    if next.is_empty(): return {"next": maxf(0.0, run.miles - run.prog), "after": 0.0, "end": maxf(0.0, run.miles - run.prog)}
+    if next.is_empty(): return {"next": run.miles_left(run.miles), "after": 0.0, "end": run.miles_left(run.miles)}
     var here := depot_mile(next)
     var after: float = run.miles
     for r in depots:
         if float(r.at) > float(next.at):
             after = depot_mile(r)
             break
-    return {"next": maxf(0.0, here - run.prog), "after": maxf(0.0, after - run.prog), "end": maxf(0.0, run.miles - run.prog)}
+    return {"next": run.miles_left(here), "after": run.miles_left(after), "end": run.miles_left(run.miles)}
 
 func gas_tag() -> String:
     var n := needs()
@@ -104,7 +104,7 @@ func _just_passed() -> bool:
 # ---------- the lane
 # How far right the car may go. Everywhere the road's edge; beside an open depot lane, the far side of that lane.
 func right() -> float:
-    var edge: float = run.ROAD_HALF + 0.6
+    var edge: float = maxf(run.ROAD_HALF + 0.6, run.boss.lane_right())
     if next.is_empty() or metre() < float(next.from): return edge
     return maxf(edge, ramps.edges(next, metre()).y - float(C.lane_room))
 
@@ -159,6 +159,7 @@ func _announce() -> void:
 # The road events of a stretch are rolled when the car gets to it, each with the chance one run used to have.
 func _roll(i: int) -> void:
     var s: Dictionary = parts[i]
+    if run.boss.holds(i): return      # that stretch belongs to the boss
     run.race.roll(float(s.from), float(s.to))
     run.roadblock.roll(float(s.from), float(s.to))
     run.raiders.roll(float(s.from), float(s.to))

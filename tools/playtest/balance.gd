@@ -1,8 +1,9 @@
 extends Node
 # Plays many runs with a bot and prints one JSON line per run, for measuring balance:
 #   godot --headless --fixed-fps 30 --path . res://tools/playtest/balance.tscn -- --car=stock --play=all --runs=20 --to=LAX
-# car:  stock | mid | max        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
+# car:  stock | mid | max, or a share of all upgrades (--car=0.62)        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
 # --raider=bike|technical|rammer puts that one in every run.
+# --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
 # --style=out the long haul and whatever is dropped on its way.
@@ -27,7 +28,7 @@ func go(_to: String) -> void:
 func _prepare(sd: int) -> void:
     seed(sd)
     Game.new_game(Game.start_town)
-    var lv: float = LEVEL[arg.car]
+    var lv: float = LEVEL[arg.car] if LEVEL.has(arg.car) else float(arg.car)
     for slot in Game.CFG.slots:
         var top: int = Game.CFG.slots[slot].parts.size() - 1
         Game.state.cash = 999999.0
@@ -36,13 +37,13 @@ func _prepare(sd: int) -> void:
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
     Game.state.ammo = float(Game.CFG.ammo_max)
-    Game.state.stats.miles = MILES[arg.car]
+    Game.state.stats.miles = MILES[arg.car] if MILES.has(arg.car) else lv * 4000.0
     var base := {"from": Game.state.at, "dest": arg.to, "miles": 400.0, "pay": 300.0, "due": 99.0, "cond": 100.0}
     Game.state.cargo = [base.merged({"id": 1, "name": "Crate", "slot": "trunk", "trailer": "", "person": "", "fragile": true}),
         base.merged({"id": 2, "name": "Passenger", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false})]
     if arg.trailer == "1":
         Game.state.cargo.append(base.merged({"id": 3, "name": "Load", "slot": "trailer", "trailer": "Box", "person": "", "fragile": false}))
-    Game.pending_run = Game.route(Game.state.at, arg.to)
+    Game.pending_run = Game.route(Game.state.at, arg.to) if not arg.has("boss") else BossBot.stage(arg.boss)
 
 func _career(n: int) -> void:
     seed(int(arg.seed) * 77)
@@ -75,7 +76,7 @@ func _career(n: int) -> void:
             await get_tree().process_frame
             guard += 1
         var hp: float = float(Game.state.health) / Game.max_health()
-        var sum: Dictionary = Game.finish_run(run.over, {"driven": minf(run.prog, run.miles), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
+        var sum: Dictionary = Game.finish_run(run.over, {"driven": run.driven(), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
         run.over = "done"
         var earned: float = float(Game.state.cash) - cash0
         Game.repair()
@@ -100,7 +101,36 @@ func _career(n: int) -> void:
         await get_tree().process_frame
     get_tree().quit()
 
+# One fight: the drive there is skipped, the health is what a serviced car has.
+func _fight(i: int) -> void:
+    _prepare(int(arg.seed) * 1000 + i)
+    var run = load("res://tools/playtest/probe_run.gd").new()
+    add_child(run)
+    await get_tree().process_frame
+    BossBot.skip_to_fight(run)
+    if arg.play == "gunner": run._swap_seat()
+    if arg.play == "noammo": Game.state.ammo = 0.0
+    var bot := BossBot.new(run)
+    bot.fight = arg.play != "idle"
+    var guard := 0
+    var dt := 1.0 / 30.0
+    var at := {}
+    while run.over == "" and run.boss.state != "won" and guard < 30 * 300:
+        if not bot.hands(dt): _bot(run)
+        await get_tree().process_frame
+        if run.boss.state == "last" and not at.has("last"): at.last = snappedf(run.boss.t, 0.1)
+        guard += 1
+    var b = run.boss
+    print("BOSS ", JSON.stringify({"region": arg.boss, "car": arg.car, "play": arg.play, "i": i, "end": "won" if b.state == "won" else run.over, "secs": snappedf(b.fight_secs, 0.1), "last_from": at.get("last", -1), "hp": snappedf(float(Game.state.health) / Game.max_health(), 0.01),
+        "ammo": int(Game.state.ammo), "broken": b.order.size(), "order": b.order, "used": b.used, "landed": b.landed, "mines": [b.mines.hits, b.mines.laid], "hurt": run.log_hurt, "frames": guard}))
+    run.queue_free()
+    await get_tree().process_frame
+    await get_tree().process_frame
+
 func _go() -> void:
+    if arg.has("boss"):
+        for i in range(int(arg.runs)): await _fight(i)
+        return get_tree().quit()
     if arg.has("career"):
         await _career(int(arg.career))
         return

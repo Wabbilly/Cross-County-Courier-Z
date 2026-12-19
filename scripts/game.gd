@@ -214,7 +214,7 @@ var CFG := {
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
         "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
-        "knock": {"ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
+        "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
         "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
@@ -436,6 +436,7 @@ var CFG := {
             "ram": {"zones": [["bumpF", 0.75], ["hood", 0.25]], "glass": ["ws", 0.08]},
             "ram_big": {"zones": [["bumpF", 0.55], ["hood", 0.45]], "glass": ["ws", 0.3]},
             "roadblock": {"zones": [["bumpF", 0.6], ["fen?", 0.4]], "glass": ["ws", 0.15]},
+            "mine": {"zones": [["bumpF", 0.45], ["fen?", 0.35], ["hood", 0.2]], "glass": ["ws", 0.1]},
             "rear": {"zones": [["bumpR", 0.6], ["lid", 0.4]], "glass": ["rw", 0.25]},
             "side_front": {"zones": [["fen?", 1.0]]},
             "side_mid_front": {"zones": [["dF?", 1.0]], "glass": ["side", 0.35]},
@@ -512,6 +513,8 @@ var CFG := {
         # Google's public TEST ad units. They always serve test ads. Swap in the real ones from the AdMob account before release.
         "ios": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
         "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
+    # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
+    "boss": BossCfg.DATA.duplicate(true),
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
     "scenery": SceneryCfg.DATA,
     # the map in data/world.json, for its check (world_problems): how many miles one step on the map stands for, and how much longer (real
@@ -1049,6 +1052,7 @@ func stretches(trip: Dictionary) -> Array:      # [{from, to, town}] in miles of
             from = at
     return out
 func trip_seconds(trip: Dictionary) -> float:
+    if trip.has("mpm"): return float(trip.miles) * float(trip.mpm) / float(CFG.world_speed)      # (a run to a boss has road put in for the fight: scripts/run_boss.gd)
     var secs := 0.0
     for s in stretches(trip): secs += run_seconds(float(s.to) - float(s.from))
     return secs
@@ -1210,10 +1214,98 @@ func zombie_threat(tier: int) -> Vector2:
     var d: Dictionary = CFG.danger
     return Vector2(minf(float(d.most.count), zombie_count_mult() * float(d.count[tier - 1])) * perk("crowd"), minf(float(d.most.tough), zombie_tough_mult() * float(d.tough[tier - 1])))
 
-# Is this road (index into roads) held shut by a boss that has not been beaten (note N9)? Every search for a way asks this one function:
-# routes, range, job boards, free travel and where a wreck is towed. False everywhere while data/regions.json has no gates.
-func gate_closed(road: int) -> bool:
-    return regions.on_road.has(road) and not state.get("gates", []).has(regions.on_road[road])
+# Is the way along this road (index into roads) to the town "to" held shut by a boss that has not been beaten (note N9)? Every search for a way
+# asks this one function: routes, range, job boards, free travel and where a wreck is towed. Leave "to" out to ask about either direction.
+# state.gates = the regions whose boss is beaten. A gate only shuts the way into its region.
+var _past := ""      # planning a challenge: the gates of this region count as open ("*" = all of them)
+func gate_closed(road: int, to := "") -> bool: return gate_on(road, to) != ""
+
+func gate_on(road: int, to := "") -> String:      # the region whose boss stands there, or ""
+    if not regions.on_road.has(road) or _past == "*" or not CFG.boss.gates: return ""
+    for g in regions.on_road[road]:
+        if (to == "" or g.into == to) and g.boss != _past and not state.get("gates", []).has(g.boss): return g.boss
+    return ""
+
+func held(region: String) -> bool: return CFG.boss.gates and regions.guarded().has(region) and not state.get("gates", []).has(region)
+
+# Works something out as if the gates of a region (or all, "*") were open.
+func _as_if_open(region: String, what: Callable):
+    var was := _past
+    _past = region
+    var out = what.call()
+    _past = was
+    return out
+
+# The first region whose boss stands between the car and a depot that cannot be reached ("" = none: it is open, or there is no road at all).
+func held_by(to: String) -> String: return _first_gate(state.at, to)
+
+func _first_gate(from: String, to: String) -> String:
+    if depot_miles(from, to) < INF: return ""
+    var way: Dictionary = _as_if_open("*", func(): return route(from, to))
+    for leg in way.get("legs", []):
+        var g := gate_on(int(leg.road), leg.to)
+        if g != "": return g
+    return ""
+
+# The drive that meets a region's boss: to the nearest depot behind his gates that this car can get to, as from plan_drive(), with
+#   gate   the region            ways   the towns of each leg of the marks (they cannot be asked for later: the road is shut)
+#   run.gate {"region", "leg", "at", "in_leg"}   if the fight is on the first run of the drive: on which of its legs, and at which mile of the run and of that leg
+# {} when nothing behind his gates can be reached even with them open (another boss stands before him). kind "far" = this car lacks the range.
+func plan_challenge(region: String) -> Dictionary:
+    return _as_if_open(region, func():
+        var ids: Array = towns.keys().filter(func(id): return towns[id].depot and regions.of_town(id).id == region and depot_miles(state.at, id) < INF)
+        ids.sort_custom(func(a, b): return depot_miles(state.at, a) < depot_miles(state.at, b))
+        if ids.is_empty(): return {}
+        var plan := {}
+        for id in ids:      # the shortest way counting its fuel stops
+            var p := plan_drive(id)
+            if plan.is_empty() or (p.kind != "far" and (plan.kind == "far" or float(p.marks[-1].total) < float(plan.marks[-1].total))): plan = p
+        plan.gate = region
+        if plan.kind == "far": return plan
+        plan.ways = []
+        var here: String = state.at
+        for m in plan.marks:
+            plan.ways.append(route(here, m.town).stops)
+            here = m.town
+        var at := 0.0
+        for i in range(plan.run.legs.size()):
+            var leg: Dictionary = plan.run.legs[i]
+            if regions.on_road.get(int(leg.road), []).any(func(g): return g.boss == region and g.into == leg.to):
+                var in_leg: float = regions.stands_at(int(leg.road), leg.to) * float(leg.miles)
+                plan.run.gate = {"region": region, "leg": i, "at": at + in_leg, "in_leg": in_leg}
+                break
+            at += float(leg.miles)
+        return plan)
+
+# What the map says about a car's chances against a region's boss: 0 = far from ready, 1 = close, 2 = ready.
+func boss_chance(region: String) -> int:
+    var want: float = CFG.boss.ready[clampi(int(regions.by_id[region].tier), 1, 4) - 1]
+    var have := upgrade_share()
+    return 2 if have >= want else (1 if have >= want * float(CFG.boss.nearly) else 0)
+func boss_bounty(region: String) -> float: return float(CFG.boss.tier.bounty[clampi(int(regions.by_id[region].tier), 1, 4) - 1])
+
+# A boss is beaten: every road into his region is open for good. Saved at once, so nothing that happens on the rest of the run can take it back.
+func open_gate(region: String) -> void:
+    if not state.gates.has(region): state.gates.append(region)
+    gates_changed()
+    save_game()
+
+# Gates that are new to a save (all of them, the first time an older one is loaded) must never lock a player in or cut off a load: whatever
+# region the car is in or a load on board goes to counts as beaten, and so does every one on the way from there to the start and to the car.
+func _gates_arrive() -> void:
+    if not CFG.boss.gates: return
+    var new_ones: Array = regions.guarded().filter(func(id): return not state.gates_known.has(id))
+    if new_ones.is_empty(): return
+    var ways := [[start_town, state.at]]
+    for j in state.cargo: ways.append([state.at, j.dest])
+    for w in ways:
+        var ends := [regions.of_town(w[0]).id, regions.of_town(w[1]).id]
+        for leg in _as_if_open("*", func(): return route(w[0], w[1])).get("legs", []):
+            for g in regions.on_road.get(int(leg.road), []):
+                if g.into == leg.to: ends.append(g.boss)
+        for id in ends:
+            if new_ones.has(id) and not state.gates.has(id): state.gates.append(id)
+    state.gates_known.append_array(new_ones)
 
 # Call after a gate was opened, or the list of gates changed: distances are worked out again, and a load whose drop now lies behind a
 # closed road is to be left at the open depot nearest to it instead, so nothing on board is ever stranded.
@@ -1226,6 +1318,9 @@ func gates_changed() -> void:
         for id in _depot_dist[state.at]:
             if best == "" or Vector2(towns[id].x, towns[id].y).distance_to(to) < Vector2(towns[best].x, towns[best].y).distance_to(to): best = id
         j.dest = best
+    if state.board.any(func(j): return depot_miles(state.at, j.dest) == INF):      # and nothing on the board leads through a closed road
+        state.board = state.board.filter(func(j): return depot_miles(state.at, j.dest) < INF)
+        if state.board.is_empty(): refresh_board()
 
 func owned_count(slot: String) -> int:
     var n := 0
@@ -1247,7 +1342,7 @@ func distances(from: String) -> Dictionary:
         var cur: String = open[best]
         open.remove_at(best)
         for e in adj[cur]:
-            if gate_closed(int(e.road)): continue
+            if gate_closed(int(e.road), e.to): continue
             var nd: float = dist[cur] + e.miles
             if not dist.has(e.to) or nd < dist[e.to]:
                 dist[e.to] = nd
@@ -1272,7 +1367,12 @@ func route(from: String, to: String) -> Dictionary:
 
 # ---------- trips and range
 var _depot_dist := {}     # depot -> {depot: miles}, filled on first use
+var _dist_gates := 0      # which gates were open when it was: another save, a new game or a win starts it afresh
 func depot_miles(a: String, b: String) -> float:
+    var open_now := hash([state.get("gates", []), CFG.boss.gates, _past])
+    if open_now != _dist_gates:
+        _dist_gates = open_now
+        _depot_dist = {}
     if not _depot_dist.has(a):
         var d: Dictionary = distances(a).dist
         _depot_dist[a] = {}
@@ -1741,7 +1841,7 @@ func route_depots(run: Dictionary) -> Array:
     var out := [{"town": run.stops[0], "at": 0.0}]
     var at := 0.0
     for leg in run.legs:
-        if leg.has("road") and gate_closed(int(leg.road)): break      # nobody is towed past a closed gate
+        if leg.has("road") and gate_closed(int(leg.road), leg.to): break      # nobody is towed past a closed gate
         at += float(leg.miles)
         if towns[leg.to].depot:
             out.append({"town": leg.to, "at": at})
@@ -1789,6 +1889,13 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         state.cash = float(state.cash) - tow_fee()
         state.health = roundf(max_health() * float(CFG.wreck_health))
         wreck_damage()
+    elif kind == "turn":      # turned round in front of a boss: back to the last depot on this side of his gate, with everything on board
+        var last: Dictionary = depots[0]
+        for d in depots:
+            if float(d.at) <= driven: last = d
+        state.at = last.town
+        state.day = float(state.day) + run_days(driven + driven - float(last.at))
+        state.gas = float(state.gas) - gallons_for(driven - float(last.at))
     else:   # out of gas: towed back to the last depot already passed (or where the run started); cargo kept
         var back: Dictionary = depots[0]
         for d in depots:
@@ -1808,7 +1915,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         j.cond = minf(100.0, float(j.cond) + float(CFG.arrival_restore))
     sum.earned = check_liveries()
     sum.at = state.at
-    state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or plan_trip(String(run.get("final", run.to))).kind == "far" else String(run.get("final", run.to))      # the rest of the trip stays planned
+    state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or (plan_trip(String(run.get("final", run.to))).kind == "far" and held_by(String(run.get("final", run.to))) == "") else String(run.get("final", run.to))      # the rest of the trip stays planned, also when it leads to a gate
     sum.trip = state.trip
     refresh_board()
     save_game()
@@ -1825,7 +1932,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "trip": "",      # bolt-on extras owned and fitted, bosses beaten, where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true}}
@@ -1842,6 +1949,7 @@ func new_game(start: String = "FLG", keep_settings := false) -> void:
     var settings: Dictionary = state.get("settings", {}) if keep_settings else {}
     state = _blank_state(start)
     state.settings.merge(settings, true)
+    if CFG.boss.gates: state.gates_known = regions.guarded()      # a new game meets every gate shut
     state.health = max_health()
     state.gas = tank_gal()
     state.ammo = float(CFG.ammo_max)
@@ -1885,6 +1993,9 @@ func _load_from(path: String) -> bool:
     if int(data.get("v", 1)) != SAVE_VERSION:      # an older build's save: start fresh rather than guess at missing fields
         return false
     state = _repaired(data)
+    _depot_dist = {}
+    _gates_arrive()
+    gates_changed()
     return true
 
 # Fills in anything a save is missing (fields added by newer builds, or lost to a bad write) and drops what no

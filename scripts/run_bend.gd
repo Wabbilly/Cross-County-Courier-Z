@@ -123,6 +123,27 @@ func _look(a: PackedFloat32Array, d: float) -> float:
     var i := int(f)
     return lerpf(a[i], a[i + 1], f - i)
 
+# Takes the samples from i0 up to i1 out of the road ahead (scripts/run_boss.gd): what comes after joins on where they began, pointing the same way.
+func take_out(i0: int, i1: int) -> void:
+    for pair in [[turn, side], [slope, high]]:
+        var a: PackedFloat32Array = pair[0]
+        var b: PackedFloat32Array = pair[1]
+        var off := a[i0] - a[i1]
+        var from := b[i0] - b[i1]
+        var n := i1 - i0
+        for i in range(i1, a.size()):
+            b[i - n] = b[i] + from + off * (i - i1) * GRAIN
+            a[i - n] = a[i] + off
+        for i in range(a.size() - n, a.size()):      # (past the end of the trip it goes straight on)
+            a[i] = a[a.size() - n - 1]
+            b[i] = b[i - 1] + a[i] * GRAIN
+        if pair[0] == turn:
+            turn = a
+            side = b
+        else:
+            slope = a
+            high = b
+
 # ---------- every frame: at = how far down the road the car is, metres
 func tick(at: float) -> void:
     car = at

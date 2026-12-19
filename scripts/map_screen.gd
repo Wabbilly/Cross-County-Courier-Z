@@ -51,6 +51,7 @@ var sides := {}            # depot -> where its name goes, worked out per zoom s
 var shields := []          # roads whose number is shown
 var sides_for := -1.0
 var strip_at := 0.0
+var gates := []            # roads that are shut, where somebody stands between you and the region: [{at, way = along the road, region}]
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,6 +59,7 @@ func _ready() -> void:
     range_now = MapRange.reach(Game.state.at, full_range)
     for d in Game.drops():
         drops[d.town] = d
+    _find_gates()
     _build_map()
     frame = ScreenFrame.new()
     frame.tab = "map"
@@ -177,6 +179,18 @@ func _range_picture() -> ViewportTexture:
     view.add_child(n)
     add_child(view)
     return view.get_texture()
+
+# The bars on the map: on every road into a region whose boss still holds it, at the state line. Roads between two held regions get none yet.
+func _find_gates() -> void:
+    gates = []
+    for road in Game.regions.on_road:
+        for g in Game.regions.on_road[road]:
+            var r: Dictionary = Game.roads[road]
+            var from: String = r.a if g.into == r.b else r.b
+            if Game.gate_on(road, g.into) == "" or Game.held(Game.regions.of_town(from).id): continue
+            var a := _town_pos(from)
+            var b := _town_pos(g.into)
+            gates.append({"at": a.lerp(b, clampf(Game.regions.stands_at(road, g.into), 0.16, 0.84)), "way": (b - a).normalized(), "region": String(g.boss)})
 
 func _town_pos(id: String) -> Vector2:
     return Vector2(Game.towns[id].x, Game.towns[id].y)
@@ -309,6 +323,7 @@ func _place_region_names(taken: Array) -> void:
         var skulls: int = clampi(int(r.tier), 1, Regions.TIERS) - 1
         var w := maxf(UI.text_width(text, fs, "heavy"), skulls * (fs + 2.0))
         var h := fs * (2.0 if skulls > 0 else 1.0) + 4.0
+        var boss: String = String(r.id) if Game.held(r.id) else ""
         var spots := [Vector2.ZERO]
         for d in [26.0, 48.0, 72.0, 98.0, 126.0]:
             for k in range(10): spots.append(Vector2.UP.rotated(TAU * k / 10.0) * Vector2(1.25, 1.0) * d)
@@ -316,7 +331,7 @@ func _place_region_names(taken: Array) -> void:
             var box := Rect2(mid + off - Vector2(w / 2.0 + 4.0, h / 2.0), Vector2(w + 8.0, h))
             if taken.any(func(t): return t.intersects(box)): continue
             taken.append(box)
-            region_names.append([text, box.get_center() / zoom, fs, skulls, w])
+            region_names.append([text, box.get_center() / zoom, fs, skulls, w, boss])
             break
 
 func _draw_region_names() -> void:
@@ -329,6 +344,13 @@ func _draw_region_names() -> void:
         var at := Vector2(c.x - s[4] / 2.0 - 2.0, top + fs * 0.85)
         under.draw_string_outline(UI.font("heavy"), at, s[0], HORIZONTAL_ALIGNMENT_CENTER, s[4] + 4.0, fs, 7, HALO)
         under.draw_string(UI.font("heavy"), at, s[0], HORIZONTAL_ALIGNMENT_CENTER, s[4] + 4.0, fs, Color("7a2418"))
+        if s[5] != "" and zoom > 0.55:      # whose it is, in red marker under the skulls
+            var says: String = "held by " + String(Game.regions.boss(s[5]).name)
+            var hw := UI.text_width(says, 17, "chalkb")
+            var at2 := Vector2(clampf(c.x - hw / 2.0, 6.0, maxf(6.0, size.x - hw - 6.0)), c.y + fs * 1.0 + 17.0)
+            if not (card.visible and Rect2(card.position, card.size).intersects(Rect2(at2 - Vector2(0, 16), Vector2(hw, 20)))) and not (legend.visible and Rect2(legend.position, legend.size).intersects(Rect2(at2 - Vector2(0, 16), Vector2(hw, 20)))):
+                under.draw_string_outline(UI.font("chalkb"), at2, says, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 7, HALO)
+                under.draw_string(UI.font("chalkb"), at2, says, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MARKER)
         for i in range(s[3]):
             var p := Vector2(c.x - s[3] * (fs + 2.0) / 2.0 + i * (fs + 2.0) + 1.0, top + fs * 1.08)
             under.draw_circle(p + Vector2(fs, fs) * 0.47, fs * 0.6, HALO)
@@ -411,6 +433,7 @@ func _draw_ink() -> void:
             ink.draw_polyline(hand, Color(MARKER, 0.93), 6.5, true)
         else:
             for i in range(1, pts.size()): ink.draw_dashed_line(pts[i - 1], pts[i], Color(MARKER, 0.9), 4.2, 9.0)
+    for g in gates: _bar(g)
     for id in drops:
         if not chain.has(id): _stop(id, "cross", false)
     for i in range(chain.size() - 1, 0, -1):
@@ -430,6 +453,22 @@ func _draw_ink() -> void:
             if legend.visible and Rect2(legend.position, legend.size).intersects(box): continue
             if edge: ink.draw_string_outline(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), 7, HALO)
             else: ink.draw_string(f, at, Game.towns[id].name, HORIZONTAL_ALIGNMENT_LEFT, -1, _name_size(id), PEN if key or range_now.far.has(id) else Color("6d6152"))
+
+# A road crossed out by hand: two strokes of red marker across it, and a third that joins them, never quite the same twice. The ones of the region you are looking at are bigger.
+func _bar(g: Dictionary) -> void:
+    var p := _to_screen(g.at)
+    if not Rect2(Vector2.ZERO, size).grow(20.0).has_point(p): return
+    var on: bool = plan.get("gate", "") == g.region
+    var k := clampf(5.5 + zoom * 2.6, 6.5, 12.0) * (1.35 if on else 1.0)
+    var along: Vector2 = g.way * k
+    var across: Vector2 = along.orthogonal()
+    var salt := float(posmod(hash(str(g.at)), 100)) / 100.0 - 0.5
+    for shade in [true, false]:
+        var c := HALO if shade else MARKER
+        var wide := clampf(2.6 + zoom, 3.0, 5.0) * (1.25 if on else 1.0) + (3.5 if shade else 0.0)
+        ink.draw_line(p - along * 0.45 - across * (1.15 + salt * 0.3), p - along * (0.3 + salt * 0.3) + across * 1.2, c, wide, true)
+        ink.draw_line(p + along * (0.5 + salt * 0.2) - across * 1.1, p + along * 0.42 + across * (1.2 - salt * 0.3), c, wide, true)
+        ink.draw_line(p - along * 0.5 - across * 0.95, p + along * 0.5 + across * 1.0, c, wide * 0.8, true)
 
 func _stop(id: String, sign_: String, next: bool) -> void:      # a place that matters, ringed, with what happens there
     var p := _to_screen(_town_pos(id))
@@ -557,9 +596,12 @@ func _select(id: String, glide := true) -> void:
     plan = {} if sel == "" else Game.plan_drive(sel)
     chain = []
     ways = []
+    if not plan.is_empty() and plan.kind == "far" and Game.held_by(sel) != "": plan = Game.plan_challenge(Game.held_by(sel))      # somebody holds the road there
     if not plan.is_empty() and plan.kind != "far":
         chain = [Game.state.at] + plan.marks.map(func(m): return m.town)
-        for i in range(1, chain.size()): ways.append(Game.route(chain[i - 1], chain[i]).stops)
+        if plan.has("gate"): ways = plan.ways
+        else:
+            for i in range(1, chain.size()): ways.append(Game.route(chain[i - 1], chain[i]).stops)
     if sel != "" and not drops.has(sel): info = sel      # a depot with no drop: its card says what is there
     strip_at = 0.0
     _fill_sheet()
@@ -636,6 +678,9 @@ func _fill_sheet() -> void:
             row.add_child(UI.grow(b))
         sheet.add_child(row)
     var town := String(Game.towns[sel].name)
+    if plan.has("gate"):
+        _gate_sheet(town)
+        return
     if plan.kind == "far":
         _far_sheet(town)
         return
@@ -709,6 +754,36 @@ func _far_sheet(town: String) -> void:
         sheet.add_child(UI.label("It is %d miles, and no chain of depots gets you there on a %d mile tank." % [int(plan.miles), int(full_range)], 18, UI.INK))
         _go("Get more range", "a bigger tank or roof gas cans", func(): get_parent().go("garage", {"tab": "custom"}))
 
+# A road somebody holds: who he is, what he pays, what lies behind him, how this car would do, and the button that sends you at him.
+func _gate_sheet(town: String) -> void:
+    var r: Dictionary = Game.regions.by_id[plan.gate]
+    var boss: Dictionary = Game.regions.boss(plan.gate)
+    var first: bool = Game.regions.of_town(sel).id != plan.gate      # he stands in front of another one's region
+    _title("The road to %s is shut" % town, "", UI.BAD)
+    sheet.add_child(UI.label("%s%s holds every road into %s. Beat him once and they stay open." % ["Before that, " if first else "", boss.name, Game.regions.called(r.id)], 18, UI.INK))
+    var facts := UI.vbox(0)
+    var row := func(what: String, says: String, color: Color):
+        var h := UI.hbox(8)
+        h.add_child(UI.grow(UI.line(what, 18, UI.MUT, "body")))
+        var l := UI.line(says, 18, color, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+        l.custom_minimum_size.x = UI.text_width(says, 18, "bold") + 4.0
+        h.add_child(l)
+        facts.add_child(h)
+    var depots: int = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.regions.of_town(id).id == plan.gate).size()
+    row.call("Behind him", "%d depots, danger %d of %d" % [depots, int(r.tier), Regions.TIERS], UI.INK)
+    row.call("He is worth", UI.money(Game.boss_bounty(plan.gate)), UI.GOOD)
+    var chance := Game.boss_chance(plan.gate)
+    row.call("Your car", ["far from ready", "nearly ready", "ready"][chance], [UI.BAD, UI.WARN, UI.GOOD][chance])
+    sheet.add_child(facts)
+    if plan.kind == "far":
+        sheet.add_child(UI.label("No chain of depots gets you to him on a %d mile tank." % int(full_range), 18, UI.BAD))
+        _go("Get more range", "a bigger tank or roof gas cans", func(): get_parent().go("garage", {"tab": "custom"}))
+        return
+    var run: Dictionary = plan.run
+    var gas := ", gas %s" % UI.money(plan.gas) if plan.gas >= 0.5 else ""
+    if run.has("gate"): _go("Challenge %s" % boss.name, "on the way to %s, %s miles%s" % [Game.towns[plan.to].name, UI.miles(plan.marks[-1].total), gas], _drive.bind(false))
+    else: _go("Drive to %s" % Game.towns[run.to].name, "your drop there comes first%s" % gas, _drive.bind(false))
+
 func _title(text: String, right: String, color := UI.GOOD) -> void:
     var row := UI.hbox(8)
     row.custom_minimum_size.y = 30
@@ -777,6 +852,13 @@ func _tap(at: Vector2) -> void:
         if d < bd:
             bd = d
             best = id
+    if best == "":      # a bar across a road: whoever holds it, at the nearest depot behind it
+        for g in gates:
+            if _to_screen(g.at).distance_to(at) > 26.0: continue
+            var there: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.regions.of_town(id).id == g.region)
+            there.sort_custom(func(a, b): return _town_pos(a).distance_to(g.at) < _town_pos(b).distance_to(g.at))
+            best = there[0]
+            break
     if best == "" or best == Game.state.at:
         return
     Sfx.play("click", 0.05, 0.03)

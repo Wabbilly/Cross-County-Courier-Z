@@ -224,6 +224,7 @@ func husk(node: Node3D, own: float, to: float, brake: float, vx: float, life: fl
 
 # Called by run._kill when the guns (or a swerve) finish one.
 func on_kill(tg: Dictionary) -> void:
+    if tg.has("boss"): return      # (he falls apart by himself)
     if tg.has("board"):
         tg.board.fall("shot")
         return
@@ -237,6 +238,9 @@ func on_kill(tg: Dictionary) -> void:
 
 # Called by run._damage for a round (or anything else) that hits an entry of a raider.
 func on_hit(tg: Dictionary, amount: float) -> void:
+    if tg.has("boss"):      # a part of the boss's rig
+        tg.boss.hauler.shot(tg, amount)
+        return
     if tg.has("drums"):      # fuel in a roadblock
         run.roadblock.shot(amount)
         return

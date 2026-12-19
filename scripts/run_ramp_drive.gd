@@ -49,7 +49,7 @@ func leave(ramp: Dictionary) -> void:
     run.hud_ctl.release_all()
     run.hud_ctl.visible = false
     run.hud.race.text = ""
-    run._say("%s DEPOT" % String(r.name).to_upper(), 3.0)
+    run._say("%s DEPOT" % String(r.name).to_upper() if r.depot else "TURNING BACK", 3.0)
     for z in run.zs:
         if z.st == "walk": z.st = "wait"      # whoever is left stands and watches it go
     Sfx.play("exit_ramp", 0.03)
@@ -82,12 +82,12 @@ func _cam_out(cam: Camera3D, _k: float) -> void:
     cam.position = p
     var yard := RunDepot.plot()
     var gate := _flat(yard.position.x, run.ramps.height(r, float(r.to)) + 3.0, float(r.at) + yard.get_center().y)
-    var share := float(O.depot) * smoothstep(0.9, 3.0, t)
+    var share := float(O.depot) * smoothstep(0.9, 3.0, t) if r.depot else 0.0      # (the last exit before a boss leads to no depot)
     var far := p.distance_to(car)
     var aim := (eye - p).normalized().lerp((gate - p).normalized(), share).normalized()      # where the car is going comes into the picture
     cam.look_at(p + (aim * far) - Vector3(0, far * 0.022, 0))
     var want := clampf(rad_to_deg(2.0 * atan(float(O.frame) / 2.0 / maxf(1.0, far))), float(O.fov), fov0)
-    want = maxf(want, rad_to_deg((car - p).angle_to(gate - p)) * 2.1 * smoothstep(0.9, 3.0, t))
+    if r.depot: want = maxf(want, rad_to_deg((car - p).angle_to(gate - p)) * 2.1 * smoothstep(0.9, 3.0, t))
     cam.fov = lerpf(fov0, want, smoothstep(0.2, 1.6, t))
 
 func _end() -> void:

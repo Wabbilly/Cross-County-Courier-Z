@@ -361,7 +361,7 @@ func _threat_badge(c: Vector2, e: Dictionary, a: float) -> void:
 func _draw_top() -> void:
     var o := top_origin()
     draw_set_transform(o)
-    var left: float = maxf(0.0, run.miles - run.prog)
+    var left: float = run.miles_left(run.miles)
     # sign: where to and how far. The name shrinks if a long one would not fit.
     draw_style_box(_box("sign", SIGN, [7, 7, 7, 7]), Rect2(62, 60, 264, 31))
     draw_style_box(_box("sign_in", SIGN, [5, 5, 5, 5], Color.WHITE, 2, false), Rect2(64, 62, 260, 27))
@@ -375,7 +375,7 @@ func _draw_top() -> void:
     # trip line: start dot, the part driven, the car's marker, dashes for what is left, flag at the end
     var x0 := 118.0
     var x1 := 316.0
-    var xp: float = lerpf(x0, x1, clampf(run.prog / maxf(1.0, run.miles), 0.0, 1.0))
+    var xp: float = lerpf(x0, x1, clampf(run.driven() / maxf(1.0, run.driven() + left), 0.0, 1.0))
     draw_line(Vector2(x0, 98), Vector2(x1, 98), Color(CREAM, 0.55), 5.0, true)
     draw_dashed_line(Vector2(xp, 98), Vector2(x1, 98), Color("19191b"), 2.4, 5.0, true, true)
     draw_line(Vector2(x0, 98), Vector2(xp, 98), Color("19191b"), 3.0, true)
