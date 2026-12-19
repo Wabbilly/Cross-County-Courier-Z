@@ -60,7 +60,8 @@ func _career(n: int) -> void:
         if to == "" or Game.plan_trip(to).kind == "far":
             var near: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot and id != Game.state.at and Game.plan_trip(id).kind != "far")
             near.sort_custom(func(a, b): return Game.depot_miles(Game.state.at, a) < Game.depot_miles(Game.state.at, b))
-            to = String(near[0]) if drops.is_empty() else String(drops[0].town)
+            var can: Array = drops.filter(func(d): return Game.plan_trip(d.town).kind != "far")      # (with a trailer on, some only once it is dropped)
+            to = String(near[0]) if can.is_empty() else String(can[0].town)
         var cash0: float = Game.state.cash
         var plan: Dictionary = Game.plan_drive(to)
         Game.set_off(plan.run)
