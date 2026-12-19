@@ -202,9 +202,9 @@ func _drive(force_events: bool) -> Dictionary:
     var run: Node = main.current
     runs += 1
     if force_events:
-        run.race.at_miles = run.miles * 0.1
+        run.race.at_miles = float(run.exits.parts[0].to) * 0.1      # (on the first stretch; it can go on past depots)
         run.race.stake = 50.0
-        run.roadblock.at_miles = run.miles * 0.6
+        run.roadblock.at_miles = float(run.exits.parts[0].to) * 0.6
         for kind in run.pickups.timers:
             run.pickups.timers[kind] = 1.0
         Game.state.ammo = float(Game.state.ammo) - 150.0      # room for an ammo pack, dropped right in the car's path
@@ -258,6 +258,8 @@ func _bot(run: Node, dt: float) -> void:
             for it in run.pickups.items:
                 if it.node.position.z > -70.0 and it.node.position.z < 0.0:
                     run.car_tx = it.node.position.x
+    var e: RunExits = run.exits      # off for gas where the plan says so, or where it will not last
+    if not e.next.is_empty() and e.metre() > float(e.next.at) - 140.0 and (e.kind(e.next) == "fuel" or e.tag == "low"): run.car_tx = e.lane_middle(e.next)
 
 # ----- paint: the sheet opens and a starter colour can be fitted
 func _check_paint() -> String:

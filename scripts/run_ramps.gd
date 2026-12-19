@@ -137,6 +137,13 @@ func start() -> Dictionary:      # the ramp the trip starts on
         if r.get("start", false): return r
     return {}
 
+func far_end(r: Dictionary) -> float:      # where it is over, with the yard of a depot it leads to
+    return maxf(float(r.to), float(r.at) + float(Game.CFG.depot.to) + 16.0) if r.kind == "off" and r.depot else float(r.to)
+
+func yards() -> Array:      # the plots of the depots, for the land to lie level under (see pads in scripts/run_land.gd)
+    var p := RunDepot.plot().grow(16.0)
+    return list.filter(func(r): return r.kind == "off" and r.depot).map(func(r): return {"d": float(r.at) + p.get_center().y, "x": p.get_center().x, "rd": p.size.y / 2.0, "rx": p.size.x / 2.0})
+
 func next_off(m: float, depot := false) -> Dictionary:
     for r in list:
         if r.kind == "off" and float(r.at) > m and (bool(r.depot) or not depot): return r

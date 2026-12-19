@@ -195,6 +195,7 @@ func _air() -> void:
 func _plan() -> void:
     planned = true
     var length: float = run.miles * metres_per_mile
+    land.pads.append_array(run.ramps.yards())      # the depots stand on level land
     _plan_marks(length)
     land.plan(rng, length)
     _plan_overpasses(length)

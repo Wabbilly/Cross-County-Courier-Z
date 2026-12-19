@@ -184,7 +184,7 @@ static func crosses(t: Dictionary, a: float, b: float, mpm: float) -> bool:
     return false
 
 func _ramped(a: float, b: float) -> bool:
-    return run.ramps.list.any(func(r): return float(r.to) > a and float(r.from) < b)
+    return run.ramps.list.any(func(r): return run.ramps.far_end(r) > a and float(r.from) < b)
 
 func walled(a: float, b: float) -> bool:
     return walls.any(func(w): return float(w.to) > a and float(w.from) < b)
