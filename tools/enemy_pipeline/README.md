@@ -1,21 +1,28 @@
 # Enemy pipeline: Dev Tool Enemies tab to the game's enemy vehicles
 
-The three raider vehicles are built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128).
-These scripts turn that page into `assets/enemies/*.glb`, `enemies_rig.json` and `README.md`.
+The enemies are built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128).
+These scripts turn that page into `assets/enemies/`: the models, the shared picture and materials, `enemies_rig.json` and `README.md`.
 
 ```
-npm i three@0.128.0                                              # three.js, its GLTFExporter and BufferGeometryUtils, loaded from disk
-node export_enemies.js path/to/enemies.html ../../assets/enemies  # headless Chrome (Playwright) -> three GLBs + enemies_rig.json
-python3 mkreadme.py ../../assets/enemies/enemies_rig.json ../../assets/enemies/README.md
+npm i three@0.128.0                                    # in this folder: three.js is loaded from disk
+pip install numpy scipy Pillow meshoptimizer embreex
+./build.sh path/to/enemies.html path/to/godot          # everything, or add ids at the end: ... bike rammer
 ```
+
+| Step | File | What it does |
+|---|---|---|
+| 1 | `export_enemies.js` | Opens the page in headless Chrome, puts each vehicle in its OK state at rest, writes its node tree, triangles, materials and rig data as they are |
+| 2 | `optimize_enemies.py` | One picture and one paint for all, merges what rides together into a look per damage state, drops hidden faces, simplifies to a budget, makes loose parts and the far version, writes the GLBs and `enemies_rig.json` |
+| 3 | `mkreadme.py` | Writes `assets/enemies/README.md` from the rig file |
+| 4 | `finish_import.py`, `post_import.gd` | Import settings: the shared `.tres` materials, and the distance at which the far version takes over |
+| look | `view_enemies.gd` | Pictures of a model in the game's renderer: states, sides, draw calls and triangles |
+
+The triangle budgets, far budgets and picture layout are at the top of `optimize_enemies.py`.
+In `enemies.html`, `moves([...],[...])` on each vehicle lists the nodes that turn, slide or switch on their own. Anything the game should animate has to be
+in that list, or it gets merged into what it rides on. Every material has to be in `M`.
 
 Needs Node with Playwright and Chrome. Set `PLAYWRIGHT` (path to the playwright module) and `CHROME` (path to the browser) if they are
 not at `/opt/npm-tools/node_modules/playwright` and `/usr/bin/google-chrome`.
 
-What the export does for each vehicle:
-- Resets it to the OK state at rest, with nothing taken off or torn off, and solves the crew's IK once.
-- Drops the muzzle light. Smoke, fire, sparks, tracers and the thrown bottle are viewer-only and are never in the file.
-- Keeps every named node. Merges every unnamed mesh into its nearest named node, one mesh per material (`<Node>__<material>`), and indexes all geometry.
-- Writes the rig data straight from the page's own tables, so pivots, breakables, IK targets and hidden nodes cannot drift from the model.
-
-Checked by importing the three files in Godot 4.6 headless: every node in `enemies_rig.json` is present once and every pivot sits where the rig says.
+`scripts/enemy_check.gd` checks the result in every trip test: each node in the rig file is in the model once and in its place, only shared
+materials are used, and no vehicle draws more than its limit.

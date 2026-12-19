@@ -8,45 +8,63 @@ MOVE={
 o=[]
 o.append('''# Enemy vehicles
 
-Three raider vehicles, built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128) and exported to glTF binary.
+The raiders, built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128) and exported to glTF binary.
 All original designs: no real make, model, badge or logo.
 
-| File | Root node | Triangles (all states) | Drawn when OK | Surfaces drawn when OK | Size |
-|---|---|---|---|---|---|''')
+| File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
+|---|---|---|---|---|---|---|''')
 for k,v in rig.items():
-    o.append(f"| `{v['file']}` | `{v['node']}` | {v['triangles']:,} | {v['triangles_default_look']:,} | {v['surfaces_default_look']} | {v['bytes']/1e6:.1f} MB |")
+    d=v['drawn']; c=lambda x: f"{d[x]['surfaces']} / {d[x]['triangles']:,}"
+    o.append(f"| `{v['file']}` | `{v['node']}` | {c('ok')} | {c('damaged')} | {c('wrecked')} | 1 / {v['far']['triangles']:,} | {v['bytes']/1e6:.1f} MB |")
 o.append('''
-`enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle (`technical`, `bike`, `rammer`):
-`hidden`, `pieces` (pivot positions), `breakables`, `sag_when_damaged`, `wreck_pose`, `dents`, `glass`, `overlays_when_damaged`,
-`fx`, `crew` (IK limbs), `clips` (the Dev Tool animations and their settings), `rest`, and `nodes` (every named node with its parent).
-
-Nothing in the game references these files yet. Godot writes the `.import` files and unpacks the textures the first time it imports them.
+`enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle: `hidden`, `pieces` (pivot positions),
+`breakables`, `sag_when_damaged`, `wreck_pose`, `dents`, `glass`, `overlays_when_damaged`, `fx`, `crew` (IK limbs), `looks`, `far`, `drawn`,
+`moves` (nodes meant to be animated), `clips` (the Dev Tool animations and their settings), `rest`, and `nodes` (every named node with its parent).
+The game reads it in `scripts/enemy_rig.gd`. `scripts/enemy_check.gd` (part of the trip test) holds every model to it, and to a limit on surfaces and triangles.
 
 ## Conventions (same as the car)
 - Vehicle space, metres: **x forward, y up, z toward the vehicle's own right**. Ground is y 0. Turn the model `rotation.y = PI/2` to face Godot's -Z, as `car_rig.gd` does.
 - Godot wraps each file in a root called `AuxScene`; the vehicle is its one child.
-- Every moving or breakable part is a **pivot node at its real hinge or axle**, with its meshes in a child `<Part>_Mesh`. Animate the pivot only.
+- Every moving or breakable part is a **pivot node at its real hinge or axle**. Animate the pivot only.
 - glTF has no hidden flag: hide every node in `hidden` after instancing.
-- Unnamed geometry was merged into its nearest named node, one mesh per material, named `<Node>__<material>`.
 - Do not end a node name in `_Wheel`, `_col`, `_rigid`, `_vehicle`, `_navmesh`, `_occ`, `_loop` or `_cycle`: Godot's importer treats those endings as
-  instructions and renames or converts the node. That is why the steering wheel here is `SteeringWheel`. (The car's `Steering_Wheel` is worth checking for the same reason.)
+  instructions and renames or converts the node. That is why the steering wheel here is `SteeringWheel`.
+
+## Materials: five for all enemies
+`enemy.tres` (paint, metal, cloth, skin), `enemy_blend.tres` (glass, mud, soot), `enemy_cut.tres` (mesh screens), `enemy_burnt.tres`, `enemy_flash.tres`.
+They share one picture, `enemy_atlas.png`, and one for shine, `enemy_orm.png`. Plain colours and tints are vertex colours, stored sRGB-encoded.
+The import settings point every model at these files. To tint or fade one enemy, use a `material_override` copy, never the shared file.
+
+## Looks: what is drawn when nothing has come off
+Drawing a vehicle part by part costs one draw call per part, so whatever rides together is one mesh per damage state:
+- `Look_<node>_OK`, `_Damaged`, `_Wrecked`: everything that rides on that node, merged. `Look_<node>` alone never changes.
+- `Loose_<part>` and `Loose_<part>_OK`: the same breakable part as a mesh of its own, hidden. The default states show it at the moment they drop it.
+- `Core_<node>`: what is left on that node with every breakable part off, hidden.
+- The switching is in the rig's `glass` list (entries with `"look": true`), so `set_state()` does all of it.
+- **To knock off one part by hand** while the rest stays: find the entry in `looks` whose `loose` list has the part. Hide the `whole` mesh that shows now, show `core` and the
+  `loose` mesh of every other part (`ok` or `damaged`, to match the state), then drop the part's pivot as `_drop()` does with its own `loose` mesh shown.
+- Old mesh nodes such as `Hood_OK` and `Hood_Dented` are still there, with their names and places, but are empty.
+- `Far` / `Far_Wrecked`: the whole vehicle as one small mesh. `tools/enemy_pipeline/post_import.gd` gives every mesh a viewing distance, so the swap at
+  `far.from` metres from the camera happens by itself.
 
 ## Damage states
 Three states per vehicle: **OK**, **damaged**, **wrecked**.
-- **Dents:** each dentable panel has two meshes, `<Panel>_OK` and `<Panel>_Dented`. Show `_OK` when OK, `_Dented` otherwise.
+- **Looks:** see above. Dents, bullet holes, soot and sagging parts are baked into the Damaged and Wrecked looks.
 - **Glass:** each pane node has `<Pane>_OK` and `<Pane>_Cracked`. `glass[].shows` says what each pane shows per state (ok, cracked or gone).
-- **Overlays:** `Dmg_Holes*` (bullet holes) and `Dmg_Soot*` show from damaged onward.
 - **Breakables:** drop the nodes whose `at` is `damaged` when damaged and `wrecked` when wrecked (`never` = designed to come off, but the default states leave it on).
   `c0` is the part's centre and `size` its box, for the rigid body. `v` is an extra launch push where one is set.
 - **Sag:** `sag_when_damaged` lists small rotations (XYZ radians) for loose parts that hang instead of falling.
 - **Wrecked:** hide every `Crew_*` node and its `_Limbs`, hide all glass, apply `wreck_pose` to `Body` (y offset, rx roll, rz pitch),
-  and override materials with the burnt one on the hidden `Mat_Char` mesh (leave tyres as they are).
+  and override materials with the burnt one on the hidden `Mat_Char` mesh.
 - **Smoke and fire:** empty `FX_` nodes mark the emitters. `FX_Smoke_*` smoke when damaged; `FX_Fire_*` burn and smoke when wrecked;
   `FX_Exhaust*` puff while driving; `FX_Muzzle` is the gun muzzle; `FX_Sparks_*` are impact points. `Muzzle_Flash` is a hidden cone to flick on per shot.
 
 ## Crew and IK
 Each person is a `Crew_<Role>` node (pelvis) with `Crew_<Role>_Upper` (lean it about Z) and `Crew_<Role>_Head` inside, and a sibling
 `Crew_<Role>_Limbs` under `Body` holding six segments per side pair: `_ArmL_Up`, `_ArmL_Lo`, `_ArmL_Hand`, `_LegL_Up`, `_LegL_Lo`, `_LegL_Foot` (and R).
+The hand mesh is part of `_Lo`, because the hand always follows the forearm; the `_Hand` node is empty.
+**Seated people:** pelvis, legs and feet are drawn as one mesh, `Crew_<Role>_Seated` (`crew[].seated`). The loose ones (`Crew_<Role>_Hips` and the six leg nodes) are hidden.
+When someone comes off the vehicle, hide `seated.node` and show everything in `seated.instead_of`.
 The limbs are exported in their rest pose. To pose them, solve two-bone IK each frame, the way `enemies.html` does (`solve()`):
 from the joint (`crew[].limbs[].joint`, in the space of `from`) to the target node, bending toward `pole` (in the crew node's space),
 with the given upper and lower lengths. Targets are empty `IK_` nodes parented to whatever the hand or foot holds, so they move with it.
@@ -70,15 +88,14 @@ for k,v in rig.items():
     o.append('- Sag when damaged: '+', '.join(f"`{s['node']}` {s['rotation']}" for s in v['sag_when_damaged']))
     o.append(f"- Wreck pose for `Body`: {json.dumps(v['wreck_pose'])}")
     o.append('- Effect nodes: '+', '.join(f"`{n}` on `{f['parent']}`" for n,f in v['fx'].items()))
-    o.append('- Hidden by default: '+', '.join(f"`{n}`" for n in v['hidden']))
+    o.append('- Hidden by default: every node in the rig\'s `hidden` list (%d)' % len(v['hidden']))
     o.append('\n### Crew and IK targets\n| Crew node | Rides on | Limb | Target node | Target rides on |\n|---|---|---|---|---|')
     for c in v['crew']:
         for l in c['limbs']: o.append(f"| `{c['node']}` | `{c['parent']}` | {l['id']} | `{l['target']}` | `{l['target_parent']}` |")
     o.append('\n### Animations in the Dev Tool\n'+'\n'.join(f"- `{c['id']}` {c['name']}: {c['about']}" for c in v['clips']))
 o.append('''
 ## Rebuilding these files
-`tools/enemy_pipeline/` has the exporter. It loads `enemies.html` in headless Chrome, resets each vehicle to OK at rest, merges loose
-geometry, indexes it and writes the GLBs, `enemies_rig.json` and this README. See its README.
+`tools/enemy_pipeline/build.sh <enemies.html> <godot>` does all of it, this README included. See the README there.
 ''')
 open(sys.argv[2],'w').write('\n'.join(o))
 print('ok',len('\n'.join(o)))

@@ -1,45 +1,62 @@
 # Enemy vehicles
 
-Three raider vehicles, built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128) and exported to glTF binary.
+The raiders, built from code in the Dev Tool's Enemies tab (`enemies.html`, three.js r128) and exported to glTF binary.
 All original designs: no real make, model, badge or logo.
 
-| File | Root node | Triangles (all states) | Drawn when OK | Surfaces drawn when OK | Size |
-|---|---|---|---|---|---|
-| `raider_technical.glb` | `RaiderTechnical` | 43,040 | 32,846 | 177 | 2.7 MB |
-| `raider_bike.glb` | `RaiderBike` | 13,049 | 12,660 | 85 | 1.2 MB |
-| `rammer.glb` | `Rammer` | 42,747 | 27,388 | 151 | 2.6 MB |
+| File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
+|---|---|---|---|---|---|---|
+| `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 18,880 | 8 / 12,283 | 1 / 898 | 2.5 MB |
+| `raider_bike.glb` | `RaiderBike` | 19 / 6,787 | 19 / 6,752 | 5 / 3,674 | 1 / 598 | 0.8 MB |
+| `rammer.glb` | `Rammer` | 24 / 14,953 | 23 / 18,155 | 10 / 11,410 | 1 / 999 | 2.5 MB |
 
-`enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle (`technical`, `bike`, `rammer`):
-`hidden`, `pieces` (pivot positions), `breakables`, `sag_when_damaged`, `wreck_pose`, `dents`, `glass`, `overlays_when_damaged`,
-`fx`, `crew` (IK limbs), `clips` (the Dev Tool animations and their settings), `rest`, and `nodes` (every named node with its parent).
-
-Nothing in the game references these files yet. Godot writes the `.import` files and unpacks the textures the first time it imports them.
+`enemies_rig.json` holds everything below in machine-readable form, one entry per vehicle: `hidden`, `pieces` (pivot positions),
+`breakables`, `sag_when_damaged`, `wreck_pose`, `dents`, `glass`, `overlays_when_damaged`, `fx`, `crew` (IK limbs), `looks`, `far`, `drawn`,
+`moves` (nodes meant to be animated), `clips` (the Dev Tool animations and their settings), `rest`, and `nodes` (every named node with its parent).
+The game reads it in `scripts/enemy_rig.gd`. `scripts/enemy_check.gd` (part of the trip test) holds every model to it, and to a limit on surfaces and triangles.
 
 ## Conventions (same as the car)
 - Vehicle space, metres: **x forward, y up, z toward the vehicle's own right**. Ground is y 0. Turn the model `rotation.y = PI/2` to face Godot's -Z, as `car_rig.gd` does.
 - Godot wraps each file in a root called `AuxScene`; the vehicle is its one child.
-- Every moving or breakable part is a **pivot node at its real hinge or axle**, with its meshes in a child `<Part>_Mesh`. Animate the pivot only.
+- Every moving or breakable part is a **pivot node at its real hinge or axle**. Animate the pivot only.
 - glTF has no hidden flag: hide every node in `hidden` after instancing.
-- Unnamed geometry was merged into its nearest named node, one mesh per material, named `<Node>__<material>`.
 - Do not end a node name in `_Wheel`, `_col`, `_rigid`, `_vehicle`, `_navmesh`, `_occ`, `_loop` or `_cycle`: Godot's importer treats those endings as
-  instructions and renames or converts the node. That is why the steering wheel here is `SteeringWheel`. (The car's `Steering_Wheel` is worth checking for the same reason.)
+  instructions and renames or converts the node. That is why the steering wheel here is `SteeringWheel`.
+
+## Materials: five for all enemies
+`enemy.tres` (paint, metal, cloth, skin), `enemy_blend.tres` (glass, mud, soot), `enemy_cut.tres` (mesh screens), `enemy_burnt.tres`, `enemy_flash.tres`.
+They share one picture, `enemy_atlas.png`, and one for shine, `enemy_orm.png`. Plain colours and tints are vertex colours, stored sRGB-encoded.
+The import settings point every model at these files. To tint or fade one enemy, use a `material_override` copy, never the shared file.
+
+## Looks: what is drawn when nothing has come off
+Drawing a vehicle part by part costs one draw call per part, so whatever rides together is one mesh per damage state:
+- `Look_<node>_OK`, `_Damaged`, `_Wrecked`: everything that rides on that node, merged. `Look_<node>` alone never changes.
+- `Loose_<part>` and `Loose_<part>_OK`: the same breakable part as a mesh of its own, hidden. The default states show it at the moment they drop it.
+- `Core_<node>`: what is left on that node with every breakable part off, hidden.
+- The switching is in the rig's `glass` list (entries with `"look": true`), so `set_state()` does all of it.
+- **To knock off one part by hand** while the rest stays: find the entry in `looks` whose `loose` list has the part. Hide the `whole` mesh that shows now, show `core` and the
+  `loose` mesh of every other part (`ok` or `damaged`, to match the state), then drop the part's pivot as `_drop()` does with its own `loose` mesh shown.
+- Old mesh nodes such as `Hood_OK` and `Hood_Dented` are still there, with their names and places, but are empty.
+- `Far` / `Far_Wrecked`: the whole vehicle as one small mesh. `tools/enemy_pipeline/post_import.gd` gives every mesh a viewing distance, so the swap at
+  `far.from` metres from the camera happens by itself.
 
 ## Damage states
 Three states per vehicle: **OK**, **damaged**, **wrecked**.
-- **Dents:** each dentable panel has two meshes, `<Panel>_OK` and `<Panel>_Dented`. Show `_OK` when OK, `_Dented` otherwise.
+- **Looks:** see above. Dents, bullet holes, soot and sagging parts are baked into the Damaged and Wrecked looks.
 - **Glass:** each pane node has `<Pane>_OK` and `<Pane>_Cracked`. `glass[].shows` says what each pane shows per state (ok, cracked or gone).
-- **Overlays:** `Dmg_Holes*` (bullet holes) and `Dmg_Soot*` show from damaged onward.
 - **Breakables:** drop the nodes whose `at` is `damaged` when damaged and `wrecked` when wrecked (`never` = designed to come off, but the default states leave it on).
   `c0` is the part's centre and `size` its box, for the rigid body. `v` is an extra launch push where one is set.
 - **Sag:** `sag_when_damaged` lists small rotations (XYZ radians) for loose parts that hang instead of falling.
 - **Wrecked:** hide every `Crew_*` node and its `_Limbs`, hide all glass, apply `wreck_pose` to `Body` (y offset, rx roll, rz pitch),
-  and override materials with the burnt one on the hidden `Mat_Char` mesh (leave tyres as they are).
+  and override materials with the burnt one on the hidden `Mat_Char` mesh.
 - **Smoke and fire:** empty `FX_` nodes mark the emitters. `FX_Smoke_*` smoke when damaged; `FX_Fire_*` burn and smoke when wrecked;
   `FX_Exhaust*` puff while driving; `FX_Muzzle` is the gun muzzle; `FX_Sparks_*` are impact points. `Muzzle_Flash` is a hidden cone to flick on per shot.
 
 ## Crew and IK
 Each person is a `Crew_<Role>` node (pelvis) with `Crew_<Role>_Upper` (lean it about Z) and `Crew_<Role>_Head` inside, and a sibling
 `Crew_<Role>_Limbs` under `Body` holding six segments per side pair: `_ArmL_Up`, `_ArmL_Lo`, `_ArmL_Hand`, `_LegL_Up`, `_LegL_Lo`, `_LegL_Foot` (and R).
+The hand mesh is part of `_Lo`, because the hand always follows the forearm; the `_Hand` node is empty.
+**Seated people:** pelvis, legs and feet are drawn as one mesh, `Crew_<Role>_Seated` (`crew[].seated`). The loose ones (`Crew_<Role>_Hips` and the six leg nodes) are hidden.
+When someone comes off the vehicle, hide `seated.node` and show everything in `seated.instead_of`.
 The limbs are exported in their rest pose. To pose them, solve two-bone IK each frame, the way `enemies.html` does (`solve()`):
 from the joint (`crew[].limbs[].joint`, in the space of `from`) to the target node, bending toward `pole` (in the crew node's space),
 with the given upper and lower lengths. Targets are empty `IK_` nodes parented to whatever the hand or foot holds, so they move with it.
@@ -59,7 +76,7 @@ Paces the car on the gun side and trades fire. The medium threat.
 | `Door_L / Door_R` | [0.76, 0.84, -0.79] | front hinge, rotate about Y |
 | `Hood` | [0.8, 1.13, 0] | hinge at the cowl, rotate about Z (+ opens) |
 | `Tailgate` | [-2.52, 0.62, 0] | hinge at the bottom, rotate about Z (+ drops it open) |
-| `Body` | [0, 0, 0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
 
 Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_RR` [-1.4, 0.4, 0.7], `Wheel_RL` [-1.4, 0.4, -0.7], `Fender_FR` [1.5, 0.9, 0.67], `Fender_FL` [1.5, 0.9, -0.67], `Bumper_Front` [2.2, 0.6, 0], `Roof` [-0.03, 1.69, 0], `Armor_Door_R` [0.18, 0.72, 0.81], `Armor_Door_L` [0.18, 0.72, -0.81], `Armor_Windshield` [0.62, 1.41, 0], `BedSide_R` [-1.5, 0.84, 0.76], `Armor_Bed_R` [-1.45, 1.14, 0.76], `BedSide_L` [-1.5, 0.84, -0.76], `Armor_Bed_L` [-1.45, 1.14, -0.76], `Bumper_Rear` [-2.6, 0.5, 0]
 
@@ -67,11 +84,11 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 | Node | Default states drop it | Centre | Box size |
 |---|---|---|---|
 | `Tailgate` | damaged | [-2.5106, 0.8603, 0] | [0.1108, 0.4895, 1.5055] |
-| `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.024] | [0.372, 0.4931, 1.312] |
+| `Armor_Windshield` | wrecked | [0.6475, 1.415, 0.0239] | [0.3722, 0.4938, 1.3122] |
 | `Hood` | wrecked | [1.4538, 1.0582, 0] | [1.3311, 0.1872, 1.142] |
-| `Door_L` | wrecked | [0.1872, 1.0804, -0.8404] | [1.1545, 1.1702, 0.2889] |
+| `Door_L` | wrecked | [0.1872, 1.0804, -0.8424] | [1.1545, 1.1702, 0.2929] |
 | `Fender_FL` | wrecked | [1.4625, 0.8108, -0.6784] | [1.3832, 0.6813, 0.2732] |
-| `Bumper_Front` | wrecked | [2.195, 0.7507, 0] | [0.35, 0.7105, 1.62] |
+| `Bumper_Front` | wrecked | [2.195, 0.7473, 0] | [0.35, 0.7174, 1.62] |
 | `Armor_Bed_L` | wrecked | [-1.4826, 1.4186, -0.7585] | [1.8798, 0.6228, 0.082] |
 | `Armor_Door_R` | wrecked | [0.18, 1.0424, 0.7814] | [0.8492, 1.0298, 0.1032] |
 | `Wheel_FR` | wrecked | [1.4, 0.4, 0.7] | [0.838, 0.838, 0.26] |
@@ -86,12 +103,12 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 
 ### Damage-state nodes
 - Dented twins: `Fender_FR_Dented`, `Fender_FL_Dented`, `Hood_Dented`, `Roof_Dented`, `Door_R_Skin_Dented`, `Door_L_Skin_Dented`, `BedSide_R_Dented`, `BedSide_L_Dented`, `Tailgate_Dented` (each beside its `_OK` mesh)
-- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone)
+- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tailgate` (gone / cracked / cracked), `Armor_Windshield` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Armor_Bed_L` (gone / gone / cracked), `Armor_Door_R` (gone / gone / cracked), `Armor_Door_L` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
 - Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Hood`, `Dmg_Soot_Side`
 - Sag when damaged: `Bumper_Front` [0.08, 0, 0], `Hood` [0, 0, 0.05], `Door_R` [0, 0.07, 0], `Bumper_Rear` [-0.07, 0, 0]
 - Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
 - Effect nodes: `FX_Muzzle` on `Gun_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Bed` on `Body`, `FX_Exhaust` on `Body`, `FX_Sparks_Side` on `Body`
-- Hidden by default: `BedSide_L_Dented`, `BedSide_R_Dented`, `Dmg_Holes`, `Dmg_Soot_Hood`, `Dmg_Soot_Side`, `Door_L_Skin_Dented`, `Door_R_Skin_Dented`, `Fender_FL_Dented`, `Fender_FR_Dented`, `Glass_Door_L_Cracked`, `Glass_Door_R_Cracked`, `Glass_Rear_Cracked`, `Glass_Windshield_Cracked`, `Hood_Dented`, `Mat_Char`, `Muzzle_Flash`, `Roof_Dented`, `Tailgate_Dented`
+- Hidden by default: every node in the rig's `hidden` list (68)
 
 ### Crew and IK targets
 | Crew node | Rides on | Limb | Target node | Target rides on |
@@ -117,7 +134,7 @@ Small and fast. Weaves between lanes and harasses the driver side. Dies to the h
 ### Moving parts
 | Node | Pivot (x, y, z) | How to move it |
 |---|---|---|
-| `Body` | [0, 0, 0] | rotate about X to lean (positive leans right). The whole bike and both riders are inside it |
+| `Body` | [0.0, 0.0, 0.0] | rotate about X to lean (positive leans right). The whole bike and both riders are inside it |
 | `Fork` | [0.515, 0.92, 0] | rotate about its own Y to steer. Its parent Fork_Axis is the fixed rake; do not animate that. The front wheel, bars, lamp and the rider's hand targets ride in it |
 | `Wheel_Front / Wheel_Rear` | [0.7802, 0.3397, 0] | spin about Z |
 | `Swingarm` | [-0.22, 0.46, 0] | pivot at the frame, rotate about Z for rear suspension |
@@ -128,23 +145,23 @@ Other pivots (breakable or hinged, at rest): `Exhaust` [-0.2, 0.45, 0.18], `Tank
 ### Breakable parts
 | Node | Default states drop it | Centre | Box size |
 |---|---|---|---|
-| `Saddlebag` | damaged | [-0.64, 0.6623, -0.1864] | [0.3687, 0.368, 0.1852] |
-| `Fender_Front` | wrecked | [0.7346, 0.8004, 0] | [0.4392, 0.2922, 0.2] |
-| `Seat` | wrecked | [-0.5, 0.8857, 0] | [0.7599, 0.1151, 0.2785] |
-| `Exhaust` | wrecked | [-0.3225, 0.5411, 0.1432] | [1.4179, 0.4586, 0.2337] |
+| `Saddlebag` | damaged | [-0.64, 0.6612, -0.1864] | [0.373, 0.3701, 0.1852] |
+| `Fender_Front` | wrecked | [0.7346, 0.7776, 0] | [0.4366, 0.1296, 0.2] |
+| `Seat` | wrecked | [-0.5, 0.885, 0] | [0.7627, 0.1165, 0.2785] |
+| `Exhaust` | wrecked | [-0.3305, 0.5492, 0.1432] | [1.4338, 0.4748, 0.2337] |
 | `Headlight` | wrecked | [0.609, 0.9483, 0] | [0.1689, 0.1931, 0.18] |
 | `Tank` | never | [0.1424, 0.9386, 0] | [0.6675, 0.3595, 0.3085] |
-| `Shield` | never | [0.5289, 1.0967, 0] | [0.1453, 0.1989, 0.3] |
+| `Shield` | never | [0.5293, 1.0967, 0] | [0.1446, 0.174, 0.3] |
 | `Fender_Rear` | never | [-0.7015, 0.5933, 0] | [0.7622, 0.2926, 0.2] |
 
 ### Damage-state nodes
 - Dented twins: `Tank_Dented` (each beside its `_OK` mesh)
-- Glass: none
+- Glass: `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Saddlebag` (gone / cracked / cracked), `Seat` (gone / gone / cracked), `Exhaust` (gone / gone / cracked), `Fork` (ok / cracked / gone), `Fork` (gone / gone / ok), `Fender_Front` (gone / gone / cracked), `Headlight` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
 - Overlays from damaged: `Dmg_Holes`, `Dmg_Holes_Bag`
 - Sag when damaged: `Fender_Front` [0.25, 0, 0.12], `Shield` [0.2, 0.15, 0]
 - Wreck pose for `Body`: {"y": 0.2, "rx": -1.4}
 - Effect nodes: `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Exhaust` on `Body`
-- Hidden by default: `Dmg_Holes`, `Dmg_Holes_Bag`, `Mat_Char`, `Tank_Dented`, `Weapon_Bottle`
+- Hidden by default: every node in the rig's `hidden` list (42)
 
 ### Crew and IK targets
 | Crew node | Rides on | Limb | Target node | Target rides on |
@@ -177,7 +194,7 @@ Heavy and armored. Comes from the front or behind and tries to ram the car off t
 | `Ram` | [3.2, 1, 0] | pivot at the frame mounts, rotate about Z: 0 = carried, -0.1 = dropped for the charge |
 | `Door_L / Door_R` | [1.7, 1.6, -1.15] | front hinge, rotate about Y |
 | `Hood` | [1.76, 2.02, 0] | hinge at the cab, rotate about Z |
-| `Body` | [0, 0, 0] | the sprung mass, as on the technical. Axle_Front, Axle_Mid and Axle_Rear stay put |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass, as on the technical. Axle_Front, Axle_Mid and Axle_Rear stay put |
 
 Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Wheel_MR` [-1.55, 0.55, 0.96], `Wheel_ML` [-1.55, 0.55, -0.96], `Wheel_RR` [-2.75, 0.55, 0.96], `Wheel_RL` [-2.75, 0.55, -0.96], `Armor_Hood` [2.5, 2.07, 0], `Armor_Grille` [3.3, 1.56, 0], `Fender_FR` [2.15, 1.3, 1.04], `Fender_FL` [2.15, 1.3, -1.04], `Cage_Windshield` [1.84, 2.42, 0], `Cage_Door_R` [1.05, 2.4, 1.19], `Cage_Door_L` [1.05, 2.4, -1.19], `LightBar` [1.3, 2.94, 0], `Stack_R` [0.18, 1.3, 1.02], `Stack_L` [0.18, 1.3, -1.02], `Box_Wall_R` [-1.7, 1.4, 1.2], `Box_Wall_L` [-1.7, 1.4, -1.2], `Tail_Plate` [-3.6, 1.4, 0], `Skirt_R` [-2.15, 1.28, 1.33], `Skirt_L` [-2.15, 1.28, -1.33], `Ram_Teeth` [4, 1.6, 0]
 
@@ -186,7 +203,7 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 |---|---|---|---|
 | `LightBar` | damaged | [1.3322, 3.0626, 0] | [0.1077, 0.2651, 1.9] |
 | `Ram_Teeth` | damaged | [4.0574, 1.7097, 0] | [0.8901, 0.1823, 2.8235] |
-| `Ram` | wrecked | [3.885, 1.015, 0.0024] | [1.4296, 1.59, 3.1273] |
+| `Ram` | wrecked | [3.8835, 1.015, 0.0024] | [1.4325, 1.59, 3.1273] |
 | `Skirt_L` | wrecked | [-2.1732, 0.9009, -1.2983] | [2.5545, 0.8421, 0.2966] |
 | `Door_L` | wrecked | [1.115, 1.9892, -1.2828] | [1.44, 1.6816, 0.4745] |
 | `Box_Wall_L` | wrecked | [-1.8264, 2.0726, -1.196] | [3.5566, 1.4052, 0.192] |
@@ -198,7 +215,7 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 | `Door_R` | never | [1.115, 1.9892, 1.3108] | [1.44, 1.6816, 0.4183] |
 | `Box_Wall_R` | never | [-1.8264, 2.0726, 1.1978] | [3.5566, 1.4052, 0.1955] |
 | `Stack_L` | never | [0.1676, 2.3989, -1.02] | [0.2447, 2.2978, 0.21] |
-| `Tail_Plate` | never | [-3.61, 1.9, 0] | [0.05, 1.0431, 2.3] |
+| `Tail_Plate` | never | [-3.61, 1.9, 0] | [0.05, 1.0517, 2.3] |
 | `Fender_FR` | never | [2.2122, 1.3573, 1.04] | [1.6716, 0.7654, 0.4519] |
 | `Cage_Door_L` | never | [1.06, 2.39, -1.1935] | [1.2704, 0.8504, 0.0289] |
 | `Cage_Door_R` | never | [1.06, 2.39, 1.1965] | [1.2704, 0.8504, 0.0289] |
@@ -207,12 +224,12 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 
 ### Damage-state nodes
 - Dented twins: `Hood_Dented`, `Fender_FR_Dented`, `Fender_FL_Dented`, `Door_R_Skin_Dented`, `Door_L_Skin_Dented`, `Skirt_R_Dented`, `Skirt_L_Dented`, `Ram_Blade_R_Dented`, `Ram_Blade_L_Dented` (each beside its `_OK` mesh)
-- Glass: `Glass_Windshield_R` (ok / ok / gone), `Glass_Windshield_L` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone)
+- Glass: `Glass_Windshield_R` (ok / ok / gone), `Glass_Windshield_L` (ok / cracked / gone), `Glass_Rear` (ok / ok / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `LightBar` (gone / cracked / cracked), `Skirt_L` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Box_Wall_L` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Stack_R` (gone / gone / cracked), `Cage_Windshield` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Cage_Door_L` (gone / gone / cracked), `Armor_Hood` (gone / gone / cracked), `Ram` (ok / cracked / gone), `Ram` (gone / gone / ok), `Ram_Teeth` (gone / cracked / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
 - Overlays from damaged: `Dmg_Holes`, `Dmg_Soot`
 - Sag when damaged: `Stack_R` [0.14, 0, 0.1], `Cage_Windshield` [0, 0, -0.07], `Skirt_R` [0.07, 0, 0], `Hood` [0, 0, 0.04], `Armor_Grille` [0, 0, -0.12]
 - Wreck pose for `Body`: {"y": -0.2, "rx": -0.04, "rz": -0.035}
 - Effect nodes: `FX_Exhaust_R` on `Stack_R`, `FX_Exhaust_L` on `Stack_L`, `FX_Smoke_Radiator` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Cab` on `Body`, `FX_Fire_Box` on `Body`, `FX_Sparks_Ram` on `Ram`
-- Hidden by default: `Dmg_Holes`, `Dmg_Soot`, `Door_L_Skin_Dented`, `Door_R_Skin_Dented`, `Fender_FL_Dented`, `Fender_FR_Dented`, `Glass_Door_L_Cracked`, `Glass_Door_R_Cracked`, `Glass_Rear_Cracked`, `Glass_Windshield_L_Cracked`, `Glass_Windshield_R_Cracked`, `Hood_Dented`, `Mat_Char`, `Ram_Blade_L_Dented`, `Ram_Blade_R_Dented`, `Skirt_L_Dented`, `Skirt_R_Dented`
+- Hidden by default: every node in the rig's `hidden` list (69)
 
 ### Crew and IK targets
 | Crew node | Rides on | Limb | Target node | Target rides on |
@@ -229,5 +246,4 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [2.15, 0.55, 1.05], `Whe
 - `r_wreck` Wrecking: It finally dies: two blasts, the plow, a skirt, a door and a wall torn off, the driver gone, and a burning hulk settling on its axles. Then it resets.
 
 ## Rebuilding these files
-`tools/enemy_pipeline/` has the exporter. It loads `enemies.html` in headless Chrome, resets each vehicle to OK at rest, merges loose
-geometry, indexes it and writes the GLBs, `enemies_rig.json` and this README. See its README.
+`tools/enemy_pipeline/build.sh <enemies.html> <godot>` does all of it, this README included. See the README there.

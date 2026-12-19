@@ -78,6 +78,7 @@ func _go() -> void:
     if error == "": error = await _check_range()
     if error == "": error = await _check_parts()
     if error == "": error = await _check_damage()
+    if error == "": error = EnemyCheck.run(main.current)
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_crew()
     if error == "": error = await _check_store()

@@ -1,0 +1,14 @@
+[gd_resource type="ORMMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/enemies/enemy_atlas.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/enemies/enemy_orm.png" id="2"]
+
+[resource]
+resource_name = "enemy_cut"
+transparency = 2
+alpha_scissor_threshold = 0.5
+cull_mode = 2
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1")
+orm_texture = ExtResource("2")
