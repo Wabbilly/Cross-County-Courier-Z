@@ -1463,6 +1463,13 @@ func extra_def(kind: String, id: String) -> Dictionary:      # {} when there is 
                 if l.id == id: return l
     return {}
 
+func region_goods() -> Dictionary:      # everything a region can be given to sell, for the Dev Tool's Map tab (--dump-parts)
+    var jobs := []
+    for id in CFG.special_jobs: jobs.append({"id": id, "name": CFG.special_jobs[id].name, "does": "job for the " + SLOT_NAME[CFG.special_jobs[id].slot].to_lower()})
+    return {"part": CFG.extras.keys().map(func(id): return {"id": id, "name": CFG.extras[id].name, "cost": CFG.extras[id].cost, "does": CFG.extras[id].says}),
+        "paint": CFG.paints.filter(func(q): return q.has("cost")).map(func(q): return {"id": q.name, "name": q.name, "cost": q.cost, "color": q.color}),
+        "livery": CFG.liveries.filter(func(q): return q.how == "sold").map(func(q): return {"id": q.id, "name": q.name, "cost": q.cost, "color": q.stripe}), "job": jobs}
+
 func extra_owned(kind: String, id: String) -> bool:
     match kind:
         "part": return state.extras.has(id)

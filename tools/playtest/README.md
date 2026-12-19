@@ -13,3 +13,7 @@ Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.
 
 Curves and hills: `film.tscn`'s `bend_right`, `bend_left`, `crest`, `dip`, `exit` and `bend_gunner` start just before the strongest one on
 the trip. `--bend` starts any other scene inside the tightest bend, `--flat` straightens the road, `--road=A:B` and `--at=miles` pick the spot.
+
+Arrivals and departures: `depart`, `exit_stop` (a stop you must make), `exit_take` (low on gas, off at Albuquerque), `exit_pass`,
+`exit_low` (low on gas and driving on) and `exit_gunner`. `--tow` adds a trailer to any scene. Careers take `--style=home` (only jobs in the
+home region) and `--style=out` (the long haul and what is dropped on its way).

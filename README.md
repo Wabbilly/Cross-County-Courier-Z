@@ -36,6 +36,12 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   On a Mac: mouse drag on the wheel steers, arrow keys or WASD steer and brake, Space fires, Shift or B boosts,
   Tab or G swaps seats, V changes the view, P or Esc pauses.
   The car picture is `data/hud_car.json`, traced from the car model by `tools/hud/make_hud_car.py`.
+- A trip is one run past every depot on its way. Each depot has an exit lane on the gun side: steer into it to stop there,
+  or stay left and drive on (`scripts/run_exits.gd`; the card about the depot ahead is `run_exit_card.gd`). The depot where
+  a load is due is always a stop. `run_ramp_drive.gd` films the car coming down the on-ramp and going up the exit, and
+  `run_depot.gd` builds the depot at the top of the ramp.
+- Regions (`data/regions.json`, `scripts/regions.gd`): danger 1 to 4, what only one region sells, and gates (none yet).
+  The bolt-on extras are in `CFG.extras`; `scripts/car_extras.gd` builds them on the car.
 - On the road: gas cans, ammo packs and paint cans to drive over; the street race against the roadster
   (`scripts/run_race.gd`); roadblock ambushes (`scripts/run_roadblock.gd`); zombies that grab the trailer; the gunner's
   handgun when the machine gun runs dry; running out of gas and getting towed back.

@@ -13,7 +13,7 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():       # writes the parts catalogue as JSON, for the Dev Tool's copy:  -- --dump-parts=/tmp/parts.json
         if a.begins_with("--dump-parts="):
             var f := FileAccess.open(a.trim_prefix("--dump-parts="), FileAccess.WRITE)
-            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.CFG.groups, "slots": Game.CFG.slots, "stances": Game.CFG.stances}))
+            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.CFG.groups, "slots": Game.CFG.slots, "stances": Game.CFG.stances, "region_goods": Game.region_goods()}))
             f.close()
             get_tree().quit()
             return
