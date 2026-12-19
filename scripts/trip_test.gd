@@ -805,7 +805,7 @@ func _check_packs() -> String:
     got = await _pack("hit_run", 3, B)
     run = got[0]
     var st := {}
-    for i in range(900):
+    for i in range(2700):      # (which of them turn round is a matter of dice: the loop stops once one has)
         await _frames(1)
         run.car_tx = 1.85
         if i % 60 == 0: Game.repair()
