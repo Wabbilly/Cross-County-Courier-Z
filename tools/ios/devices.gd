@@ -6,7 +6,8 @@ extends SceneTree
 func _init() -> void:
     var args := OS.get_cmdline_user_args()
     var data = JSON.parse_string(FileAccess.get_file_as_string(args[0])) if args.size() > 0 else null
-    var list = data.get("result", {}).get("devices", []) if data is Dictionary else []
+    var got = data.get("result", {}) if data is Dictionary else {}
+    var list: Array = got.get("devices", [got]) if got is Dictionary else []      # "list devices" gives a list, "device info details" one phone
     var lines := []
     for d in list:
         var hw: Dictionary = d.get("hardwareProperties", {})

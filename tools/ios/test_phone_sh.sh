@@ -27,10 +27,12 @@ mkdir -p "$d/Build/Products/Release-iphoneos/$s.app"'
 fake xcrun 'echo "xcrun $*" >> "$S/calls"
 case "$*" in
   *"list devices"*) while [ $# -gt 0 ]; do [ "$1" = --json-output ] && cp "$S/devices" "$2"; shift; done ;;
+  *"info details"*) [ -f "$S/device" ] || { echo "ERROR: timed out"; exit 1; }; while [ $# -gt 0 ]; do [ "$1" = --json-output ] && cp "$S/device" "$2"; shift; done ;;
   *"install app"*) [ ! -f "$S/noinstall" ] ;;
   *"process launch"*) [ -f "$S/trusted" ] || { echo "Unable to launch: invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user"; exit 1; } ;;
   *"copy from"*) while [ $# -gt 0 ]; do [ "$1" = --destination ] && d="$2"; shift; done; mkdir -p "$d/Documents/perf"; echo table > "$d/Documents/perf/ride-2026-12-19_200000.txt"; echo x > "$d/Documents/save.json" ;;
 esac'
+answers() { printf '{"result":{"connectionProperties":{"pairingState":"paired","transportType":"wired"},"deviceProperties":{"name":"x","osVersionNumber":"27.1","developerModeStatus":"%s"},"hardwareProperties":{"deviceType":"iPhone","marketingName":"iPhone 17 Pro","udid":"0000-ABC"}}}' "$1" > "$S/device"; }      # what the phone itself says
 phones() { printf '{"result":{"devices":[{"hardwareProperties":{"deviceType":"iPad","udid":"PAD"}},{"identifier":"X","connectionProperties":{"pairingState":"%s"%s},"deviceProperties":{"name":"Billy|s iPhone","osVersionNumber":"27.1","developerModeStatus":"%s"},"hardwareProperties":{"deviceType":"iPhone","marketingName":"iPhone 17 Pro","udid":"0000-ABC"}}]}}' "$1" "$2" "$3" > "$S/devices"; }
 bad=0
 go() {      # name, words that must be there, exit code
@@ -46,8 +48,10 @@ touch "$S/signed"; go "signed in, no team" "make a certificate in Xcode" 2
 printf '{\n  "A-1" = (\n  {\n  isFreeProvisioningTeam = 1;\n  teamID = AB12CD34EF;\n  teamName = "Billy (Personal Team)";\n  });\n}\n' > "$S/team"
 echo '{"result":{"devices":[]}}' > "$S/devices"; go "no phone" "plug in your iPhone" 2
 phones unpaired ',"transportType":"wired"' disabled; go "phone not trusted" "tap Trust on the iPhone" 2
-phones paired ',"transportType":"wired"' disabled; go "developer mode off" "turn on Developer Mode" 2
-phones paired ',"transportType":"wired"' enabled; touch "$S/noplatform"; go "iOS part missing in Xcode" "let Xcode download its iPhone part" 2
+phones paired ',"transportType":"wired"' disabled; answers disabled; go "developer mode off" "turn on Developer Mode" 2
+touch "$S/noplatform"; rm "$S/device"; go "the phone does not answer, the list is old" "let Xcode download its iPhone part" 2
+answers enabled; go "developer mode on, the list is old" "developer mode enabled, paired, wired, asked just now: yes" 2
+go "iOS part missing in Xcode" "let Xcode download its iPhone part" 2
 rm "$S/noplatform"; go "first time on the phone" "trust your own app" 0 '\nq\n'
 [ -f "$B/Phone logs/ride-2026-12-19_200000.txt" ] && echo "ok    the result was fetched" || { bad=1; echo "WRONG the result was not fetched"; }
 touch "$S/trusted"; go "same build again" "already has this build" 0 '\nq\n'
