@@ -84,7 +84,7 @@ func _exits(_trip: Dictionary, t: Dictionary) -> Array:
     var out := []
     for r in run.ramps.list:
         if r.kind != "off": continue
-        var base := {"name": r.name, "num": r.num, "depot": r.depot, "town": r.town}
+        var base := {"name": r.name, "num": r.num, "depot": r.depot, "town": r.town, "open": RunBlocks.open(r), "shut": RunBlocks.mark(r)}      # (shut: what somebody did to the signs of an exit nobody can use)
         var ahead: Array = C.advance_depot if r.depot else C.advance
         for i in range(ahead.size()):
             out.append(base.merged({"kind": "advance", "at": (float(r.from) - float(ahead[i])) / metres_per_mile, "says": C.advance_says[i]}))
@@ -245,6 +245,7 @@ func _stand(s: Dictionary) -> void:
 # ---------- the signs. One sign on a fresh kit, standing at z = 0 and facing the traffic (tools/view_signs.gd draws them all with this too).
 func draw(s: Dictionary, salt := 0) -> SignKit:
     var k := SignKit.new(font, heavy, salt)
+    k.clean = bool(s.get("open", false))
     match String(s.kind):
         "shield": _shield(k, s)
         "speed": _speed(k, s)
@@ -303,9 +304,11 @@ func _marker(k: SignKit, s: Dictionary) -> void:
 # The number on its own small panel, on the right above the sign because the ramp leaves to the right.
 func _tab(k: SignKit, num: String, right: float, top: float) -> void:
     var words := ("EXIT " + num).strip_edges()
-    var wide := 1.35 + 0.42 * words.length()
+    var wide := _tab_wide(num)
     k.face(right - wide / 2.0, top + 0.56, wide, 1.22, "guide")
     k.text(words, k.tall("exit_tab"), right - wide / 2.0, top + 0.56, 0.22, "text", wide - 0.6)
+
+func _tab_wide(num: String) -> float: return 1.35 + 0.42 * ("EXIT " + num).strip_edges().length()
 
 func _depot_tag(k: SignKit, left: float, top: float) -> void:      # blue: the colour of services
     k.face(left + 1.65, top + 0.56, 3.3, 1.22, "service")
@@ -316,11 +319,42 @@ func _advance(k: SignKit, s: Dictionary) -> void:
     var wide := 9.4
     var mid := x - wide / 2.0 + 0.9
     k.truss(x, mid - wide / 2.0, 9.2, false)
-    k.face(mid, 7.1, wide, 3.5, "guide")
-    _tab(k, String(s.num), mid + wide / 2.0, 8.85)
-    if bool(s.depot): _depot_tag(k, mid - wide / 2.0, 8.85)
-    k.text(String(s.name), k.tall("exit"), mid, 7.75, 0.22, "text", wide - 1.0)
-    k.text(String(s.says), k.tall("line"), mid, 6.15, 0.22, "text", wide - 1.0)
+    var p := _panel(k, s)
+    p.face(mid, 7.1, wide, 3.5, "guide")
+    _spoil(p, s, mid, 7.1, wide, 3.5)
+    _tab(p, String(s.num), mid + wide / 2.0, 8.85)
+    if bool(s.depot): _depot_tag(p, mid - wide / 2.0, 8.85)
+    p.text(String(s.name), k.tall("exit"), mid, 7.75, 0.22, "text", wide - 1.0)
+    p.text(String(s.says), k.tall("line"), mid, 6.15, 0.22, "text", wide - 1.0)
+    if p != k: _hang(k, p, s, mid, 7.1, wide, 3.5)
+
+# ---------- the signs of an exit nobody can use (note N25). The real number and name stay readable; a plank with CLOSED, NO EXIT or INFECTED on
+# it stands on the left corner, where a depot has its blue tag. On top of that some hang crooked, some are scorched, some crossed out.
+func _panel(k: SignKit, s: Dictionary) -> SignKit: return k.part() if not s.get("shut", {}).is_empty() else k
+
+func _paint(s: Dictionary) -> Color:
+    var all: Array = Game.CFG.blocks.paint
+    return Color(String(all[int(s.shut.salt) % all.size()]))
+
+func _spoil(p: SignKit, s: Dictionary, x: float, y: float, wide: float, high: float) -> void:      # under the lettering
+    match String(s.get("shut", {}).get("sign", "")):
+        "burnt": p.scorch(x, y, wide - 0.3, high - 0.3, 0.2, int(s.shut.salt) % 2 == 0)
+        "crossed": for d in [[-1.0, 1.0], [1.0, 1.0]]:      # one long stroke each way, behind the words
+            var a := Vector2(x - d[0] * (wide / 2.0 - 0.5), y + high / 2.0 - 0.45)
+            var b := Vector2(x + d[0] * (wide / 2.0 - 0.5), y - high / 2.0 + 0.45)
+            var e := (b - a).normalized().orthogonal() * 0.24
+            p.plate(PackedVector2Array([a + e, b + e * 0.8, b - e * 0.8, a - e] if d[0] < 0.0 else [a - e, a + e, b + e * 0.8, b - e * 0.8]), 0.19, _paint(s).darkened(0.18))
+
+func _hang(k: SignKit, p: SignKit, s: Dictionary, x: float, y: float, wide: float, high: float) -> void:
+    var all: Array = Game.CFG.blocks.plank
+    var tilt := -3.0 if int(s.shut.salt) % 3 == 0 else 2.5
+    var room := wide - _tab_wide(String(s.num)) + 0.75      # it sticks out on the left, and leaves the number free
+    var left := x - wide / 2.0 - 0.9 + room / 2.0
+    p.planks(left, y + high / 2.0 + 0.66, room, 1.5, 0.3, Color(String(all[int(s.shut.salt) % all.size()])), tilt)
+    p.brush(String(s.shut.says), 1.05, left, y + high / 2.0 + 0.66, 0.4, _paint(s), room - 0.5, 0.2, tilt)
+    # crooked: it came loose on the side away from the lanes, so nothing hangs down over them
+    if s.shut.sign == "bent": k.join(p, Vector2(x - wide / 2.0, y + high / 2.0), -8.0, -5.0)
+    else: k.join(p, Vector2(x, y), 0.0)
 
 # At the lane itself. The posts stand clear of it.
 func _exit(k: SignKit, s: Dictionary) -> void:
@@ -330,10 +364,15 @@ func _exit(k: SignKit, s: Dictionary) -> void:
         var wide := 9.2
         var mid := post_x - wide / 2.0 - 1.6
         k.truss(post_x, mid - wide / 2.0, 9.0, false)
-        k.face(mid, 6.9, wide, 3.2, "guide")
-        _tab(k, String(s.num), mid + wide / 2.0, 8.5)
-        _name(k, String(s.name), mid - 1.1, 6.9, wide - 3.4)
-        k.arrow(mid + wide / 2.0 - 1.5, 6.9, 0.22, 2.0, 45.0)
+        var p := _panel(k, s)
+        p.face(mid, 6.9, wide, 3.2, "guide")
+        _spoil(p, s, mid, 6.9, wide, 3.2)
+        _tab(p, String(s.num), mid + wide / 2.0, 8.5)
+        _name(p, String(s.name), mid - 1.1, 6.9, wide - 3.4)
+        p.arrow(mid + wide / 2.0 - 1.5, 6.9, 0.22, 2.0, 45.0)
+        if p != k:
+            p.brush("X", 2.5, mid + wide / 2.0 - 1.5, 6.9, 0.25, _paint(s), 0.0, 0.2)      # the arrow is crossed out
+            _hang(k, p, s, mid, 6.9, wide, 3.2)
         return
     k.truss(post_x, -ROAD_HALF - 1.8, 10.6)
     var r := 8.2      # the depot's panel, with its yellow foot over the lane
@@ -374,8 +413,12 @@ func _name(k: SignKit, words: String, x: float, y: float, room: float) -> void:
 func _gore(k: SignKit, s: Dictionary) -> void:      # between the road and the ramp, where the fork has room for it
     var x := ROAD_HALF + 2.0
     var num := String(s.num)
+    var shut: bool = not s.get("shut", {}).is_empty()
     k.post(x, 2.2, 0.14)
     k.face(x, 3.1, 2.6, 2.3, "guide")
+    if shut:
+        k.planks(x, 4.55, 3.0, 0.8, 0.12, Color(String(Game.CFG.blocks.plank[0])), 4.0, 1)
+        k.brush(String(s.shut.says), 0.55, x, 4.55, 0.22, _paint(s), 2.7, 0.2, 4.0)
     k.text("EXIT", k.tall("gore"), x, 3.72, 0.22, "text", 2.0)
     if num == "":
         k.arrow(x, 2.65, 0.22, 1.2, 45.0)

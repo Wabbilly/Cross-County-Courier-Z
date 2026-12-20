@@ -26,6 +26,7 @@ var mpm := 15.0
 var road: Node3D
 var queue := []                  # ramps still to be built, nearest first
 var standing := []               # [ramp, its mesh]
+var blocks := RunBlocks.new()    # what shuts the exits nobody can use, and the lamps at those that are open (scripts/run_blocks.gd)
 var edge := ROAD_HALF - 0.1      # a ramp's surface starts just under the road's own edge, so there is no seam
 
 # ---------- which ramps a trip has
@@ -37,6 +38,8 @@ func setup(r: Node) -> void:
     add_child(road)
     list = plan(run.run, run.track) if not none else []
     queue = list.duplicate()
+    add_child(blocks)
+    blocks.setup(self)
 
 func plan(trip: Dictionary, t: Dictionary) -> Array:
     var total := float(t.miles) * mpm
@@ -47,7 +50,8 @@ func plan(trip: Dictionary, t: Dictionary) -> Array:
             out.append(_ramp("off", float(town.at) * mpm - float(C.depot_before), true, {"town": town.town, "name": Game.towns[town.town].name, "num": String(town.get("num", "")), "last": i == t.towns.size() - 1}))
     var ons := [_ramp("on", float(C.start_at), false, {"town": trip.stops[0], "name": "", "num": "", "last": false, "start": true})]      # the way a trip starts
     for e in t.get("turns", []) + t.exits:      # (turns: the last way off before a boss)
-        var x := _ramp("off", float(e.at) * mpm, false, {"town": "", "name": String(e.name), "num": String(e.num), "last": false})
+        var x := _ramp("off", float(e.at) * mpm, false, {"town": "", "name": String(e.name), "num": String(e.num), "last": false, "turn": not e.has("road")})
+        if e.has("road"): x.merge({"road": e.road, "exit": e.exit})      # (which exit of the country it is: scripts/run_blocks.gd)
         if _room(out + ons, x): out.append(x)
     out.sort_custom(func(a, b): return float(a.at) < float(b.at))
     # the way back on, as far past an exit as both need to curve out and in again
@@ -190,12 +194,14 @@ func tick() -> void:
     for s in standing:
         if float(s[0].to) < car - 25.0: s[1].queue_free()
     standing = standing.filter(func(s): return float(s[0].to) >= car - 25.0)
+    blocks.tick()
 
 func jump() -> void:      # a test moved the car down the road
     for s in standing: s[1].queue_free()
     standing.clear()
     queue = list.filter(func(r): return float(r.to) > float(run.prog) * mpm - 20.0)
     tick()
+    blocks.jump()
 
 # ---------- building one
 func _build(r: Dictionary) -> MeshInstance3D:
@@ -308,7 +314,7 @@ func _rails(st: SurfaceTool, r: Dictionary) -> void:
     var dark := steel.darkened(0.35)
     for side in [0, 1]:
         if side == 0 and float(r.rise) == 0.0: continue
-        var s := float(C.gore) + 14.0 if side == 0 else float(C.rail_from)
+        var s := float(C.gore) + 14.0 if side == 0 else float(C.rail_from if r.kind == "on" or RunBlocks.open(r) else C.rail_from_shut)      # (a blockade takes the place of its first metres)
         var last := float(C.long) - float(C.fade) * 0.6
         var gap := float(C.rail_post)
         var first := true

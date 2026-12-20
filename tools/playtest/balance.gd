@@ -48,6 +48,9 @@ func _prepare(sd: int) -> void:
 func _career(n: int) -> void:
     seed(int(arg.seed) * 77)
     Game.new_game(Game.start_town)
+    if arg.get("gates", "") == "open":      # --gates=open  a player who has beaten every boss
+        Game.state.gates = Game.regions.guarded()
+        Game.gates_changed()
     var bought := []
     for i in range(n):
         var board: Array = Game.state.board.duplicate()
@@ -152,7 +155,7 @@ func _go() -> void:
         var conds := {}
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
-            "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": 600.0 - float(Game.state.ammo) + float(run.taken.ammo),
+            "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": float(Game.CFG.ammo_max) - float(Game.state.ammo) + float(run.taken.ammo),
             "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0}))
         run.queue_free()
         await get_tree().process_frame

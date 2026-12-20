@@ -88,7 +88,7 @@ func hands(dt: float) -> bool:
     else:
         run.car_tx = to
         for it in run.pickups.items:      # rounds lying about, if he needs them
-            if it.kind == "ammo" and float(Game.state.ammo) < 250.0 and it.node.position.z < 0.0 and it.node.position.z > -45.0 and not b.mines.items.any(func(m): return absf(m.to - it.node.position.x) < 2.0): run.car_tx = it.node.position.x
+            if it.kind == "ammo" and float(Game.state.ammo) < float(Game.CFG.ammo_max) * 0.42 and it.node.position.z < 0.0 and it.node.position.z > -45.0 and not b.mines.items.any(func(m): return absf(m.to - it.node.position.x) < 2.0): run.car_tx = it.node.position.x
     run.fire_held = fight and (h.reached() != "" or h.driver_open() or not run.zs.all(func(z): return z.has("veh") or z.z > -4.0 or absf(z.x - run.car_x) > 1.5))
     return true
 

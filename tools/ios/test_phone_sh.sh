@@ -1,0 +1,56 @@
+#!/bin/bash
+# Plays tools/ios/phone.sh on Linux with stand-ins for Apple's tools: every "your step" in turn, then a whole build with the real Godot export.
+# What it cannot show: whether the real Xcode, signing and the phone agree. Usage: tools/ios/test_phone_sh.sh <godot> <ios.zip of the export templates> [bash to use]
+set -u
+HERE="$(cd "$(dirname "$0")/../.." && pwd)"
+GODOT="$1"; TEMPLATE="$2"; SH="${3:-/bin/bash}"
+W="$(mktemp -d)"
+B="$W/Cross County Courier Z"; F="$W/fake"; S="$W/state"
+mkdir -p "$B/Game/phone" "$F" "$S" "$W/home"
+cp -r "$HERE" "$B/Game/phone/project"
+rm -rf "$B/Game/phone/project/build" "$B/Game/phone/project/.git"
+fake() { printf '#!/bin/bash\nS="%s"\n%s\n' "$S" "$2" > "$F/$1"; chmod +x "$F/$1"; }
+fake sw_vers 'cat "$S/macos"'
+fake df 'echo head; echo "disk 900 100 756 1% /"'
+fake open 'echo "open $*" >> "$S/calls"'
+fake defaults '[ -f "$S/team" ] && cat "$S/team"'
+fake shasum 'a="$2"; shift 2; exec sha${a}sum "$@"'
+fake xcodebuild 'echo "xcodebuild $*" >> "$S/calls"
+[ "$1" = -version ] && { [ -f "$S/license" ] || { echo "you have not agreed"; exit 69; }; echo "Xcode 27.3"; echo "Build version 27D1"; exit 0; }
+[ "$1" = -checkFirstLaunchStatus ] && exit 0
+if [ -f "$S/noplatform" ]; then echo "error: iOS 27.3 is not installed. To use with Xcode, first download and install the platform"; exit 70; fi
+while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && d="$2"; [ "$1" = -scheme ] && s="$2"; [ "$1" = -project ] && p="$2"; shift; done
+[ -f "$p/xcshareddata/xcschemes/$s.xcscheme" ] || { echo "error: no scheme $s"; exit 1; }
+mkdir -p "$d/Build/Products/Release-iphoneos/$s.app"'
+fake xcrun 'echo "xcrun $*" >> "$S/calls"
+case "$*" in
+  *"list devices"*) while [ $# -gt 0 ]; do [ "$1" = --json-output ] && cp "$S/devices" "$2"; shift; done ;;
+  *"install app"*) [ ! -f "$S/noinstall" ] ;;
+  *"process launch"*) [ -f "$S/trusted" ] || { echo "Unable to launch: invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user"; exit 1; } ;;
+  *"copy from"*) while [ $# -gt 0 ]; do [ "$1" = --destination ] && d="$2"; shift; done; mkdir -p "$d/Documents/perf"; echo table > "$d/Documents/perf/ride-2026-12-19_200000.txt"; echo x > "$d/Documents/save.json" ;;
+esac'
+phones() { printf '{"result":{"devices":[{"hardwareProperties":{"deviceType":"iPad","udid":"PAD"}},{"identifier":"X","connectionProperties":{"pairingState":"%s"%s},"deviceProperties":{"name":"Billy|s iPhone","osVersionNumber":"27.1","developerModeStatus":"%s"},"hardwareProperties":{"deviceType":"iPhone","marketingName":"iPhone 17 Pro","udid":"0000-ABC"}}]}}' "$1" "$2" "$3" > "$S/devices"; }
+bad=0
+go() {      # name, words that must be there, exit code
+  out="$(printf "${4:-q\n}" | HOME="$W/home" PATH="$F:$PATH" CCZ_BASE="$B" CCZ_XCODE="$W/Xcode.app" CCZ_TEST_GODOT="$GODOT" CCZ_TEST_TEMPLATE="$TEMPLATE" "$SH" "$B/Game/phone/project/tools/ios/phone.sh" 2>&1)"
+  code=$?
+  if printf '%s' "$out" | grep -qF "$2" && [ $code -eq "$3" ]; then echo "ok    $1"; else bad=1; echo "WRONG $1 (exit $code)"; printf '%s\n' "$out" | tail -25; fi
+}
+echo 26.1 > "$S/macos"; go "old macOS" "update macOS first" 2
+echo 27.2 > "$S/macos"; go "no Xcode" "install Xcode" 2
+mkdir -p "$W/Xcode.app"; go "Xcode never opened" "open Xcode once" 2
+touch "$S/license"; go "no Apple ID" "sign in to Xcode" 2
+printf '{\n  "A-1" = (\n  {\n  isFreeProvisioningTeam = 1;\n  teamID = AB12CD34EF;\n  teamName = "Billy (Personal Team)";\n  });\n}\n' > "$S/team"
+echo '{"result":{"devices":[]}}' > "$S/devices"; go "no phone" "plug in your iPhone" 2
+phones unpaired ',"transportType":"wired"' disabled; go "phone not trusted" "tap Trust on the iPhone" 2
+phones paired ',"transportType":"wired"' disabled; go "developer mode off" "turn on Developer Mode" 2
+phones paired ',"transportType":"wired"' enabled; touch "$S/noplatform"; go "iOS part missing in Xcode" "let Xcode download its iPhone part" 2
+rm "$S/noplatform"; go "first time on the phone" "trust your own app" 0 '\nq\n'
+[ -f "$B/Phone logs/ride-2026-12-19_200000.txt" ] && echo "ok    the result was fetched" || { bad=1; echo "WRONG the result was not fetched"; }
+touch "$S/trusted"; go "same build again" "already has this build" 0 '\nq\n'
+go "put it on again" "The app is on the phone" 0 'n\nq\n'
+O="$B/Game/phone/project/build/ios-test"
+grep -q "DEVELOPMENT_TEAM = AB12CD34EF" "$O/CourierZTest.xcodeproj/project.pbxproj" && grep -q "com.wabbilly.crosscountrycourierz.test" "$O/CourierZTest.xcodeproj/project.pbxproj" && echo "ok    team and test app ID are in the Xcode project" || { bad=1; echo "WRONG team or app ID"; }
+cp "$O/CourierZTest.pck" "$W/test.pck"; echo "test pack: $W/test.pck"
+[ $bad = 0 ] && echo "PHONE SCRIPT PASS" || echo "PHONE SCRIPT FAIL"
+exit $bad

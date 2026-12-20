@@ -114,13 +114,16 @@ func _go() -> void:
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
+    if error == "": error = await _check_exits()
     if error == "": error = await _check_travel()
     if error == "": error = await _check_comfort()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
+    if error == "": error = await _check_terms()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
+    if error == "": error = await _check_phone()
     if error == "": error = _check_save()
     if error != "":
         return _fail(error)
@@ -2381,6 +2384,11 @@ func _check_boss() -> String:      # the gates and the boss fight
 func _check_travel() -> String:      # regions, gates, pay, free travel, depots on the way, arrivals and departures
     return await load("res://scripts/trip_test_travel.gd").new(self).run()
 
+func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run off, dropping a load, the broke rule
+    return await load("res://scripts/trip_test_terms.gd").new(self).run()
+
+func _check_exits() -> String: return await load("res://scripts/trip_test_exits.gd").new(self).run()      # closed exits and the lamps at open ones
+
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",
         "dest": Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 40.0}
@@ -2537,3 +2545,5 @@ func _check_save() -> String:
     Game.save_game()
     print("TRIP save: backup kept, a broken save falls back to it, an incomplete save is repaired, Start over keeps settings")
     return ""
+
+func _check_phone() -> String: return await load("res://scripts/trip_test_phone.gd").new(self).run()

@@ -16,6 +16,7 @@ var font: Font
 var heavy: Font
 var rng := RandomNumberGenerator.new()
 var said := []                       # everything lettered on this sign, for the tests
+var clean := false                   # somebody looks after this one: no grime, stains or bullet holes (the signs of a depot)
 
 func _init(f: Font, h: Font, salt := 0) -> void:
     font = f
@@ -75,6 +76,9 @@ func face(x: float, y: float, wide: float, high: float, key: String, edge := "bo
     var inner := round_rect(x, y, wide - b * 2.0, high - b * 2.0, r - b * 0.5)
     var base := color(key)
     var w: Dictionary = C.wear
+    if clean:
+        plate(inner, z + 0.05, base * float(C.clean))
+        return
     var mid := Vector2(x, y)
     var shade := func(p: Vector2) -> Color: return base.lerp(Color(String(w.grime)), float(w.low) * (0.5 - (p.y - y) / high)) * (1.0 + 0.05 * (p.y - y) / high)
     for i in range(inner.size()):
@@ -156,6 +160,79 @@ func arrow(x: float, y: float, z: float, size: float, degrees: float, key := "te
         out.append(Vector2(x, y) + Vector2(float(p[0]), float(p[1])).rotated(deg_to_rad(degrees)) * size)
     out.reverse()
     plate(out, z, color(key))
+
+# ---------- painted on by hand (note N25): words and crosses in strokes of a wide brush, planks nailed to a sign, scorch marks
+static var _brush := {}
+static func brush_font() -> Dictionary:
+    if _brush.is_empty(): _brush = JSON.parse_string(FileAccess.get_file_as_string("res://data/brush_font.json"))
+    return _brush
+
+# words "high" metres tall round (x, y), squeezed to "fit"; tilt in degrees. The same letters as on the blockades (tools/scenery_pipeline/models_exits.py).
+func brush(words: String, high: float, x: float, y: float, z: float, c: Color, fit := 0.0, thick := 0.17, tilt := 0.0) -> void:
+    said.append(words)
+    var f := brush_font()
+    var gap := 0.2
+    var wide := -gap
+    for ch in words: wide += float(f[ch].w) + gap
+    var k := high if fit <= 0.0 or wide * high <= fit else fit / wide
+    var at := -wide / 2.0
+    var turn := deg_to_rad(tilt)
+    for ch in words:
+        var up := rng.randf_range(-0.05, 0.05)
+        var lean := rng.randf_range(-0.05, 0.05)
+        for s in f[ch].s:
+            for i in range(s.size() - 1):
+                var a := Vector2(at + float(s[i][0]) + lean * float(s[i][1]), float(s[i][1]) - 0.5 + up)
+                var b := Vector2(at + float(s[i + 1][0]) + lean * float(s[i + 1][1]), float(s[i + 1][1]) - 0.5 + up)
+                var d := (b - a).normalized() * thick * 0.5
+                var e := d.orthogonal()
+                var h0 := rng.randf_range(0.82, 1.15)
+                var h1 := rng.randf_range(0.82, 1.15)
+                var q := PackedVector2Array([a - d * 0.7 - e * h0, b + d * 0.7 - e * h1, b + d * 0.7 + e * h1, a - d * 0.7 + e * h0])
+                for n in range(4): q[n] = Vector2(x, y) + (q[n] * k).rotated(turn)
+                plate(q, z, c * rng.randf_range(0.92, 1.05))
+            if rng.randf() < 0.4:      # it ran
+                var low: Vector2 = Vector2(at + float(s[-1][0]), float(s[-1][1]) - 0.5 + up) if float(s[-1][1]) < float(s[0][1]) else Vector2(at + float(s[0][0]), float(s[0][1]) - 0.5 + up)
+                var l := rng.randf_range(0.15, 0.4)
+                var drip := PackedVector2Array([low + Vector2(-0.02, -l), low + Vector2(0.02, -l), low + Vector2(0.05, 0), low + Vector2(-0.05, 0)])
+                for n in range(4): drip[n] = Vector2(x, y) + (drip[n] * k).rotated(turn)
+                plate(drip, z, c * 0.94)
+        at += float(f[ch].w) + gap
+
+func planks(x: float, y: float, wide: float, high: float, z: float, c: Color, tilt := 0.0, n := 2) -> void:      # boards nailed side by side
+    for i in range(n):
+        var h := high / n
+        var w := wide * rng.randf_range(0.94, 1.04)
+        var mid := Vector2(rng.randf_range(-0.08, 0.08), (i + 0.5 - n / 2.0) * h)
+        var q := PackedVector2Array([mid + Vector2(w, h * 0.95) / 2.0, mid + Vector2(-w, h * 0.95) / 2.0, mid - Vector2(w, h * 0.95) / 2.0, mid + Vector2(w, -h * 0.95) / 2.0])
+        for k in range(q.size()): q[k] = Vector2(x, y) + q[k].rotated(deg_to_rad(tilt + rng.randf_range(-0.6, 0.6)))
+        plate(q, z, c * rng.randf_range(0.84, 1.06), 0.07)
+    for sx in [-0.4, 0.4]:      # nails
+        for i in range(n):
+            var at := Vector2(x, y) + Vector2(sx * wide, (i + 0.5 - n / 2.0) * high / n).rotated(deg_to_rad(tilt))
+            plate(round_rect(at.x, at.y, 0.09, 0.09, 0.04), z + 0.01, Color("2b2622"))
+
+func scorch(x: float, y: float, wide: float, high: float, z: float, from_right: bool) -> void:      # fire licked up one corner of the face
+    var side := 1.0 if from_right else -1.0
+    for k in [[1.0, Color("2a241d"), 0.0], [0.72, Color("14110f"), 0.004]]:
+        var edge := PackedVector2Array([Vector2(x + side * wide / 2.0, y - high / 2.0)])
+        var n := 9
+        for i in range(n + 1):
+            var f := float(i) / n
+            var reach: float = k[0] * (0.82 + 0.3 * (i % 2)) * rng.randf_range(0.85, 1.1)
+            edge.append(Vector2(clampf(x + side * (wide / 2.0 - wide * 0.62 * reach * cos(f * PI / 2.0)), x - wide / 2.0, x + wide / 2.0), clampf(y - high / 2.0 + high * 1.05 * reach * sin(f * PI / 2.0), y - high / 2.0, y + high / 2.0)))
+        if Geometry2D.is_polygon_clockwise(edge): edge.reverse()
+        plate(edge, z + float(k[2]), k[1])
+
+func part() -> SignKit:      # a piece of this sign built apart, to be put on turned (see join)
+    var p := SignKit.new(font, heavy, rng.randi() % 100000)
+    p.clean = clean
+    return p
+
+func join(p: SignKit, at: Vector2, degrees: float, yaw := 0.0) -> void:      # turned round the point "at"
+    var pin := Vector3(at.x, at.y, 0)
+    st.append_from(p.st.commit(), 0, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.BACK, deg_to_rad(degrees)), pin) * Transform3D(Basis.IDENTITY, -pin))
+    said.append_array(p.said)
 
 # ---------- route shields: lookalikes of the real ones, drawn for this game. (x, y) is the middle, k = 1 makes one 3 m tall. To change how a
 # kind of shield looks everywhere, change its one function here.

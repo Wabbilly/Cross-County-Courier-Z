@@ -123,7 +123,7 @@ func _board() -> void:
         elif not text.begins_with("New livery") and text != "Roadblock ambush": notes.append(text)
     var gas: float = run.run.get("gas_paid", 0.0)
     if gas > 0.5: _row("Gas before leaving", "", UI.money(-gas), SORE)
-    if sum.kind in ["wreck", "gas"]: _row("Tow truck", "", UI.money(-Game.tow_fee()), SORE)
+    if sum.kind in ["wreck", "gas", "quit"]: _row("Tow truck", "", UI.money(-Game.tow_fee()), SORE)
     var rule := UI.space(0, 9)
     rule.draw.connect(func(): rule.draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(rule.size.x * 0.3, 3), Vector2(rule.size.x * 0.7, 5), Vector2(rule.size.x, 3)]), CHALK, 2.4, true))
     list.add_child(rule)
