@@ -48,9 +48,10 @@ func setup(r: Node) -> void:
     tire.color = Color(0.86, 0.86, 0.88)
     for side in [-1.0, 1.0]:      # nitrous: a blue-white tongue out of each tailpipe
         var f := Fx.fire(run.rig.body, Vector3(-2.95, 0.34, side * 0.62), 0.22)
+        (f.mesh as QuadMesh).material.billboard_keep_scale = false      # (all of one size)
         f.amount = 14
         f.lifetime = 0.16
-        f.local_coords = true
+        f.rigid()
         f.emission_box_extents = Vector3(0.02, 0.03, 0.03)
         f.direction = Vector3(-1, 0.05, 0)
         f.spread = 5.0
@@ -70,7 +71,7 @@ func setup(r: Node) -> void:
     _streaks()
 
 func _puffs(amount: int, life: float, small: float, grow_to: float) -> CPUParticles3D:
-    var p := Fx.smoke(self, Vector3.ZERO, small, amount)
+    var p := Fx.cloud(self, Vector3.ZERO, small, amount)
     p.lifetime = life
     p.emission_box_extents = Vector3(0.85, 0.05, 0.2)
     p.spread = 16.0
@@ -218,11 +219,7 @@ func tick(dt: float, v: float, braking: float) -> void:
     if (hard or locked) and not off and metres - skid_at > 0.8:
         var long := minf(metres - skid_at, 2.0) + 0.15
         skid_at = metres
-        for side in [-1.0, 1.0]:
-            var x: float = run.car_x + yaw * 1.45 + side * 0.84
-            skids.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, -atan2(vx, maxf(v, 1.0))) * Basis.from_scale(Vector3(1, 1, long)), Vector3(x, 0.016, 1.45 - metres)))
-            skid_i = (skid_i + 1) % skids.instance_count
-        skid_node.visible = true
+        for side in [-1.0, 1.0]: mark(run.car_x + yaw * 1.45 + side * 0.84, 1.45, long, -atan2(vx, maxf(v, 1.0)))
     # ----- lamps, flames, air
     for l in lamps: l.visible = braking > 0.08 and not Game.zone_torn("bumpR")
     lamp_mat.albedo_color.a = clampf(0.55 + braking * 0.45, 0.0, 1.0)
@@ -231,6 +228,11 @@ func tick(dt: float, v: float, braking: float) -> void:
         f.emitting = boosting
     streaks.visible = boosting and run.view < 0.5
     if streaks.visible: streaks.position = Vector3(run.car_x * 0.8, 0.0, fposmod(clock * v * 2.2, 40.0) - 16.0)
+
+func mark(x: float, z: float, long: float, turned: float) -> void:      # a tire mark on the road, this far across and behind the car's middle
+    skids.set_instance_transform(skid_i, Transform3D(Basis(Vector3.UP, turned) * Basis.from_scale(Vector3(1, 1, long)), Vector3(x, 0.016, z - metres)))
+    skid_i = (skid_i + 1) % skids.instance_count
+    skid_node.visible = true
 
 func _wind(p: CPUParticles3D, v: float) -> void:      # puffs stay behind on the road
     p.direction = Vector3(0, 0.12, 1)

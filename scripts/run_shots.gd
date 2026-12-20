@@ -168,7 +168,7 @@ func tick(dt: float, v: float) -> void:
             run._damage(b.z, float(b.dps) * dt)
     burning = burning.filter(func(b): return float(b.t) > 0.0)
     for b in burning:
-        if rng.randf() < dt * 22.0: puff(run.bend.point(Vector3(b.z.x, rng.randf_range(0.6, 1.5), b.z.z)) + _any(0.25), Vector3(0, 1.8, 0), 0.4, -0.2, 0.35, Color(1.0, rng.randf_range(0.4, 0.75), 0.12, 0.85), false, true)
+        if rng.randf() < dt * 22.0: puff(run.bend.point(Vector3(b.z.x, rng.randf_range(0.6, 1.5), b.z.z)) + _any(0.25), Vector3(0, 1.8, 0), 0.4, -0.2, 0.35, Color(1.0, rng.randf_range(0.4, 0.75), 0.12, 0.85), b.z.st == "walk", true)
     # the barrel
     if glow:
         var hot: float = 1.0 - 0.35 * (1.0 - run.cool / float(Game.CFG.gun_cooldown)) if run.cool > 0.0 else run.heat / Game.belt()
@@ -179,7 +179,7 @@ func tick(dt: float, v: float) -> void:
         if run.cool > 0.2 and steam_t <= 0.0:
             steam_t = 0.05
             var barrel: Vector3 = glow.global_transform * Vector3(rng.randf_range(-0.2, 0.3), 0.03, 0.0)
-            puff(barrel, Vector3(0, rng.randf_range(0.5, 0.9), 0), 0.1, 0.4, 0.9, Color(0.95, 0.95, 0.95, 0.42), false)
+            puff(barrel, Vector3(run.car_vx * 0.9, rng.randf_range(0.5, 0.9), v * 0.2), 0.1, 0.4, 0.9, Color(0.95, 0.95, 0.95, 0.42), false)
     # every puff
     var many := [0, 0]
     for p in puffs:

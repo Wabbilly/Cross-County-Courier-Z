@@ -79,6 +79,7 @@ var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
 var boss := RunBoss.new()       # the one who holds the road into a region (scripts/run_boss.gd); idle on every run that does not go through his gate
+var wreck := RunWreck.new()     # what losing the car looks like (scripts/run_wreck.gd)
 var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
 var groan_t := 2.0
@@ -162,6 +163,8 @@ func _ready() -> void:
     ramp_drive.setup(self)
     add_child(boss)
     boss.setup(self)
+    add_child(wreck)
+    wreck.setup(self)
     if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
@@ -170,7 +173,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
     Sfx.stop_engine()
     bend.done()
-    get_tree().paused = false
+    FxPuffs.road = 0.0
+    if paused_layer: get_tree().paused = false      # (only its own pause: the next run may already have one)
 
 func _mat(color: Color, rough := 0.9, glow := false) -> StandardMaterial3D:
     var key := color.to_html() + str(glow)
@@ -247,7 +251,7 @@ func _boost() -> void:
     _say("BOOST", 1.0)
 
 func _pause() -> void:
-    if over != "" or paused_layer:
+    if over != "" or paused_layer or not is_inside_tree() or is_queued_for_deletion():
         return
     paused_layer = RunPause.new()
     add_child(paused_layer)
@@ -500,7 +504,7 @@ func _process(dt: float) -> void:
         if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and exits.short():
             gas_warned = true
             _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
-    rig.smoke_wind(speed)
+    FxPuffs.road = v
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
         if mode == "drive":
@@ -537,6 +541,7 @@ func _process(dt: float) -> void:
     rig.crew.brace = maxf(raiders.brace(), boss.brace()) if over == "" else 0.0
     rig.crew.roll(v * dt)
     if trailer: trailer.tick(dt, v)
+    wreck.tick(dt, v)
     # ----- spawns
     if over == "" and not calm:
         _danger()
@@ -584,14 +589,14 @@ func _process(dt: float) -> void:
                 z.x = move_toward(z.x, tx, sp * dt)
             var dx: float = z.x - car_x
             # the trailer: anything that reaches its sides hangs on there and goes for the load
-            if trailer and over != "arrive" and z.z > RunTrailer.Z0 and z.z < RunTrailer.Z1 and absf(z.x - trailer.x_at(z.z)) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
+            if trailer and not over in ["arrive", "wreck"] and z.z > RunTrailer.Z0 and z.z < RunTrailer.Z1 and absf(z.x - trailer.x_at(z.z)) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
                 z.st = "grabT"
                 z.side = -1.0 if z.x < trailer.x_at(z.z) else 1.0
                 z.oz = clampf(z.z, RunTrailer.Z0 + 0.4, RunTrailer.Z1 - 0.4)
                 z.grip = float(c.grip)
                 trailer_grabs += 1
                 Sfx.play("grab", 0.1, 0.2)
-            elif over != "arrive" and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
+            elif not over in ["arrive", "wreck"] and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
                 if z.from != "B" and float(z.pz) < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
                     if _ram(z, c) and grabs < int(R.max_grabs): grabs += 1
                 elif grabs < int(R.max_grabs):      # (a car that is full has no room for another: it is left behind)
@@ -645,11 +650,11 @@ func _process(dt: float) -> void:
         if float(Game.state.health) <= 0.0:
             Game.state.health = 0.0
             over = "wreck"
-            over_t = float(R.end_wait.wreck)
             _say("WRECKED", 3.0)
             Sfx.play("crash")
             Game.wreck_damage()
-            rig.show_damage(self, 0.0)
+            rig.show_damage(self, road_v())
+            wreck.start()
         elif not exits.taken.is_empty() or prog >= miles:
             over = "arrive"
             over_t = float(R.end_wait.arrive)
@@ -850,9 +855,10 @@ func _highway_now() -> String:      # a trip can change highways at a junction t
     return String(run.legs[-1].hwy)
 
 # The game pauses by itself when the app goes to the background or its window loses focus (a call, a notification).
+# Not from in here: while Godot hands a notification round the tree, and while the run is still being set up, no node can be added to it. So the
+# menu opens as soon as that is over, still within the same frame.
 func _notification(what: int) -> void:
-    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and is_inside_tree() and not hud.is_empty():
-        _pause()
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: _pause.call_deferred()
 
 func _summary() -> void:
     hud.done = true

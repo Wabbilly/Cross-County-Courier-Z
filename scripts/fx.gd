@@ -27,12 +27,43 @@ static func puff_material(glow := false) -> StandardMaterial3D:
         m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
     return m
 
-# Dark smoke rising from a point. size 1 = the car's engine smoke.
-static func smoke(parent: Node3D, at: Vector3, size := 1.0, amount := 26) -> CPUParticles3D:
+# Dark smoke rising from a point of parent, which it rides with (scripts/fx_puffs.gd). size 1 = the car's engine smoke.
+static func smoke(parent: Node3D, at: Vector3, size := 1.0, amount := 26) -> FxPuffs:
+    var p := FxPuffs.new()
+    p.spot = at
+    _smoke(p, size, amount)
+    # (a billboard drops a particle's size unless it is told to keep it: these swell as they rise)
+    p.scale_amount_min = 0.7 * size
+    p.scale_amount_max = 1.2 * size
+    p.scale_amount_curve = swell(0.4, 1.7)
+    (p.mesh as QuadMesh).material.billboard_keep_scale = true
+    p.color_ramp.set_offset(1, 0.06)      # seen from the start, so there is no gap between it and where it comes from
+    p.color_ramp.set_color(1, Color(0.14, 0.13, 0.12, 0.7))
+    p.lifetime = 1.3
+    p.initial_velocity_min = 1.6      # it has to clear the car before the wind has it
+    p.initial_velocity_max = 2.6
+    parent.add_child(p)
+    return p
+
+static func swell(from: float, to: float) -> Curve:
+    var c := Curve.new()
+    c.max_value = maxf(1.0, maxf(from, to))
+    c.add_point(Vector2(0, from))
+    c.add_point(Vector2(1, to))
+    return c
+
+# The same puffs let go at a place: they stay where they were made (dust, tire smoke).
+static func cloud(parent: Node, at: Vector3, size := 1.0, amount := 26) -> CPUParticles3D:
     var p := CPUParticles3D.new()
+    p.local_coords = false
+    _smoke(p, size, amount)
+    p.position = at
+    parent.add_child(p)
+    return p
+
+static func _smoke(p: CPUParticles3D, size: float, amount: int) -> void:
     p.amount = amount
     p.lifetime = 1.7
-    p.local_coords = false
     p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
     p.emission_box_extents = Vector3(0.22, 0.02, 0.25) * size
     p.direction = Vector3.UP
@@ -55,29 +86,23 @@ static func smoke(parent: Node3D, at: Vector3, size := 1.0, amount := 26) -> CPU
     q.size = Vector2(0.6, 0.6)
     q.material = puff_material()
     p.mesh = q
-    p.position = at
-    parent.add_child(p)
-    return p
 
-# Flames licking up from a point. seconds > 0 makes it burn out by itself (a smashed bottle); 0 keeps it burning (a wreck).
-static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> CPUParticles3D:
-    var p := CPUParticles3D.new()
+# Flames licking up from a point of parent. seconds > 0 makes it burn out by itself (a smashed bottle); 0 keeps it burning (a wreck).
+static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> FxPuffs:
+    var p := FxPuffs.new()
+    p.spot = at
+    p.lift = 1.5
     p.amount = 18
     p.lifetime = 0.55
-    p.local_coords = false
     p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
     p.emission_box_extents = Vector3(0.25, 0.05, 0.25) * size
     p.direction = Vector3.UP
     p.spread = 14.0
     p.initial_velocity_min = 1.2
     p.initial_velocity_max = 2.4
-    p.gravity = Vector3(0, 1.5, 0)
-    p.scale_amount_min = 0.5 * size
-    p.scale_amount_max = 0.9 * size
-    var shrink := Curve.new()
-    shrink.add_point(Vector2(0, 1.0))
-    shrink.add_point(Vector2(1, 0.15))
-    p.scale_amount_curve = shrink
+    p.scale_amount_min = 1.0 * size
+    p.scale_amount_max = 1.7 * size
+    p.scale_amount_curve = swell(1.0, 0.25)
     var heat := Gradient.new()
     heat.set_color(0, Color(1.0, 0.85, 0.35, 0.9))
     heat.add_point(0.5, Color(1.0, 0.45, 0.1, 0.7))
@@ -86,8 +111,8 @@ static func fire(parent: Node3D, at: Vector3, size := 1.0, seconds := 0.0) -> CP
     var q := QuadMesh.new()
     q.size = Vector2(0.6, 0.6)
     q.material = puff_material(true)
+    q.material.billboard_keep_scale = true
     p.mesh = q
-    p.position = at
     parent.add_child(p)
     if seconds > 0.0:
         var end := p.create_tween()      # (it goes with the flames if what is burning is taken away first)
@@ -145,7 +170,7 @@ static func scrape(parent: Node, amount := 1.0) -> CPUParticles3D:
 
 # A puff of dust that the road carries back.
 static func dust(parent: Node, at: Vector3, v: float, color: Color, amount := 14) -> CPUParticles3D:
-    var p := smoke(parent, at, 1.5, maxi(4, amount))
+    var p := cloud(parent, at, 1.5, maxi(4, amount))
     p.one_shot = true
     p.explosiveness = 0.9
     p.lifetime = 0.8

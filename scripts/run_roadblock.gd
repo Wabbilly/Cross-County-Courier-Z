@@ -203,8 +203,8 @@ func _build() -> void:
         var x: float = float(run.LANES[open_lanes[0 if side < 0.0 else -1]]) + side * 2.2
         var b := RoadProp.make("burn_barrel")
         _dress(b, Vector3(x, 0.0, z0 + 6.5))
-        Fx.fire(b, Vector3(0, 0.95, 0), 1.1).local_coords = true      # (it comes at you with its barrel)
-        if side > 0.0: Fx.smoke(b, Vector3(0, 1.6, 0), 1.5, 22).local_coords = true
+        Fx.fire(b, Vector3(0, 0.95, 0), 1.1)
+        if side > 0.0: Fx.smoke(b, Vector3(0, 1.6, 0), 1.5, 22)
     if randf() < float(C.fuel.chance): _fuel(shut, z0)
     for i in range(roundi(randi_range(int(C.zombies[0]), int(C.zombies[1])) * run.threat_n)):
         var lane: int = open_lanes.pick_random()
