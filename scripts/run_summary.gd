@@ -53,6 +53,7 @@ func open(r: Node3D) -> void:
         else: run.get_parent().go("garage", {"tab": id}))
     _board()
     _next()
+    _count(0.0)
     var t := create_tween()      # the total counts up; nothing waits for it
     t.tween_interval(0.25)
     t.tween_method(_count, 0.0, net, 0.9 if absf(net) > 1.0 else 0.01).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
