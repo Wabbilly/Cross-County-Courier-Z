@@ -29,6 +29,10 @@ Exits: `exits.tscn` takes pictures of one exit from set distances and cameras wi
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
 With `--headless -- --list` it prints what stands at every closed exit of the country.
 
+The car's parts: `parts.tscn` takes one picture per state of the car and camera from one start (`--sets=win,roof,engine,front,glass,hood,extras,nose,gear --views=driver,chase,bumper`,
+or your own states: `--only=win:3+glass.ws:2,engine:3`), with draw calls and triangles. `--behind=bike:25:5,rammer:40` puts raiders on the road behind, held at that distance, for the
+driver's mirror, and prints what the mirror itself costs. `--late` is the lowest sun. For detail run it at `--resolution 1170x2532` on a screen that big.
+
 The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
 extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `CarRig.GUN_HIDES`:
 run it again after moving a camera in `CFG.gun_cams`), `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to

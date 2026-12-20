@@ -250,6 +250,6 @@ func camera(cam: Camera3D, view: float) -> void:
     var s := (trauma * trauma + rumble) * float(F.shake) * lerpf(1.0, 0.45, view)
     if s <= 0.0001: return
     var t := clock * float(F.shake_speed)
-    cam.position += cam.basis * Vector3(noise.get_noise_2d(t, 0.0), noise.get_noise_2d(t, 40.0), 0.0) * s * 0.6
+    cam.position += cam.basis * Vector3(noise.get_noise_2d(t, 0.0), noise.get_noise_2d(t, 40.0), 0.0) * s * 0.6 * lerpf(1.0, float(run.cams.current().get("jolt", 1.0)), drive)
     cam.rotate_object_local(Vector3.BACK, noise.get_noise_2d(t, 80.0) * s * 0.07)
     cam.rotate_object_local(Vector3.RIGHT, noise.get_noise_2d(t, 120.0) * s * 0.035)

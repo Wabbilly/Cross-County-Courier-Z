@@ -816,6 +816,7 @@ func _camera(k: float) -> void:
     cam.near = float(gunview.now().near) if view >= 0.5 else 0.08      # in the seat the roof is right over your eyes
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
+    cams.cabin.hang(cam)      # (the driver's mirror)
     if test_cam.size() == 6:
         rig.nose_seen = true
         cam.cull_mask = CarRig.SEEN[""]

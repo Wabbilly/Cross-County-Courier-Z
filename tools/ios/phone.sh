@@ -85,6 +85,12 @@ fi
 if [ -z "$TEAM" ]; then
   say "Xcode's own settings about accounts and teams (names only): $(printf '%s\n' "$teams" | grep -oE '^    "?[A-Za-z0-9_.]*(Team|Account|Provisioning)[A-Za-z0-9_.]*' | tr -d ' "' | sort -u | tr '\n' ' ')"
   open -a "$XCODE" 2>/dev/null
+  if defaults read com.apple.dt.Xcode DVTDeveloperAccountManagerAppleIDLists 2>/dev/null | grep -q '@'; then      # signed in, but Xcode has not written down his team yet: a certificate carries it
+    say "Signed in: yes. Team: not written down yet."
+    your_step "make a certificate in Xcode" "You are signed in, good. Xcode just has not set up your team yet." \
+      "Click on Xcode and press Command and comma together. Click Accounts, then your account, then the line with (Personal Team)." \
+      "Press Manage Certificates, then + at the bottom left, then Apple Development, then Done."
+  fi
   your_step "sign in to Xcode with your Apple ID" "Xcode is open. At the top left of the screen click the word Xcode, then Settings, then Accounts (it may be called Apple Accounts)." \
     "Press + or Add Apple Account and sign in. A free one is enough, nothing to pay." "Click on your account once, so that your name with (Personal Team) shows. You do not need a project."
 fi
@@ -97,13 +103,37 @@ GODOT="$BASE/Game/godot-$ver/Godot.app/Contents/MacOS/Godot"
 [ -x "$GODOT" ] || your_step "play the game on the Mac once" "Double-click Play Cross Country Courier Z. It installs what is missing."
 
 # ---------- 4. The phone
-pick_phone() {
-  xcrun devicectl list devices --json-output "$PHONE/devices.json" >/dev/null 2>&1
-  line="$("$GODOT" --headless --script "$PROJECT/tools/ios/devices.gd" -- "$PHONE/devices.json" 2>/dev/null | grep '^DEVICE|' | head -1)"
+read_phone() {
+  line="$("$GODOT" --headless --script "$PROJECT/tools/ios/devices.gd" -- "$1" 2>/dev/null | grep '^DEVICE|' | head -1)"
   IFS='|' read -r _ UDID p_name p_model p_ios p_dev p_pair p_wire <<EOF
 $line
 EOF
 }
+# The list is what the Mac remembers about the phone, which can be from before a setting was changed. Asking the phone itself gives what is true now.
+pick_phone() {
+  fresh=no
+  xcrun devicectl list devices --json-output "$PHONE/devices.json" >/dev/null 2>&1
+  read_phone "$PHONE/devices.json"
+  [ -n "$UDID" ] || return
+  kept="$line"
+  rm -f "$PHONE/device.json"
+  if xcrun devicectl device info details --device "$UDID" --timeout 40 --json-output "$PHONE/device.json" > "$PHONE/device.log" 2>&1; then
+    read_phone "$PHONE/device.json"
+    [ -n "$UDID" ] && fresh=yes
+  fi
+  if [ "$fresh" = no ]; then
+    say "The phone did not answer by itself:"
+    tail -5 "$PHONE/device.log"
+    printf '%s\n' "$kept" > "$PHONE/device.line"
+    IFS='|' read -r _ UDID p_name p_model p_ios p_dev p_pair p_wire < "$PHONE/device.line"
+  fi
+}
+developer_mode() {
+  your_step "turn on Developer Mode on the iPhone" "On the phone: Settings, Privacy and Security, all the way down, Developer Mode, on." \
+    "The phone restarts. Unlock it, then say yes to the question it asks (Turn On) and type the phone's code. Without that yes it stays off." \
+    "Not in the list? Keep the phone plugged in, close Settings on the phone completely and look again."
+}
+say "Asking the phone (keep it unlocked) ..."
 pick_phone
 if [ -z "$UDID" ] || [ "$p_wire" = "none" ]; then
   your_step "plug in your iPhone" "Connect it with a cable and unlock it." "If the phone asks Trust This Computer, tap Trust and type the phone's code."
@@ -112,12 +142,11 @@ if [ "$p_pair" != "paired" ]; then      # this makes the phone ask for Trust
   xcrun devicectl manage pair --device "$UDID" >/dev/null 2>&1
   pick_phone
 fi
-say "Phone: $p_model, iOS $p_ios, developer mode $p_dev, $p_pair, $p_wire"
+say "Phone: $p_model, iOS $p_ios, developer mode $p_dev, $p_pair, $p_wire, asked just now: $fresh"
 [ "$p_pair" = "paired" ] || your_step "tap Trust on the iPhone" "Unlock the phone. It asks Trust This Computer: tap Trust and type the phone's code." "No question? Pull the cable out and plug it in again."
 if [ "$p_dev" = "disabled" ]; then
-  your_step "turn on Developer Mode on the iPhone" "On the phone: Settings, Privacy and Security, all the way down, Developer Mode, on." \
-    "The phone restarts. Unlock it, then say yes to the question it asks." "Not in the list? Keep the phone plugged in, close Settings on the phone completely and look again." \
-    "Still not there: in Xcode, menu Xcode, Open Developer Tool, Device Hub, click on your iPhone."
+  [ "$fresh" = yes ] && developer_mode
+  say "The Mac remembers Developer Mode as off, but that may be old. Going on."      # if it really is off, Xcode or the install says so below
 fi
 
 # ---------- 5. Does the phone have this build already?
@@ -199,6 +228,7 @@ if [ "$again" = yes ]; then
       open -a "$XCODE" 2>/dev/null
       your_step "let Xcode download its iPhone part" "In Xcode: menu Xcode, Settings, Components. Press Get next to the newest iOS. It is several GB."
     fi
+    grep -qiE "developer mode (is )?(disabled|not enabled)|enable developer mode" "$PHONE/xcode.log" && developer_mode
     if grep -qE "No Accounts|no account for team|session has expired|Unable to log in|PLA Update available" "$PHONE/xcode.log"; then
       open -a "$XCODE" 2>/dev/null
       your_step "sign in to Xcode again" "In Xcode: menu Xcode, Settings, Accounts. Sign in to your Apple ID again, and accept new terms if it shows any."
@@ -213,6 +243,7 @@ if [ "$again" = yes ]; then
   say "Putting it on the phone. Keep it unlocked ..."
   if ! xcrun devicectl device install app --device "$UDID" "$BUILT" > "$PHONE/install.log" 2>&1; then
     cat "$PHONE/install.log"
+    grep -qi "developer mode" "$PHONE/install.log" && developer_mode
     stop "the app did not go onto the phone. Unlock the phone and run this again; if it stops here twice, tell Claude."
   fi
   printf '%s %s %s\n' "$build" "$(date +%s)" "$UDID" > "$PHONE/installed.txt"

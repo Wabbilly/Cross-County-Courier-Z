@@ -22,6 +22,7 @@ const SPOTS := [
 # Where the camera stands for a tab, a spot or a slot: [turn, height (both radians), distance, point it looks at].
 const VIEWS := {
     "jobs": [0.656, 0.189, 9.76, Vector3(-0.25, 0.92, 0.7)],
+    "trailer": [0.72, 0.15, 10.2, Vector3(-0.35, 1.1, 2.4)],      # with one on the hitch
     "custom": [2.62, 0.14, 6.9, Vector3(0.15, 0.62, -0.4)],
     "service": [2.62, 0.2, 8.0, Vector3(0.15, 0.62, -0.4)],
     "front": [2.62, 0.157, 7.2, Vector3(0.15, 0.62, -0.4)], "plate": [-1.95, 0.16, 7.4, Vector3(0, 0.7, 0.1)], "win": [-1.95, 0.2, 6.4, Vector3(0, 0.95, 0.1)],
@@ -267,6 +268,8 @@ func _look_at_tab() -> void:
     elif open == "extras":
         var e := _picked_extra()
         _view("paint" if e.is_empty() or e[0] != "part" else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
+    elif tab == "jobs" and open == "trailer" and Game.slot_job("trailer") != null:
+        _view("trailer")
     else:
         _view(tab)
 

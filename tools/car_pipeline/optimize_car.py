@@ -10,7 +10,7 @@ What it does:
   * drops UVs where the material has no texture, merges duplicate materials and images, shrinks textures
   * shares identical meshes (the four wheels)
 """
-import io, json, struct, sys, hashlib
+import io, json, re, struct, sys, hashlib
 import numpy as np
 import meshoptimizer as mo
 from PIL import Image
@@ -52,6 +52,7 @@ def crew_rule(name):
     if "_Hand" in name or name.endswith("_Sunglasses"): return 0.002
     if name.endswith("_Head"): return 0.003
     if name.endswith("_Upper"): return 0.0035
+    if name.startswith("Crew_Driver_Arm"): return 0.0012      # (right in front of the driver's eyes: coarser, his elbow patches cut through the sleeve)
     if "_Arm" in name: return 0.003
     return 0.006
 
@@ -123,6 +124,8 @@ AUTHORED = {"cabFace", "paint", "paintD", "stripe", "stripeD", "white", "whiteD"
 # rubber) is read at each vertex, blurred, and becomes vertex colour, and all the crew's untextured and flattened surfaces in
 # a piece share one two-sided material. Seen from the chase camera the weave and grain are too fine to miss.
 CREW_KEEP_TEX = ("face", "shirt", "pad", "bandana")
+CUFF_FLARE = 0.14          # how much wider a sleeve gets toward the hand
+CUFF_LID = 0.09            # the piece that lies wholly beyond this along the forearm is the skin that closes the sleeve: it draws in instead
 CREW_FLAT = ("crew",)       # the crew's own vertex-coloured material, "crew_flat"
 def to_srgb(c):
     c = np.clip(np.asarray(c, np.float64), 0, 1)
@@ -387,6 +390,10 @@ for o in kept:
                 continue
         P, N, UV, idx = compact(P, N, UV, idx)
         N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        if re.fullmatch(r"Crew_(Driver|Gunner)_Arm[LR]_Lo", o.name or ""):      # the cuffs open a little, so no wrist pokes through a sleeve when the hand bends
+            flare = 1.0 + (-0.12 if P[:, 1].min() > CUFF_LID else CUFF_FLARE) * np.clip((P[:, 1] - 0.07) / 0.045, 0.0, 1.0)
+            if "--report" in sys.argv: print("   cuff", o.name, crew_name(mi), "from %.3f" % P[:, 1].min(), "%d tris" % (len(idx) // 3))
+            P = P.copy(); P[:, 0] *= flare; P[:, 2] *= flare
         after += len(idx) // 3
         if mi in flat_of:
             fc = to_srgb(flat_color[mi]) if flat_of[mi] == CREW_FLAT else flat_color[mi]
