@@ -28,3 +28,7 @@ Scenery: `looks.tscn` takes pictures of every look and sub-look from the same sp
 Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
 With `--headless -- --list` it prints what stands at every closed exit of the country.
+
+The car's parts: `parts.tscn` takes one picture per state of the car and camera from one start (`--sets=win,roof,engine,front,glass,hood,extras,nose,gear --views=driver,chase,bumper`,
+or your own states: `--only=win:3+glass.ws:2,engine:3`), with draw calls and triangles. `--behind=bike:25:5,rammer:40` puts raiders on the road behind, held at that distance, for the
+driver's mirror, and prints what the mirror itself costs. `--late` is the lowest sun. For detail run it at `--resolution 1170x2532` on a screen that big.

@@ -172,8 +172,9 @@ var CFG := {
             # cameras that ride on the car (scripts/run_cams.gd). New ones go at the end: the save remembers the number.
             # at: car space, metres (forward, up, toward the gun side). look: degrees up. sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
             {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6},
+            # jolt: share of a hit's shake that moves the camera from its place (from his seat a full one would put his head through the roof)
             # cabin: how muffled the world outside is (scripts/run_sound.gd)
-            {"name": "Driver", "on_car": "cabin", "at": [0.1, 1.255, -0.4], "look": -15.0, "fov": 58.0, "tall": 74.0, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
+            {"name": "Driver", "on_car": "cabin", "at": [0.1, 1.255, -0.4], "look": -12.5, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
         "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
@@ -502,7 +503,9 @@ var CFG := {
             "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun
         "needle": 7.0, "shiver": 0.35, "temp": [0.4, 0.86], "oil": [0.66, 0.2],      # how quickly needles follow, degrees they tremble; temperature and oil: with a whole car and with a wreck
         "revs": {"idle": 0.12, "change_up": 0.66, "change_down": 0.38},      # shares of the tachometer
-        "mirror": {"size": [288, 72], "every": 2, "fov": 42.0, "far": 120.0, "look": -0.05, "turn": 0.1},      # its picture, drawn every so many frames (0 = plain glass)
+        # the mirror's picture, drawn every so many frames (0 = plain glass): pixels, degrees across, metres it sees, where it looks from (metres behind the middle of the car), how far it looks down, how bright (over 1 makes up for
+        # the picture being toned twice); hold: how much of its place in his view it keeps while his head moves (0 = fixed to the car); clear: metres it stays off the windscreen; full: raiders behind that it draws in full, the rest as one small mesh each; mark: see RunCabin.marks()
+        "mirror": {"size": [512, 134], "every": 2, "fov": 25.0, "far": 120.0, "from": 0.4, "look": -0.02, "light": 1.1, "hold": 0.85, "clear": 0.004, "full": 1, "mark": {"badge": 26.0, "most": 5}},
         "wiper": {"wait": 0.35, "time": 0.95, "sweeps": 2, "sweep": 1.5, "reach": 0.6},      # seconds, radians, metres
         "blood": {"small": 3, "big": 7, "most": 16, "dries": 9.0},
         "tags": {"stiff": 70.0, "damp": 2.2}, "smoke": 0.3,      # smoke: how much of the engine's smoke he sees

@@ -815,6 +815,7 @@ func _camera(k: float) -> void:
     cam.fov = lerpf(cams.fov(), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
+    cams.cabin.hang(cam)      # (the driver's mirror)
     if test_cam.size() == 6:
         rig.nose_seen = true
         cam.cull_mask = CarRig.SEEN[""]

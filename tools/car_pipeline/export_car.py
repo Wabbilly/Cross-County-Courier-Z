@@ -86,6 +86,8 @@ EXPORT = r"""
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
     pg = b.new_page(viewport={'width': 1000, 'height': 800})
+    # the page rolls dice for rust, grime and cracks: the same dice every time, so an export only changes what was changed in the page
+    pg.add_init_script("(()=>{let a=20261219;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})()")
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e) + ' @ ' + (e.stack or '')[:200]))
     pg.goto('file://' + os.path.abspath('page.html'))

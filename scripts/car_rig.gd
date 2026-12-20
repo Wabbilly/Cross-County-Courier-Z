@@ -20,7 +20,9 @@ const SHADOW_CASTERS := ["Body", "Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_
 const ON_CAR := 2
 const ON_NOSE := 4
 const ON_CABIN := 8
-const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN}      # view -> cull mask (1 is the world)
+const ON_EYE := 16         # not the car: raiders that the driver sees but his mirror shows as something simpler, which is on the mirror's own layer (RunCabin._thin_out)
+const ON_MIRROR := 32
+const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN | ON_EYE}      # view -> cull mask (1 is the world)
 const NOSE_PARTS := ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"]
 # From the driver's seat: what is left out because his own head is there, because it is behind him, or because the cockpit has its own version of it
 # (the windscreen's glass and its crack, and the shutters, which are louvres he can see through). What is not listed is drawn if it is in the picture.

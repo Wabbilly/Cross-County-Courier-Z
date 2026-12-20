@@ -71,6 +71,7 @@ static var DATA := {
     # the hour of a trip: [how often, how much lower the sun stands, how much warmer the light, what it turns towards]. Never dark: the dead and the signs have to be seen.
     "hours": [{"name": "day", "often": 0.62, "sun": 1.0, "warm": 0.0, "tone": "ffffff"}, {"name": "late", "often": 0.25, "sun": 0.62, "warm": 0.3, "tone": "ffc890"}, {"name": "early", "often": 0.13, "sun": 0.7, "warm": 0.2, "tone": "ffd8c8"}],
     "tint_jitter": 0.08,         # each prop's colour is nudged lighter or darker by up to this share
+    "sun_shadow": [0.1, 5.0],   # how far a shadow is held off what throws it (Godot's bias and normal bias): with less, flat panels like the hood and the roof draw rings of shadow on themselves
     "sun_angle": [-0.95, 1.0],  # radians: down from the horizon, and round from straight ahead
     # the road itself: colour, and shares of cracks, blown sand, concrete joints, rain, paint left. The other colours are for the ramps (scripts/run_ramps.gd).
     "road": {"asphalt": "6c6a66", "line_left": "d9b23c", "line_right": "e8e6df", "dashes": "e8e6df", "cracked": 0.5, "dusty": 0.35, "slabs": 0.0, "wet": 0.0, "fresh": 0.7},

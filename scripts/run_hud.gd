@@ -305,17 +305,10 @@ func _draw_threats() -> void:
     var y1: float = 540.0 + _bot()
     var taken := {}
     var inside: bool = run.cams.on == "cabin"
+    var behind := []
     for e in threats():
         var blink: float = 0.55 + 0.45 * absf(sin(t * 10.0)) if e.hot else 1.0
-        if e.side == "B" and inside:      # over the mirror, so nothing lies on the wheel or the gauges; a mirror turns left and right round, this does not
-            var x: float = clampf(size.x - 96.0 + e.across * 12.0, size.x - 150.0, size.x - 62.0)
-            var c := Vector2(x, top_origin().y + 239.0)
-            draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 24), c + Vector2(8, 24), c + Vector2(0, 16)]), Color(RED, blink))
-            _threat_badge(c, e, blink)
-            _text(c + Vector2(22, 6), "%d m" % int(maxf(0.0, e.along - 2.6)), 16, Color(CREAM, blink))
-            if e.get("lane", false):      # the lane it is coming down, along the top of the dash: in front of you means it is your lane
-                var mid: float = size.x * 0.5 + e.across * 46.0
-                draw_colored_polygon(PackedVector2Array([Vector2(mid - 78, 392 + _bot() * 0.5), Vector2(mid + 78, 392 + _bot() * 0.5), Vector2(mid + 92, 408 + _bot() * 0.5), Vector2(mid - 92, 408 + _bot() * 0.5)]), Color(RED, 0.8 * blink))
+        if e.side == "B" and inside: behind.append(e)      # marked on the mirror, below
         elif e.side == "B":
             var x: float = clampf(size.x * 0.5 + e.across * 30.0, 40.0, size.x - 40.0)
             var c := Vector2(x, y1 + 12.0)
@@ -332,6 +325,7 @@ func _draw_threats() -> void:
             var out := -1.0 if e.side == "L" else 1.0
             draw_colored_polygon(PackedVector2Array([c + Vector2(out * 24, 0), c + Vector2(out * 12, -10), c + Vector2(out * 12, 10)]), Color(RED, blink))
             _threat_badge(c, e, blink)
+    run.cams.cabin.marks(self, behind)      # (scripts/run_cabin.gd)
 
 func _threat_badge(c: Vector2, e: Dictionary, a: float) -> void:
     draw_circle(c, 17.0, Color(0.05, 0.04, 0.04, 0.8), true, -1.0, true)

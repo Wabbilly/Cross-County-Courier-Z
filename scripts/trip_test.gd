@@ -69,7 +69,8 @@ func _go() -> void:
             for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
             var name: String = a.trim_prefix("--only=")
             _open_gates()
-            error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
+            if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
             return get_tree().quit(0)
@@ -110,6 +111,7 @@ func _go() -> void:
     if error == "": error = await _check_headguns()
     if error == "": error = await _check_cams()
     if error == "": error = await _check_cabin()
+    if error == "": error = await _check_car()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_road()
@@ -2018,6 +2020,8 @@ func _check_cams() -> String:
     return ""
 
 # ----- the driver's view: the cockpit is drawn there and nowhere else, its gauges read true, and glass, shutters, gloves, engine and mirror follow the car
+func _check_car(one := "") -> String: return await load("res://scripts/trip_test_car.gd").new(self).run(one)      # the driver's mirror, the bolt-on extras
+
 func _check_cabin() -> String:
     var cabin := _cam_named("cabin")
     if cabin != Game.CFG.run.cams.size() - 1 or float(Game.CFG.run.cams[cabin].get("cabin", 0.0)) <= 0.0:

@@ -29,6 +29,10 @@ var tags_v := Vector2.ZERO
 var eye_in: SubViewport
 var eye_cam: Camera3D
 var mirror_n := 0
+var plain := {}                 # raiders the mirror shows as their one small mesh: rig -> [its meshes with the layers they had, the stand-in]
+var mirror: Node3D              # the whole mirror, and where the car file puts it: that is its place for a head that keeps still
+var mirror_rest: Transform3D
+var mirror_seen: Transform3D    # that place as his eye sees it
 
 func setup(r: Node) -> void:
     run = r
@@ -48,6 +52,25 @@ func setup(r: Node) -> void:
     for id in ["Wiper_L", "Wiper_R"]: wiper_rest[id] = rig.part(id).transform
     _mirror()
 
+# His eye as the car file was built for: at its place, looking straight ahead and down a little. Car space.
+static func still_eye(c: Dictionary) -> Transform3D:
+    return Transform3D(Basis.looking_at(Vector3(1.0, tan(deg_to_rad(float(c.look))), 0.0)), Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2])))
+
+# The mirror hangs close to him, so a head that moves a hand's width would see it swing across the screen. It keeps most of its place in his view instead.
+# Called by run.gd once the camera is where it will be drawn from, shake and all.
+func hang(cam: Camera3D) -> void:
+    if not on or mirror == null: return
+    var to: Transform3D = (mirror.get_parent() as Node3D).global_transform.orthonormalized().affine_inverse() * cam.global_transform * mirror_seen
+    mirror.transform = mirror_rest.interpolate_with(to, float(K.mirror.hold))
+    var out := -1.0      # a hard swerve throws him so far that it would go through the windscreen: there it stops short of the glass
+    for c in back_corners(): out = maxf(out, (glass.affine_inverse() * (mirror.transform * c)).z + float(K.mirror.clear))
+    if out > 0.0: mirror.position -= glass.basis.z * out
+
+# The four corners at the back of the mirror's shell, in its own space.
+func back_corners() -> Array:
+    var g := rig.part("Cabin_Mirror_Glass")
+    return [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(func(k): return g.transform * Vector3(0.0483 * k.x, 0.0143 * k.y, -0.0125))
+
 # Switched to or away from the driver's view.
 func show(yes: bool) -> void:
     if yes == on: return
@@ -55,8 +78,10 @@ func show(yes: bool) -> void:
     rig.crew.from_seat = yes
     if eye_in: eye_in.render_target_update_mode = SubViewport.UPDATE_DISABLED
     if not yes:
+        for rig_ in plain.keys(): _plain(rig_, false)
         if rig.smoke: (rig.smoke.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color.a = 1.0
         for id in wiper_rest: rig.part(id).transform = wiper_rest[id]
+        if mirror: mirror.transform = mirror_rest
         drops.clear()
         wipe_t = 99.0
         head = Vector3.ZERO
@@ -90,8 +115,9 @@ func tick(dt: float) -> void:
     _wipe(dt)
     mirror_n += 1
     if eye_in and mirror_n % int(K.mirror.every) == 0:
+        _thin_out()
         var m := rig.part("Cabin_Mirror_Glass")
-        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(float(K.mirror.turn), float(K.mirror.look), 1.0)), Vector3(m.global_position.x, m.global_position.y, (RunTrailer.Z1 + 0.2) if run.trailer else 3.2))      # from behind the car, or behind the trailer: a trailer would fill it
+        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.0, float(K.mirror.look), 1.0)), Vector3(run.car_x, m.global_position.y, (RunTrailer.Z1 + 0.2) if run.trailer else float(K.mirror.from)))      # from his place (the car itself is not in the picture), or from behind the trailer: that would fill it
         eye_in.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _readings() -> Dictionary:
@@ -153,7 +179,8 @@ func splat(big: bool) -> void:
     if not on or Game.glass_state("ws") == 2: return
     if blood == null: _blood()
     for i in range(int(K.blood.big if big else K.blood.small)):
-        drops.append({"at": Vector2(rng.randf_range(0.05, 0.8), rng.randf_range(0.08, 0.72)), "r": rng.randf_range(0.025, 0.075) * (1.5 if big and i == 0 else 1.0), "turn": rng.randf() * TAU, "age": 0.0})
+        var r := rng.randf_range(0.025, 0.075) * (1.5 if big and i == 0 else 1.0)
+        drops.append({"at": Vector2(rng.randf_range(0.03 + r * 1.8, 0.8), rng.randf_range(0.08, 0.72)), "r": r, "turn": rng.randf() * TAU, "age": 0.0})      # (clear of the pillar: blood is on the glass)
     while drops.size() > int(K.blood.most): drops.pop_front()
     if wipe_t > float(K.wiper.wait) + float(K.wiper.time) * int(K.wiper.sweeps): wipe_t = 0.0
 
@@ -222,14 +249,19 @@ func _wipe(dt: float) -> void:
 func _mirror() -> void:
     var M: Dictionary = K.mirror
     var m := rig.part("Cabin_Mirror_Glass") as MeshInstance3D
+    mirror = rig.part("Cabin_Mirror")
+    if mirror:
+        mirror_rest = mirror.transform
+        mirror_seen = still_eye(Game.CFG.run.cams.filter(func(c): return c.get("on_car", "") == "cabin")[0]).affine_inverse() * mirror_rest
     if m == null or int(M.every) <= 0: return
     eye_in = SubViewport.new()
     eye_in.size = Vector2i(int(M.size[0]), int(M.size[1]))
     eye_in.render_target_update_mode = SubViewport.UPDATE_DISABLED
     eye_in.positional_shadow_atlas_size = 0
+    eye_in.msaa_3d = Viewport.MSAA_2X      # (a bike far behind is a few dots wide)
     run.add_child(eye_in)
     eye_cam = Camera3D.new()
-    eye_cam.cull_mask = 1
+    eye_cam.cull_mask = 1 | CarRig.ON_MIRROR
     eye_cam.keep_aspect = Camera3D.KEEP_WIDTH
     eye_cam.fov = float(M.fov)
     eye_cam.far = float(M.far)
@@ -244,9 +276,89 @@ func _mirror() -> void:
         mat.albedo_texture = eye_in.get_texture()
         mat.uv1_scale = Vector3(-float(e[2]), 1, 1)
         mat.uv1_offset = Vector3(float(e[1]) + float(e[2]), 0, 0)
-        mat.albedo_color = Color(0.82, 0.87, 0.9)
+        mat.albedo_color = Color(0.97, 1.0, 1.0) * float(M.light)
         mat.cull_mode = BaseMaterial3D.CULL_DISABLED
         var quad := QuadMesh.new()
         quad.size = Vector2(pane.mesh.get_aabb().size.x, pane.mesh.get_aabb().size.y)
         pane.mesh = quad
         pane.material_override = mat
+
+# A pack close behind would cost the mirror a hundred draw calls. Only the nearest few are drawn in full there (CFG.cabin.mirror.full); the rest are shown as the one
+# small mesh they have for far off. Through the windscreen nothing changes: their own meshes move to a layer that only the driver's eye draws.
+func _thin_out() -> void:
+    var back: Array = run.raiders.cars.filter(func(r): return r.rig != null and is_instance_valid(r.rig) and r.node.visible and r.z > 4.0)
+    back.sort_custom(func(a, b): return a.z < b.z)
+    var want := back.slice(int(K.mirror.full)).map(func(r): return r.rig)
+    for r in plain.keys():
+        if not is_instance_valid(r): plain.erase(r)
+        elif not r in want: _plain(r, false)
+    for r in want:
+        if not plain.has(r): _plain(r, true)
+
+func _plain(r, yes: bool) -> void:
+    if not yes:
+        if is_instance_valid(r):
+            for e in plain[r][0]:
+                if is_instance_valid(e[0]): e[0].layers = e[1]
+            if is_instance_valid(plain[r][1]): plain[r][1].queue_free()
+        plain.erase(r)
+        return
+    var far := (r as EnemyRig).part("Far") as MeshInstance3D
+    if far == null: return
+    var was := []
+    for n in r.find_children("*", "MeshInstance3D", true, false):
+        if n == r.shadow: continue
+        was.append([n, n.layers])
+        n.layers = CarRig.ON_EYE
+    var stand_in := MeshInstance3D.new()
+    stand_in.mesh = far.mesh
+    stand_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    stand_in.layers = CarRig.ON_MIRROR
+    far.get_parent().add_child(stand_in)
+    stand_in.transform = far.transform
+    plain[r] = [was, stand_in]
+
+# ---------- what is coming up behind, marked on the mirror by the HUD: an arrow over each one in the glass, and beside the mirror a badge and the distance of the
+# one that matters most (about to hit, else the nearest). hud is RunHud, list what RunHud.threats() says is behind. Nothing lies on the road or the gauges.
+func glass_rect() -> Rect2:      # the mirror's glass on the screen, in the HUD's own units
+    var m := rig.part("Cabin_Mirror_Glass") as MeshInstance3D
+    if m == null: return Rect2()
+    var half := m.mesh.get_aabb().size * 0.5
+    var r := Rect2()
+    for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+        var p: Vector2 = run.cam.unproject_position(m.global_transform * Vector3(half.x * k.x, half.y * k.y, 0.0))
+        if r == Rect2(): r = Rect2(p, Vector2.ZERO)
+        else: r = r.expand(p)
+    return r
+
+# Where something behind shows in the glass: 0..1 from its left and top edge, beyond that when it is out of the picture.
+func in_glass(p: Vector3) -> Vector2:
+    var px := eye_cam.unproject_position(p) / Vector2(eye_in.size)
+    return Vector2(1.0 - px.x, px.y)      # (a mirror swaps left and right)
+
+func marks(hud: RunHud, list: Array) -> void:
+    if list.is_empty() or eye_in == null: return
+    var r := glass_rect()
+    var C: Dictionary = K.mirror.mark
+    var first: Dictionary = list[0]
+    for e in list:
+        if (e.hot and not first.hot) or (e.hot == first.hot and e.along < first.along): first = e
+    var n := 0
+    for e in list:
+        var blink: float = 0.55 + 0.45 * absf(sin(hud.t * 10.0)) if e.hot else 1.0
+        if e.get("lane", false):      # the lane it is coming down, along the top of the dash: in front of you means it is your lane
+            var mid: float = hud.size.x * 0.5 + e.across * 46.0
+            var y: float = r.end.y + 104.0
+            hud.draw_colored_polygon(PackedVector2Array([Vector2(mid - 78, y), Vector2(mid + 78, y), Vector2(mid + 92, y + 16), Vector2(mid - 92, y + 16)]), Color(RunHud.RED, 0.8 * blink))
+        if n >= int(C.most): continue
+        n += 1
+        var at := in_glass(run.bend.point(Vector3(run.car_x + e.across, 1.0, maxf(float(e.along), eye_cam.global_position.z + 1.0))))
+        var c := Vector2(clampf(r.position.x + r.size.x * at.x, r.position.x + 7.0, r.end.x - 7.0), r.position.y + 1.0)      # on the frame, so it does not hide what it points at
+        var arrow := PackedVector2Array([c + Vector2(-6.5, -9), c + Vector2(6.5, -9), c])
+        if at.x < 0.0: arrow = PackedVector2Array([c + Vector2(5, -11), c + Vector2(5, 1), c + Vector2(-6, -5)])      # it is beside the picture
+        elif at.x > 1.0: arrow = PackedVector2Array([c + Vector2(-5, -11), c + Vector2(-5, 1), c + Vector2(6, -5)])
+        hud.draw_colored_polygon(arrow, Color(RunHud.RED, blink))
+    var b: float = 0.55 + 0.45 * absf(sin(hud.t * 10.0)) if first.hot else 1.0
+    var at := Vector2(r.position.x - float(C.badge), r.get_center().y - 8.0)
+    hud._threat_badge(at, first, b)
+    hud._text(at + Vector2(0, 33), "%d m" % int(maxf(0.0, first.along - 2.6)), 15, Color(RunHud.CREAM, b), 1)

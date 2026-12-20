@@ -118,6 +118,9 @@ func _setup() -> void:
     shadow.position.y = 0.03
     shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(shadow)
+    # its parts swap with the one far mesh each at their own distance: that one stays until the last of them is there, or half a truck would be missing for a moment
+    for n in ["Far", "Far_Wrecked", "Far_Trailer", "Far_Trailer_Wrecked"]:
+        if part(n): (part(n) as GeometryInstance3D).visibility_range_begin -= length() * 0.5
 
 # Width (across the road) and length of the vehicle, from its wheel positions.
 func _footprint() -> Vector2:
