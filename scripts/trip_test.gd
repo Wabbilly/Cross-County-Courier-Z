@@ -909,7 +909,7 @@ func _check_crashes() -> String:
         if run.raiders.dolls.filter(func(d): return d.on).size() != 2: return "a %s crash did not throw both riders" % how
         if absf(float(Game.state.cash) - cash - b.bounty) > 0.5: return "a %s crash paid %.0f" % [how, float(Game.state.cash) - cash]
         var lost: float = Game.max_health() - float(Game.state.health)
-        if lost <= 0.0 or lost > 6.0: return "a %s crash cost the car %.1f" % [how, lost]
+        if lost <= 0.0 or lost > 6.0 * run.threat_hurt: return "a %s crash cost the car %.1f" % [how, lost]
         if Game.state.dmg.values().max() < 0.08: return "a %s crash left no dent" % how
         if run.raiders.wrecks.size() != 1: return "a %s crash left no wreck" % how
         var w: BikeWreck = run.raiders.wrecks[0]
