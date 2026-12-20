@@ -14,7 +14,8 @@ fake sw_vers 'cat "$S/macos"'
 fake df 'echo head; echo "disk 900 100 756 1% /"'
 fake open 'echo "open $*" >> "$S/calls"'
 fake osascript 'cat > /dev/null; echo "box $3" >> "$S/calls"'
-fake defaults '[ -f "$S/team" ] && cat "$S/team"'
+fake defaults '[ -f "$S/signed" ] && echo "username = a@b.c;"
+[ -f "$S/team" ] && cat "$S/team"'
 fake shasum 'a="$2"; shift 2; exec sha${a}sum "$@"'
 fake xcodebuild 'echo "xcodebuild $*" >> "$S/calls"
 [ "$1" = -version ] && { [ -f "$S/license" ] || { echo "you have not agreed"; exit 69; }; echo "Xcode 27.3"; echo "Build version 27D1"; exit 0; }
@@ -41,6 +42,7 @@ echo 26.1 > "$S/macos"; go "old macOS" "update macOS first" 2
 echo 27.2 > "$S/macos"; go "no Xcode" "install Xcode" 2
 mkdir -p "$W/Xcode.app"; go "Xcode never opened" "open Xcode once" 2
 touch "$S/license"; go "no Apple ID" "sign in to Xcode" 2
+touch "$S/signed"; go "signed in, no team" "make a certificate in Xcode" 2
 printf '{\n  "A-1" = (\n  {\n  isFreeProvisioningTeam = 1;\n  teamID = AB12CD34EF;\n  teamName = "Billy (Personal Team)";\n  });\n}\n' > "$S/team"
 echo '{"result":{"devices":[]}}' > "$S/devices"; go "no phone" "plug in your iPhone" 2
 phones unpaired ',"transportType":"wired"' disabled; go "phone not trusted" "tap Trust on the iPhone" 2

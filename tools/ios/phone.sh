@@ -85,6 +85,12 @@ fi
 if [ -z "$TEAM" ]; then
   say "Xcode's own settings about accounts and teams (names only): $(printf '%s\n' "$teams" | grep -oE '^    "?[A-Za-z0-9_.]*(Team|Account|Provisioning)[A-Za-z0-9_.]*' | tr -d ' "' | sort -u | tr '\n' ' ')"
   open -a "$XCODE" 2>/dev/null
+  if defaults read com.apple.dt.Xcode DVTDeveloperAccountManagerAppleIDLists 2>/dev/null | grep -q '@'; then      # signed in, but Xcode has not written down his team yet: a certificate carries it
+    say "Signed in: yes. Team: not written down yet."
+    your_step "make a certificate in Xcode" "You are signed in, good. Xcode just has not set up your team yet." \
+      "Click on Xcode and press Command and comma together. Click Accounts, then your account, then the line with (Personal Team)." \
+      "Press Manage Certificates, then + at the bottom left, then Apple Development, then Done."
+  fi
   your_step "sign in to Xcode with your Apple ID" "Xcode is open. At the top left of the screen click the word Xcode, then Settings, then Accounts (it may be called Apple Accounts)." \
     "Press + or Add Apple Account and sign in. A free one is enough, nothing to pay." "Click on your account once, so that your name with (Personal Team) shows. You do not need a project."
 fi
