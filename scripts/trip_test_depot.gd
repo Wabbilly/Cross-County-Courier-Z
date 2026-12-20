@@ -7,7 +7,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["after", "paint", "tickets", "fill"]:
+    for check in ["after", "paint", "tickets", "fill", "rough"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         if error != "": return "depot, %s: %s" % [check, error]
@@ -308,3 +308,75 @@ func _drive_round() -> Dictionary:
                 Game.state.cargo.erase(j)
     Game.state = keep
     return days
+
+# ---------- setting off in rough shape: one card, red gauges, fixing or driving on; with jobs on the way it is the same card; it never blocks
+func _cards() -> Array: return t.main.current.get_children().filter(func(c): return c is MapAlong)
+
+func _set_up(shape: Dictionary, along: bool) -> bool:      # a depot with (or without) a job on the way to the load's drop, and the map open on it
+    for k in range(80):
+        seed(4000 + k)
+        _fresh(["DEN", "DFW", "OKC", "ABQ"][k % 4], 5000.0)
+        Game.refresh_board()
+        var best = null
+        for j in Game.state.board:
+            if Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j
+        if best == null: continue
+        Game.take_job(int(best.id))
+        if Game.jobs_along(best.dest).is_empty() == along: continue
+        Game.state.merge(shape, true)
+        t.main.go("map", {"town": String(best.dest)})
+        await t._frames(5)
+        return true
+    return false
+
+func _rough() -> String:
+    var full: float = float(Game.CFG.ammo_max)
+    for c in [[{"health": 90.0, "ammo": full}, 0], [{"health": 30.0, "ammo": full}, 1], [{"health": 100.0, "ammo": full * 0.4}, 1], [{"health": 49.0, "ammo": full * 0.49}, 2], [{"health": 51.0, "ammo": full * 0.51}, 0]]:
+        for along in [false, true]:
+            if not await _set_up(c[0], along): return "no board to try it on"
+            t._press("Drive to")
+            await t._frames(3)
+            var want: bool = c[1] > 0 or along
+            if _cards().size() != (1 if want else 0): return "%d cards with %s and jobs on the way %s" % [_cards().size(), str(c[0]), along]
+            if not want:
+                if t.main.screen != "run": return "nothing to say, and the car does not leave"
+                continue
+            if _cards()[0].rough.size() != c[1] or _cards()[0].rows.is_empty() == along: return "the card shows %d gauges with %s" % [_cards()[0].rough.size(), str(c[0])]
+            if c[1] == 0: continue
+            # fixing: what is low is full again, for what the button said, and the car leaves at once
+            var cash: float = Game.state.cash
+            var cost := 0.0
+            for r in Depot.rough(): cost += float(r.cost)
+            var b: Button = t._all_buttons(_cards()[0], []).filter(func(x): return x.custom_minimum_size.y == 62.0)[0]
+            if not b.accessibility_name.contains(UI.money(cost)): return "the button does not say %s: %s" % [UI.money(cost), b.accessibility_name]
+            var loads: int = Game.state.cargo.size()
+            if along:
+                t._press("Add ")
+                await t._frames(3)
+                b = t._all_buttons(_cards()[0], []).filter(func(x): return x.custom_minimum_size.y == 62.0)[0]
+            b.pressed.emit()
+            await t._frames(4)
+            if t.main.screen != "run": return "%s does not drive" % b.accessibility_name
+            if not Depot.rough().is_empty(): return "the car still leaves in rough shape"
+            if absf(cash - cost - float(Game.pending_run.gas_paid) - float(Game.state.cash)) > 1.5: return "fixing cost %.1f, not %.1f" % [cash - float(Game.state.cash) - float(Game.pending_run.gas_paid), cost]
+            if Game.state.cargo.size() != loads + (1 if along else 0): return "the job on the way was not loaded"
+    # driving anyway, as it is
+    if not await _set_up({"health": 20.0, "ammo": 0.0}, false): return "no board"
+    t._press("Drive to")
+    await t._frames(3)
+    if not t._press("Drive anyway"): return "no way to drive anyway"
+    await t._frames(4)
+    if t.main.screen != "run" or float(Game.state.health) != 20.0: return "Drive anyway does not just drive"
+    # short of cash it offers what that buys; with nothing it only drives
+    for cash in [40.0, 0.0, -90.0]:
+        if not await _set_up({"health": 20.0, "ammo": 100.0}, false): return "no board"
+        Game.state.cash = cash
+        t._press("Drive to")
+        await t._frames(3)
+        var big: Array = t._all_buttons(_cards()[0], []).filter(func(x): return x.custom_minimum_size.y == 62.0)
+        if big.size() != 1 or big[0].disabled or big[0].accessibility_name.begins_with("Drive anyway") != (cash < 1.0): return "with %s the card offers \"%s\"" % [UI.money(cash), big[0].accessibility_name]
+        big[0].pressed.emit()
+        await t._frames(4)
+        if t.main.screen != "run" or (cash > 0.0 and float(Game.state.health) <= 20.0): return "with %s the car does not leave, or not fixed as far as it goes" % UI.money(cash)
+    print("TRIP rough shape: one card for low health, low ammo and jobs on the way; it fixes for its price, offers what the cash buys, and always lets you drive")
+    return ""

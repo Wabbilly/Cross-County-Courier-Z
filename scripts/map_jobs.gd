@@ -92,8 +92,8 @@ func draw(ink: Control) -> void:
         ink.draw_string(UI.font("heavy"), Vector2(x, r.position.y + 18.5), t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.INK if t.on else Color(UI.DARK, 1.0 if soft == 1.0 else 0.7))
         ink.draw_rect(r, map.PEN, false, 1.4)
 
-func hidden(r: Rect2) -> bool:      # under a card, or off the side
-    return (map.card.visible and Rect2(map.card.position, map.card.size).intersects(r)) or (map.legend.visible and Rect2(map.legend.position, map.legend.size).intersects(r)) or r.end.x < 4.0 or r.position.x > map.size.x - 4.0
+func hidden(r: Rect2) -> bool:      # under a card, or cut off by the side
+    return (map.card.visible and Rect2(map.card.position, map.card.size).intersects(r)) or (map.legend.visible and Rect2(map.legend.position, map.legend.size).intersects(r)) or r.position.x < 2.0 or r.end.x > map.size.x - 2.0
 
 func tapped(at: Vector2) -> String:      # the town whose ticket is under the finger, or ""
     var best := ""

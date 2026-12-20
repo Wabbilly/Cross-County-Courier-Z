@@ -44,9 +44,10 @@ func _press(text: String) -> bool:
             return true
     return false
 
-func _past_along() -> void:      # the card about jobs on the way, if this depot has any: drive on without them
+func _past_along() -> void:      # the card about jobs on the way and a car in rough shape, if there is one: drive on as it is
     await _frames(2)
-    if main.screen == "map" and main.current.get_children().any(func(c): return c is MapAlong): _press("Drive without")
+    if main.screen == "map" and main.current.get_children().any(func(c): return c is MapAlong):
+        if not _press("Drive without"): _press("Drive anyway")
 
 func _touch(index: int, at: Vector2, pressed: bool) -> void:      # a finger going down or lifting, as the screen reports it
     var ev := InputEventScreenTouch.new()

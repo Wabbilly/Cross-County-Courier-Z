@@ -1,7 +1,8 @@
 class_name MapAlong
 extends Control
-# The little card the map puts up when you set off and this depot has jobs whose drops lie on the road you are about to drive anyway
-# (Game.jobs_along): tap to add them, then drive. It never offers one that costs extra miles or makes a load you carry later.
+# The one card between Drive and the road, only when there is something to say. Health or ammo under half (note N34): red gauges, and one button that
+# puts them right and drives. Jobs here that drop off on the road you are about to drive anyway (Game.jobs_along): tap to add them. It never offers
+# one that costs extra miles or makes a load you carry later, and it never stops you from driving.
 
 const MOST := 4              # rows at most, the best paid first
 
@@ -9,16 +10,17 @@ var to := ""
 var gate := ""
 var rows: Array = []         # jobs
 var added: Array = []        # the ones tapped
-var leave: Callable          # called with the jobs to take along (none = as it was)
+var rough: Array = []        # what is low: rows of Depot.rows()
+var leave: Callable          # called with the jobs to take along (none = as it was) and whether to fix and reload first
 var card: PanelContainer
 var box: VBoxContainer
-var says: Label
 
-static func show_on(map: Control, to_: String, gate_: String, jobs: Array, act: Callable) -> MapAlong:
+static func show_on(map: Control, to_: String, gate_: String, jobs: Array, rough_: Array, act: Callable) -> MapAlong:
     var a := MapAlong.new()
     a.to = to_
     a.gate = gate_
     a.rows = jobs.slice(0, MOST)
+    a.rough = rough_
     a.leave = act
     map.add_child(a)
     return a
@@ -42,7 +44,6 @@ func _ready() -> void:
 func _place() -> void:
     var w := minf(size.x, UI.WIDE) - 24.0
     card.custom_minimum_size.x = w
-    says.custom_minimum_size.x = w - 30.0      # (a wrapped line knows its height only once it has its width)
     card.reset_size()
     card.position = Vector2((size.x - w) / 2.0, maxf(UI.safe_edges(self).x + 8.0, (size.y - card.size.y) * 0.5))
 
@@ -51,28 +52,55 @@ func _fill() -> void:
         box.remove_child(c)
         c.queue_free()
     var head := UI.hbox(8)
-    head.add_child(UI.middle(UI.grow(UI.line("On your way", 25, UI.INK, "heavy"))))
+    head.add_child(UI.middle(UI.grow(UI.line("Rough shape" if not rough.is_empty() else "On your way", 25, UI.INK, "heavy"))))
     var shut := UI.skin_button("spot", "Back to the map")
     shut.custom_minimum_size = Vector2(44, 44)
     shut.draw.connect(func(): UI.icon(shut, "cross", Vector2(14, 14), 16, UI.INK))
     shut.pressed.connect(queue_free)
     head.add_child(shut)
     box.add_child(head)
-    says = UI.label("%s here %s on the road to %s. No extra miles." % [UI.count(rows.size(), "job"), "drops off" if rows.size() == 1 else "drop off", Game.towns[to].name], 18, UI.MUT)
-    box.add_child(says)
+    for r in rough: box.add_child(_gauge(r))
+    if not rough.is_empty() and not rows.is_empty(): box.add_child(UI.line("On your way", 19, UI.MUT, "bold"))
     for j in rows: box.add_child(_row(j))
     var pay := 0.0
     for j in added: pay += float(j.pay)
-    var go: Button
-    if added.is_empty(): go = UI.go_button("Drive without them" if rows.size() > 1 else "Drive without it", "tap a job to take it along")
-    else: go = UI.go_button("Load %s and drive" % ("it" if added.size() == 1 else "both" if added.size() == 2 else "all %d" % added.size()), "%s more%s" % [UI.money(pay), _cost()])
-    go.pressed.connect(func():
-        queue_free()
-        leave.call(added))
-    box.add_child(go)
+    var more := "%s more%s" % [UI.money(pay), _cost()] if not added.is_empty() else ""
+    var go := func(title: String, sub: String, fix: bool, big := true):
+        var b := UI.go_button(title, sub) if big else UI.button(title, false, 18)
+        b.pressed.connect(func():
+            queue_free()
+            leave.call(added, fix))
+        box.add_child(b)
+    var load_ := "Load %s" % ("it" if added.size() == 1 else ("both" if added.size() == 2 else "all %d" % added.size()))
+    var cost := 0.0
+    for r in rough: cost += float(r.cost)
+    var cash := float(Game.state.cash)
+    if rough.is_empty():
+        if added.is_empty(): go.call("Drive without them" if rows.size() > 1 else "Drive without it", "", false)
+        else: go.call(load_ + " and drive", more, false)
+    elif cash < 1.0:      # nothing to pay with: the gauges are said, the road is yours
+        go.call("Drive anyway" if added.is_empty() else load_ + " and drive", more, false)
+    else:
+        var does := "Fix, reload and drive" if rough.size() == 2 else ("Fix and drive" if rough[0].id == "health" else "Reload and drive")
+        var price := UI.money(cost) if cash >= cost else "%s of %s" % [UI.money(cash), UI.money(cost)]
+        go.call("%s, %s" % [does, price] if cash >= cost else does, more if cash >= cost else price + (", " + more if more != "" else ""), true)
+        go.call("Drive anyway", "", false, false)
     _place()
     await get_tree().process_frame
     if is_inside_tree(): _place()
+
+# One thing that is low: its sign, how much is left on a red gauge, and the word for it.
+func _gauge(r: Dictionary) -> Control:
+    var h := UI.hbox(10)
+    h.custom_minimum_size.y = 30
+    h.add_child(UI.middle(UI.icon_box(r.icon, 22, UI.INK)))
+    h.add_child(UI.middle(UI.bar(clampf(r.share, 0.0, 1.0), UI.gauge_color(r.share), 14)))
+    var has := "%d of %d" % [int(r.has), int(r.full)]
+    var l := UI.line(has, 19, UI.INK, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+    l.custom_minimum_size.x = UI.text_width(has, 19, "bold") + 4.0
+    h.add_child(UI.middle(l))
+    h.add_child(UI.middle(UI.chip("Low", UI.RED)))
+    return h
 
 # What the added loads do to the drive itself: a trailer burns more gas.
 func _cost() -> String:
@@ -90,7 +118,7 @@ func _row(j: Dictionary) -> Button:
     var place := String(Game.SLOT_NAME[j.slot]).to_lower()
     var extra := "fragile" if j.fragile else ("passenger" if j.person == "helpless" else ("shoots too" if j.person == "armed" else ""))
     var b := UI.skin_button("on" if on else "spot", "%s %s to %s, %s" % ["Leave" if on else "Add", j.name, Game.towns[j.dest].name, UI.money(j.pay)])
-    b.custom_minimum_size = Vector2(0, 62)
+    b.custom_minimum_size = Vector2(0, 60)
     var ink := UI.DARK if on else UI.INK
     var soft := UI.DARK if on else UI.MUT
     b.draw.connect(func():
@@ -107,7 +135,7 @@ func _row(j: Dictionary) -> Button:
         var room := b.size.x - mw - 14.0 - 60.0
         var title := "%s to %s" % [j.name, Game.towns[j.dest].name]
         b.draw_string(UI.font("bold"), Vector2(50, 27), title, HORIZONTAL_ALIGNMENT_LEFT, room, UI.fit_size(title, room, 20, 14, "bold"), ink)
-        b.draw_string(UI.font("body"), Vector2(50, 49), "goes in the %s%s" % [place, ", " + extra if extra != "" else ""] if j.slot != "trailer" else "on a trailer", HORIZONTAL_ALIGNMENT_LEFT, room, 17, soft))
+        b.draw_string(UI.font("body"), Vector2(50, 49), place + (", " + extra if extra != "" else ""), HORIZONTAL_ALIGNMENT_LEFT, room, 17, soft))
     b.pressed.connect(func():
         if added.has(j): added.erase(j)
         else:

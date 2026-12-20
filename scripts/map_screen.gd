@@ -512,6 +512,7 @@ func _make_legend() -> PanelContainer:
 
 # The legend stands in whichever corner of the map has nothing of yours under it.
 func _place_legend() -> void:
+    legend.visible = chain.is_empty()      # what the highlighter means: while you look around, not once a way is drawn
     var open := frame.open_rect()
     var s := legend.get_combined_minimum_size()
     legend.size = s
@@ -556,9 +557,9 @@ func _fill_card() -> void:
         var t: Dictionary = Game.towns[id]
         add.call("%s, %s" % [t.name, t.st], 23, "heavy")
         if drops.has(id):
-            for j in drops[id].jobs: add.call("%s, %s, due %s" % [j.name, UI.money(j.pay), UI.day(float(j.due))], 17, "bold", UI.DARK_GOOD)
-            add.call("late: %d%% less a day" % int(round(float(Game.CFG.late_fee_per_day) * 100.0)), 16, "body")
-        add.call("gas $%.2f, 100 rounds %s" % [float(t.gas), UI.money(t.ammo)], 17, "bold")
+            for j in drops[id].jobs: add.call("%s, %s, by %s" % [j.name, UI.money(j.pay), UI.day(float(j.due))], 17, "bold", UI.DARK_GOOD)
+        v.add_child(UI.middle(UI.signs([["pump", "$%.2f" % float(t.gas), UI.DARK], ["shell", "%s per 100" % UI.money(t.ammo), UI.DARK]])))
+        v.get_child(-1).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
         if not drops.has(id): _region_lines(v, id)
     card.reset_size()
 
@@ -730,7 +731,7 @@ func _fill_sheet() -> void:
         _far_sheet(town)
         return
     var n := chain.size() - 1
-    var there := "there " + UI.day(_arrival(n)).replace("Day", "day").replace(", evening", " evening")
+    var there := UI.day(_arrival(n)).replace(", evening", " evening")
     var late := 0.0
     var look: bool = not jobs.coming().is_empty()      # a job to take there: that is the next step
     if drops.has(sel):
@@ -754,11 +755,11 @@ func _fill_sheet() -> void:
     if not jobs.at_town.is_empty(): jobs.sheet()
     _loads_sheet(late > 0.0)
     if plan.kind == "leg" and plan.risk and jobs.at_town.is_empty():
-        var risk := UI.button("Risk it: straight there, %d miles on a %d mile tank" % [int(plan.miles), int(full_range)], false, 17)
+        var risk := UI.button("Risk it: %d miles on a %d mile tank" % [int(plan.miles), int(full_range)], false, 17)
         risk.accessibility_name = "Risk it to " + town
         risk.pressed.connect(_drive.bind(true))
         sheet.add_child(risk)
-        sheet.add_child(UI.label("You need gas cans off the road, or you get towed back for %s." % UI.money(Game.tow_fee()), 16, UI.BAD))
+        sheet.add_child(UI.line("Run dry: %s tow" % UI.money(Game.tow_fee()), 16, UI.BAD))
     var r: Dictionary = plan.run
     var cost: float = plan.gas
     var fuel: int = r.fuel.size()
@@ -767,7 +768,7 @@ func _fill_sheet() -> void:
         if not hwys.has(leg.hwy): hwys.append(leg.hwy)
     var line := UI.count(fuel, "fuel stop") if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
     if cost >= 0.5:
-        line += ", gas %s%s" % ["about " if fuel > 0 else "", UI.money(cost)] + (" on the tab" if float(Game.state.cash) < cost else "")
+        line += ", gas %s" % UI.money(cost) + (" on the tab" if float(Game.state.cash) < cost else "")
     var says: String = "Drive to %s" % Game.towns[r.to].name if drops.has(r.to) else "Drive here"
     if look:
         jobs.accept_button()
@@ -789,7 +790,7 @@ func _loads_sheet(late: bool) -> void:
         var h := UI.hbox(6)
         h.add_child(UI.grow(UI.line("%s, due %s" % [a.job.name, UI.day(float(a.job.due)).to_lower().get_slice(",", 0)], 18, UI.INK, "body")))
         var ok: bool = float(a.late) <= 0.0
-        var says := "there %s" % UI.day(float(a.day)).to_lower().get_slice(",", 0) + ("" if ok else ", %d%% off" % int(round((1.0 - float(a.share)) * 100.0)))
+        var says := UI.day(float(a.day)).to_lower().get_slice(",", 0) + ("" if ok else ", %d%% off" % int(round((1.0 - float(a.share)) * 100.0)))
         var w := UI.line(says, 18, UI.GOOD if ok else UI.BAD, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
         w.custom_minimum_size.x = UI.text_width(says, 18, "bold") + 4.0
         h.add_child(w)
@@ -799,25 +800,25 @@ func _loads_sheet(late: bool) -> void:
 func _far_sheet(town: String) -> void:
     if plan.has("after_trailer"):
         var drop: String = plan.after_trailer
-        _title("%s: too far while towing" % town, "")
-        sheet.add_child(UI.label("It is %d miles, and a tank goes %d with the trailer on. Drop the trailer in %s first, then you can make it." % [int(plan.miles), int(full_range), Game.towns[drop].name], 18, UI.INK))
-        _go("%s first" % Game.towns[drop].name, "drop the trailer there", _select.bind(drop))
+        _title("%s: too far while towing" % town, "", UI.BAD)
+        _far_line()
+        _go("%s first" % Game.towns[drop].name, "drop the trailer", _select.bind(drop))
     elif plan.miles == INF:
-        _title("The road to %s is closed" % town, "", UI.BAD)
-        sheet.add_child(UI.label("Every way there goes through a road that is being held. Beat whoever holds it and it stays open.", 18, UI.INK))
-        _go("Pick a load", "back in the garage", func(): get_parent().go("garage", {"tab": "jobs"}))
+        _title("%s: road closed" % town, "", UI.BAD)
+        _go("Pick jobs", "", func(): get_parent().go("garage", {"tab": "jobs"}))
     else:
-        _title("%s is out of reach" % town, "", UI.BAD)
-        sheet.add_child(UI.label("It is %d miles, and no chain of depots gets you there on a %d mile tank." % [int(plan.miles), int(full_range)], 18, UI.INK))
-        _go("Get more range", "a bigger tank or roof gas cans", func(): get_parent().go("garage", {"tab": "custom"}))
+        _title("%s: out of reach" % town, "", UI.BAD)
+        _far_line()
+        _go("Get more range", "bigger tank or roof cans", func(): get_parent().go("garage", {"tab": "custom"}))
+
+func _far_line() -> void:      # how far it is, and how far a tank goes
+    sheet.add_child(UI.signs([["pump", "%s miles on a %s mile tank" % [UI.miles(plan.miles), UI.miles(full_range)], UI.BAD]], 18))
 
 # A road somebody holds: who he is, what he pays, what lies behind him, how this car would do, and the button that sends you at him.
 func _gate_sheet(town: String) -> void:
     var r: Dictionary = Game.regions.by_id[plan.gate]
     var boss: Dictionary = Game.regions.boss(plan.gate)
-    var first: bool = Game.regions.of_town(sel).id != plan.gate      # he stands in front of another one's region
-    _title("The road to %s is shut" % town, "", UI.BAD)
-    sheet.add_child(UI.label("%s%s holds every road into %s. Beat him once and they stay open." % ["Before that, " if first else "", boss.name, Game.regions.called(r.id)], 18, UI.INK))
+    _title("%s holds the road" % boss.name, "", UI.BAD)
     var facts := UI.vbox(0)
     var row := func(what: String, says: String, color: Color):
         var h := UI.hbox(8)
@@ -827,19 +828,18 @@ func _gate_sheet(town: String) -> void:
         h.add_child(l)
         facts.add_child(h)
     var depots: int = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.regions.of_town(id).id == plan.gate).size()
-    row.call("Behind him", "%d depots, danger %d of %d" % [depots, int(r.tier), Regions.TIERS], UI.INK)
-    row.call("He is worth", UI.money(Game.boss_bounty(plan.gate)), UI.GOOD)
+    row.call("Behind him", "%s, %d depots" % [r.name, depots], UI.INK)
+    row.call("Pays", UI.money(Game.boss_bounty(plan.gate)), UI.GOOD)
     var chance := Game.boss_chance(plan.gate)
     row.call("Your car", ["far from ready", "nearly ready", "ready"][chance], [UI.BAD, UI.WARN, UI.GOOD][chance])
     sheet.add_child(facts)
     if plan.kind == "far":
-        sheet.add_child(UI.label("No chain of depots gets you to him on a %d mile tank." % int(full_range), 18, UI.BAD))
-        _go("Get more range", "a bigger tank or roof gas cans", func(): get_parent().go("garage", {"tab": "custom"}))
+        _go("Get more range", "too far on a %d mile tank" % int(full_range), func(): get_parent().go("garage", {"tab": "custom"}))
         return
     var run: Dictionary = plan.run
     var gas := ", gas %s" % UI.money(plan.gas) if plan.gas >= 0.5 else ""
-    if run.has("gate"): _go("Challenge %s" % boss.name, "on the way to %s, %s miles%s" % [Game.towns[plan.to].name, UI.miles(plan.marks[-1].total), gas], _drive.bind(false))
-    else: _go("Drive to %s" % Game.towns[run.to].name, "your drop there comes first%s" % gas, _drive.bind(false))
+    if run.has("gate"): _go("Challenge %s" % boss.name, "%s, %s miles%s" % [Game.towns[plan.to].name, UI.miles(plan.marks[-1].total), gas], _drive.bind(false))
+    else: _go("Drive to %s" % Game.towns[run.to].name, "your drop comes first%s" % gas, _drive.bind(false))
 
 func _title(text: String, right: String, color := UI.GOOD) -> void:
     var row := UI.hbox(8)
@@ -897,19 +897,26 @@ func _stop_plate(i: int, w: float) -> Button:
 func _drive(straight: bool) -> void:
     var gate := String(plan.get("gate", ""))
     var to: String = sel if gate == "" else String(plan.to)
-    if not straight and not asked:      # something here that drops off along this very road?
-        var jobs: Array = Game.jobs_along(to, gate)
-        if not jobs.is_empty():
+    if not asked:      # a car in rough shape, or something here that drops off along this very road? One card for both.
+        var along: Array = [] if straight else Game.jobs_along(to, gate)
+        var rough := Depot.rough()
+        if not along.is_empty() or not rough.is_empty():
             asked = true      # (once a visit: closed with the cross, the button simply drives)
-            MapAlong.show_on(self, to, gate, jobs, _leave_with)
+            MapAlong.show_on(self, to, gate, along, rough, _leave_with.bind(straight))
             return
     _leave(straight)
 
-func _leave_with(jobs: Array) -> void:
+func _leave_with(with: Array, fix: bool, straight: bool) -> void:
+    if fix:
+        for r in Depot.rough(): Depot.fill(r.id)
+        Sfx.play("cash")
+    if straight:
+        _leave(true)
+        return
     var gate := String(plan.get("gate", ""))
     var to: String = sel if gate == "" else String(plan.to)
-    for j in jobs: Game.take_job(int(j.id))
-    if not jobs.is_empty():
+    for j in with: Game.take_job(int(j.id))
+    if not with.is_empty():
         Sfx.play("load", 0.04)
         plan = Game.plan_drive(to) if gate == "" else Game.plan_challenge(gate)
     _leave(false)

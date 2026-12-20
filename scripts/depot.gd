@@ -150,3 +150,6 @@ static func take(jobs: Array) -> void:      # the trailer first: it is what the 
     for trailers in [true, false]:
         for j in jobs:
             if (j.slot == "trailer") == trailers: Game.take_job(int(j.id))
+
+# What makes a trip a rough one (note N34): health or ammo under half, by share. Gas is bought by the Drive button anyway.
+static func rough() -> Array: return rows().filter(func(r): return r.id != "gas" and low(r.share))

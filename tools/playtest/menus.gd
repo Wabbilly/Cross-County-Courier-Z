@@ -224,3 +224,29 @@ func at_32_fill_one_out() -> void:
     await _frames(8)
     main.current.jobs.out[int(main.current.jobs.picks[0].id)] = true
     main.current.replan()
+
+func _way(merge: Dictionary, cash: float, cards: bool) -> void:
+    for sd in range(1, 80):
+        seed(sd)
+        Game.new_game("DEN")
+        var best = null
+        for j in Game.state.board:
+            if Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j
+        if best == null: continue
+        Game.take_job(int(best.id))
+        if (Game.jobs_along(best.dest).size() >= 2) == cards: break
+    Game.state.merge(merge, true)
+    Game.state.cash = cash
+    await _map()
+    main.current._drive(false)
+
+func at_33_rough() -> void: await _way({"health": 38.0, "ammo": 190.0}, 640.0, false)
+
+func at_34_rough_and_jobs() -> void: await _way({"health": 38.0, "ammo": 190.0}, 640.0, true)
+
+func at_35_rough_short() -> void: await _way({"health": 38.0}, 60.0, false)
+
+func at_36_map_risk() -> void:
+    Game.state.at = "FLG"
+    Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trunk", "trailer": "", "person": "", "special": "", "long": false, "fragile": false, "from": "FLG", "dest": "SAN", "miles": 265.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
+    await _map("", "SAN")
