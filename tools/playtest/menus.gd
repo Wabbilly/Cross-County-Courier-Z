@@ -183,3 +183,26 @@ func at_22_on_your_way() -> void:
         if Game.jobs_along(best.dest).size() >= 2: break
     await _map()
     main.current._drive(false)
+
+func at_23_paint_locked() -> void:
+    Game.state.paints.append(Game.paint_named("Bluebonnet"))
+    await _garage("custom")
+    main.current.open_paint("paint", "Flamingo")
+
+func at_24_paint_here() -> void:
+    await _garage("custom")
+    main.current.open_paint("paint", "Turquoise")
+
+func at_25_livery_locked() -> void:
+    await _garage("custom")
+    main.current.open_paint("livery", "Nightrider")
+
+func at_26_exclusives_owned() -> void:
+    Game.state.at = "DFW"
+    Game.state.extras = ["skull", "flaps", "airhorn", "spare", "toolbox"]
+    Game.state.extras_on = ["airhorn"]
+    await _garage("custom", "extras")
+
+func at_27_custom_long_name() -> void:
+    Game.state.at = "DFW"
+    await _garage("custom")

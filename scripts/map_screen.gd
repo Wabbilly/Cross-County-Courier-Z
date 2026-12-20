@@ -551,26 +551,30 @@ func _fill_card() -> void:
         if not drops.has(id): _region_lines(v, id)
     card.reset_size()
 
-# What kind of country a depot is in, and what its region sells that no other does.
+# What kind of country a depot is in, and what its region sells that no other does: a picture and a price each, a check on what is yours.
 func _region_lines(v: VBoxContainer, id: String) -> void:
     var r: Dictionary = Game.regions.of_town(id)
-    var tier: int = Game.regions.tier_of(id)
     var row := UI.hbox(4)
     row.alignment = BoxContainer.ALIGNMENT_CENTER
-    var l := UI.label(String(r.name), 17, UI.DARK, "body")
+    var l := UI.label(Depot.exclusives(id), 17, UI.DARK, "bold")
     l.autowrap_mode = TextServer.AUTOWRAP_OFF
     row.add_child(l)
-    for i in range(tier - 1): row.add_child(UI.middle(UI.icon_box("skull", 15, UI.DARK_BAD)))
+    for i in range(Game.regions.tier_of(id) - 1): row.add_child(UI.middle(UI.icon_box("skull", 15, UI.DARK_BAD)))
     v.add_child(row)
-    var only := []
+    var goods := UI.hbox(6)
+    goods.alignment = BoxContainer.ALIGNMENT_CENTER
     for what in ["part", "paint", "livery"]:
         var thing: String = r.sells.get(what, "")
-        if thing != "" and not Game.extra_owned(what, thing): only.append(String(Game.extra_def(what, thing).name).to_lower() if what == "part" else thing + (" paint" if what == "paint" else ""))
-    if not only.is_empty():
-        var s := UI.label("sells: " + ", ".join(only.slice(0, 2)), 17, UI.DARK, "body")
-        s.autowrap_mode = TextServer.AUTOWRAP_OFF
-        s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        v.add_child(s)
+        if thing == "": continue
+        var mine: bool = Game.extra_owned(what, thing)
+        var price := UI.money(Game.extra_def(what, thing).cost)
+        var c := UI.space(70, 58)
+        c.draw.connect(func():
+            GaragePaint.thing(c, Rect2(3, 2, 64, 36), what, thing)
+            if mine: UI.icon(c, "check", Vector2(28, 41), 15, UI.DARK_GOOD)
+            else: c.draw_string(UI.font("bold"), Vector2(0, 55), price, HORIZONTAL_ALIGNMENT_CENTER, 70, 17, UI.DARK))
+        goods.add_child(c)
+    v.add_child(goods)
 
 func _place_card() -> void:
     if not card.visible: return

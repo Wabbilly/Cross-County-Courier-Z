@@ -12,7 +12,7 @@ const SPOTS := [
     ["engine", "Engine", Vector3(1.75, 1.0, 0.0), "group", "custom", -1],
     ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), "paint", "custom", -1],
     ["gun", "Gun", Vector3(0.45, 1.2, 0.9), "group", "custom", -1],
-    ["extras", "Extras", Vector3(-1.9, 1.08, 0.0), "extras", "custom", -1],
+    ["extras", "Exclusives", Vector3(-1.9, 1.08, 0.0), "extras", "custom", -1],
     ["armor", "Armor", Vector3(-0.6, 0.62, 1.05), "group", "custom", 1],
     ["crew", "Crew", Vector3(0.55, 1.2, -0.1), "group", "custom", 1],
     ["wheels", "Wheels", Vector3(1.55, 0.4, 1.02), "group", "custom", 1],
@@ -51,6 +51,7 @@ var sub := {}            # group id -> which of its slots the sheet is showing
 var choice := {}         # slot -> the part, tag, paint or livery picked out on its board
 var trying := true       # the picked part is shown on the car (false: the car as it is)
 var paint_page := "color"
+var paint_at := 0          # how far down its list is (-1: at what is picked)
 var pins := {}
 var pin_root: Control
 var pin_lines := []      # [point on the car, edge of its placard, lit], drawn behind the placards
@@ -130,7 +131,7 @@ func refresh() -> void:
         "group": _group_sheet(sel)
         "inventory": _inventory_sheet()
         "settings": _settings_sheet()
-        "paint": _paint_sheet()
+        "paint": GaragePaint.fill(self)
         "extras": _extras_sheet()
 
 func _spot(id: String) -> Array:
@@ -162,14 +163,8 @@ func _show_car() -> void:
             look.livery = Game.livery_look(_picked_livery())[0]
             look.stripe = Game.livery_look(_picked_livery())[1]
     elif sel == "extras" and trying and not _picked_extra().is_empty():
-        var e := _picked_extra()
-        match String(e[0]):
-            "part":
-                if not look.extras.has(e[1]): look.extras.append(e[1])
-            "paint": look.paint = String(Game.extra_def("paint", e[1]).color)
-            "livery":
-                look.livery = Game.livery_look(e[1])[0]
-                look.stripe = Game.livery_look(e[1])[1]
+        var id := String(_picked_extra()[1])
+        if not look.extras.has(id): look.extras.append(id)
     rig.apply(look)
     rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
@@ -251,6 +246,7 @@ func _pick(id: String) -> void:
     trying = true
     if sel != was:
         choice = {}
+        paint_at = 0
         scroll_at = 0.0
         _look_at_tab()
     refresh()
@@ -270,7 +266,7 @@ func _look_at_tab() -> void:
         _view("paint")
     elif open == "extras":
         var e := _picked_extra()
-        _view("paint" if e.is_empty() or e[0] != "part" else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
+        _view("paint" if e.is_empty() else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
     elif tab == "jobs" and open == "trailer" and Game.slot_job("trailer") != null:
         _view("trailer")
     else:
@@ -671,6 +667,7 @@ func _tile(says: String, on: bool, title: String, note: String, note_color: Colo
         b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
     b.pressed.connect(func(): Sfx.play("click", 0.05, 0.03))
     b.pressed.connect(act)
+    b.set_meta("on", on)
     b.draw.connect(func():
         var s := b.size
         paint.call(b, Rect2(4, 3, s.x - 8, s.y - 46))
@@ -680,12 +677,12 @@ func _tile(says: String, on: bool, title: String, note: String, note_color: Colo
     var lay := func(text: String, y: float, fs: int, color: Color, face: String):
         var l := UI.line(text, fs, color, face, HORIZONTAL_ALIGNMENT_CENTER)
         l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-        l.offset_left = 3
-        l.offset_right = -3
+        l.offset_left = 2
+        l.offset_right = -2
         l.offset_top = -41 + y
         l.offset_bottom = l.offset_top + fs * 1.15
         l.resized.connect(func():
-            var want := UI.fit_size(text, l.size.x - 2.0, fs, 13, face)
+            var want := UI.fit_size(text, l.size.x, fs, 13, face)
             if l.get_theme_font_size("font_size") != want: l.add_theme_font_size_override("font_size", want))
         b.add_child(l)
     lay.call(title, 0.0, 18, UI.INK, "bold")
@@ -902,203 +899,93 @@ func _inventory_sheet() -> void:
                 _pick(g.id))
             list.add_child(b)
 
-# ---------- paint and liveries: try any of them on the car; the locked ones say how to earn them
-func _picked_paint() -> int: return int(choice.get("paint", Game.state.paint))
-func _picked_livery() -> String: return String(choice.get("livery", Game.state.livery))
+# ---------- paint and liveries (scripts/garage_paint.gd)
+func _picked_paint() -> int: return GaragePaint.picked(self, "color")
+func _picked_livery() -> String: return GaragePaint.picked(self, "livery")
 
-func _can(b: Button, r: Rect2, color: Color, locked: bool) -> void:      # a paint can
-    var h := minf(r.size.y - 4.0, 40.0)
-    var w := h * 0.92
-    var at := r.position + Vector2((r.size.x - w) / 2.0, (r.size.y - h) / 2.0 + 2.0)
-    b.draw_rect(Rect2(at + Vector2(4, 6), Vector2(w, h - 2)), Color(0, 0, 0, 0.35))
-    b.draw_rect(Rect2(at, Vector2(w, h)), Color("8d918e") if not locked else Color("3a3733"))
-    b.draw_rect(Rect2(at + Vector2(0, h * 0.24), Vector2(w, h * 0.56)), color if not locked else color.darkened(0.45))
-    for q in range(6):      # round it off
-        var sh := Color(0, 0, 0, 0.10)
-        b.draw_rect(Rect2(at, Vector2(w * (0.04 + q * 0.045), h)), sh)
-        b.draw_rect(Rect2(at + Vector2(w * (0.96 - q * 0.05), 0), Vector2(w * (0.04 + q * 0.05), h)), sh)
-    b.draw_rect(Rect2(at + Vector2(w * 0.34, 0), Vector2(w * 0.08, h)), Color(1, 1, 1, 0.16))
-    b.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(w + 3, 4)), Color("a9ada9") if not locked else Color("4a4641"))
-    b.draw_rect(Rect2(at + Vector2(-1, h - 2), Vector2(w + 2, 3)), Color("6c706d") if not locked else Color("33302c"))
+# Opens the paint page on one colour or livery.
+func open_paint(what: String, id: String) -> void:
+    sel = ""
+    _pick("paint")
+    paint_page = "color" if what == "paint" else "livery"
+    paint_at = -1
+    choice[what] = Game.paint_named(id) if what == "paint" else id
+    refresh()
 
-func _paint_sheet() -> void:
-    _chips([["color", "Colors"], ["livery", "Liveries"]], paint_page, func(id: String):
-        paint_page = id
-        trying = true
-        refresh())
-    var tiles := []
-    if paint_page == "livery":
-        _livery_page()
-        return
-    var at := _picked_paint()
-    for i in range(Game.CFG.paints.size()):
-        var p: Dictionary = Game.CFG.paints[i]
-        var mine: bool = Game.paint_owned(i)
-        if p.has("cost") and not mine: continue      # sold in one region: it hangs under Extras there until it is yours
-        var note := "on the car" if i == int(Game.state.paint) else ("yours" if mine else "%d of %d" % [Game.cans_of(i), int(Game.CFG.paint_cans_needed)])
-        tiles.append(_tile("%s, %s" % [p.name, note], i == at, String(p.name).trim_prefix("Factory ").capitalize(), note, UI.GOOD if mine else UI.MUT, func():
-            choice["paint"] = i
-            trying = true
-            refresh(), func(b: Button, r: Rect2): _can(b, r, Color(String(p.color)), not mine)))
-    _board(tiles, 5, 92.0)
-    var p: Dictionary = Game.CFG.paints[at]
-    if at == int(Game.state.paint):
-        _go("Back to the car", "%s is on it" % String(p.name).to_lower(), _pick.bind(""))
-        return
-    _switch(String(p.name))
-    if Game.paint_owned(at):
-        _go("Paint it %s" % String(p.name).to_lower(), "free", func():
-            Game.set_paint(at)
-            refresh())
-    else:
-        var need: int = int(Game.CFG.paint_cans_needed) - Game.cans_of(at)
-        _go("%s to go" % UI.count(need, "can"), "they turn up on %s" % ("roads in " if p.region == "farm" else "") + String(Game.CFG.region_names[p.region]), func(): pass, false)
-
-func _livery_page() -> void:
-    var at := _picked_livery()
-    var tiles := []
-    for l in [{"id": "", "name": "None"}] + Game.CFG.liveries:
-        var mine: bool = l.id == "" or Game.livery_owned(l.id)
-        if l.has("cost") and not mine: continue
-        var on: bool = String(Game.state.livery) == l.id
-        var name_: String = "None" if l.id == "" else String(l.id)
-        tiles.append(_tile(name_, at == l.id, name_, "on the car" if on else ("yours" if mine else _livery_progress(l)), UI.GOOD if mine else UI.MUT, func():
-            choice["livery"] = l.id
-            trying = true
-            refresh(), func(b: Button, r: Rect2): _livery_swatch(b, r, l.id, mine)))
-    _board(tiles, 3)
-    var cur := {}
-    for l in Game.CFG.liveries:
-        if l.id == at: cur = l
-    if at == String(Game.state.livery):
-        _go("Back to the car", "no livery on it" if at == "" else "%s is on it" % String(cur.name).to_lower(), _pick.bind(""))
-        return
-    _switch("None" if at == "" else String(cur.name))
-    if at == "" or Game.livery_owned(at):
-        _go("Take it off" if at == "" else "Put it on", "free", func():
-            Game.set_livery(at)
-            refresh())
-    else:
-        _go("Not earned yet", String(cur.hint).to_lower() + ": " + _livery_progress(cur), func(): pass, false)
-
-func _livery_swatch(b: Button, r: Rect2, id: String, mine: bool) -> void:
-    var h := Rect2(r.position + Vector2(r.size.x / 2.0 - 32, 3), Vector2(64, r.size.y - 6))      # a hood panel
-    var base := Color(String(Game.paint().color))
-    var own := Color(String(Game.livery_look(id)[1])) if Game.livery_look(id)[1] != "" else Color(0, 0, 0, 0)
-    id = Game.livery_look(id)[0]
-    b.draw_rect(Rect2(h.position + Vector2(4, 5), h.size), Color(0, 0, 0, 0.35))
-    b.draw_rect(h, base)
-    match id:
-        "Stripes":
-            for x in [-11.0, 4.0]: b.draw_rect(Rect2(h.position.x + 32 + x, h.position.y, 8, h.size.y), own if own.a > 0.0 else Color("e9e6da"))
-        "Bumblebee":
-            b.draw_rect(Rect2(h.position.x + 40, h.position.y, 14, h.size.y), own if own.a > 0.0 else Color("15171a"))
-            b.draw_rect(Rect2(h.position.x + 57, h.position.y, 3, h.size.y), own if own.a > 0.0 else Color("15171a"))
-        "Taxi":
-            b.draw_rect(h, Color("efbd2c"))
-            for i in range(8): b.draw_rect(Rect2(h.position.x + i * 8.0, h.position.y + h.size.y / 2.0 - (6.0 if i % 2 == 0 else 0.0), 8, 6), Color("15171a"))
-        "Police":
-            b.draw_rect(h, Color("15171a"))
-            b.draw_rect(Rect2(h.position + Vector2(16, 0), Vector2(32, h.size.y)), Color("e9e6da"))
-    if not mine:
-        b.draw_rect(h, Color(0, 0, 0, 0.45))
-    b.draw_rect(h, Color(0, 0, 0, 0.5), false, 1.5)
-
-func _livery_progress(l: Dictionary) -> String:
-    var have: float = minf(Game.livery_progress(l), float(l.need))
-    match String(l.how):
-        "race": return "%d of %d wins" % [int(have), int(l.need)]
-        "passengers": return "%d of %d riders" % [int(have), int(l.need)]
-    return "%s of %s mi" % [UI.miles(have), UI.miles(l.need)]
-
-# ---------- extras: what only this region sells, and the bolt-on parts you own from anywhere
-var extras_page := "here"
-
-# The things on the page that is open: [[kind, id], ...].
-func _extras_shown() -> Array:
+# ---------- the region's exclusives: what only this region sells, and the bolt-on parts you own from the others. Its paint and livery hang here
+# to be seen; a tap opens them on the paint page, where every colour is.
+func _exclusives() -> Array:      # [[kind, id], ...], this region's first
     var out := []
-    if extras_page == "here":
-        for what in ["part", "paint", "livery"]:
-            var id: String = Game.regions.sells(Game.state.at, what)
-            if id != "": out.append([what, id])
-    else:
-        for id in Game.state.extras: out.append(["part", id])
+    for what in ["part", "paint", "livery"]:
+        var id: String = Game.regions.sells(Game.state.at, what)
+        if id != "": out.append([what, id])
+    for id in Game.state.extras:
+        if not out.has(["part", String(id)]): out.append(["part", String(id)])
     return out
 
 func _picked_extra() -> Array:
-    var all := _extras_shown()
-    if all.is_empty(): return []
-    return all[clampi(int(choice.get("extra", 0)), 0, all.size() - 1)]
+    var want := String(choice.get("extra", ""))
+    for e in _exclusives():
+        if e[0] == "part" and (want == "" or e[1] == want): return e
+    return []
 
 func _extras_sheet() -> void:
-    var where: String = Game.regions.of_town(Game.state.at).name
-    _chips([["here", "Only in this region"], ["mine", "Yours (%d)" % Game.state.extras.size()]], extras_page, func(id: String):
-        extras_page = id
-        choice.erase("extra")
-        trying = true
-        _look_at_tab()
-        refresh())
-    var all := _extras_shown()
-    if all.is_empty():
-        sheet.add_child(_card("No bolt-on extras yet. Every region sells its own, and they fit at any depot once they are yours."))
-        _go("See what is sold here", where, func():
-            extras_page = "here"
-            _look_at_tab()
-            refresh())
-        return
+    _back_row(Depot.exclusives(Game.state.at))
     var e := _picked_extra()
-    var tiles := []
-    for i in range(all.size()):
-        var what := String(all[i][0])
-        var id := String(all[i][1])
+    var here := []
+    var mine := []
+    for x in _exclusives():
+        var what := String(x[0])
+        var id := String(x[1])
         var d: Dictionary = Game.extra_def(what, id)
-        var mine: bool = Game.extra_owned(what, id)
-        var on := _extra_on(what, id)
-        var name_ := String(d.name) if what == "part" else id + (" paint" if what == "paint" and id.length() < 9 else "")
-        tiles.append(_tile("%s, %s" % [name_, "on the car" if on else ("yours" if mine else UI.money(d.cost))], all[i] == e, name_, "on the car" if on else ("yours" if mine else UI.money(d.cost)), UI.GOOD if mine else (UI.WARN if float(Game.state.cash) >= float(d.cost) else UI.MUT), func():
-            choice["extra"] = i
+        var st: String = Game.extra_state(what, id)
+        var note := "on the car" if _extra_on(what, id) else ("yours" if st == "owned" else UI.money(d.cost))
+        var local: bool = Game.regions.sells(Game.state.at, what) == id
+        (here if local else mine).append(_tile("%s, %s" % [d.name, note], x == e, String(d.name), note, UI.GOOD if st == "owned" else (UI.WARN if st == "buy" else UI.MUT), func():
+            if what != "part":
+                open_paint(what, id)
+                return
+            choice["extra"] = id
             trying = true
             _look_at_tab()
-            refresh(), func(b: Button, r: Rect2): _extra_picture(b, r, what, id)))
-    _board(tiles, 3)
-    var d: Dictionary = Game.extra_def(e[0], e[1])
-    var lid := String(e[1]).to_lower()
-    var about: String = String(d.says) if e[0] == "part" else ("a color nobody else mixes" if e[0] == "paint" else "for looks")
-    var on := _extra_on(e[0], e[1])
+            refresh(), func(b: Button, r: Rect2): GaragePaint.thing(b, r, what, id)))
+    _board(here, 3)
+    if not mine.is_empty():      # from the other regions: one row that slides
+        sheet.add_child(UI.line("Yours from other regions", 17, UI.MUT, "bold"))
+        var strip := UI.space(mine.size() * 92.0 - 4.0, 92)
+        for i in range(mine.size()):
+            mine[i].size = Vector2(88, 88)
+            mine[i].position = Vector2(i * 92.0, 2)
+            mine[i].mouse_filter = Control.MOUSE_FILTER_PASS
+            strip.add_child(mine[i])
+        sheet.add_child(_side_scroll(strip, 92))
+    if e.is_empty():
+        _go("Back to the car", "", _pick.bind(""))
+        return
+    var d: Dictionary = Game.extra_def("part", e[1])
+    var p := UI.skinned("plate")      # what it does, and where it comes from
+    var v := UI.vbox(-2)
+    v.add_child(UI.stamped(UI.line(String(d.says), 22, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_CENTER)))
+    v.add_child(UI.stamped(UI.line(Depot.only_in("part", e[1]), 18, UI.DARK, "bold", HORIZONTAL_ALIGNMENT_CENTER)))
+    p.add_child(v)
+    sheet.add_child(p)
+    var on := _extra_on("part", e[1])
     if not on: _switch(String(d.name))
-    match Game.extra_state(e[0], e[1]):
-        "buy": _go("Buy the %s" % String(d.name if e[0] != "paint" else lid + " paint").to_lower(), "%s, %s" % [UI.money(d.cost), about], func():
-            if Game.buy_extra(e[0], e[1]): Sfx.play("buy")
+    match Game.extra_state("part", e[1]):
+        "buy": _go("Buy the %s" % String(d.name).to_lower(), UI.money(d.cost), func():
+            if Game.buy_extra("part", e[1]): Sfx.play("buy")
             refresh())
-        "short": _go("%s short" % UI.money(float(d.cost) - float(Game.state.cash)), "costs %s, %s" % [UI.money(d.cost), about], func(): pass, false)
-        _:
-            if not on: _go("Put it on", "free, " + about, _extra_put.bind(e, true))
-            elif e[0] == "part": _go("Take it off", about, _extra_put.bind(e, false))
-            else: _go("Back to the car", "%s is on it" % lid, _pick.bind(""))
+        "short": _go("%s short" % UI.money(float(d.cost) - float(Game.state.cash)), "costs %s" % UI.money(d.cost), func(): pass, false)
+        _: _go("Take it off" if on else "Put it on", "free", func():
+            Game.fit_extra(e[1], not on)
+            Sfx.play("fit")
+            refresh())
 
 func _extra_on(what: String, id: String) -> bool:
     match what:
         "part": return Game.state.extras_on.has(id)
         "paint": return int(Game.state.paint) == Game.paint_named(id)
     return String(Game.state.livery) == id
-
-func _extra_put(e: Array, on: bool) -> void:
-    match String(e[0]):
-        "part": Game.fit_extra(e[1], on)
-        "paint": Game.set_paint(Game.paint_named(e[1]))
-        "livery": Game.set_livery(e[1])
-    Sfx.play("fit")
-    refresh()
-
-func _extra_picture(b: Button, r: Rect2, what: String, id: String) -> void:
-    if what == "paint": return _can(b, r, Color(String(Game.extra_def(what, id).color)), false)
-    if what == "livery": return _livery_swatch(b, r, id, true)
-    var pic := UI.art("extra_" + id)      # taken from the part itself by tools/view_extras.gd
-    if pic == null: return
-    var s := pic.get_size() * minf(r.size.x / pic.get_width(), r.size.y / pic.get_height())
-    var at := r.position + (r.size - s) / 2.0
-    b.draw_texture_rect(pic, Rect2(at + Vector2(4, 5), s), false, Color(0, 0, 0, 0.42))
-    b.draw_texture_rect(pic, Rect2(at, s), false)
 
 # ---------- Service: what is low and what it costs
 func _service() -> void:
@@ -1247,8 +1134,8 @@ func _fill_pins() -> void:
     for s in SPOTS:
         if s[5] == 0 or s[4] != tab or sel in ["settings", "parts"] or (tab == "custom" and sel != ""):
             continue
-        var title := String(s[1])
-        var note := ""
+        var title := String(s[1]) if s[0] != "extras" else String(Game.regions.of_town(Game.state.at).name)
+        var note := "" if s[0] != "extras" else "exclusives"
         var done := false
         if s[3] == "slot":
             var j = Game.slot_job(s[0])
@@ -1262,13 +1149,14 @@ func _placard(id: String, title: String, note: String, done: bool, lit: bool, up
     var b := UI.skin_button("on" if lit else "spot", title + (": " + note if note != "" else ""))
     b.pressed.connect(_pick.bind(id))
     var ink := UI.DARK if lit else UI.INK
-    var w := maxf(UI.text_width(title, 18, "heavy") + (22.0 if done else 0.0), UI.text_width(note, 18))
+    var ts := UI.fit_size(title, 98.0 - (22.0 if done else 0.0), 18, 13, "heavy")
+    var w := maxf(UI.text_width(title, ts, "heavy") + (22.0 if done else 0.0), UI.text_width(note, 18))
     b.custom_minimum_size = Vector2(clampf(w + 24.0, 78.0, 122.0), 54.0 if note != "" else 44.0)
     b.draw.connect(func():
-        var x := (b.size.x - UI.text_width(title, 18, "heavy") - (20.0 if done else 0.0)) / 2.0
+        var x := (b.size.x - UI.text_width(title, ts, "heavy") - (20.0 if done else 0.0)) / 2.0
         var y := 22.0 if note != "" else 28.0
         if done: UI.icon(b, "check", Vector2(x, y - 14), 16, UI.GOOD)
-        b.draw_string(UI.font("heavy"), Vector2(x + (20.0 if done else 0.0), y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink)
+        b.draw_string(UI.font("heavy"), Vector2(x + (20.0 if done else 0.0), y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, ink)
         if note != "":
             var fs := UI.fit_size(note, b.size.x - 14.0, 18, 13)
             b.draw_string(UI.font("body"), Vector2(0, 42), note, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, fs, ink))
@@ -1316,11 +1204,12 @@ func _place_tags() -> void:
         for i in range(row.size() - 1, -1, -1):      # and back from the right edge
             left[i] = minf(left[i], right - row[i].tag.size.x)
             right = left[i] - TAG_GAP
-        var h: float = row[0].tag.size.y
+        var h := 0.0      # the tallest in the row; the others stand level with its edge nearest the car
+        for it in row: h = maxf(h, it.tag.size.y)
         var y := clampf(top - TAG_CLEAR - h, area_top, area_low - h) if side < 0 else clampf(low + TAG_CLEAR, area_top, area_low - h)
         for i in range(row.size()):
             var tag: Button = row[i].tag
-            tag.position = Vector2(left[i], y)
+            tag.position = Vector2(left[i], y + (h - tag.size.y if side < 0 else 0.0))
             var spot: Vector2 = row[i].spot
             spot.x = clampf(spot.x, from, to)
             pin_lines.append([spot, Vector2(left[i] + tag.size.x / 2.0, y + h - 4.0 if side < 0 else y + 4.0), tag.get_meta("lit", false)])
@@ -1369,10 +1258,7 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             _look_at_tab()
             refresh()
         elif a.begins_with("--livery="):
-            paint_page = "livery"
-            _pick("paint")
-            choice["livery"] = a.trim_prefix("--livery=")
-            refresh()
+            open_paint("livery", a.trim_prefix("--livery="))
         elif a.begins_with("--paint="):
             _pick("paint")
             choice["paint"] = int(a.trim_prefix("--paint="))

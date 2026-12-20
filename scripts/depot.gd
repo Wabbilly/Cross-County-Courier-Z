@@ -46,3 +46,10 @@ static func afford() -> Dictionary:
 
 static func picture(it: Dictionary) -> Texture2D:
     return UI.art("extra_" + String(it.extra)) if it.has("extra") else GarageParts.picture(it.slot, int(it.i))
+
+# ---------- what only one region sells (note N29). One name for it everywhere: "Texas and Oklahoma exclusives", "Only sold in the Deep South".
+static func exclusives(town: String) -> String: return "%s exclusives" % Game.regions.of_town(town).name
+
+static func only_in(what: String, id: String) -> String:
+    var r: Dictionary = Game.regions.seller(what, id)
+    return "Not sold anywhere" if r.is_empty() else "Only sold in %s" % Game.regions.called(r.id)

@@ -2476,7 +2476,7 @@ func _check_screens() -> String:
         main.go("garage")
         await _frames(4)
         var g: Node = main.current
-        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "service", "custom"]:
+        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "extras", "service", "custom"]:
             if id in ["service", "custom"]: g.open_tab(id)
             else:
                 g.sel = ""

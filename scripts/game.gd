@@ -36,16 +36,16 @@ var CFG := {
     # they are yours and go on or off for free at any depot. Each has its own place on the car (scripts/car_extras.gd), so all can be on at once.
     # gives: what it does, as a factor (Game.perk). says: the same in a few words.
     "extras": {
-        "skull": {"name": "Cow skull", "cost": 260, "gives": {"bounty": 1.1}, "says": "raiders pay 10% more"},
-        "ducktail": {"name": "Ducktail spoiler", "cost": 380, "gives": {"steer": 1.04}, "says": "lane changes 4% quicker"},
-        "spare": {"name": "Spare wheel", "cost": 320, "gives": {"tow": 0.6}, "says": "a tow costs 40% less"},
-        "horns": {"name": "Longhorn horns", "cost": 420, "gives": {"shake": 1.12}, "says": "zombies lose their grip 12% sooner"},
-        "flaps": {"name": "Mud flaps", "cost": 340, "gives": {"shoulder": 1.12}, "says": "12% more speed on the shoulder"},
-        "toolbox": {"name": "Road toolbox", "cost": 480, "gives": {"repair": 0.88}, "says": "repairs cost 12% less"},
-        "locker": {"name": "Ammo locker", "cost": 460, "gives": {"pickup": 1.35}, "says": "gas cans and ammo packs give 35% more"},
-        "sidepipes": {"name": "Side pipes", "cost": 620, "gives": {"speed": 1.02}, "says": "top speed up 2%"},
-        "airhorn": {"name": "Train horn", "cost": 700, "gives": {"crowd": 0.94}, "says": "6% fewer zombies come near"},
-        "straps": {"name": "Gator straps", "cost": 660, "gives": {"cargo": 1.12}, "says": "cargo takes 12% more"}},
+        "skull": {"name": "Cow skull", "cost": 260, "gives": {"bounty": 1.1}, "says": "+10% raider pay"},
+        "ducktail": {"name": "Ducktail spoiler", "cost": 380, "gives": {"steer": 1.04}, "says": "+4% lane change speed"},
+        "spare": {"name": "Spare wheel", "cost": 320, "gives": {"tow": 0.6}, "says": "-40% tow fee"},
+        "horns": {"name": "Longhorn horns", "cost": 420, "gives": {"shake": 1.12}, "says": "+12% shaking zombies off"},
+        "flaps": {"name": "Mud flaps", "cost": 340, "gives": {"shoulder": 1.12}, "says": "+12% speed on the shoulder"},
+        "toolbox": {"name": "Road toolbox", "cost": 480, "gives": {"repair": 0.88}, "says": "-12% repair cost"},
+        "locker": {"name": "Ammo locker", "cost": 460, "gives": {"pickup": 1.35}, "says": "+35% from gas cans and ammo packs"},
+        "sidepipes": {"name": "Side pipes", "cost": 620, "gives": {"speed": 1.02}, "says": "+2% top speed"},
+        "airhorn": {"name": "Train horn", "cost": 700, "gives": {"crowd": 0.94}, "says": "-6% zombies"},
+        "straps": {"name": "Gator straps", "cost": 660, "gives": {"cargo": 1.12}, "says": "+12% cargo toughness"}},
     # loads only one region ships
     "special_jobs": {
         "silver": {"slot": "trunk", "name": "Silver and turquoise"}, "film": {"slot": "trunk", "name": "Film reels", "fragile": true},
@@ -491,10 +491,10 @@ var CFG := {
         {"id": "Taxi", "name": "Taxi", "how": "passengers", "need": 5, "hint": "Deliver 5 passengers"},
         {"id": "Police", "name": "Police", "how": "miles", "need": 3000, "hint": "Drive 3,000 miles"},
         # sold in one region only: the stripes of another livery in their own colour
-        {"id": "Surfline", "name": "Surfline stripes", "how": "sold", "need": 1, "cost": 300, "like": "Stripes", "stripe": "#f1e6c8", "hint": "Sold in California"},
-        {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Sold in the Deep South"},
-        {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Sold in the Northeast"},
-        {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Sold in Florida"}],
+        {"id": "Surfline", "name": "Surfline stripes", "how": "sold", "need": 1, "cost": 300, "like": "Stripes", "stripe": "#f1e6c8", "hint": "Only sold in California"},
+        {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Only sold in the Deep South"},
+        {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Only sold in the Northeast"},
+        {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Only sold in Florida"}],
     # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt
     "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
