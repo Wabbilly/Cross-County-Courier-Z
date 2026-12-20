@@ -29,23 +29,25 @@ var CFG := {
     # what pushes the player outward (note N12). long: pay per mile climbs from its normal rate at from_miles up to 1 + extra times that rate at
     # full_miles. tier: pay by the danger tier of the drop; step_up: more for every tier it lies above this depot; homeward: less when it lies below.
     # Every board has one long haul toward a farther region (at least long_min miles if there is one, long_max at most) that this car can finish, and
-    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships.
+    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships. same_way: "on your way" and "fill the car" call
+    # it the same way as long as the drive gets no longer than this many times the miles.
     "jobs": {"long": {"from_miles": 250.0, "full_miles": 1200.0, "extra": 0.5}, "tier": [1.0, 1.12, 1.27, 1.45], "step_up": 0.08, "homeward": 0.9,
-        "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25},
+        "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25,
+        "same_way": 1.1},
     # extras: bolt-on parts sold in one region only (data/regions.json says where). Never part of a T1 to T4 track, so no tier needs one. Once bought
     # they are yours and go on or off for free at any depot. Each has its own place on the car (scripts/car_extras.gd), so all can be on at once.
     # gives: what it does, as a factor (Game.perk). says: the same in a few words.
     "extras": {
-        "skull": {"name": "Cow skull", "cost": 260, "gives": {"bounty": 1.1}, "says": "raiders pay 10% more"},
-        "ducktail": {"name": "Ducktail spoiler", "cost": 380, "gives": {"steer": 1.04}, "says": "lane changes 4% quicker"},
-        "spare": {"name": "Spare wheel", "cost": 320, "gives": {"tow": 0.6}, "says": "a tow costs 40% less"},
-        "horns": {"name": "Longhorn horns", "cost": 420, "gives": {"shake": 1.12}, "says": "zombies lose their grip 12% sooner"},
-        "flaps": {"name": "Mud flaps", "cost": 340, "gives": {"shoulder": 1.12}, "says": "12% more speed on the shoulder"},
-        "toolbox": {"name": "Road toolbox", "cost": 480, "gives": {"repair": 0.88}, "says": "repairs cost 12% less"},
-        "locker": {"name": "Ammo locker", "cost": 460, "gives": {"pickup": 1.35}, "says": "gas cans and ammo packs give 35% more"},
-        "sidepipes": {"name": "Side pipes", "cost": 620, "gives": {"speed": 1.02}, "says": "top speed up 2%"},
-        "airhorn": {"name": "Train horn", "cost": 700, "gives": {"crowd": 0.94}, "says": "6% fewer zombies come near"},
-        "straps": {"name": "Gator straps", "cost": 660, "gives": {"cargo": 1.12}, "says": "cargo takes 12% more"}},
+        "skull": {"name": "Cow skull", "cost": 260, "gives": {"bounty": 1.1}, "says": "+10% raider pay"},
+        "ducktail": {"name": "Ducktail spoiler", "cost": 380, "gives": {"steer": 1.04}, "says": "+4% lane change speed"},
+        "spare": {"name": "Spare wheel", "cost": 320, "gives": {"tow": 0.6}, "says": "-40% tow fee"},
+        "horns": {"name": "Longhorn horns", "cost": 420, "gives": {"shake": 1.12}, "says": "+12% shaking zombies off"},
+        "flaps": {"name": "Mud flaps", "cost": 340, "gives": {"shoulder": 1.12}, "says": "+12% speed on the shoulder"},
+        "toolbox": {"name": "Road toolbox", "cost": 480, "gives": {"repair": 0.88}, "says": "-12% repair cost"},
+        "locker": {"name": "Ammo locker", "cost": 460, "gives": {"pickup": 1.35}, "says": "+35% from gas cans and ammo packs"},
+        "sidepipes": {"name": "Side pipes", "cost": 620, "gives": {"speed": 1.02}, "says": "+2% top speed"},
+        "airhorn": {"name": "Train horn", "cost": 700, "gives": {"crowd": 0.94}, "says": "-6% zombies"},
+        "straps": {"name": "Gator straps", "cost": 660, "gives": {"cargo": 1.12}, "says": "+12% cargo toughness"}},
     # loads only one region ships
     "special_jobs": {
         "silver": {"slot": "trunk", "name": "Silver and turquoise"}, "film": {"slot": "trunk", "name": "Film reels", "fragile": true},
@@ -501,10 +503,10 @@ var CFG := {
         {"id": "Taxi", "name": "Taxi", "how": "passengers", "need": 5, "hint": "Deliver 5 passengers"},
         {"id": "Police", "name": "Police", "how": "miles", "need": 3000, "hint": "Drive 3,000 miles"},
         # sold in one region only: the stripes of another livery in their own colour
-        {"id": "Surfline", "name": "Surfline stripes", "how": "sold", "need": 1, "cost": 300, "like": "Stripes", "stripe": "#f1e6c8", "hint": "Sold in California"},
-        {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Sold in the Deep South"},
-        {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Sold in the Northeast"},
-        {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Sold in Florida"}],
+        {"id": "Surfline", "name": "Surfline stripes", "how": "sold", "need": 1, "cost": 300, "like": "Stripes", "stripe": "#f1e6c8", "hint": "Only sold in California"},
+        {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Only sold in the Deep South"},
+        {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Only sold in the Northeast"},
+        {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Only sold in Florida"}],
     # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt
     "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
@@ -531,7 +533,9 @@ var CFG := {
         "grace_runs": 3,                     # no forced ad until this many runs have been driven, ever
         "interstitial_every_runs": 3,        # then at most one forced ad per this many runs...
         "interstitial_min_seconds": 240.0,   # ...and never two within this many seconds
-        "reward_share": 1.0, "reward_max": 500.0,      # the reward ad pays this share of the delivery again (1.0 = double), up to this much
+        # boosted take, on the board after a run: everything earned on it pays this share again, and never less than floor (or the haul itself,
+        # if that is smaller), so that a small haul is worth an ad too. The button is named after the first step it reaches. No cap.
+        "take": {"share": 0.5, "floor": 300.0, "least": 40.0, "names": [[2.0, "Double your take"], [1.75, "x1.75 your take"], [1.5, "x1.5 your take"]]},
         "mock_seconds": 3.0,
         "remove_ads_product": "remove_ads",  # the product id to create in App Store Connect
         "remove_ads_price_hint": "$4.99",    # Billy's price (Dec 14). Set the real one in App Store Connect; the store's own text replaces this once known
@@ -2006,6 +2010,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     sum.at = state.at
     state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or (plan_trip(String(run.get("final", run.to))).kind == "far" and held_by(String(run.get("final", run.to))) == "") else String(run.get("final", run.to))      # the rest of the trip stays planned, also when it leads to a gate
     sum.trip = state.trip
+    state.free_used = []      # a new visit to a depot
     refresh_board()
     save_game()
     last_summary = sum
@@ -2022,7 +2027,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [],      # (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0}}

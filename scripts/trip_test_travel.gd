@@ -352,7 +352,7 @@ func _exit() -> String:
     Game.load_game()
     if Game.state.trip != "OKC": return "the rest of the trip is lost in the save"
     await t._frames(60)
-    if not t._press("Carry on"): return "the summary does not offer to carry on"
+    if not t._press("Drive on to Oklahoma City"): return "the summary does not offer to drive on"
     await t._frames(40)
     if t.main.screen != "map" or t.main.current.sel != "OKC": return "carrying on does not open the rest of the trip"
     if not t._press("Drive to Oklahoma City"): return "the rest of the trip cannot be driven"

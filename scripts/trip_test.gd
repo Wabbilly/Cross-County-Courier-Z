@@ -44,9 +44,13 @@ func _press(text: String) -> bool:
             return true
     return false
 
-func _past_along() -> void:      # the card about jobs on the way, if this depot has any: drive on without them
+func _buttons_named(text: String) -> int:
+    return _all_buttons(main.current, []).filter(func(b): return (b.text + " " + b.accessibility_name).contains(text)).size()
+
+func _past_along() -> void:      # the card about jobs on the way and a car in rough shape, if there is one: drive on as it is
     await _frames(2)
-    if main.screen == "map" and main.current.get_children().any(func(c): return c is MapAlong): _press("Drive without")
+    if main.screen == "map" and main.current.get_children().any(func(c): return c is MapAlong):
+        if not _press("Drive without"): _press("Drive anyway")
 
 func _touch(index: int, at: Vector2, pressed: bool) -> void:      # a finger going down or lifting, as the screen reports it
     var ev := InputEventScreenTouch.new()
@@ -70,6 +74,7 @@ func _go() -> void:
             var name: String = a.trim_prefix("--only=")
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
@@ -119,6 +124,7 @@ func _go() -> void:
     if error == "": error = await _check_exits()
     if error == "": error = await _check_travel()
     if error == "": error = await _check_comfort()
+    if error == "": error = await _check_depot()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_terms()
@@ -1130,20 +1136,18 @@ func _check_store() -> String:
     Store.mode = "mock"
     Game.CFG.store.mock_seconds = 0.2
     Game.state.settings.erase("no_ads")
-    var pay := {"delivered": [{"name": "Test crate", "net": 200.0}]}
     Game.state.stats["runs"] = 99
     Store.run_started()
     Store.runs_since_ad = 99      # everything says an ad is due, except that a run is on
-    Store.offer = {"amount": 50.0, "what": "Test crate"}
     Store.at_depot()
-    Store.watch_reward()
+    Store.reward("", func(): Game.state.cash = -1e6)
     if Store.showing or Store._interstitial_due() or Store.can_reward():
         return "an ad could show during a run"
     Store.runs_since_ad = 0
     Store.in_run = false
     for i in range(int(Game.CFG.store.interstitial_every_runs)):
         Store.run_started()
-        Store.run_ended(pay)
+        Store.run_ended()
     Game.state.stats["runs"] = maxi(int(Game.state.stats.get("runs", 0)), int(Game.CFG.store.grace_runs))
     main.go("garage")
     await _frames(3)
@@ -1155,19 +1159,13 @@ func _check_store() -> String:
     if Store.showing:
         return "the stand-in ad did not close"
     Store.run_started()
-    Store.run_ended(pay)
+    Store.run_ended()
     main.go("garage")
     await _frames(3)
     if Store.showing or Store.shown.interstitial != 1:
         return "a second full-screen ad showed straight after the first (the cap did not hold)"
-    var cash0: float = Game.state.cash
-    if not _press("Watch an ad"):
-        return "no reward ad button in the garage after a delivery"
-    await get_tree().create_timer(0.6).timeout
-    Store.card.get_child(0).get_child(0).get_child(0).get_child(2).pressed.emit()
-    await _frames(3)
-    if absf(float(Game.state.cash) - cash0 - 200.0) > 0.5 or not Store.offer.is_empty():
-        return "the reward ad did not pay the bonus once"
+    if _buttons_named("Watch an ad") > 0:      # (the boosted take and the free fills are looked at with the depot: trip_test_depot.gd, "ads")
+        return "the old reward button is still in the garage"
     main.current._pick("settings")
     await _frames(3)
     if not _press("Remove ads") or not Store.no_ads():
@@ -1179,14 +1177,14 @@ func _check_store() -> String:
     Store.last_ad_ms = -1000000000
     for i in range(int(Game.CFG.store.interstitial_every_runs) + 1):
         Store.run_started()
-        Store.run_ended(pay)
+        Store.run_ended()
     main.go("garage")
     await _frames(3)
     if Store.showing or Store.shown.interstitial != 1:
         return "a full-screen ad showed after ads were removed"
     if not Store.can_reward():
         return "reward ads stopped being offered after ads were removed"
-    print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, reward paid $200 once, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
+    print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
     Store.mode = "off"
     return ""
 
@@ -2391,6 +2389,9 @@ func _check_exits() -> String: return await load("res://scripts/trip_test_exits.
 func _check_losing() -> String:      # losing focus, smoke that stays with its source, the crash
     return await load("res://scripts/trip_test_losing.gd").new(self).run()
 
+func _check_depot(one := "") -> String:      # the way through a depot: the board after a run, Service, paint, jobs on the map, filling the car, setting off, the ads
+    return await load("res://scripts/trip_test_depot.gd").new(self).run(one)
+
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",
         "dest": Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 40.0}
@@ -2471,7 +2472,7 @@ func _check_screens() -> String:
         main.go("garage")
         await _frames(4)
         var g: Node = main.current
-        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "service", "custom"]:
+        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "extras", "service", "custom"]:
             if id in ["service", "custom"]: g.open_tab(id)
             else:
                 g.sel = ""

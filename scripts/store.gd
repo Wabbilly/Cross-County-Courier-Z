@@ -18,7 +18,6 @@ var showing := false           # a full-screen ad is up right now
 var shown := {"interstitial": 0, "rewarded": 0}      # how many of each this session (the trip test reads it)
 var runs_since_ad := 0
 var last_ad_ms := -1000000000
-var offer := {}                # the reward ad on offer at this depot: {"amount": dollars, "what": "Medicine crate"}
 var price := ""                # the store's own price text for remove-ads, once known
 var busy := false              # a purchase or restore is in flight
 var ads: RefCounted            # StoreAdMob, live mode only
@@ -68,21 +67,11 @@ func no_ads() -> bool:
 # ---------- the run tells the store where the player is ----------
 func run_started() -> void:
     in_run = true
-    offer = {}
 
-# sum = Game.last_summary. Sets up the reward offer for the depot the run ended at.
-func run_ended(sum: Dictionary) -> void:
+func run_ended() -> void:
     in_run = false
     runs_since_ad += 1
     Game.state.stats["runs"] = int(Game.state.stats.get("runs", 0)) + 1
-    var c: Dictionary = Game.CFG.store
-    var paid := 0.0
-    var names := []
-    for d in sum.get("delivered", []):
-        paid += float(d.net)
-        names.append(String(d.name))
-    if enabled() and paid > 0.0:
-        offer = {"amount": minf(roundf(paid * float(c.reward_share)), float(c.reward_max)), "what": ", ".join(names)}
 
 # The garage calls this when it opens. A forced ad may show here, and only here.
 func at_depot() -> void:
@@ -111,25 +100,25 @@ func _ad_closed() -> void:
     last_ad_ms = Time.get_ticks_msec()
     changed.emit()
 
-# ---------- reward ad: only ever from a button the player pressed ----------
+# ---------- reward ads: only ever from a button the player pressed, for everyone, also those who bought Remove ads. Two things give one:
+# the boosted take on the board after a run (Depot.boost) and a free fill on Service (Depot.free_left).
 func can_reward() -> bool:
-    return enabled() and not in_run and not showing and not offer.is_empty() and (mode == "mock" or ads.rewarded_ready())
+    return enabled() and not in_run and not showing and (mode == "mock" or ads.rewarded_ready())
 
-func watch_reward() -> void:
+func reward(text: String, give: Callable) -> void:      # give is called once, when the ad was watched to the end
     if not can_reward():
         return
     showing = true
     shown.rewarded += 1
     var done := func(earned: bool):
         showing = false
-        if earned and not offer.is_empty():
-            Game.state.cash = float(Game.state.cash) + float(offer.amount)
-            offer = {}
-            Game.save_game()
+        last_ad_ms = Time.get_ticks_msec()      # no forced ad on the heels of one you chose to watch
+        if earned:
+            give.call()
             Sfx.play("cash")
         changed.emit()
     if mode == "mock":
-        _mock_card("Reward ad", "A reward ad would play here.\nWatch it to the end for the bonus.", done)
+        _mock_card("Reward ad", "A reward ad would play here.\n" + text, done)
     else:
         ads.show_rewarded(done)
 

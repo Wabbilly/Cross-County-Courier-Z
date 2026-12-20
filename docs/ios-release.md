@@ -46,8 +46,11 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   - a full-screen ad only when the garage opens at a depot after a run, never during a run
   - a cap: none in the first 3 runs ever, then at most one per 3 runs and never two within 4 minutes (`CFG.store`)
   - no banner ads (none are ever requested)
-  - reward ads only from a button the player presses: "Watch an ad: +$X bonus" in the garage after a delivery
-    (pays the delivery again, up to $500). Offered to everyone, buyers included.
+  - reward ads only from a button the player presses, offered to everyone, buyers included. There are two:
+    - "x1.5 your take" on the board after a run: everything earned on that run (loads, bounties, races, boss money, pickups) pays half
+      again, and never less than $300 or the haul itself if that is smaller. Once per run, no cap (`CFG.store.take`)
+    - "Free" beside each row on Service (health, gas, ammo): fills that row. Each row once per visit to a depot, kept in the save
+  - after a reward ad no forced ad shows for 4 minutes either
   - Remove ads: one non-consumable purchase that stops the forced ads only
   - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it
 - `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
@@ -132,7 +135,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 5. Set `CFG.store.mode` to `"live"` in `scripts/game.gd`.
 6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
    Capabilities, select your iPhone and press Run.
-7. On the phone: check that a test ad shows at a depot after a few runs and never during one, that the reward ad pays,
+7. On the phone: check that a test ad shows at a depot after a few runs and never during one, that both reward ads give what they say,
    that Remove ads works with the sandbox tester, and that Restore Purchases brings it back after deleting the app.
 
 ### 5. Release (yours alone; I stop before this)

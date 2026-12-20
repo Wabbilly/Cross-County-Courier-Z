@@ -22,6 +22,7 @@ const PAN := Color("171310")
 const CHIP := Color("221c17")
 const LINE := Color("4a4238")
 const AMMO := Color("8fb4d9")
+const SLOT := {"trailer": Color("2d5f93"), "trunk": Color("6d4587"), "seat": Color("1d7470")}      # the paint of each storage spot: on job tags, on the car and on the map
 
 const WIDE := 480.0        # menus are a phone's width; in a wider window they stand in the middle
 const TOUCH := 44.0        # the smallest thing a finger has to hit
@@ -213,6 +214,41 @@ static func go_button(title: String, sub := "", on := true) -> Button:
     b.add_child(v)
     return b
 
+# A line of small signs with a number each under a go button's title, in place of words: [[icon, text, color], ...].
+static func sub_line(b: Button, what: Array) -> void:
+    var c := space(0, 20)
+    c.draw.connect(func():
+        var wide := -14.0
+        for w in what: wide += 19.0 + text_width(w[1], 18, "bold") + 14.0
+        var x := (c.size.x - wide) / 2.0
+        for w in what:
+            icon(c, w[0], Vector2(x, 2), 15, w[2])
+            c.draw_string(font("bold"), Vector2(x + 19.0, 16), w[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, w[2])
+            x += 19.0 + text_width(w[1], 18, "bold") + 14.0)
+    b.get_child(0).add_child(c)
+    b.accessibility_name += ". " + ", ".join(what.map(func(w): return w[1]))
+
+# The same on its own, beside a title: as wide as what is in it.
+static func signs(what: Array, fs := 17, gap_ := 12.0) -> Control:
+    var wide := -gap_
+    for w in what: wide += fs + 3.0 + text_width(w[1], fs, "bold") + gap_
+    var c := space(wide + 2.0, fs + 5.0)
+    c.draw.connect(func():
+        var x := 0.0
+        for w in what:
+            icon(c, w[0], Vector2(x, 2), fs - 1.0, w[2])
+            c.draw_string(font("bold"), Vector2(x + fs + 3.0, fs), w[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, w[2])
+            x += fs + 3.0 + text_width(w[1], fs, "bold") + gap_)
+    return c
+
+# A short word on a patch of paint: "Low", "fragile".
+static func chip(text: String, color: Color, fs := 15) -> Label:
+    var l := line(text, fs, Color.WHITE, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+    l.add_theme_stylebox_override("normal", box(color, 2, 0))
+    l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    l.custom_minimum_size = Vector2(text_width(text, fs, "bold") + 12.0, fs + 4.0)
+    return l
+
 # A label in a steel holder: lit card when it is the one showing.
 static func tab(text: String, on: bool, size := 19) -> Button:
     var b := skin_button("on" if on else "off")
@@ -308,6 +344,20 @@ static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
         "lock":
             c.draw_arc(at + Vector2(8, 6.5) * k, 3.4 * k, PI, TAU, 14, color, 1.8 * k, true)
             c.draw_rect(Rect2(at + Vector2(3, 7) * k, Vector2(10, 7.4) * k), color)
+        "play":      # watch something
+            c.draw_rect(Rect2(at + Vector2(0.8, 2.6) * k, Vector2(14.4, 10.8) * k), color, false, 1.7 * k)
+            c.draw_colored_polygon(PackedVector2Array([at + Vector2(6, 5.2) * k, at + Vector2(11.4, 8) * k, at + Vector2(6, 10.8) * k]), color)
+        "trailer":      # what goes on the hitch, in the trunk and on the back seat
+            c.draw_rect(Rect2(at + Vector2(0.6, 3.4) * k, Vector2(11.6, 7.2) * k), color)
+            c.draw_line(at + Vector2(12, 10) * k, at + Vector2(15.8, 10) * k, color, 1.6 * k)
+            c.draw_circle(at + Vector2(6.4, 12) * k, 2.6 * k, color, true, -1.0, true)
+        "trunk":
+            c.draw_rect(Rect2(at + Vector2(1.6, 2.8) * k, Vector2(12.8, 11) * k), color, false, 1.9 * k)
+            c.draw_line(at + Vector2(2, 3.2) * k, at + Vector2(14, 13.4) * k, color, 1.7 * k, true)
+            c.draw_line(at + Vector2(14, 3.2) * k, at + Vector2(2, 13.4) * k, color, 1.7 * k, true)
+        "seat":
+            c.draw_circle(at + Vector2(8, 4.6) * k, 3.2 * k, color, true, -1.0, true)
+            c.draw_colored_polygon(PackedVector2Array([at + Vector2(2, 15) * k, at + Vector2(2.6, 11) * k, at + Vector2(5, 8.8) * k, at + Vector2(11, 8.8) * k, at + Vector2(13.4, 11) * k, at + Vector2(14, 15) * k]), color)
         "star":
             var pts := PackedVector2Array()
             for i in range(10):
@@ -348,7 +398,7 @@ static func day(d: float) -> String:      # days run in halves: a whole number i
     return "Day %d" % int(d) if is_equal_approx(d, floorf(d)) else "Day %d, evening" % int(d)
 
 static func gauge_color(share: float) -> Color:
-    return Color("e9ae1e") if share >= 0.3 else Color("d8412a")
+    return Color("d8412a") if share < float(Game.CFG.service_low) else Color("e9ae1e")      # red from the line where Service calls it low
 
 # ---------- the phone's notch and home bar
 # How much of the top and bottom of the screen to keep clear, in layout units. A Mac or PC window has neither.
