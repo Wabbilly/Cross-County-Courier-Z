@@ -5,11 +5,12 @@ extends Node
 #   --exits=FLG:ABQ@Winslow,...   trip @ the exit's name, or a depot's town code ("turn" = the last exit before a boss)
 #   --at=290,150,60,20            metres before the ramp leaves the road     --views=chase,close,high,bumper,driver,gunner
 #   --kinds=all  (or rubble,wrecks)  each blockade of the set in turn at that exit
+#   --dump=file.json   the same for the Dev Tool's scenery page (tools/scenery_pipeline/pack_exits.py), with --headless
 #   --list   every closed exit and what stands there
 #   --x=1.85  --air=rain:1  --flat  --cam=x,y,z,lx,ly,lz  --tag=before
 
 const VIEWS := {"chase": 0, "close": 1, "high": 2, "bumper": 3, "driver": 4, "gunner": -1}
-var opt := {"out": "/tmp/exits", "exits": "FLG:ABQ@Winslow", "at": "290,150,60,20", "views": "chase", "x": "1.85", "air": "", "cam": "", "tag": "", "kinds": ""}
+var opt := {"out": "/tmp/exits", "exits": "FLG:ABQ@Winslow", "at": "290,150,60,20", "views": "chase", "x": "1.85", "air": "", "cam": "", "tag": "", "kinds": "", "dump": ""}
 var flat := false
 
 func go(_to: String) -> void: pass
@@ -28,8 +29,34 @@ func _ready() -> void:
             print("EXITS %s:%s@%s|%s|%s|%s|%s|%d" % [road.a, road.b, road.exits[int(k.get_slice(":", 1))].name, all[k].kind, all[k].says, all[k].sign, all[k].look, all[k].tier])
         get_tree().quit()
         return
+    if opt.dump != "":
+        _dump.call_deferred(String(opt.dump))
+        return
     DirAccess.make_dir_recursive_absolute(opt.out)
     _go.call_deferred()
+
+# Every ramp nobody can use, road by road from its "a" end: where it is, its real number and name, and what stands there.
+func _dump(file: String) -> void:
+    Game.new_game("LAS")
+    Game.pending_run = Game.route("LAS", "LAX")
+    var run = load("res://tools/playtest/probe_run.gd").new()
+    add_child(run)
+    var out := {"stamp": FileAccess.get_file_as_string("res://build.txt").strip_edges(), "set": {}, "roads": {}}
+    var B: Dictionary = Game.CFG.blocks
+    for id in B.set: out.set[id] = {"name": B.set[id].name, "only": B.set[id].get("only", false), "in": B.set[id].get("in", {}).keys().map(func(l): return Game.CFG.scenery.looks[l].name)}
+    for i in range(Game.roads.size()):
+        var r: Dictionary = Game.roads[i]
+        var trip := {"stops": [r.a, r.b], "to": r.b, "miles": float(r.miles), "legs": [{"to": r.b, "hwy": r.hwy, "miles": float(r.miles), "road": i}]}
+        run.ramps.mpm = Game.trip_mpm(trip)
+        var list := []
+        for x in run.ramps.plan(trip, Game.trip_track(trip)):
+            if x.kind != "off" or RunBlocks.open(x): continue
+            var p := RunBlocks.mark(x)
+            list.append({"d": snappedf(float(x.at), 0.1), "name": x.name, "num": x.num, "kind": p.kind, "says": p.says, "sign": p.sign, "tint": p.tint.to_html(false), "tier": p.tier})
+        out.roads["%s-%s" % [r.a, r.b]] = list
+    FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(out))
+    print("EXITS wrote %s" % file)
+    get_tree().quit()
 
 func _go() -> void:
     for s in String(opt.exits).split(","):
