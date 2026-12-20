@@ -13,6 +13,7 @@ fake() { printf '#!/bin/bash\nS="%s"\n%s\n' "$S" "$2" > "$F/$1"; chmod +x "$F/$1
 fake sw_vers 'cat "$S/macos"'
 fake df 'echo head; echo "disk 900 100 756 1% /"'
 fake open 'echo "open $*" >> "$S/calls"'
+fake osascript 'cat > /dev/null; echo "box $3" >> "$S/calls"'
 fake defaults '[ -f "$S/team" ] && cat "$S/team"'
 fake shasum 'a="$2"; shift 2; exec sha${a}sum "$@"'
 fake xcodebuild 'echo "xcodebuild $*" >> "$S/calls"
