@@ -74,9 +74,8 @@ func _go() -> void:
             var name: String = a.trim_prefix("--only=")
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
-
-            error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await _check_depot(name.trim_prefix("depot_")) if name.begins_with("depot_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
             return get_tree().quit(0)
