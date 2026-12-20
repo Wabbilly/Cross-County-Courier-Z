@@ -253,9 +253,9 @@ var CFG := {
     # hips are, fwd and out = how far his chest leans over the gun and out of the window (radians).
     "gun_cams": [
         {"id": "shoulder", "name": "Over the shoulder", "head": [0.36, 1.5, 0.86], "back": [0.5, 0.7], "up": [0.6, 0.36], "side": 0.24, "look": -0.24, "fov": 68.0, "near": 0.08, "brass": 0.8,
-            "lean": {"push": 0.28, "behind": 0.29, "y": 0.93, "z0": 0.6, "z1": 0.82, "fwd": 0.3, "out": 0.4, "dip": 0.0}},
+            "lean": {"push": 0.28, "behind": 0.29, "y": 0.93, "z0": 0.6, "z1": 0.84, "fwd": 0.3, "out": 0.4, "dip": 0.45}},
         {"id": "seat", "name": "In the seat", "back": 0.54, "y": 1.235, "z": [0.56, 0.95], "look": -0.05, "fov": 80.0, "near": 0.04, "brass": 0.5,
-            "lean": {"push": 0.14, "behind": 0.34, "y": 0.86, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
+            "lean": {"push": 0.14, "behind": 0.34, "y": 0.91, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
     "headliner": {"x": [-1.02, 0.2], "y": 1.333, "least": 1.27, "z": 0.742, "panels": 5, "cloth": "c2a982", "seam": "5a4c39", "seal": "1a1715", "trim": [[0.19, 1.368, 0.779, 0.93, 1.016, 0.779, 0.009], [0.176, 1.366, 0.792, 0.214, 1.36, 0.792, 0.013], [0.19, 1.33, 0.738, 0.925, 0.985, 0.738, 0.013]]},      # the cloth under the roof, seen from the seat
     "gun_cam_change": 0.3,             # seconds from one to the other
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,

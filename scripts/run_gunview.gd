@@ -124,6 +124,7 @@ func spot(dt: float) -> Array:
     var a := _eye(cams()[0])
     var b := _eye(cams()[1])
     var at: Vector3 = (a[0] as Vector3).lerp(b[0], k)
+    run.rig.crew.eye = at if k > 0.5 else Vector3.INF
     at.z += 0.55 * sin(k * PI) * (1.0 - absf(sin(run.aim.x)))      # in and out through the window, not through the roof
     return [run.rig.body.global_transform * at, (a[1] as Vector3).lerp(b[1], k), lerpf(float(cams()[0].fov), float(cams()[1].fov), k)]
 
@@ -144,3 +145,46 @@ func tick(view: float) -> String:
         if not is_equal_approx(y, liner_y): _headliner(y)
         duck = maxf(0.0, float(Game.CFG.headliner.y) - y - 0.012)
     return String(cams()[0 if mix < 0.5 else 1].id) if view > 0.8 else ""
+
+# For the tests: which parts of his arms are inside the gun-side doors, the rail, the front pillar or his own head, and how deep in metres: [[part, depth, where in car space]].
+static var _tops := {}      # the height of the doors' top over a grid of x and z
+static func arms_in_door(rig: CarRig) -> Array:
+    var to_car := rig.body.global_transform.affine_inverse()
+    if not _tops.has(rig):
+        _tops.clear()
+        var grid := {}
+        for n in rig.model.find_children("*", "MeshInstance3D", true, false):
+            if not (String(n.name).begins_with("Door_FR") or String(n.name).begins_with("Door_RR") or String(n.name).begins_with("DoorHole_FR") or String(n.name).begins_with("DoorHole_RR") or String(n.name) in ["Body", "Body_Shell"]) or not n.is_visible_in_tree(): continue
+            var shape: TriangleMesh = n.mesh.generate_triangle_mesh()
+            var t: Transform3D = (to_car * n.global_transform).affine_inverse()
+            for x in range(-130, 100, 2):
+                for z in range(70, 102):
+                    var hit := shape.intersect_segment(t * Vector3(x * 0.01, 1.07, z * 0.01), t * Vector3(x * 0.01, 0.7, z * 0.01))
+                    if not hit.is_empty(): grid[Vector2i(x, z)] = maxf(float(grid.get(Vector2i(x, z), 0.0)), (t.affine_inverse() * (hit.position as Vector3)).y)
+        _tops[rig] = grid
+    var out := []
+    for n in rig.model.find_children("Crew_Gunner_Arm*", "MeshInstance3D", true, false):
+        if not n.is_visible_in_tree(): continue
+        var deep := 0.0
+        var where := Vector3.ZERO
+        var t: Transform3D = to_car * n.global_transform
+        for si in range(n.mesh.get_surface_count()):
+            for v in n.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+                var p: Vector3 = t * v
+                var top: float = float(_tops[rig].get(Vector2i(roundi(p.x * 50.0) * 2, roundi(p.z * 100.0)), 0.0))
+                if top - p.y > deep:
+                    deep = top - p.y
+                    where = p
+        if deep > 0.004: out.append([String(n.name), deep, where.snapped(Vector3.ONE * 0.01)])
+    # the rail and the front pillar are thinner than an arm, so those are measured the other way round: from the middle of the arm
+    for arm in rig.crew.GN.arms:
+        for bar in [["rail", Vector3(-1.26, 1.042, 1.035), Vector3(0.82, 1.042, 1.035), 0.035], ["pillar", CrewRig.PILLAR[0], CrewRig.PILLAR[1], 0.04]]:
+            for half in [[arm.el.lerp(arm.sh, 0.75), arm.el, "upper"], [arm.el, arm.el.lerp(arm.wrist, 0.75), "fore"]]:
+                var near := Geometry3D.get_closest_points_between_segments(half[0], half[1], bar[1], bar[2])
+                var gap: float = near[0].distance_to(near[1])
+                if gap < float(bar[3]): out.append(["%s arm %s in the %s" % [half[2], "L" if arm.s < 0.0 else "R", bar[0]], float(bar[3]) - gap, near[0].snapped(Vector3.ONE * 0.01)])
+        for half in [[arm.el.lerp(arm.sh, 0.6), arm.el, "upper"], [arm.el, arm.wrist, "fore"]]:
+            var head: Vector3 = rig.crew.head_at()
+            var gap := Geometry3D.get_closest_point_to_segment(head, half[0], half[1]).distance_to(head)
+            if gap < 0.13: out.append(["%s arm %s in his head" % [half[2], "L" if arm.s < 0.0 else "R"], 0.13 - gap, head.snapped(Vector3.ONE * 0.01)])
+    return out

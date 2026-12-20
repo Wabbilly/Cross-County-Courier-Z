@@ -737,7 +737,7 @@ func _hurt_trailer(amount: float) -> void:
 # You on the gun: it rides its rail toward where you aim (front or back), so you always look out through the open window
 # instead of through the pillars. Metres along the road from the middle of the rail, negative = forward.
 func _rail() -> float:
-    return clampf(-sin(aim.x) * 0.75, -0.6, 1.0) if mode == "gun" else 0.0
+    return clampf(-sin(aim.x) * 0.75, -0.35, 1.0) if mode == "gun" else 0.0      # (any further forward and his inside elbow is in the front pillar)
 
 # Sideways speed for this frame. The car has weight: it takes a moment to get going and it starts to straighten out before it is there,
 # so it neither snaps to your thumb nor swings past the spot you steered to. Tires, gloves and stance set how hard it can turn.

@@ -153,6 +153,8 @@ func _views() -> String:
                     r.aim = a
                     r.zs.clear()
                     await t._frames(1)
+                for hit in RunGunView.arms_in_door(r.rig):
+                    if hit[1] > 0.015: return "%s, aim %s: his %s is %.0f mm into the car" % [who, a, hit[0], hit[1] * 1000.0]
                 var eye: Vector3 = r.cam.global_position
                 var size: Vector2 = r.cam.get_viewport().get_visible_rect().size
                 for d in [4.0, 12.0, 25.0]:

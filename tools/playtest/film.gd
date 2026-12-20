@@ -15,6 +15,10 @@ var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
 var gun_cam := 0   # --guncam=1  which of the gunner's views (CFG.gun_cams); --guncam=2 goes from one to the other all the time
+var arms := false   # --arms   print how far the gunner's arms go into the door, and how fast his elbows jump, over the whole film
+var arm_in := []
+var arm_jump := []
+var arm_was := {}
 var track := false  # --track  from the gunner's seat: swing on to whatever is nearest on the gun side and shoot it, as a player does
 var flat := false   # --flat  a straight, level road
 var tow := false              # --tow: with a trailer on
@@ -59,6 +63,7 @@ func _ready() -> void:
         if a.begins_with("--every="): EVERY = int(a.trim_prefix("--every="))      # --every=1  keep every frame
         if a == "--flat": flat = true
         if a == "--track": track = true
+        if a == "--arms": arms = true
         if a == "--tow": tow = true
         if a.begins_with("--load="): load_as = a.trim_prefix("--load=")
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
@@ -146,6 +151,7 @@ func _go() -> void:
         _hands(i)
         if track and run.mode == "gun": _track()
         if gun_cam == 2 and run.mode == "gun" and i % 75 == 74: run.gunview.next()
+        if arms and run.mode == "gun": _arms(i)
         RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
         await get_tree().process_frame
         if i % EVERY == 0:
@@ -162,11 +168,23 @@ func _go() -> void:
         print("FILM crowd upkeep: %.2f ms a frame for %d zombies and %d ragdolls; physics %.2f ms a step" % [(Time.get_ticks_usec() - t0) / 200000.0, run.zs.size(), run.crowd.dolls.size(), Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
     draws.sort()
     tris.sort()
+    if arms:
+        arm_in.sort_custom(func(a, b): return a[0] > b[0])
+        arm_jump.sort_custom(func(a, b): return a[0] > b[0])
+        print("FILM arms: in the door %d times, worst %s" % [arm_in.size(), str(arm_in.slice(0, 4))])
+        print("FILM arms: elbow jumps most %s" % str(arm_jump.slice(0, 6)))
     print("FILM %s: %d pictures, draw calls %d middle %d most, triangles %d middle %d most, health %d, kills %d, over '%s', zombies %s, hurt %s" % [scene, draws.size(), draws[draws.size() / 2], draws[-1],
         tris[tris.size() / 2], tris[-1], int(Game.state.health), run.kills, run.over, str(run.log_out), str(run.log_hurt)])
     if run.raiders.seen.size() > 0: print("FILM raiders: seen %s" % str(run.raiders.seen))
     if run.raiders.seen.size() > 0: print("FILM raiders: events %s" % str(run.events))
     get_tree().quit()
+
+func _arms(i: int) -> void:
+    if i < 10: return
+    for hit in RunGunView.arms_in_door(run.rig): arm_in.append([hit[1], hit[0], i, run.aim, hit[2]])
+    for a in run.rig.crew.GN.arms:
+        if arm_was.has(a.s): arm_jump.append([((a.el - a.wrist) as Vector3).distance_to(arm_was[a.s]), a.s, i, run.aim])
+        arm_was[a.s] = a.el - a.wrist
 
 func _track() -> void:
     var best = null

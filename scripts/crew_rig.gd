@@ -59,6 +59,7 @@ var lean_k := 0.0                # 0 = he sits as the AI gunner does, 1 = he is 
 var lean := {"push": 0.0, "behind": 0.34, "y": 0.86, "z0": 0.3, "z1": 0.86, "fwd": 0.1, "out": 0.1, "dip": 0.0}      # how he sits for the view (CFG.gun_cams)
 var lean_aim := Vector2.ZERO     # run.aim: x = swing toward the front, y = up
 var lean_x := 0.0                # where along the car he is
+var eye := Vector3.INF           # where you look from when that is his own seat (car space); his arms keep out of the middle of your picture
 var pistol_k := 0.0              # 1 = out of belt ammo: his handgun is up in both hands instead
 var from_seat := false          # the camera is in the driver's head
 var brace := 0.0                 # 0..1: something big is about to hit
@@ -549,8 +550,10 @@ func _gunner(dt: float) -> void:
     head(GN, recoil * 1.4 - rumble * 0.03, rumble * 0.012 * sin(t * 67.0), 0.0)
     GN.U.position.x -= recoil * 0.35
     pitch.position.x = pitch_x0 - recoil + push
-    pitch.position.y = pitch_y0 + minf(0.0, lean_aim.y) * float(lean.dip) * lean_k * (1.0 - pistol_k)      # aiming down it sinks, or from the seat it would hide what you shoot at
     pitch.rotation.z = lean_aim.y * lean_k * (1.0 - pistol_k)      # the barrel goes up and down with your aim
+    # aiming down it sinks, or from the seat it would hide what you shoot at; but never so low that his hands are in the top of the door
+    var low: float = minf(0.0, lean_aim.y) * float(lean.dip)
+    pitch.position.y = pitch_y0 + maxf(low, GRIPS_OVER + 0.305 * sin(pitch.rotation.z)) * lean_k * (1.0 - pistol_k) if lean_k > 0.0 else pitch_y0
     flash_mg_t -= dt
     if flash_mg: flash_mg.visible = flash_mg_t > 0.0
     # nothing to do: he looks out of his window now and then
@@ -594,7 +597,7 @@ func _on_the_gun(left: Dictionary, right: Dictionary, cx: float) -> float:
     GN.U.position = GN.U.position.lerp(par.global_transform.affine_inverse() * (body.global_transform * hips), lean_k)
     GN.U.rotation = GN.u0
     GN.H.rotation = GN.h0
-    torso(GN, float(lean.fwd) - lean_aim.y * 0.4, float(lean.out) * cos(sw), sw * 0.94)
+    torso(GN, float(lean.fwd) - maxf(0.0, lean_aim.y) * 0.4, float(lean.out) * cos(sw), sw * 0.94)
     head(GN, -float(lean.fwd) * 0.7 - lean_aim.y * 0.5, 0.0, sw * 0.06)
     GN.U.rotation = (was[0] as Vector3).lerp(GN.U.rotation, lean_k)
     GN.H.rotation = (was[1] as Vector3).lerp(GN.H.rotation, lean_k)
@@ -607,7 +610,9 @@ func _on_the_gun(left: Dictionary, right: Dictionary, cx: float) -> float:
         on_grip(left.A, -1.0)
         on_grip(right.A, 1.0)
         var along := Vector3(f.x * cos(lean_aim.y), sin(lean_aim.y), f.z * cos(lean_aim.y))
-        put(right.B, body, hips + Vector3(0, 0.29, 0) + along * 0.43, along)
+        var at := hips + Vector3(0, 0.29, 0) + along * 0.43
+        at.y = maxf(at.y, 1.155)      # not down into the top of the door
+        put(right.B, body, at, along)
         right.mix = pistol_k
         left.mix = pistol_k
         left.follow = right
@@ -900,6 +905,68 @@ func _palm_of(it: Dictionary, dir: Vector3) -> Vector3:
     var g: Transform3D = to_body * (it.n as Node3D).global_transform
     return (g.basis * (it.u as Vector3)).normalized()
 
+# ----- the gunner's elbows and the door (you are on the gun, so you see them from close by)
+const GRIPS_OVER := -0.02       # how far his hands may come below their place at a level gun
+const ARM_FAT := [0.056, 0.046]  # half the thickness of his upper arm and forearm, with a little to spare
+const RAIL := Vector2(1.042, 1.035)      # the gun's rail: height, and how far out
+
+const ELBOW_RATE := 0.2          # the most an elbow swings round in a frame (radians)
+const HEAD_ROUND := 0.105        # his head and cap
+func head_at() -> Vector3: return to_body * (GN.H.global_transform * Vector3(0.0, 0.1, 0.0))
+
+# The top of the door with the window down, by distance out from the middle of the car: the sill, the bar the glass comes out of, and the skin rounding off.
+const DOOR_TOP := [Vector2(0.68, 1.03), Vector2(0.775, 1.03), Vector2(0.78, 1.052), Vector2(0.825, 1.052), Vector2(0.83, 1.027), Vector2(0.9, 1.022), Vector2(0.95, 0.992), Vector2(0.98, 0.962), Vector2(1.005, 0.91)]
+const FEET := [-1.14, -0.67, -0.2, 0.27, 0.74]      # the rail's feet stand across it here
+const PILLAR := [Vector3(0.2, 1.365, 0.785), Vector3(0.93, 1.01, 0.785)]
+func _door_top(x: float, z: float) -> float:
+    if z < 0.68 or z > 1.005 or x < -1.02 or x > 0.92: return -1.0
+    var y := 0.91
+    for i in range(1, DOOR_TOP.size()):
+        if z <= DOOR_TOP[i].x:
+            y = lerpf(DOOR_TOP[i - 1].y, DOOR_TOP[i].y, inverse_lerp(DOOR_TOP[i - 1].x, DOOR_TOP[i].x, z))
+            break
+    if z > 0.78 and FEET.any(func(f): return absf(x - f) < 0.07): y = maxf(y, 1.045)
+    return y
+
+# Turns the elbow about the line from shoulder to hand, as little as possible, until neither half of the arm is in the door or the rail.
+func _clear_of_door(a: Dictionary, sh: Vector3, rd: Vector3, reach: float, x: float, hgt: float, want: Vector3) -> Vector3:
+    var best := 0.0
+    var least := INF
+    var hand := sh + rd * reach
+    var skull := head_at()
+    # angles about that line, from straight down: how he holds it by himself, and where the elbow was a moment ago (right there if he only just took the gun)
+    var down := (Vector3.DOWN + rd * rd.y).normalized()
+    var own := down.signed_angle_to(want, rd)
+    var fresh: bool = t - float(a.get("turn_t", -9.0)) > 0.2
+    var had: float = own if fresh else a.turn
+    var gaze := Vector3(sin(lean_aim.x) * cos(lean_aim.y), sin(lean_aim.y), cos(lean_aim.x) * cos(lean_aim.y))
+    for i in range(33):
+        # (each elbow stays on its own side, or it would have to swing through his chest or his head on the way)
+        if i > 0 and (wrapf(own + deg_to_rad(10.0 * ((i + 1) / 2) * (1.0 if i % 2 == 1 else -1.0)), -PI, PI) * -float(a.s) < 0.0): continue
+        var turn := deg_to_rad(10.0 * ((i + 1) / 2) * (1.0 if i % 2 == 1 else -1.0))
+        var el := sh + rd * x + want.rotated(rd, turn) * hgt
+        var bad := 0.0
+        for k in range(10):
+            var upper := k < 5
+            var q := sh.lerp(el, 0.2 + 0.2 * k) if upper else el.lerp(hand, 0.2 * (k - 5) + 0.1)
+            var fat: float = ARM_FAT[0 if upper else 1]
+            bad += maxf(0.0, _door_top(q.x, q.z) + fat - q.y)
+            if q.x > 0.1: bad += maxf(0.0, fat - 0.012 - q.distance_to(Geometry3D.get_closest_point_to_segment(q, PILLAR[0], PILLAR[1])))
+            if k < 9: bad += maxf(0.0, fat + 0.015 - Vector2(q.y, q.z).distance_to(RAIL))
+            bad += maxf(0.0, HEAD_ROUND + fat - q.distance_to(skull))
+            if eye != Vector3.INF and k < 8:
+                var off := q - eye
+                bad += maxf(0.0, 0.22 - off.length()) * 0.5 + maxf(0.0, 0.5 - off.angle_to(gaze)) * 0.1
+        bad += maxf(0.0, el.y - 1.14) * 0.3      # no higher than it must: it is in front of what he shoots at
+        var cost := bad * 60.0 + absf(turn) * 0.25 + (0.0 if fresh else absf(angle_difference(own + turn, had)) * 0.15)      # (staying where it was keeps it from jumping about)
+        if cost < least:
+            least = cost
+            best = turn
+    a.turn = own + best if fresh else had + clampf(angle_difference(had, own + best) * 0.35, -ELBOW_RATE, ELBOW_RATE)
+    a.turn_t = t
+    a.own = own
+    return down.rotated(rd, a.turn)
+
 func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     var r := _resolve(a.A)
     var tgt: Vector3 = r[0]
@@ -965,6 +1032,8 @@ func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     if rp.length_squared() < 0.000001:
         rp = Vector3(0.01, -1, 0.01) + rd * rd.y
     rp = rp.normalized()
+    if p == GN and lean_k > 0.5: rp = _clear_of_door(a, sh, rd, reach, x, hgt, rp)
+    a.sh = sh
     a.el = sh + rd * x + rp * hgt
     a.wrist = sh + rd * reach
     a.hdw = hd.normalized() if hd.length_squared() > 0.0001 else (a.wrist - a.el).normalized()

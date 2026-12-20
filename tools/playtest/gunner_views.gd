@@ -3,7 +3,7 @@ extends Node
 #   xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/gunner_views.tscn -- --out=/tmp/g
 # Writes <out>/<view><tag>_<aim>.jpg and prints draw calls and triangles of each.
 #   --styles=shoulder,seat   --aims=fwd,half,side,back   --aimat=-0.4 (any one angle)   --up=0.2 (how high the gun points)   --tag=x   --nohud
-#   --fit=front:3,win:3  --glass=1|2  --dents=0.6|1  --extras=spare,horns  --livery=Taxi  --dry (out of ammo)  --fire  --road=FLG:ABQ --at=0.3
+#   --fit=front:3,win:3  --glass=1|2  --dents=0.6|1  --extras=spare,horns  --livery=Taxi  --dry (out of ammo)  --arms [--turns] (no picture: is any of his arms in the door, the rail or the pillar, at every aim)  --fire  --road=FLG:ABQ --at=0.3
 #   --film   the gun swung all the way round and back      --cost   what the draw calls go to
 #   --probe  which parts of the car a view never shows, for CarRig.GUN_HIDES      --pick=x,y;x,y   which part is at that spot of the picture
 var run
@@ -144,6 +144,7 @@ func _go() -> void:
                     for q in arg.trim_prefix("--pick=").split(";"): _what(Vector2(float(q.get_slice(",", 0)), float(q.get_slice(",", 1))))
             RenderingServer.render_loop_enabled = false
     if probe: await _probe()
+    if OS.get_cmdline_user_args().has("--arms"): await _arms()
     if film:      # the gun swung all the way round and back, firing, 10 pictures a second
         _pick(styles[0])
         run.aim_down = false
@@ -224,3 +225,25 @@ func _what(at_px: Vector2) -> void:
             if h != null: hits.append([(m.global_transform * h).distance_to(from), m.name, range(3).map(func(k): return (run.rig.body.global_transform.affine_inverse() * (m.global_transform * faces[i + k])).snapped(Vector3.ONE * 0.001))])
     hits.sort_custom(func(a, b): return a[0] < b[0])
     print("VIEW at %s: %s" % [at_px, hits.slice(0, 4)])
+
+# --arms  how deep his arms go into the door and the window frame, at every angle of the gun (millimetres, worst first). Straight down on each
+# point of an arm: where the door's top is above it, the arm is in the door.
+func _arms() -> void:
+    var car: Node3D = run.rig.body
+    for id in styles:
+        _pick(id)
+        var worst := []
+        for i in range(29):
+            for up_ in [-0.25, -0.1, 0.0, 0.15, 0.3]:
+                var a := Vector2(-1.3 + 0.1 * i, up_)
+                for f in range(14):
+                    run.aim = a
+                    await get_tree().process_frame
+                if OS.get_cmdline_user_args().has("--turns"): print("VIEW turn %s %s  %s" % [id, a, "  ".join(run.rig.crew.GN.arms.map(func(m): return "%s own %4d is %4d elbow %s" % ["L" if m.s < 0.0 else "R", rad_to_deg(m.own), rad_to_deg(wrapf(m.turn, -PI, PI)), m.el.snapped(Vector3.ONE * 0.01)]))])
+                for hit in RunGunView.arms_in_door(run.rig): worst.append([hit[1], hit[0], a, hit[2]])
+        worst.sort_custom(func(p, q): return p[0] > q[0])
+        var by := {}
+        for w in worst:
+            if not by.has(w[1]): by[w[1]] = [0, w]
+            by[w[1]][0] += 1
+        print("VIEW %s arms: %d cases. %s" % [id, worst.size(), " | ".join(by.keys().map(func(k): return "%s %d times, worst %.0f mm at aim %s, spot %s" % [k, by[k][0], by[k][1][0] * 1000.0, by[k][1][2], by[k][1][3]]))])
