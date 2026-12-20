@@ -19,6 +19,15 @@ A new model: write a function with `@model(...)` in `models2.py`. Its front look
 Where things stand: `scripts/scenery_cfg.gd` (looks, densities, landmarks, weather), `data/world.json` (which look a stretch of road has, real places and rivers at their miles).
 Looking at it: `tools/playtest/looks.tscn`.
 
+## Closed exits
+The blockades on the exits nobody can use are built by `models_exits.py`, straight in the place where they stand on a ramp, and packed into `assets/exits` and `data/exit_models.json`:
+
+    python3 tools/scenery_pipeline/models_exits.py /tmp/mx
+    godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=/tmp/mx --to=res://assets/exits/ --index=res://data/exit_models.json
+
+It says so when one comes too near to the road, reaches too far up the ramp or gets heavy. A new one also needs a line in `scripts/blocks_cfg.gd` (how often, in which country). Their hand-painted letters are in `data/brush_font.json`, which the signs use too.
+Looking at them: `tools/playtest/exits.tscn` (`--kinds=all`, `--exits=FLG:ABQ@Winslow`, `--at=290,60,0`, `--views=`), and `--headless -- --list` prints what stands at every exit of the country.
+
 ## The Dev Tool's scenery page
 `scenery.html` in the Dev Tool flies along any road. Its data is written by the game, so make it again after a change to looks, models or `data/world.json`:
 

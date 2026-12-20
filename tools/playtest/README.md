@@ -24,3 +24,7 @@ home region) and `--style=out` (the long haul and what is dropped on its way).
 Scenery: `looks.tscn` takes pictures of every look and sub-look from the same spots and cameras, with the draw calls and triangles of each
 (`--out= --only=mojave,plains --views=chase,bumper,gunner --spots=A:B@mile --steps= --stride=`). `--plan` prints where the rivers, ramps and big things of a road are,
 `--air=rain:1` forces weather. With `--headless -- --marks` it starts every road both ways and lists landmarks that found no room: run it after changing `data/world.json`.
+
+Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
+code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
+With `--headless -- --list` it prints what stands at every closed exit of the country.

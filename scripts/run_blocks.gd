@@ -21,7 +21,7 @@ var ramps: RunRamps
 var C: Dictionary = Game.CFG.blocks
 var road: Node3D
 var queue := []
-var standing := []      # [its ramp, node]
+var standing := []      # [its ramp, node, how big it is]
 
 func setup(of: RunRamps) -> void:
     ramps = of
@@ -38,10 +38,16 @@ func tick() -> void:
     road.position.z = car
     while not queue.is_empty() and float(queue[0].from) - car < float(C.see_ahead):
         var r: Dictionary = queue.pop_front()
-        if float(r.at) + 90.0 > car - 20.0: standing.append([r, _stand(r)])
+        if float(r.at) + 90.0 > car - 20.0:
+            var n := _stand(r)
+            standing.append([r, n, n.mesh.get_aabb()])
     for s in standing:
         if float(s[0].at) + 90.0 < car - 25.0: s[1].queue_free()
     standing = standing.filter(func(s): return float(s[0].at) + 90.0 >= car - 25.0)
+    for s in standing:      # the shader bends it with the road: say where that puts it, so that no camera (the mirror is one too) draws it for nothing
+        var box: AABB = s[2]
+        var off: Vector3 = ramps.run.bend.at(s[1].position.z + box.position.z + box.size.z / 2.0 + car)
+        s[1].custom_aabb = AABB(box.position + off, box.size).grow(float(C.grow) + box.size.z * 0.06)
 
 func jump() -> void:      # a test moved the car down the road
     for s in standing: s[1].queue_free()
@@ -60,7 +66,6 @@ func _stand(r: Dictionary) -> MeshInstance3D:
         n.material_override = material(bool(index()[p.kind].leaf), p.tint)
         n.position.z = -float(r.at)
     n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    n.extra_cull_margin = 120.0
     n.set_meta("at", float(r.at))
     road.add_child(n)
     return n
