@@ -1,7 +1,7 @@
 extends Node
 # Plays many runs with a bot and prints one JSON line per run, for measuring balance:
 #   godot --headless --fixed-fps 30 --path . res://tools/playtest/balance.tscn -- --car=stock --play=all --runs=20 --to=LAX
-# car:  stock | mid | max, or a share of all upgrades (--car=0.62)        play: all | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
+# car:  stock | mid | max, or a share of all upgrades (--car=0.62)        play: all | fire (shoots at small ones ahead too) | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
 # --raider=bike|technical|rammer puts that one in every run.
 # --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes the car and its loads and fuels at depots,
@@ -229,7 +229,7 @@ func _bot(run) -> void:
     _exit(run)
     if arg.play != "noshoot":
         for z in run.zs:
-            if z.big and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
+            if (z.big or arg.play == "fire") and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
     if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0
 
