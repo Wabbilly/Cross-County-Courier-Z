@@ -22,15 +22,30 @@ T_SHA="45b696076b5ca2e177419deb83c13f363a309d3e0bcf4bfdc72135f4d528016c"
 
 say() { printf '%s\n' "$*"; }
 get() { curl -fL --retry 2 --connect-timeout 10 "$@"; }
+box() {      # the same words in a box in front of everything: Xcode or the App Store may have just opened over this window
+  sleep 2
+  osascript - "$1" "$2" >/dev/null 2>&1 <<'APPLE'
+on run argv
+  activate
+  display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button "OK"
+end run
+APPLE
+}
 your_step() {      # title, then one line per thing to do
   say ""
   say "------------------------------------------------------------"
   say "YOUR STEP: $1"
+  words="Your step: $1
+
+"
   shift
-  for l in "$@"; do say "  $l"; done
+  for l in "$@"; do say "  $l"; words="$words$l
+
+"; done
   say ""
   say "Then double-click this file again."
   say "------------------------------------------------------------"
+  box "Courier Z on my iPhone" "${words}Then double-click Put Courier Z on my iPhone again."
   exit 2
 }
 stop() { say ""; say "STOPPED: $*"; say "Tell Claude it stopped. The details are in: Phone logs/phone-build.log"; exit 1; }
@@ -61,13 +76,17 @@ if ! printf '%s' "$xv" | grep -q '^Xcode [0-9]' || ! xcodebuild -checkFirstLaunc
 fi
 
 # ---------- 2. Apple account (a free one will do)
-teams="$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null; defaults read com.apple.dt.Xcode IDEProvisioningTeams 2>/dev/null)"
+teams="$(defaults read com.apple.dt.Xcode 2>/dev/null)"
 TEAM="$(printf '%s\n' "$teams" | sed -n 's/.*teamID = "\{0,1\}\([A-Z0-9]\{10\}\)"\{0,1\};.*/\1/p' | head -1)"
+if [ -z "$TEAM" ]; then      # or from a signing certificate Xcode has already made
+  TEAM="$(security find-certificate -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | sed -n 's/.*OU *= *\([A-Z0-9]\{10\}\).*/\1/p' | head -1)"
+fi
 [ -f "$PHONE/team.txt" ] && TEAM="$(tr -d '[:space:]' < "$PHONE/team.txt")"      # a chosen one, if there are several
 if [ -z "$TEAM" ]; then
+  say "Xcode's own settings about accounts and teams (names only): $(printf '%s\n' "$teams" | grep -oE '^    "?[A-Za-z0-9_.]*(Team|Account|Provisioning)[A-Za-z0-9_.]*' | tr -d ' "' | sort -u | tr '\n' ' ')"
   open -a "$XCODE" 2>/dev/null
-  your_step "sign in to Xcode with your Apple ID" "In Xcode, open the menu Xcode, Settings, then Accounts (it may be called Apple Accounts)." \
-    "Add your Apple ID there and sign in. A free one is enough, nothing to pay." "Click on it once so that your name with (Personal Team) shows."
+  your_step "sign in to Xcode with your Apple ID" "Xcode is open. At the top left of the screen click the word Xcode, then Settings, then Accounts (it may be called Apple Accounts)." \
+    "Press + or Add Apple Account and sign in. A free one is enough, nothing to pay." "Click on your account once, so that your name with (Personal Team) shows. You do not need a project."
 fi
 say "Signing team found"
 

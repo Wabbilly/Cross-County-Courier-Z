@@ -1,4 +1,18 @@
 {
-  "jersey_wall": {"art":false,"hi":[18.54,2.9,-11.12],"leaf":false,"lo":[9.4,-0.1,-38.6],"tris":2566.0,"variants":1.0,"verts":4701.0},
-  "wrecks": {"art":false,"hi":[18.61,3.09,-24.25],"leaf":false,"lo":[9.4,-0.23,-44.58],"tris":1584.0,"variants":1.0,"verts":2375.0}
+  "jersey_wall": {"art":false,"hi":[18.54,3.41,-11.12],"leaf":false,"lo":[9.4,-0.1,-38.6],"tris":2606.0,"variants":1.0,"verts":4757.0},
+  "wrecks": {"art":false,"hi":[18.61,3.09,-24.25],"leaf":false,"lo":[9.4,-0.23,-44.58],"tris":1584.0,"variants":1.0,"verts":2375.0},
+  "semi_over": {"art":false,"hi":[21.5,4.1,-21.62],"leaf":false,"lo":[9.46,-0.22,-48.96],"tris":1000.0,"variants":1.0,"verts":1605.0},
+  "road_closed": {"art":false,"hi":[21.0,3.83,-3.62],"leaf":false,"lo":[9.4,-0.59,-46.2],"tris":2339.0,"variants":1.0,"verts":4391.0},
+  "razor_fence": {"art":false,"hi":[19.06,3.77,-11.62],"leaf":true,"lo":[9.54,-0.1,-43.54],"tris":2275.0,"variants":1.0,"verts":3974.0},
+  "rubble": {"art":false,"hi":[19.32,3.52,-17.6],"leaf":false,"lo":[9.42,-2.41,-44.04],"tris":1624.0,"variants":1.0,"verts":3797.0},
+  "raider_wall": {"art":false,"hi":[19.16,5.6,-19.61],"leaf":false,"lo":[9.47,-0.1,-39.05],"tris":3218.0,"variants":1.0,"verts":3951.0},
+  "army_post": {"art":false,"hi":[19.1,6.28,-7.6],"leaf":false,"lo":[9.4,-0.02,-44.9],"tris":1814.0,"variants":1.0,"verts":3355.0},
+  "bus_across": {"art":false,"hi":[20.45,2.96,-13.36],"leaf":false,"lo":[9.4,-0.1,-43.37],"tris":1354.0,"variants":1.0,"verts":2109.0},
+  "hay_bales": {"art":false,"hi":[19.66,3.21,-29.76],"leaf":false,"lo":[9.45,-0.04,-41.2],"tris":2362.0,"variants":1.0,"verts":2874.0},
+  "boat_ashore": {"art":false,"hi":[21.43,8.27,-12.38],"leaf":true,"lo":[9.98,-0.22,-45.43],"tris":607.0,"variants":1.0,"verts":1081.0},
+  "tree_down": {"art":false,"hi":[23.06,3.47,-11.39],"leaf":true,"lo":[9.5,-0.56,-45.38],"tris":1117.0,"variants":1.0,"verts":1718.0},
+  "snow_bank": {"art":false,"hi":[20.6,4.35,-15.61],"leaf":false,"lo":[9.42,-0.37,-42.0],"tris":1435.0,"variants":1.0,"verts":2955.0},
+  "rockfall": {"art":false,"hi":[20.01,2.85,-14.38],"leaf":false,"lo":[9.52,-1.3,-44.15],"tris":3161.0,"variants":1.0,"verts":8359.0},
+  "log_spill": {"art":false,"hi":[20.71,4.32,-10.38],"leaf":false,"lo":[9.4,-0.18,-42.0],"tris":1436.0,"variants":1.0,"verts":1945.0},
+  "sand_drift": {"art":false,"hi":[23.0,3.93,-9.61],"leaf":true,"lo":[9.42,-0.9,-47.0],"tris":2074.0,"variants":1.0,"verts":4071.0}
 }
