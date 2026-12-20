@@ -143,6 +143,7 @@ func strike(z: Dictionary, dmg: float, from: Vector3) -> void:
 
 func tick(dt: float, v: float) -> void:
     # brass
+    var brass_size: float = lerpf(float(C.brass.size), float(run.gunview.now().brass), run.view)      # blown up to be seen from behind the car, small again right beside your eye
     var n := 0
     for s in shells:
         if float(s.life) <= 0.0: continue
@@ -154,7 +155,7 @@ func tick(dt: float, v: float) -> void:
             s.v = Vector3(s.v.x * 0.5, absf(s.v.y) * 0.35, v * 0.85)
             s.spin *= 0.6
         s.turn = Basis.from_euler(s.spin * dt) * s.turn
-        brass.multimesh.set_instance_transform(n, Transform3D(s.turn.orthonormalized().scaled(Vector3.ONE * float(C.brass.size)), run.bend.point(s.p)))
+        brass.multimesh.set_instance_transform(n, Transform3D(s.turn.orthonormalized().scaled(Vector3.ONE * brass_size), run.bend.point(s.p)))
         n += 1
     brass.multimesh.visible_instance_count = n
     brass.visible = n > 0

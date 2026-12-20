@@ -169,7 +169,6 @@ var CFG := {
             {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6},
             # cabin: how muffled the world outside is (scripts/run_sound.gd)
             {"name": "Driver", "on_car": "cabin", "at": [0.1, 1.255, -0.4], "look": -15.0, "fov": 58.0, "tall": 74.0, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
-        "gun_wide_fov": 80.0,          # the gunner's second view: the same seat, seeing more to each side
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
         "grip": 85.0, "grip_shoulder": 0.55, "grip_towing": 0.8,      # sideways pull of the tires, m/s2, times what wheels, gloves and stance add; share left on the shoulder and with a trailer
@@ -235,6 +234,17 @@ var CFG := {
         "aim": 1.0,                # metres beside the car's width they will still turn a round onto
         "hit": 0.88, "through_keep": 0.7,      # share of rounds that go where they are aimed; what is left of a round after each one it went through
         "ai": {"floor": 0.2, "reach": 28.0, "burst": 0.6, "wait": 0.8}},      # you on the main gun: the AI driver fires bursts (seconds, and the wait between) at what is in his lane this close, never below this share of the ammo
+    # the two views from the gunner's seat (scripts/run_gunview.gd), in the order the eye button steps through them; the save remembers the number.
+    # Car space, metres (forward, up, toward the gun side); pairs are [gun straight out, gun along the car]. look: how far the camera looks down.
+    # lean: how the gunner sits for it: push = the gun run forward on its mount, behind = his hips behind its grips, y and z0 to z1 = where his
+    # hips are, fwd and out = how far his chest leans over the gun and out of the window (radians).
+    "gun_cams": [
+        {"id": "shoulder", "name": "Over the shoulder", "head": [0.36, 1.5, 0.86], "back": [0.5, 0.7], "up": [0.6, 0.36], "side": 0.24, "look": -0.24, "fov": 68.0, "near": 0.08, "brass": 0.8,
+            "lean": {"push": 0.28, "behind": 0.29, "y": 0.93, "z0": 0.6, "z1": 0.82, "fwd": 0.3, "out": 0.4, "dip": 0.0}},
+        {"id": "seat", "name": "In the seat", "back": 0.54, "y": 1.235, "z": [0.56, 0.95], "look": -0.05, "fov": 80.0, "near": 0.04, "brass": 0.5,
+            "lean": {"push": 0.14, "behind": 0.34, "y": 0.86, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
+    "headliner": {"x": [-1.02, 0.2], "y": 1.333, "least": 1.27, "z": 0.742, "panels": 5, "cloth": "c2a982", "seam": "5a4c39", "seal": "1a1715", "trim": [[0.19, 1.368, 0.779, 0.93, 1.016, 0.779, 0.009], [0.176, 1.366, 0.792, 0.214, 1.36, 0.792, 0.013], [0.19, 1.33, 0.738, 0.925, 0.985, 0.738, 0.013]]},      # the cloth under the roof, seen from the seat
+    "gun_cam_change": 0.3,             # seconds from one to the other
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
@@ -1973,7 +1983,7 @@ func _blank_state(start: String) -> Dictionary:
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0}}
+        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)

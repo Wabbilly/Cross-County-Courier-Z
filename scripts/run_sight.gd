@@ -13,6 +13,7 @@ var on := false                # something is under it
 var hit_t := 0.0
 var kill_t := 0.0
 var at := Vector2.ZERO
+var reach := 22.0              # how far out the mark sits on the line of fire
 
 func setup(r: Node) -> void:
     run = r
@@ -31,8 +32,13 @@ func tick(dt: float) -> void:
     kill_t -= dt
     if not visible: return
     var dir: Vector3 = run.guns.aim_dir()
-    var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x if run.carriage else 0.0)
-    var far: Vector3 = from + dir * minf(Game.gun_range(), 22.0)
+    var from: Vector3 = run.guns.aim_from()
+    # the eye is not on the gun's own line, so the mark has to sit as far out as the rounds go: on the target, on the road, or 22 m away
+    var want := minf(Game.gun_range(), 22.0)
+    if dir.y < -0.01: want = minf(want, from.y / -dir.y)
+    if run.guns.near_sight != null: want = clampf((run.bend.point(run.guns._mid(run.guns.near_sight)) - from).dot(dir), 2.0, want)
+    reach = lerpf(reach, want, 1.0 - exp(-14.0 * dt))
+    var far: Vector3 = from + dir * reach
     if not run.cam.is_position_behind(far): at = run.cam.unproject_position(far)
     on = run.guns.under_sight != null
     queue_redraw()

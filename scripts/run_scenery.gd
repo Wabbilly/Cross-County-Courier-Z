@@ -162,6 +162,8 @@ func _build_sky() -> void:
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
     sun.directional_shadow_max_distance = 60.0
+    sun.shadow_bias = 0.15      # with the engine's own values the car's panels shade themselves in stripes, which you see from the gunner's seat
+    sun.shadow_normal_bias = 4.0
     add_child(sun)
 
 func _air() -> void:

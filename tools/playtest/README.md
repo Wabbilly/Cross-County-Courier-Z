@@ -24,3 +24,8 @@ home region) and `--style=out` (the long haul and what is dropped on its way).
 Scenery: `looks.tscn` takes pictures of every look and sub-look from the same spots and cameras, with the draw calls and triangles of each
 (`--out= --only=mojave,plains --views=chase,bumper,gunner --spots=A:B@mile --steps= --stride=`). `--plan` prints where the rivers, ramps and big things of a road are,
 `--air=rain:1` forces weather. With `--headless -- --marks` it starts every road both ways and lists landmarks that found no room: run it after changing `data/world.json`.
+
+The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
+extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `CarRig.GUN_HIDES`:
+run it again after moving a camera in `CFG.gun_cams`), `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to
+the nearest target and shoots), `--guncam=1` films from the second view and `--guncam=2` changes view all the time.

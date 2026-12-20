@@ -4,7 +4,7 @@ extends Node
 # Writes <out>/<scene>_000.jpg and so on (every 3rd frame, 10 a second), and prints what the renderer drew.
 # Scenes are in _scene(). --list prints them. Each one is: set the game up, then call the player's hands every frame.
 
-const EVERY := 3
+var EVERY := 3
 var run
 var scene := "drive"
 var out := "/tmp/film"
@@ -14,6 +14,8 @@ var f := 0
 var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
+var gun_cam := 0   # --guncam=1  which of the gunner's views (CFG.gun_cams); --guncam=2 goes from one to the other all the time
+var track := false  # --track  from the gunner's seat: swing on to whatever is nearest on the gun side and shoot it, as a player does
 var flat := false   # --flat  a straight, level road
 var tow := false              # --tow: with a trailer on
 var load_as := ""   # --load="Flatbed:Old cedar logs"  a trailer of that type with that on it
@@ -52,7 +54,10 @@ func _ready() -> void:
         if a.begins_with("--road="): road = a.trim_prefix("--road=")
         if a.begins_with("--at="): at = float(a.trim_prefix("--at="))
         if a == "--gun": gun = true
+        if a.begins_with("--guncam="): gun_cam = int(a.trim_prefix("--guncam="))
+        if a.begins_with("--every="): EVERY = int(a.trim_prefix("--every="))      # --every=1  keep every frame
         if a == "--flat": flat = true
+        if a == "--track": track = true
         if a == "--tow": tow = true
         if a.begins_with("--load="): load_as = a.trim_prefix("--load=")
         if a.begins_with("--fit="): fit = a.trim_prefix("--fit=")
@@ -122,6 +127,7 @@ func _go() -> void:
         run.signs.jump()
         for i in range(20): await get_tree().process_frame
     var frames: int = _scene()
+    if gun_cam == 1: run.gunview.next()
     if long > 0: frames = long
     if gun: run._swap_seat()
     var name_out := scene + ("_gun" if gun else "") + ("_bend" if in_bend else "")
@@ -136,6 +142,8 @@ func _go() -> void:
         return get_tree().quit()
     for i in range(frames):
         _hands(i)
+        if track and run.mode == "gun": _track()
+        if gun_cam == 2 and run.mode == "gun" and i % 75 == 74: run.gunview.next()
         RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
         await get_tree().process_frame
         if i % EVERY == 0:
@@ -157,6 +165,18 @@ func _go() -> void:
     if run.raiders.seen.size() > 0: print("FILM raiders: seen %s" % str(run.raiders.seen))
     if run.raiders.seen.size() > 0: print("FILM raiders: events %s" % str(run.events))
     get_tree().quit()
+
+func _track() -> void:
+    var best = null
+    for z in run.zs:
+        if z.x < run.car_x + 0.3 or absf(z.z) > 30.0: continue
+        if best == null or Vector2(z.x - run.car_x, z.z).length() < Vector2(best.x - run.car_x, best.z).length(): best = z
+    run.aim_down = false
+    if best == null: return
+    var d: Vector3 = run.bend.point(run.guns._mid(best)) - run.guns.aim_from()
+    var want := Vector2(clampf(atan2(-d.z, maxf(0.02, d.x)), -1.3, 1.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
+    run.aim = run.aim.move_toward(want, 0.08)
+    run.aim_down = run.aim.distance_to(want) < 0.15
 
 # The scenes about the road's shape start just before the strongest bend, rise or dip of the trip, or an exit.
 func _find() -> void:

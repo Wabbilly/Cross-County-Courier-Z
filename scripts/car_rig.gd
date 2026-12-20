@@ -13,17 +13,24 @@ const ALWAYS_OFF := ["Flash_", "Crack_", "Holes_"]
 const PAINT_MATS := ["paint", "paintD"]
 const STRIPE_MATS := ["stripe", "stripeD"]
 # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
-const SHADOW_CASTERS := ["Body", "Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"]
+# ("Body", the sixteen pieces inside the shell, is left out on purpose: the shell throws the same shadow, and it cost 32 draw calls.)
+const SHADOW_CASTERS := ["Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"]
 
 # Which camera draws what, as render layers. Everything on the car is on CAR; what can be seen from the bumper camera is also on NOSE, and
 # what the driver sees from his seat on CABIN. A camera's cull mask picks one of them, so no view pays for what it cannot see.
 const ON_CAR := 2
 const ON_NOSE := 4
 const ON_CABIN := 8
-const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN}      # view -> cull mask (1 is the world)
+const ON_SHOULDER := 16
+const ON_SEAT := 32
+const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN, "shoulder": 1 | ON_SHOULDER, "seat": 1 | ON_SEAT}      # view -> cull mask (1 is the world)
 const NOSE_PARTS := ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"]
 # From the driver's seat: what is left out because his own head is there, because it is behind him, or because the cockpit has its own version of it
 # (the windscreen's glass and its crack, and the shutters, which are louvres he can see through). What is not listed is drawn if it is in the picture.
+# From the gunner's seat (scripts/run_gunview.gd): the far side of the car and what is under it never get into the picture, whichever way the gun
+# points. Found with  tools/playtest/gunner_views.tscn -- --probe : run it again when the cameras in CFG.gun_cams move. In the seat his own body goes too.
+const FAR_SIDE := ["Boost_Button", "Bumper_Rear", "Crew_Driver", "DoorHole_FL", "DoorHole_RL", "Door_FL", "Door_RL", "Driver_Ha", "FX_BeltLoose", "Fender_FL", "Quarter_RL", "Rim", "Shifter", "Steering_Wheel", "TowHitch", "Wheel_", "Wiper_L"]
+const GUN_HIDES := {"shoulder": [], "seat": ["Crew_Gunner_Upper", "Front_"]}
 const CABIN_HIDES := ["Crew_Driver_Upper", "Glass_", "Crack_ws", "Crack_rw", "Crack_dq", "Roof_", "Bumper_Rear", "TowHitch", "Seat_Gunner_Track", "Crew_Gunner_Arms", "Plate_", "Window_RL", "Quarter_", "TrunkLid",
     "Fuel_", "Cargo_", "BackSeat_", "Win_T3_0", "Win_T3_1", "DoorHole_R", "Livery_Taxi_RoofSign", "Livery_Police_Lightbar", "Wheel_R", "Door_R", "Gun_", "Crack_dr", "Crack_pl", "HeadlightGun_", "Flash_HeadlightGun_"]
 
@@ -118,6 +125,8 @@ func _layers(n: Node, path: Array) -> void:
         if path.any(func(id): return NOSE_PARTS.any(func(p): return id.begins_with(p))): n.layers |= ON_NOSE
         if path.any(func(id): return id.begins_with("Cabin_")): n.layers = ON_CABIN      # the cockpit: nobody else ever draws it
         elif not path.any(func(id): return CABIN_HIDES.any(func(p): return id.begins_with(p))): n.layers |= ON_CABIN
+        for id in GUN_HIDES:
+            if not path.any(func(q): return (String(q).begins_with("Cabin_") and not (id == "seat" and String(q) == "Cabin_Detail")) or (FAR_SIDE + GUN_HIDES[id]).any(func(p): return String(q).begins_with(p))): n.layers |= ON_SHOULDER if id == "shoulder" else ON_SEAT
     if String(n.name).begins_with("Cabin_"): n.visible = true      # (exported hidden)
     for c in n.get_children():
         _layers(c, path)

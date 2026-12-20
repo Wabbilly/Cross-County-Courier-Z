@@ -68,7 +68,8 @@ var hud := {}
 var hud_ctl: RunHud             # the dash HUD: gauges on top, buttons and the wheel or grips at the bottom
 var brake := 0.0                # 0..1, how far the wheel is pulled back (or the down arrow)
 var cam_view := 0               # which chase camera (CFG.run.cams); the eye button steps through them
-var gun_view := 0               # gunner seat: 0 = down the barrel, 1 = the same seat with a wider view
+var gun_view := 0               # which view from the gunner's seat (CFG.gun_cams)
+var gunview := RunGunView.new() # the camera in the gunner's seat (scripts/run_gunview.gd)
 var mats := {}
 var events := []                # lines for the arrival summary: races, roadblocks, paint cans
 var taken := {"gas": 0.0, "ammo": 0.0}
@@ -124,6 +125,7 @@ func _ready() -> void:
         trailer.setup(self)
     guns.setup(self)
     cams.setup(self)
+    gunview.setup(self)
     feel = CarFeel.new()
     add_child(feel)
     feel.setup(self)
@@ -270,11 +272,11 @@ func aim_by(rel: Vector2) -> void:
         aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
 
 # The eye button: the next camera. Driving steps through the chase cameras; on the gun it swaps between
-# looking down the barrel and a wider view from the same seat.
+# over his shoulder and his own eyes.
 func next_view() -> void:
     if mode == "gun":
-        gun_view = 1 - gun_view
-        _say("VIEW · %s" % ("DOWN THE BARREL" if gun_view == 0 else "WIDE"), 1.2)
+        gunview.next()
+        _say("VIEW · %s" % String(gunview.now().name).to_upper(), 1.2)
         return
     cam_view = (cam_view + 1) % R.cams.size()
     Game.state.settings.cam = cam_view
@@ -515,7 +517,6 @@ func _process(dt: float) -> void:
     rig.crew.steer = clampf(car_vx / float(C.max_lateral) + held_in, -1.0, 1.0)
     rig.crew.steer_goal = clampf((car_tx - car_x) / 3.7 + held_in, -1.0, 1.0)
     rig.crew.player_drives = mode == "drive"
-    rig.crew.first_person = view > 0.5
     rig.crew.brace = maxf(raiders.brace(), boss.brace()) if over == "" else 0.0
     rig.crew.roll(v * dt)
     if trailer: trailer.tick(dt, v)
@@ -788,14 +789,14 @@ func _camera(k: float) -> void:
         chase_pos = Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
         chase_look = Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
     cams._show(cams.riding() if view < 0.5 else "")
-    var dir := Vector3(cos(aim.x) * cos(aim.y), sin(aim.y), -sin(aim.x) * cos(aim.y))
-    var seat := Vector3(car_x + 1.04, 1.17, -carriage.position.x if carriage else _rail()) - Vector3(dir.x, dir.y * 0.15, dir.z) * (0.85 if gun_view == 0 else 1.0) + Vector3(0, 0.2 if gun_view == 0 else 0.26, 0)     # just behind the gun, looking down the barrel (the wide view sits a little further back)
-    for id in ["Crew_Gunner", "Crew_Gunner_Arms"]:
-        var crew := rig.part(id)
-        if crew: crew.visible = view < 0.5
-    cam.position = chase_pos.lerp(seat, view) + Vector3(2.6, 0.5, 0.0) * sin(view * PI) * (0.0 if cv.get("on_car", "") == "cabin" else 1.0)      # changing seats, it swings round outside the gun side instead of through the roof
-    cam.look_at(chase_look.lerp(seat + dir * 20.0, view))
-    cam.fov = lerpf(cams.fov(), 62.0 if gun_view == 0 else float(R.gun_wide_fov), view)
+    var seen := gunview.tick(view)
+    var eye := gunview.spot(get_process_delta_time())
+    if view >= 0.5: cam.cull_mask = CarRig.SEEN[seen]
+    cam.position = chase_pos.lerp(eye[0], view) + Vector3(2.6, 0.0, 0.0) * sin(view * PI) * (0.0 if cv.get("on_car", "") == "cabin" else 1.0)      # changing seats, it swings round outside the gun side instead of through the roof
+    cam.position.y = lerpf(chase_pos.y, (eye[0] as Vector3).y, smoothstep(0.0, 0.85, view))      # and is down at the window before it goes in
+    cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
+    cam.fov = lerpf(cams.fov(), float(eye[2]), view)
+    cam.near = float(gunview.now().near) if view >= 0.5 else 0.08      # in the seat the roof is right over your eyes
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     if test_cam.size() == 6:
@@ -805,11 +806,6 @@ func _camera(k: float) -> void:
         cam.position = Vector3(car_x + test_cam[0], test_cam[1], test_cam[2])
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))
         cam.fov = 40.0
-    var g := rig.part("Gunner_Handgun")
-    if g and view > 0.5:      # in the gunner seat the crew rig leaves his handgun to the camera: out of ammo, you look down it
-        g.visible = float(Game.state.ammo) <= 0.0
-        if g.visible:
-            g.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP).rotated(Vector3.UP, 0.0) * Basis(Vector3.UP, PI / 2.0), cam.position + dir * 0.5 - Vector3(0, 0.13, 0) + dir.cross(Vector3.UP) * 0.05)
 
 func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud.gd); this is only the line of text under them
     msg_t -= dt
@@ -906,7 +902,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
                 zs[-1].x = car_x + (-1.0 if sp[0] == "L" else 1.0) * (3.0 + i)
         if a == "--boost": _boost()
         if a.begins_with("--view="): cam_view = clampi(int(a.trim_prefix("--view=")), 0, R.cams.size() - 1)      # --view=1  a chase camera
-        if a == "--wide": gun_view = 1
+        if a == "--wide": gunview.next()      # the second view from the gunner's seat
         if a == "--brake": brake = 1.0
         if a.begins_with("--trailer="):      # --trailer=45  a trailer load at that condition, for the HUD's trailer lamp
             Game.state.cargo.append({"id": 990003, "name": "Test trailer", "slot": "trailer", "trailer": "box", "person": "", "fragile": false, "from": Game.state.at,

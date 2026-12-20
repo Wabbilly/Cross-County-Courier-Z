@@ -589,8 +589,8 @@ func _draw_bottom() -> void:
         _draw_drag_mark(_c_wheel() + Vector2(clampf(wheel_turn, -1.0, 1.0) * 26.0, 26.0 + 12.0 * run.brake))
     elif driving > 0.5:
         _draw_wheel(_c_wheel() + Vector2(0, 12.0 * run.brake), wheel_turn)
-    else:
-        _draw_grips(_c_grips() + Vector2(-run.aim.x * 10.0, -run.aim.y * 30.0))
+    else:      # his real hands are on the real grips, so here too only the faint mark of where the thumb goes
+        _draw_drag_mark(_c_grips() + Vector2(-run.aim.x * 10.0, 26.0 - run.aim.y * 30.0), false)
     draw_set_transform(Vector2.ZERO)
 
 func _gun_handgun() -> bool:      # out of belt ammo on the gun: FIRE works the handgun, so it stays lit
@@ -676,29 +676,14 @@ func _draw_wheel(c: Vector2, ang: float) -> void:      # see-through: the road s
     draw_circle(Vector2.ZERO, 8.0, Color(0.78, 0.15, 0.12, a + 0.2), true, -1.0, true)
 
 # From the driver's eye the real wheel turns in front of you, so there is only a faint mark where your thumb steers: left, right, and back to brake.
-func _draw_drag_mark(c: Vector2) -> void:
-    var held: bool = down.get("wheel", false)
+func _draw_drag_mark(c: Vector2, brakes := true) -> void:      # (on the gun up and down aims, so no brake arrow)
+    var held: bool = down.get("wheel", false) or down.get("grips", false)
     var col := Color(CREAM, 0.75 if held else 0.38)
     draw_set_transform(c)
     draw_circle(Vector2.ZERO, 21.0, Color(0.05, 0.05, 0.06, 0.4), true, -1.0, true)
     draw_arc(Vector2.ZERO, 21.0, 0, TAU, 40, col, 2.0, true)
     for s in [-1.0, 1.0]: draw_polyline(PackedVector2Array([Vector2(s * 34, -8), Vector2(s * 42, 0), Vector2(s * 34, 8)]), col, 2.6, true)
+    if not brakes:
+        for s in [-1.0, 1.0]: draw_polyline(PackedVector2Array([Vector2(-7, s * 30), Vector2(0, s * 37), Vector2(7, s * 30)]), col, 2.4, true)
+        return
     draw_polyline(PackedVector2Array([Vector2(-7, 30), Vector2(0, 37), Vector2(7, 30)]), Color(RED.lightened(0.2), 0.9) if run.brake > 0.05 else Color(col, col.a * 0.8), 2.4, true)
-
-func _draw_grips(c: Vector2) -> void:      # the gun's spade grips, where the wheel sits when you drive
-    draw_set_transform(c)
-    var a := 0.6
-    var metal := Color(0.72, 0.74, 0.76, a)
-    var wood := Color(0.36, 0.23, 0.12, a)
-    draw_style_box(_box("g_bar", metal, [5, 5, 5, 5]), Rect2(-71, -45, 142, 11))
-    draw_style_box(_box("g_bar", metal, [5, 5, 5, 5]), Rect2(-71, 34, 142, 11))
-    for x in [-67.0, 41.0]:
-        draw_style_box(_box("g_wood", wood, [12, 12, 12, 12]), Rect2(x, -39, 26, 78))
-        for i in range(5):
-            draw_line(Vector2(x + 3, -21 + 10 * i), Vector2(x + 23, -21 + 10 * i), Color(0.07, 0.04, 0.02, a * 0.6), 1.4)
-    draw_style_box(_box("g_block", Color(0.18, 0.18, 0.2, a), [7, 7, 7, 7], Color(0.56, 0.57, 0.6, a), 1), Rect2(-21, -57, 42, 114))
-    draw_circle(Vector2(-8.5, -3), 9.0, metal, true, -1.0, true)
-    draw_circle(Vector2(8.5, -3), 9.0, metal, true, -1.0, true)
-    draw_circle(Vector2(0, -41), 4.0, metal, true, -1.0, true)
-    draw_circle(Vector2(0, 41), 4.0, metal, true, -1.0, true)
-    draw_rect(Rect2(-7, 9, 14, 20), Color(0.09, 0.09, 0.1, a))

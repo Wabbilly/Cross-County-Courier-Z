@@ -8,7 +8,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_shots", "_mark", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
+    for check in (["_shots", "_views", "_mark", "_race", "_block", "_pickups", "_trailers"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"      # a trip long enough for all of it
         var error: String = await call(check)
@@ -75,18 +75,12 @@ func _shots() -> String:
         z.sp = 0.0
         r.guns._look_for_target(0.0, false)
         if r.guns.under_sight != z: return "the aiming mark does not see a zombie right under it"
-        if not r.shots.sight.at.distance_to(r.cam.unproject_position(from + dir * minf(Game.gun_range(), 22.0))) < 12.0: return "the aiming mark is not where the rounds go"
+        if not r.shots.sight.at.distance_to(r.cam.unproject_position(from + dir * r.shots.sight.reach)) < 12.0: return "the aiming mark is not where the rounds go"
         if r.guns.aim_scale() >= 1.0: return "no help with the aim over a target"
         z.x += 4.0 * dir.z
         z.z -= 4.0 * dir.x
         r.guns._look_for_target(0.0, false)
         if r.guns.under_sight != null or r.guns.aim_scale() < 1.0: return "the aiming mark sees a zombie 4 m beside it"
-    # looking up and down keeps your head out of the roof
-    for y in [-0.25, 0.3]:
-        r.aim = Vector2(0.0, y)
-        await t._frames(20)
-        var head: float = r.cam.global_position.y
-        if head > 1.62 or head < 1.1: return "aiming %.2f up puts the gunner's eyes %.2f m off the ground" % [y, head]
     # every kind of ammo
     var fit0: int = int(Game.state.fit.get("ammo", 0))
     for kind in range(Game.CFG.slots.ammo.parts.size()):
@@ -132,6 +126,64 @@ func _shots() -> String:
     await t._frames(60)
     if r.shots.sight.visible: return "the aiming mark is still there in the driver's seat"
     print("TRIP shooting: mark on the rounds, help over a target, %d kinds of ammo, belt of %.0f, glow and dust" % [Game.CFG.slots.ammo.parts.size(), Game.belt()])
+    return ""
+
+# ----- what you see from the gunner's seat (RunGunView), in both views: whatever the gun points at is in the picture, clear of the buttons,
+# and no part of the car or of himself is in front of it, through the whole swing and with every tier of guards and roofs; the choice is kept
+# in the save, and an older or a broken save gets the first view
+const SWING := 29
+func _views() -> String:
+    for fit in [{}, {"front": 4, "win": 4, "roof": 4, "plate": 4}, {"win": 3, "roof": 3, "plate": 3}, {"win": 1, "roof": 1}, {"win": 2, "roof": 2}]:
+        for slot in ["front", "win", "roof", "plate"]: Game.state.fit[slot] = int(fit.get(slot, 0))
+        Game.state.settings.gun_cam = 0
+        var r: Node = await _gunner()
+        for k in range(RunGunView.cams().size()):
+            if r.gun_view != k: return "view %d is not the one in your hands" % k
+            var who: String = RunGunView.cams()[k].name
+            await t._frames(15)
+            var mask: int = CarRig.SEEN[RunGunView.cams()[k].id]
+            if r.cam.cull_mask != mask: return "%s: the camera draws the wrong parts of the car" % who
+            var parts := []      # [node, triangles] of all that is drawn from here, but for glass and the flash
+            for m in r.rig.find_children("*", "MeshInstance3D", true, false):
+                var id := String(m.name)
+                if m.layers & mask & ~1 and m.is_visible_in_tree() and not id.begins_with("Glass_") and not id.begins_with("Crack_") and not "Flash" in id: parts.append([m, m.mesh.generate_triangle_mesh()])
+            for i in range(SWING * 3):
+                var a := Vector2(lerpf(-1.3, 1.5, float(i / 3) / (SWING - 1)), [-0.12, 0.0, 0.2][i % 3])
+                for f in range(8):
+                    r.aim = a
+                    r.zs.clear()
+                    await t._frames(1)
+                var eye: Vector3 = r.cam.global_position
+                var size: Vector2 = r.cam.get_viewport().get_visible_rect().size
+                for d in [4.0, 12.0, 25.0]:
+                    var at: Vector3 = r.guns.aim_from() + r.guns.aim_dir() * d
+                    if at.y < 0.1: continue
+                    if r.cam.is_position_behind(at): return "%s, aim %s: what the gun points at is behind the camera" % [who, a]
+                    var px: Vector2 = r.cam.unproject_position(at) / size
+                    if px.x < 0.15 or px.x > 0.85 or px.y < 0.2 or px.y > 0.7: return "%s, aim %s: what the gun points at %d m out is at %.2f, %.2f of the picture" % [who, a, d, px.x, px.y]
+                    var way := (at - eye).normalized()
+                    for p in parts:
+                        var inv: Transform3D = p[0].global_transform.affine_inverse()
+                        if not p[1].intersect_segment(inv * (eye + way * r.cam.near), inv * at).is_empty(): return "%s, aim %s, parts %s: the car's %s is in front of what the gun points at %d m out" % [who, a, fit, p[0].name, d]
+            r.next_view()
+            if int(Game.state.settings.gun_cam) != r.gun_view: return "the eye button does not keep the view in the save"
+        if r.gun_view != 0: return "the eye button does not come back to the first view"
+    for slot in ["front", "win", "roof", "plate"]: Game.state.fit[slot] = 0
+    # the save
+    Game.state.settings.gun_cam = 1
+    Game.save_game()
+    Game.state.settings.gun_cam = 0
+    if not Game.load_game() or int(Game.state.settings.gun_cam) != 1: return "the save forgets which gunner's view you use"
+    if (await _gunner()).gun_view != 1: return "a new run does not start in the gunner's view you used last"
+    Game.state.settings.erase("gun_cam")
+    Game.save_game()
+    if not Game.load_game() or int(Game.state.settings.get("gun_cam", -1)) != 0: return "a save from before the two views does not get the first one"
+    for bad in [7, -3, "big"]:
+        Game.state.settings.gun_cam = bad
+        var got: int = (await _gunner()).gun_view
+        if got < 0 or got > 1: return "a gunner's view of %s in the save is taken as it is" % str(bad)
+    Game.state.settings.gun_cam = 0
+    print("TRIP gunner's views: over the shoulder and in the seat keep the target in the picture and clear of the car through the whole swing, with every tier of guards and roofs; the choice is kept in the save")
     return ""
 
 # ----- the race: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner

@@ -43,6 +43,7 @@ var carriage: Node3D
 var seat: Node3D
 var seat_x0 := 0.05
 var pitch_x0 := 0.0
+var pitch_y0 := 0.0
 var win_fl: Node3D
 var win_rl: Node3D
 var win_y := {}
@@ -53,7 +54,12 @@ var flash_mg_t := 0.0
 var steer := 0.0                 # -1..1, + = toward the gun side
 var steer_goal := 0.0            # where the steering is heading; the driver's head goes there first
 var player_drives := true
-var first_person := false        # the camera is in the gunner's seat: leave his handgun to the camera
+# you are on the gun (scripts/run_gunview.gd sets all of these): his whole body goes behind the gun, whichever way it points
+var lean_k := 0.0                # 0 = he sits as the AI gunner does, 1 = he is in your hands
+var lean := {"push": 0.0, "behind": 0.34, "y": 0.86, "z0": 0.3, "z1": 0.86, "fwd": 0.1, "out": 0.1, "dip": 0.0}      # how he sits for the view (CFG.gun_cams)
+var lean_aim := Vector2.ZERO     # run.aim: x = swing toward the front, y = up
+var lean_x := 0.0                # where along the car he is
+var pistol_k := 0.0              # 1 = out of belt ammo: his handgun is up in both hands instead
 var from_seat := false          # the camera is in the driver's head
 var brace := 0.0                 # 0..1: something big is about to hit
 var has_driver_gun := false
@@ -137,6 +143,7 @@ func setup(car: Node3D, find: Callable) -> bool:
     boost_btn = find.call("Boost_Button")
     seat_x0 = seat.position.x
     pitch_x0 = pitch.position.x
+    pitch_y0 = pitch.position.y
     win_fl = find.call("Window_FL")
     win_rl = find.call("Window_RL")
     for w in [win_fl, win_rl]:
@@ -534,13 +541,16 @@ func _gunner(dt: float) -> void:
     right.pole = Vector3(-0.5 * g, -1, 0.35 - 0.2 * g)
     var cx: float = carriage.position.x if carriage else 0.5
     seat.position.x = lerpf(seat_x0, clampf(cx - 0.05 + 0.32 * sin(a), -0.8, 0.05), g)
+    var push := _on_the_gun(left, right, cx)
     # recoil up the arms and into the chest and head
     recoil *= pow(0.8, dt * 60.0)
     rumble = move_toward(rumble, 1.0 if fired_v < 0.15 else 0.0, dt * (14.0 if fired_v < 0.15 else 5.0))
     torso(GN, -(recoil * 1.5 + rumble * 0.02), 0.0, rumble * 0.012 * sin(t * 83.0))
     head(GN, recoil * 1.4 - rumble * 0.03, rumble * 0.012 * sin(t * 67.0), 0.0)
     GN.U.position.x -= recoil * 0.35
-    pitch.position.x = pitch_x0 - recoil
+    pitch.position.x = pitch_x0 - recoil + push
+    pitch.position.y = pitch_y0 + minf(0.0, lean_aim.y) * float(lean.dip) * lean_k * (1.0 - pistol_k)      # aiming down it sinks, or from the seat it would hide what you shoot at
+    pitch.rotation.z = lean_aim.y * lean_k * (1.0 - pistol_k)      # the barrel goes up and down with your aim
     flash_mg_t -= dt
     if flash_mg: flash_mg.visible = flash_mg_t > 0.0
     # nothing to do: he looks out of his window now and then
@@ -567,6 +577,42 @@ func _gunner(dt: float) -> void:
         left.arc = 0.06
         right.arc = 0.06
     _gunner_gun(dt)
+
+# You are on the gun: his hips go behind it (on the window's edge, or in the seat), his chest over it, his hands on its grips or round his
+# handgun. Returns how far the gun is run forward on its mount, so that his arms reach it from outside the window too.
+func _on_the_gun(left: Dictionary, right: Dictionary, cx: float) -> float:
+    if lean_k <= 0.0: return 0.0
+    var sw := lerp_angle(-yaw.rotation.y, PI / 2.0 - lean_aim.x, pistol_k)      # 0 = along the car to the front, PI/2 = straight out
+    var f := Vector3(cos(sw), 0.0, sin(sw))
+    var side := f.cross(Vector3.UP)
+    var grip_at := Vector3(lerpf(cx, lean_x, pistol_k), 1.1, 1.04) + f * (float(lean.push) - 0.305)
+    var hips := grip_at - f * float(lean.behind)
+    hips.y = float(lean.y)
+    hips.z = clampf(hips.z, float(lean.z0), float(lean.z1))
+    var par: Node3D = GN.U.get_parent()
+    var was: Array = [GN.U.rotation, GN.H.rotation]
+    GN.U.position = GN.U.position.lerp(par.global_transform.affine_inverse() * (body.global_transform * hips), lean_k)
+    GN.U.rotation = GN.u0
+    GN.H.rotation = GN.h0
+    torso(GN, float(lean.fwd) - lean_aim.y * 0.4, float(lean.out) * cos(sw), sw * 0.94)
+    head(GN, -float(lean.fwd) * 0.7 - lean_aim.y * 0.5, 0.0, sw * 0.06)
+    GN.U.rotation = (was[0] as Vector3).lerp(GN.U.rotation, lean_k)
+    GN.H.rotation = (was[1] as Vector3).lerp(GN.H.rotation, lean_k)
+    for a in [left, right]:
+        a.mix = maxf(a.mix, lean_k)
+        # elbows down and out; with the gun along the car the rail runs right under it, so there they spread and go over it
+        var over := smoothstep(0.15, 0.6, absf(f.x))
+        a.pole = (a.pole as Vector3).lerp(Vector3.DOWN * lerpf(1.0, 0.22 - 2.5 * maxf(lean_aim.y, -0.45 * lean_aim.y), over) + side * lerpf(0.6, 1.0, over) * float(a.s), lean_k)
+    if pistol_k > 0.0:
+        on_grip(left.A, -1.0)
+        on_grip(right.A, 1.0)
+        var along := Vector3(f.x * cos(lean_aim.y), sin(lean_aim.y), f.z * cos(lean_aim.y))
+        put(right.B, body, hips + Vector3(0, 0.29, 0) + along * 0.43, along)
+        right.mix = pistol_k
+        left.mix = pistol_k
+        left.follow = right
+        left.pole = Vector3.DOWN * lerpf(1.0, 0.1, smoothstep(0.15, 0.6, absf(f.x))) - side * 0.9      # (over the rail when it runs under him)
+    return float(lean.push) * lean_k
 
 # The gunner's handgun (machine gun out of ammo). Same use as driver_gun.
 func gunner_gun(target: Vector3) -> bool:
@@ -602,8 +648,13 @@ func _gunner_gun(dt: float) -> void:
     var tm := _gg_times()
     gg_want -= dt
     gg = clampf(gg + (dt if gg_want > 0.0 else -dt), 0.0, float(tm[3]) + 0.01)
-    if first_person:
-        return      # the camera is looking down this gun; the run places it
+    if lean_k > 0.5:      # in your hands: _on_the_gun has placed them
+        gg = 0.0
+        gun.node.visible = pistol_k > 0.4
+        if gun.node.visible:
+            gun.arm = GN.arms[1]
+            GN.arms[1].gun = gun
+        return
     var u := gg
     gun.node.visible = u > tm[1] + 0.05
     if u <= 0.0:
@@ -783,6 +834,9 @@ func roll(metres: float) -> void:
         n.scale = size
 
 # Where a handgun's muzzle is in the world (for tracers).
+func mg_tip() -> Vector3:      # the end of the machine gun's barrel
+    return pitch.global_transform * Vector3(0.88, 0.0, 0.0)
+
 func muzzle(who: String) -> Vector3:
     var gun = guns.get(who)
     return (gun.node as Node3D).global_transform * Vector3(0.2, 0.028, 0.0) if gun else body.global_position
@@ -812,7 +866,7 @@ func _solve(dt: float) -> void:
         g.k = float(g.k) * exp(-8.0 * dt)
         g.flash_t = float(g.flash_t) - dt
         if g.flash: g.flash.visible = float(g.flash_t) > 0.0 and g.node.visible
-        if not g.node.visible or (k == "gunner" and first_person):
+        if not g.node.visible:
             continue
         if g.arm != null:
             _gun_pose(g, g.arm.wrist, g.arm.hdw, float(g.k))

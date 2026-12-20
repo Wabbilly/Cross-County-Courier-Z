@@ -1331,6 +1331,7 @@ func _check_hud() -> String:
     h.tap("eye")
     if run.gun_view != 1:
         return "the eye button did not change the gunner's view"
+    h.tap("eye")
     h.press("fire", true)
     h.tap("swap")
     if run.mode != "drive" or run.fire_held:

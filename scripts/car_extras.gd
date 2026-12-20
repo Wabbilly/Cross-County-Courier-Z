@@ -21,7 +21,7 @@ static func fit(rig: CarRig, on: Array) -> void:
             mi.mesh = mesh(id)
             mi.material_override = paint()
             mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            mi.layers = CarRig.ON_CAR | (CarRig.ON_CABIN if id in FROM_SEAT else 0)
+            mi.layers = CarRig.ON_CAR | CarRig.ON_SHOULDER | CarRig.ON_SEAT | (CarRig.ON_CABIN if id in FROM_SEAT else 0)
             var lid: bool = id in LID
             var home := rig.part("TrunkLid" if lid else "Body")
             if home == null: continue
