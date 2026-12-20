@@ -129,6 +129,7 @@ func _go() -> void:
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_terms()
     if error == "": error = await _check_losing()
+    if error == "": error = await _check_balance()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -2388,6 +2389,10 @@ func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run
 func _check_exits() -> String: return await load("res://scripts/trip_test_exits.gd").new(self).run()      # closed exits and the lamps at open ones
 func _check_losing() -> String:      # losing focus, smoke that stays with its source, the crash
     return await load("res://scripts/trip_test_losing.gd").new(self).run()
+
+
+func _check_balance() -> String:      # hits that grow with the car, big ones shot up first
+    return await load("res://scripts/trip_test_balance.gd").new(self).run()
 
 func _check_depot(one := "") -> String:      # the way through a depot: the board after a run, Service, paint, jobs on the map, filling the car, setting off, the ads
     return await load("res://scripts/trip_test_depot.gd").new(self).run(one)

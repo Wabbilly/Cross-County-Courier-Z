@@ -2,7 +2,10 @@
 
 They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes notes) and never touch a save if `XDG_DATA_HOME` points at an empty folder. None of this is packed into the phone build.
 
-- `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes.
+- `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes. `--car=0.62` is any share of the parts,
+  `--parts=19` the first 19 a career would buy (always the cheapest next one), `--tier=3` the danger, `--hp=0.6 --ammo=288` a start as a broke player. In careers `--style=home|out|fill` is
+  how jobs are picked, `--gates=open` a player who has beaten every boss, `--boost=1` one who watches the ad after every run. `--set=threat.hurt:1,2;big_rate:0.1` tries other numbers without
+  touching the game. One row of 14 runs is good to about 3 points of health, a career is mostly luck: play several seeds.
 - `film.tscn`: films one situation at 10 pictures a second (`--scene=`, `--out=`; `--list` prints the scenes) and prints draw calls and triangles. Needs a display, so on a server run it under `xvfb-run`.
   With `--record=file.json` it writes down how the raiders move instead of taking pictures; `record_clips.py <godot> <raider_clips.json>`
   does that for every move and cuts the clips the Dev Tool's Enemies tab plays. Run it again and publish the file there after any change to

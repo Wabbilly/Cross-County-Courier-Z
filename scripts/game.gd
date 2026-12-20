@@ -151,16 +151,17 @@ var CFG := {
             {"name": "None", "cost": 0, "aim": 0.0}, {"name": "Sunglasses", "cost": 180, "aim": 0.08}]}},
     # the run
     "world_speed": 30.0, "max_lateral": 11.0, "swerve_speed": 7.0, "shake_power": 2.4,
-    "small_rate": 0.38, "big_rate": 0.09,
+    "small_rate": 0.38, "big_rate": 0.11,
     "small": {"hp": 20.0, "speed": 5.0, "grab_dps": 0.38, "grip": 1.0, "hit": 1.5},
-    "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 10.0},
+    "big": {"hp": 150.0, "speed": 3.2, "grab_dps": 2.5, "grip": 2.4, "hit": 12.0},
     # zombies scale with the car (Billy, Dec 14: "slightly" tougher, but more of them). How far the car is upgraded is the
     # share of all upgrades owned (Game.upgrade_share, 0 on a new car, 1 with everything bought). Each pair is the value on a
     # new car and on a car with everything: "count" multiplies how often zombies come (and roadblock crowds), "tough"
     # multiplies their health, the damage they do hanging on and the hit from running one down.
-    # "big" is on top of those two, for the big ones alone: how many, how much they take, how hard running one down (or having one hang on) hits. They are
-    # what FIRE and a good swerve are for, so they grow with the car. "hurt": everything that hits the car outside a boss fight, raiders and wrecks too.
-    "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25], "big": {"count": [1.0, 1.0], "hp": [1.0, 1.0], "hit": [1.0, 1.0]}, "hurt": [1.0, 1.0]},
+    # "hurt" multiplies everything that hits the car outside a boss fight, raiders and wrecks too, by how much armor is on it (armor_share): without it a car
+    # with three times the health hardly felt a run. "big_hit" is on top of that for running a big one down, by how tough the front is: the front already takes
+    # most of any hit off, and a big one is what FIRE and a good swerve are for. Armor still always pays: a hit takes a smaller share of a tougher car.
+    "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25], "big_hit": [1.0, 1.9], "hurt": [1.0, 2.1]},
     # danger tiers (data/regions.json, scripts/regions.gd): what tier 1 to 4 does to zombies, on top of "threat". The two together never
     # go past "most", or a car with everything in a top region would meet a crowd nobody gets through. Raiders: raiders.tier. Pay: jobs.
     "danger": {"count": [1.0, 1.1, 1.22, 1.38], "tough": [1.0, 1.04, 1.09, 1.16], "most": {"count": 2.3, "tough": 1.45}},
@@ -187,7 +188,8 @@ var CFG := {
         "bend_wheel": 110.0,           # how far the wheel is turned to follow a bend
         "look_into": 55.0, "look_share": 0.3,      # the chase camera looks this many metres up the road, and follows this share of the bend there
         "creep": 1.0, "turn_in": 0.6,  # top sideways speed is at most creep + this share of the road speed: a car that barely rolls cannot jump a lane
-        "ai_lateral": 7.5,             # top sideways speed of the AI driver, m/s
+        "ai_lateral": 10.0,            # top sideways speed of the AI driver, m/s
+        "ai_ram": 0.65,                # you on the gun: running a big one down costs this share, since it was not you who steered into it
         "aim_swing": [-1.3, 1.5],       # how far the gunner can swing, radians from straight out: back, and forward along the car
         "aim_drag": [0.006, 0.004],    # gunner aim per pixel dragged, radians: sideways, up
         "grab_drag": {"small": 0.05, "big": 0.1, "trailer": 0.04, "max": 0.45},      # share of top speed lost per zombie hanging on
@@ -201,10 +203,10 @@ var CFG := {
         "spawn_ramp": 0.5,             # zombies come this much thicker by the end of a run
         "small_from": {"L": 0.36, "R": 0.36, "F": 0.16},      # where small ones come from; the rest come from behind
         "front_walk": 0.45,            # one ahead comes at the car at no less than this share of its walk, however fast the car is
-        "big_front": 0.5,              # share of big ones that come from the front; the rest come from the gun side
+        "big_front": 0.7,              # share of big ones that come from the front; the rest come from the gun side
         "run_speed": 13.0,             # how fast a zombie sprints over the ground, m/s: only a slow car can be caught from behind
         "lunge_reach": 2.8,            # a small one in front jumps for the car's side from this far off its centre line (metres); in the car's path it is run over
-        "ram_power": 110.0, "ram_weak": 0.35, "ram_slow": 0.4,      # what running a big one down takes off it at full speed on a stock bumper; share of its hit a nearly dead one still deals; share of any ram at walking pace
+        "ram_power": 110.0, "ram_weak": 0.2, "ram_slow": 0.4,      # what running a big one down takes off it at full speed on a stock bumper; share of its hit a nearly dead one still deals; share of any ram at walking pace
         "stowed_cross": 18.0,          # FIRE from the driver's seat: the gun's line crosses the middle of the car's lane this far ahead
         "big_commit": 14.0,            # a big one stops following the car this many metres out
         "ai_shake_after": 1.2,         # you on the gun: the AI driver throws off whatever has hung on this long, seconds
@@ -1245,7 +1247,21 @@ func upgrade_share() -> float:
         have += owned_count(slot) - 1
     return clampf(float(have) / float(maxi(1, all)), 0.0, 1.0)
 func zombie_count_mult() -> float: return lerpf(float(CFG.threat.count[0]), float(CFG.threat.count[1]), upgrade_share())
-func grown(pair: Array) -> float: return lerpf(float(pair[0]), float(pair[1]), upgrade_share())      # [on a new car, on one with everything]
+
+# How much of all the armor there is this car carries: 0 on a new car, 1 with the toughest front, plating and roof. How hard things hit goes by this and not by
+# upgrade_share(): a player who spent his money on a sight and gloves has a new car's health, and must not be hit like a tank.
+func armor_share() -> float:
+    var most := 0.0
+    var least := 0.0
+    for slot in ["front", "plate", "roof"]:
+        var all: Array = CFG.slots[slot].parts.map(func(p): return float(p.health))
+        most += all.max()
+        least += all[0]
+    return clampf((max_health() - float(CFG.base_health) - least) / maxf(1.0, most - least), 0.0, 1.0)
+func hurt_mult() -> float: return lerpf(float(CFG.threat.hurt[0]), float(CFG.threat.hurt[1]), armor_share())
+func big_hit_mult() -> float:
+    var fronts: Array = CFG.slots.front.parts.map(func(p): return float(p.health))
+    return lerpf(float(CFG.threat.big_hit[0]), float(CFG.threat.big_hit[1]), clampf(float(part("front").health) / maxf(1.0, fronts.max()), 0.0, 1.0))
 func zombie_tough_mult() -> float: return lerpf(float(CFG.threat.tough[0]), float(CFG.threat.tough[1]), upgrade_share())
 
 # How dangerous the country is at this mile of a trip: 1 (home) to 4, by the region the road is in there (data/regions.json).

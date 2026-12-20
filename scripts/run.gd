@@ -51,7 +51,7 @@ var spawn_small := 1.5
 var spawn_big := 6.0
 var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded and how dangerous the country is (CFG.threat, CFG.danger)
 var threat_t := 1.0              # and are this much tougher
-var threat_big := {"count": 1.0, "hp": 1.0, "hit": 1.0}      # the big ones, on top of that (CFG.threat.big)
+var threat_big := 1.0            # how hard running a big one down hits, on top of that (CFG.threat.big_hit)
 var threat_hurt := 1.0           # every hit on the car outside a boss fight (CFG.threat.hurt)
 var ai_lane := 2
 var ai_shaking := false          # you are on the gun and the AI driver is throwing something off the car
@@ -339,13 +339,13 @@ func _danger() -> void:      # the country decides how many zombies come and how
     var t := Game.zombie_threat(Game.danger_tier(run, prog))
     threat_n = t.x
     threat_t = t.y
-    for k in threat_big: threat_big[k] = Game.grown(Game.CFG.threat.big[k])
-    threat_hurt = Game.grown(Game.CFG.threat.hurt)
+    threat_big = Game.big_hit_mult()
+    threat_hurt = Game.hurt_mult()
 
 # ---------- zombies
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     var c: Dictionary = Game.CFG.big if big else Game.CFG.small
-    var z := {"big": big, "hp": _hp(big), "st": "walk", "from": from, "sp": float(c.speed) * randf_range(0.8, 1.2), "k": 1.0, "r": 0.6 if big else 0.35}
+    var z := {"big": big, "hp": float(c.hp) * threat_t, "st": "walk", "from": from, "sp": float(c.speed) * randf_range(0.8, 1.2), "k": 1.0, "r": 0.6 if big else 0.35}
     z.z = -150.0
     match from:
         "L": z.x = -randf_range(ROAD_HALF + 1.0, ROAD_HALF + 7.0); z.k = randf_range(0.5, 0.75)
@@ -359,9 +359,6 @@ func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
             z.from = "F"
     crowd.add(z)
     zs.append(z)
-
-func _hp(big: bool) -> float:      # a fresh one's health
-    return float(Game.CFG.big.hp) * threat_t * float(threat_big.hp) if big else float(Game.CFG.small.hp) * threat_t
 
 # How fast the road goes by, metres a second.
 func road_v() -> float:
@@ -392,10 +389,10 @@ func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets ho
 # The car runs one down. A small one always goes under. A big one takes what the front end and the speed give it: shot up
 # first it goes down and hits softer; a fresh one can live through it and hang on. Returns true if it is still there.
 func _ram(z: Dictionary, c: Dictionary) -> bool:
-    var share := clampf(float(z.hp) / _hp(z.big), 0.0, 1.0)
+    var share := clampf(float(z.hp) / (float(c.hp) * threat_t), 0.0, 1.0)
     var soft := lerpf(float(R.ram_weak), 1.0, share) if z.big else 1.0      # a half-dead one is half the wall
     var fast := lerpf(float(R.ram_slow), 1.0, clampf(speed, 0.0, 1.0))      # braking first softens it
-    _hurt(float(c.hit) * soft * fast * threat_t * (float(threat_big.hit) if z.big else 1.0) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
+    _hurt(float(c.hit) * soft * fast * threat_t * (threat_big * (float(R.ai_ram) if mode == "gun" else 1.0) if z.big else 1.0) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
     if z.big:
         z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - Game.ram_factor())
         _hurt_cargo(float(R.big_ram_cargo) * soft, float(R.big_ram_cargo) * soft)
@@ -563,7 +560,7 @@ func _process(dt: float) -> void:
             var side := "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B"))
             if side == "B" and v > float(R.run_speed) * 0.8: side = ["L", "R"].pick_random()      # nobody on foot catches a car at speed; they come from behind only when it is slow
             _spawn(false, side)
-        spawn_big -= dt * float(C.big_rate) * ramp * threat_n * float(threat_big.count)
+        spawn_big -= dt * float(C.big_rate) * ramp * threat_n
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
             _spawn(true, "F" if randf() < float(R.big_front) else "R")
@@ -616,7 +613,7 @@ func _process(dt: float) -> void:
         elif z.st == "grab":
             z.x = car_x + z.side * 1.22
             z.z = z.oz
-            _hurt(float(c.grab_dps) * threat_t * (float(threat_big.hit) if z.big else 1.0) * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
+            _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
             if swerving:
                 z.grip -= dt * thrown / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z, true, "shake", z.side)
