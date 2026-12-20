@@ -153,3 +153,29 @@ static func take(jobs: Array) -> void:      # the trailer first: it is what the 
 
 # What makes a trip a rough one (note N34): health or ammo under half, by share. Gas is bought by the Drive button anyway.
 static func rough() -> Array: return rows().filter(func(r): return r.id != "gas" and low(r.share))
+
+# ---------- for watching an ad (scripts/store.gd)
+# The boosted take (note N41): what a haul of this many dollars would pay on top, and what the button is called. {} when it is not worth an ad.
+static func boost(haul: float) -> Dictionary:
+    var c: Dictionary = Game.CFG.store.take
+    if haul < float(c.least): return {}
+    var plus := roundf(maxf(haul * float(c.share), minf(haul, float(c.floor))))
+    for step in c.names:
+        if (haul + plus) / haul >= float(step[0]) - 0.005: return {"plus": plus, "name": String(step[1])}
+    return {"plus": plus, "name": String(c.names[-1][1])}
+
+# Free fills on Service (note N40): each row once per visit to a depot, kept in the save.
+static func free_left(id: String) -> bool: return not Game.state.free_used.has(id)
+
+static func fill_free(id: String) -> void:
+    if not free_left(id): return
+    match id:
+        "health":
+            Game.state.health = Game.max_health()
+            for z in Game.state.dmg: Game.state.dmg[z] = 0.0
+            for k in Game.state.glass: Game.state.glass[k] = 0.0
+            Game.state.holed = false
+        "gas": Game.state.gas = Game.tank_gal()
+        "ammo": Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.free_used.append(id)
+    Game.save_game()

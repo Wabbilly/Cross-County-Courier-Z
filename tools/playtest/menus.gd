@@ -250,3 +250,23 @@ func at_36_map_risk() -> void:
     Game.state.at = "FLG"
     Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trunk", "trailer": "", "person": "", "special": "", "long": false, "fragile": false, "from": "FLG", "dest": "SAN", "miles": 265.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
     await _map("", "SAN")
+
+# With --store=mock
+func at_37_ad_arrive() -> void:
+    _hurt()
+    await _end("arrive", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0)
+
+func at_38_ad_taken() -> void:
+    _hurt()
+    await _end("arrive", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0)
+    for c in main.current.hud.mid.get_parent().get_children():
+        if c is RunSummary: c._boosted(Depot.boost(c.haul))
+
+func at_39_ad_service() -> void:
+    _hurt()
+    Game.state.free_used = ["ammo"]
+    await _garage("service")
+
+func at_40_ad_arrive_whole() -> void:
+    Game.state.cash = 40.0
+    await _end("arrive", [], 0.0)

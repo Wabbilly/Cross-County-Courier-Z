@@ -523,7 +523,9 @@ var CFG := {
         "grace_runs": 3,                     # no forced ad until this many runs have been driven, ever
         "interstitial_every_runs": 3,        # then at most one forced ad per this many runs...
         "interstitial_min_seconds": 240.0,   # ...and never two within this many seconds
-        "reward_share": 1.0, "reward_max": 500.0,      # the reward ad pays this share of the delivery again (1.0 = double), up to this much
+        # boosted take, on the board after a run: everything earned on it pays this share again, and never less than floor (or the haul itself,
+        # if that is smaller), so that a small haul is worth an ad too. The button is named after the first step it reaches. No cap.
+        "take": {"share": 0.5, "floor": 300.0, "least": 40.0, "names": [[2.0, "Double your take"], [1.75, "x1.75 your take"], [1.5, "x1.5 your take"]]},
         "mock_seconds": 3.0,
         "remove_ads_product": "remove_ads",  # the product id to create in App Store Connect
         "remove_ads_price_hint": "$4.99",    # Billy's price (Dec 14). Set the real one in App Store Connect; the store's own text replaces this once known
@@ -1998,6 +2000,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     sum.at = state.at
     state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or (plan_trip(String(run.get("final", run.to))).kind == "far" and held_by(String(run.get("final", run.to))) == "") else String(run.get("final", run.to))      # the rest of the trip stays planned, also when it leads to a gate
     sum.trip = state.trip
+    state.free_used = []      # a new visit to a depot
     refresh_board()
     save_game()
     last_summary = sum
@@ -2014,7 +2017,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [],      # (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0}}

@@ -32,3 +32,7 @@ With `--headless -- --list` it prints what stands at every closed exit of the co
 The car's parts: `parts.tscn` takes one picture per state of the car and camera from one start (`--sets=win,roof,engine,front,glass,hood,extras,nose,gear --views=driver,chase,bumper`,
 or your own states: `--only=win:3+glass.ws:2,engine:3`), with draw calls and triangles. `--behind=bike:25:5,rammer:40` puts raiders on the road behind, held at that distance, for the
 driver's mirror, and prints what the mirror itself costs. `--late` is the lowest sun. For detail run it at `--resolution 1170x2532` on a screen that big.
+
+Menus: `menus.tscn` takes a picture of every screen between two runs in the same made-up situations every time and counts the words on each
+(`--out= --only=service,arrive --list`, command at the top of `menus.gd`). Run it before and after a change. The ones with "ad" in the name
+need `--store=mock`.

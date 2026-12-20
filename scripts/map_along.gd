@@ -78,6 +78,11 @@ func _fill() -> void:
     if rough.is_empty():
         if added.is_empty(): go.call("Drive without them" if rows.size() > 1 else "Drive without it", "", false)
         else: go.call(load_ + " and drive", more, false)
+    elif cash < 1.0 and Store.can_reward() and rough.any(func(r): return Depot.free_left(r.id)):      # no cash, but Service has free fills
+        var b := UI.go_button("Service", "free fills")
+        b.pressed.connect(func(): get_parent().get_parent().go("garage", {"tab": "service"}))
+        box.add_child(b)
+        go.call("Drive anyway" if added.is_empty() else load_ + " and drive", more, false, false)
     elif cash < 1.0:      # nothing to pay with: the gauges are said, the road is yours
         go.call("Drive anyway" if added.is_empty() else load_ + " and drive", more, false)
     else:

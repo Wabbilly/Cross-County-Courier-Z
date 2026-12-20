@@ -295,19 +295,6 @@ func _jobs_home() -> void:
         _go("Open the map", "every depot has its own board", func(): get_parent().go("map"))
     else:
         _loaded_sheet()
-    _reward()
-
-func _reward() -> void:      # a reward ad is only ever started by this button
-    if not Store.can_reward():
-        return
-    var b := UI.button("Watch an ad: +%s bonus" % UI.money(Store.offer.amount), false, 18)
-    b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 10)
-    b.offset_left = 60
-    b.offset_right = -60
-    b.offset_top = -54
-    b.offset_bottom = -8
-    b.pressed.connect(Store.watch_reward)
-    over.add_child(b)
 
 # The best paid loads going the same way, for every empty spot at once (note N33). The map shows them before anything is loaded.
 func _fill_button() -> Control:
@@ -1033,6 +1020,19 @@ func _service_plate(r: Dictionary, cash: float) -> PanelContainer:
         Sfx.play("cash")
         refresh())
     h.add_child(UI.middle(b))
+    if Store.enabled() and need:      # the same fill for watching an ad, once a visit (note N40)
+        h.add_theme_constant_override("separation", 8)
+        b.custom_minimum_size.x = 80
+        var free := UI.button("", false, 18)
+        free.accessibility_name = "Free %s: watch an ad" % String(r.name).to_lower()
+        free.custom_minimum_size = Vector2(72, 46)
+        free.disabled = not Depot.free_left(r.id) or not Store.can_reward()
+        free.draw.connect(func():
+            var ink := Color(UI.GOOD, 0.35) if free.disabled else UI.GOOD
+            UI.icon(free, "play", Vector2(9, 15), 17, ink)
+            free.draw_string(UI.font("heavy"), Vector2(31, 29), "Free", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ink))
+        free.pressed.connect(func(): Store.reward("Watch it to the end for the free fill.", Depot.fill_free.bind(r.id)))
+        h.add_child(UI.middle(free))
     return p
 
 # ---------- Settings: sound, and when the store is switched on: remove ads, Restore Purchases, privacy choices.
@@ -1273,9 +1273,6 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             layer.visible = false
         elif a == "--cutaway":
             rig.cutaway()
-        elif a.begins_with("--offer="):      # with --store=mock: a reward ad on offer for this many dollars
-            Store.offer = {"amount": float(a.trim_prefix("--offer=")), "what": "Medicine crate"}
-            refresh()
         elif a == "--ad":                    # with --store=mock: the forced ad is due now
             Game.state.stats["runs"] = 99
             Store.runs_since_ad = 99

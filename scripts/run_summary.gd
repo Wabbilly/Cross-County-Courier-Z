@@ -17,8 +17,14 @@ var room: GarageRoom
 var cam: Camera3D
 var list: VBoxContainer
 var total: Label
+var cash_now: Label
+var made: Label
+var rule: Control
 var counted := 0.0
 var net := 0.0
+var haul := 0.0                # everything earned on this run: loads, bounties, races, the boss, and what was picked up at this depot's prices
+var taking: Button             # the boosted take, for an ad (note N41)
+var taken := false
 var extras: HBoxContainer      # over the main button: the upgrade you can afford
 var below: HBoxContainer       # under it: going on without Service
 
@@ -28,7 +34,7 @@ func open(r: Node3D) -> void:
     Sfx.stop_engine()
     run.race._hide_banner()
     sum = Game.finish_run(over, {"driven": run.driven(), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": run.cash0})
-    Store.run_ended(sum)
+    Store.run_ended()
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_STOP
     for c in get_parent().get_children():      # the HUD is done
@@ -50,6 +56,7 @@ func open(r: Node3D) -> void:
     var t := create_tween()      # the total counts up; nothing waits for it
     t.tween_interval(0.25)
     t.tween_method(_count, 0.0, net, 0.9 if absf(net) > 1.0 else 0.01).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+    t.tween_callback(_offer_boost)
     if over == "arrive" and not sum.delivered.is_empty():
         Sfx.play("cash")
 
@@ -95,7 +102,7 @@ func _board() -> void:
     frame.sheet.add_child(b)
     b.resized.connect(queue_redraw)
     var town: String = Game.towns[sum.at].name
-    var title: String = {"wreck": "Wrecked", "gas": "Out of gas", "turn": "Turned back"}.get(sum.kind, town)
+    var title: String = {"wreck": "Wrecked", "gas": "Out of gas", "turn": "Turned back", "quit": "Called off"}.get(sum.kind, town)
     var head := UI.hbox(8)
     var when := UI.line(UI.day(float(Game.state.day)).get_slice(",", 0), 18, DUST, "chalk", HORIZONTAL_ALIGNMENT_RIGHT)
     when.custom_minimum_size.x = UI.text_width(when.text, 18, "chalk") + 4.0
@@ -109,6 +116,7 @@ func _board() -> void:
         var cuts := _cuts(d)
         _row(String(d.name), String(cuts[0]) if not cuts.is_empty() else "", UI.money(d.net))
         for c in cuts.slice(1): _words(c, DUST)
+        haul += float(d.net)
     for l in sum.lost:
         _row(String(l.name), "lost", "$0", SORE)
     var notes := []
@@ -116,24 +124,28 @@ func _board() -> void:
         var text := String(e)
         var amount := text.get_slice(": ", text.count(": ")) if text.contains(": ") else ""
         if amount.begins_with("+$") or amount.begins_with("-$"):
+            if amount.begins_with("+$"): haul += float(amount.trim_prefix("+$").replace(",", ""))
             _row(text.trim_suffix(": " + amount), "", amount.trim_prefix("+"), SORE if amount.begins_with("-") else CHALK)
         elif text.begins_with("Paint can: "): notes.append(text.trim_prefix("Paint can: ").replace(" (", " paint, ").trim_suffix(")") + " cans")
         elif not text.begins_with("New livery") and text != "Roadblock ambush": notes.append(text)
+    haul += float(run.taken.gas) * Game.gas_price() + float(run.taken.ammo) / 100.0 * float(Game.towns[sum.at].ammo)
     var gas: float = run.run.get("gas_paid", 0.0)
     if gas > 0.5: _row("Gas", "", UI.money(-gas), SORE)
     if sum.kind in ["wreck", "gas", "quit"]: _row("Tow", "", UI.money(-Game.tow_fee()), SORE)
-    var rule := UI.space(0, 9)
+    rule = UI.space(0, 9)
     rule.draw.connect(func(): rule.draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(rule.size.x * 0.3, 3), Vector2(rule.size.x * 0.7, 5), Vector2(rule.size.x, 3)]), CHALK, 2.4, true))
     list.add_child(rule)
     net = float(Game.state.cash) - float(sum.cash0)
     var row := UI.hbox(8)
     var left := UI.vbox(-6)
-    left.add_child(UI.line("You made" if net >= 0.0 else "It cost you", 22, CHALK, "chalkb"))
-    left.add_child(UI.line("cash now %s" % UI.money(Game.state.cash), 18, DUST if float(Game.state.cash) >= 0.0 else SORE, "chalk"))
+    made = UI.line("", 22, CHALK, "chalkb")
+    left.add_child(made)
+    cash_now = UI.line("", 18, DUST, "chalk")
+    left.add_child(cash_now)
     row.add_child(UI.middle(UI.grow(left)))
-    total = UI.line(UI.money(absf(net)), 46, GOLD if net >= 0.0 else SORE, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
-    total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46, "chalkb") + 10.0, 54)
+    total = UI.line(UI.money(absf(net)), 46, GOLD, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
     row.add_child(total)
+    _tally()
     list.add_child(row)
     for e in sum.earned: notes.push_front("New livery: %s" % e)
     if not notes.is_empty():
@@ -146,9 +158,8 @@ func _board() -> void:
 func _cuts(d: Dictionary) -> Array:
     var out := []
     if float(d.late) > 0.0: out.append("%s late -%d%%" % [UI.count(int(d.late), "day"), int(round((1.0 - maxf(float(Game.CFG.late_floor), 1.0 - float(d.late) * float(Game.CFG.late_fee_per_day))) * 100.0))])
-    if Game.has_method("cond_share"):      # (the gameplay chat's rule for a damaged load: 1 = full pay)
-        var share := float(Game.call("cond_share", d))
-        if share < 0.995: out.append("%d%% intact -%d%%" % [int(ceil(float(d.cond))), int(round((1.0 - share) * 100.0))])
+    var share := float(d.get("cond_share", 1.0))      # (Game.cond_share: 1 = full pay)
+    if share < 0.995: out.append("%d%% intact -%d%%" % [int(ceil(float(d.cond))), int(round((1.0 - share) * 100.0))])
     return out
 
 # Small signs with a number each, in chalk.
@@ -185,6 +196,13 @@ func _dashes() -> void:
     var d := UI.space(0, 9)
     d.draw.connect(func(): d.draw_dashed_line(Vector2(0, 5), Vector2(d.size.x, 5), Color(CHALK, 0.35), 2.0, 6.0))
     list.add_child(d)
+
+func _tally() -> void:      # what the run came to, and what is in the pocket
+    made.text = "You made" if net >= 0.0 else "It cost you"
+    total.add_theme_color_override("font_color", GOLD if net >= 0.0 else SORE)
+    total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46, "chalkb") + 10.0, 54)
+    cash_now.text = "cash now %s" % UI.money(Game.state.cash)
+    cash_now.add_theme_color_override("font_color", DUST if float(Game.state.cash) >= 0.0 else SORE)
 
 func _count(n: float) -> void:
     if is_instance_valid(total): total.text = UI.money(absf(n))
@@ -226,6 +244,9 @@ func _car() -> void:
 
 # ---------- what to do now: Service first, every time (note N30). What the rest of the cash buys hangs above it, going on without it stands below.
 func _next() -> void:
+    for c in frame.sheet.get_children().slice(1):      # (again after a boost: there is more to spend)
+        frame.sheet.remove_child(c)
+        c.queue_free()
     var go := func(to: String, open_on: Dictionary): return func(): run.get_parent().go(to, open_on)
     var it := Depot.afford()
     if not it.is_empty():
@@ -245,7 +266,44 @@ func _next() -> void:
     skip.accessibility_name = "Drive on to %s" % Game.towns[to].name if on else "Next run: %s" % UI.count(Game.state.board.size(), "job")
     skip.pressed.connect(go.call("map", {}) if on else go.call("garage", {"tab": "jobs"}))
     below.add_child(UI.grow(skip))
+    _boost_button()
     frame.sheet.add_child(below)
+
+# The second button under Service: everything this run earned once more, or half of it, for watching an ad. It stands there from the start but
+# only comes alive when the total has counted up.
+func _boost_button() -> void:
+    var it := Depot.boost(haul)
+    if it.is_empty() or not Store.enabled(): return
+    taking = UI.button("", false, 18)
+    taking.accessibility_name = "%s, +%s: watch an ad" % [it.name, UI.money(it.plus)]
+    taking.custom_minimum_size = Vector2(0, 52)
+    taking.draw.connect(func():
+        var ink := Color(UI.GOOD, 0.45) if taken else UI.GOOD
+        UI.icon(taking, "check" if taken else "play", Vector2(13, 15), 22, ink)
+        var room := taking.size.x - 52.0
+        taking.draw_string(UI.font("bold"), Vector2(45, 22), it.name, HORIZONTAL_ALIGNMENT_LEFT, room, UI.fit_size(it.name, room, 18, 13, "bold"), Color(UI.INK, 0.5 if taken else 1.0))
+        taking.draw_string(UI.font("heavy"), Vector2(45, 43), "+" + UI.money(it.plus), HORIZONTAL_ALIGNMENT_LEFT, room, 20, ink))
+    taking.disabled = true
+    taking.modulate.a = 1.0 if taken else 0.0
+    taking.pressed.connect(func(): Store.reward("Watch it to the end for +%s." % UI.money(it.plus), _boosted.bind(it)))
+    below.add_child(UI.grow(taking))
+
+func _offer_boost() -> void:      # the total has counted up
+    if not is_instance_valid(taking) or taken or not Store.can_reward(): return
+    taking.disabled = false
+    create_tween().tween_property(taking, "modulate:a", 1.0, 0.2)
+
+func _boosted(it: Dictionary) -> void:      # the ad was watched: paid at once, written on the board, and the total counts on
+    if taken: return
+    taken = true
+    Game.state.cash = float(Game.state.cash) + float(it.plus)
+    Game.save_game()
+    _row(it.name, "", UI.money(it.plus), GOLD)
+    list.move_child(list.get_child(-1), rule.get_index())
+    create_tween().tween_method(_count, maxf(net, 0.0) if net + float(it.plus) >= 0.0 else net, net + float(it.plus), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+    net += float(it.plus)
+    _tally()
+    _next()
 
 # One upgrade you can buy now: its picture, name and price. A tap opens it in Customize.
 func _tag(it: Dictionary, act: Callable) -> Button:

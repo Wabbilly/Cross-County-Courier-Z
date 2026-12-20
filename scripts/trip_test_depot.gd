@@ -7,7 +7,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["after", "paint", "tickets", "fill", "rough"]:
+    for check in ["after", "paint", "tickets", "fill", "rough", "ads"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         if error != "": return "depot, %s: %s" % [check, error]
@@ -56,7 +56,7 @@ func _end(kind: String, events := [], cash := 0.0) -> RunSummary:
 
 # ---------- after a run Service comes first, whatever happened; one tag for what the rest of the cash buys
 func _after() -> String:
-    for kind in ["arrive", "wreck", "gas"]:
+    for kind in ["arrive", "wreck", "gas", "quit"]:
         for hurt in [false, true]:
             _fresh("FLG", 900.0)
             Game.state.cargo = [t._test_job("trunk", "ABQ"), t._test_job("seat", "OKC")] if hurt else []
@@ -86,6 +86,14 @@ func _after() -> String:
     if not t._press("Fix, fuel and reload") or Depot.bill() > 0.0: return "Service did not put everything right"
     await t._frames(2)
     if not _main_button().accessibility_name.begins_with("Pick jobs"): return "Service leads to \"%s\", not the jobs" % _main_button().accessibility_name
+    # what a late or battered load loses stands beside it, in as many words as it takes
+    _fresh("FLG", 900.0)
+    Game.state.cargo = [t._test_job("trunk", "ABQ"), t._test_job("seat", "ABQ")]
+    Game.state.cargo[0].cond = 40.0
+    Game.state.cargo[1].due = -1.0
+    var sum_: RunSummary = await _end("arrive")
+    var d: Dictionary = sum_.sum.delivered[0]
+    if sum_._cuts(d) != ["40%% intact -%d%%" % int(round((1.0 - Game.cond_share(d)) * 100.0))] or not String(sum_._cuts(sum_.sum.delivered[1])[0]).contains("late -"): return "the board does not say why a load paid less: %s" % str(sum_._cuts(d))
     # the tag takes you to the part it names, and nothing is offered to a poor man
     _fresh("FLG", 380.0)
     await _end("arrive")
@@ -379,4 +387,110 @@ func _rough() -> String:
         await t._frames(4)
         if t.main.screen != "run" or (cash > 0.0 and float(Game.state.health) <= 20.0): return "with %s the car does not leave, or not fixed as far as it goes" % UI.money(cash)
     print("TRIP rough shape: one card for low health, low ammo and jobs on the way; it fixes for its price, offers what the cash buys, and always lets you drive")
+    return ""
+
+# ---------- the two things an ad gives: a free fill per row and visit, and the boosted take after a run. Only when asked for, for everyone, and not at
+# all while the store is off.
+func _watch(to_the_end := true) -> void:      # sits through the stand-in ad
+    await t.get_tree().create_timer(0.6).timeout
+    if Store.card == null: return
+    if to_the_end: Store.card.get_child(0).get_child(0).get_child(0).get_child(2).pressed.emit()
+    await t._frames(3)
+
+func _ads() -> String:
+    var mode: String = Store.mode
+    var seconds: float = Game.CFG.store.mock_seconds
+    Game.CFG.store.mock_seconds = 0.2
+    Store.mode = "off"
+    _fresh("ABQ", 100.0)
+    Game.state.merge({"health": 30.0, "gas": 2.0, "ammo": 50.0}, true)
+    t.main.go("garage", {"tab": "service"})
+    await t._frames(3)
+    if _named("Free") != null: return "free fills show with the store off"
+    _fresh("FLG", 100.0)
+    Game.state.cargo = [t._test_job("trunk", "ABQ")]
+    await _end("arrive")
+    await t._frames(60)
+    if _named("your take") != null: return "the boosted take shows with the store off"
+    Store.mode = "mock"
+    for bought in [false, true]:      # with and without Remove ads
+        _fresh("ABQ", 100.0)
+        Game.state.settings["no_ads"] = bought
+        Game.state.merge({"health": 30.0, "gas": 2.0, "ammo": 50.0}, true)
+        Game.state.dmg["hood"] = 1.0
+        t.main.go("garage", {"tab": "service"})
+        await t._frames(3)
+        var ads0: int = Store.shown.rewarded
+        for row in [["health", "Health"], ["gas", "Gas"], ["ammo", "Ammo"]]:
+            var b := _named("Free %s" % row[0])
+            if b == null or b.disabled: return "no free fill for %s" % row[0]
+            b.pressed.emit()
+            if Depot.rows().filter(func(r): return r.id == row[0])[0].share >= 1.0: return "%s is filled before the ad was watched" % row[1]
+            await _watch()
+            var now: Dictionary = Depot.rows().filter(func(r): return r.id == row[0])[0]
+            if now.share < 1.0 or now.cost >= 0.5 or float(Game.state.cash) != 100.0: return "the ad did not fill %s for free" % row[1]
+            if _named("Free %s" % row[0]) != null: return "a full row still offers a free fill"
+        if Store.shown.rewarded != ads0 + 3: return "%d ads for three fills" % (Store.shown.rewarded - ads0)
+        # used up for this visit, also after closing the game; back at the next depot
+        Game.state.merge({"health": 30.0, "gas": 2.0, "ammo": 50.0}, true)
+        Game.save_game()
+        Game.state.free_used = []
+        if not Game.load_game() or Game.state.free_used.size() != 3: return "closing the game gives the free fills back"
+        t.main.current.refresh()
+        await t._frames(2)
+        for row in ["health", "gas", "ammo"]:
+            if _named("Free %s" % row) == null or not _named("Free %s" % row).disabled: return "the free fill for %s can be used twice in one visit" % row
+        Game.state.at = "FLG"
+        await _end("arrive")
+        if not Game.state.free_used.is_empty(): return "the next depot has no free fills"
+    var old: Dictionary = Game.state.duplicate(true)      # a save from before them
+    old.erase("free_used")
+    if Game._repaired(old).free_used != []: return "an older save does not load"
+    # the boosted take: everything earned, once, after the total has counted up; never less for a bigger haul
+    var last := 0.0
+    for haul in range(40, 8000, 10):
+        var b := Depot.boost(haul)
+        if float(b.plus) < last: return "a haul of %d gets less than a smaller one" % haul
+        last = b.plus
+        var says := 2.0 if b.name.begins_with("Double") else float(b.name.trim_prefix("x"))
+        if haul + float(b.plus) < haul * says - 2.0: return "%s of %d gives only %d" % [b.name, haul, int(b.plus)]
+    if not Depot.boost(20.0).is_empty(): return "an ad for next to nothing"
+    for kind in ["arrive", "wreck", "gas"]:
+        for earned in [0.0, 1200.0]:
+            _fresh("FLG", 500.0)
+            if kind == "arrive" and earned > 0.0: Game.state.cargo = [t._test_job("trunk", "ABQ")]
+            var s: RunSummary = await _end(kind, ["Wrecked a rammer: +$160", "Won the street race: +$80", "Beat The Harvester: +$960", "Roadblock ambush"] if earned > 0.0 else ["Lost the street race: -$60"], earned)
+            var want: float = earned
+            for d in s.sum.delivered: want += float(d.net)
+            if absf(s.haul - want) > 0.5: return "%s: the haul is %.0f, not %.0f" % [kind, s.haul, want]
+            var b: Button = s.taking
+            if want <= 0.0:
+                if b != null: return "an ad is offered after %s with nothing earned" % kind
+                continue
+            if b == null or not b.disabled: return "the boost can be pressed before the total has counted up"
+            await t._frames(50)
+            if b.disabled or _main_button() == null or not _main_button().accessibility_name.begins_with("Service"): return "after %s: the boost is not there, or took Service's place" % kind
+            var bad: String = t._menu_ok("the boosted take", s.frame.sheet, Rect2(0, 0, 390, 300))
+            if bad != "": return bad
+            var cash: float = Game.state.cash
+            b.pressed.emit()
+            await _watch()
+            var plus: float = Depot.boost(want).plus
+            if absf(float(Game.state.cash) - cash - plus) > 0.5: return "%s: the boost paid %.0f, not %.0f" % [kind, float(Game.state.cash) - cash, plus]
+            if not is_instance_valid(s.taking) or not s.taking.disabled: return "the take can be boosted twice"
+            s.taking.pressed.emit()
+            await _watch()
+            if absf(float(Game.state.cash) - cash - plus) > 0.5: return "the take was boosted twice"
+            if t._small_text(s) != "": return "too small to read: " + t._small_text(s)
+    # broke and in rough shape: the card before the road sends you to the free fills
+    if not await _set_up({"health": 20.0, "ammo": 100.0}, false): return "no board"
+    Game.state.cash = 0.0
+    t._press("Drive to")
+    await t._frames(3)
+    if not t._press("Service. free fills"): return "the card does not lead to the free fills"
+    await t._frames(4)
+    if t.main.screen != "garage" or t.main.current.tab != "service": return "it leads to the %s" % t.main.screen
+    Store.mode = mode
+    Game.CFG.store.mock_seconds = seconds
+    print("TRIP reward ads: a free fill for each row once a visit, kept in the save; the take boosted once, everything earned counted; only when pressed, also with Remove ads, none with the store off")
     return ""
