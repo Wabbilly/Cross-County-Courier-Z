@@ -6,7 +6,7 @@ extends Node
 # --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
-# --style=out the long haul and whatever is dropped on its way.
+# --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
@@ -57,7 +57,9 @@ func _career(n: int) -> void:
         board.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
         if arg.get("style", "") == "home": board = board.filter(func(j): return Game.regions.tier_of(j.dest) == 1)
         if arg.get("style", "") == "out": board = _outward(board)
-        for j in board: Game.take_job(int(j.id))
+        if arg.get("style", "") == "fill": Depot.take(Depot.best_fill())      # what "Fill the car" picks
+        else:
+            for j in board: Game.take_job(int(j.id))
         var drops: Array = Game.drops()
         if drops.is_empty(): print("NO JOB at %s: %s" % [Game.state.at, str(board.map(func(j): return [j.dest, j.slot, j.pay]))])
         var to: String = String(Game.state.trip)      # the rest of a trip that was broken off, then the nearest drop, then anywhere
@@ -81,6 +83,10 @@ func _career(n: int) -> void:
         var hp: float = float(Game.state.health) / Game.max_health()
         var sum: Dictionary = Game.finish_run(run.over, {"driven": run.driven(), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
         run.over = "done"
+        var haul := 0.0      # everything earned, as the board after a run counts it
+        for d in sum.delivered: haul += float(d.net)
+        for e in run.events: if String(e).contains(": +$"): haul += float(String(e).get_slice(": +$", 1).replace(",", ""))
+        if arg.has("boost") and not Depot.boost(haul).is_empty(): Game.state.cash = float(Game.state.cash) + float(Depot.boost(haul).plus)      # --boost=1  watches the ad every time
         var earned: float = float(Game.state.cash) - cash0
         Game.repair()
         Game.buy_ammo()
@@ -98,7 +104,7 @@ func _career(n: int) -> void:
                     Game.buy_part(best, k)
                     break
             bought.append(best)
-        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "plan": run.miles, "past": run.exits.depots.filter(func(d): return float(d.at) < run.prog * run.ramps.mpm - 5.0).size(), "tier": Game.regions.tier_of(Game.state.at), "secs": run.secs, "at": Game.state.at, "home": Game.depot_miles("FLG", Game.state.at)}))
+        print("CAREER ", JSON.stringify({"run": i + 1, "end": sum.kind, "hp": hp, "earned": earned, "haul": haul, "lost": run.lost.size(), "delivered": sum.delivered.size(), "cash": float(Game.state.cash), "ammo0": ammo0, "hp0": hp0, "parts": bought.size(), "miles": sum.driven, "plan": run.miles, "past": run.exits.depots.filter(func(d): return float(d.at) < run.prog * run.ramps.mpm - 5.0).size(), "tier": Game.regions.tier_of(Game.state.at), "secs": run.secs, "at": Game.state.at, "home": Game.depot_miles("FLG", Game.state.at)}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame
