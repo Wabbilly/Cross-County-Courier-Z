@@ -254,6 +254,7 @@ func _boost() -> void:
 func _pause() -> void:
     if over != "" or paused_layer or not is_inside_tree() or is_queued_for_deletion():
         return
+    hud_ctl.release_all()      # a finger lifted while the menu is up is never heard of
     paused_layer = RunPause.new()
     add_child(paused_layer)
     paused_layer.open(self)

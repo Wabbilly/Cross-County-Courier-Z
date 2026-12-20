@@ -54,13 +54,9 @@ func setup(r) -> void:
     fv.variation_embolden = 0.7
     bold = fv
     _load_car()
-    if OS.has_feature("mobile"):      # keep clear of the notch and the home bar, as UI.fit_safe_area does
-        var win := DisplayServer.window_get_size()
-        var safe := DisplayServer.get_display_safe_area()
-        if win.y > 0 and safe.size.y > 0:
-            var k: float = get_viewport_rect().size.y / float(win.y)
-            safe_top = maxf(0.0, float(safe.position.y)) * k
-            safe_bottom = maxf(0.0, float(win.y - safe.end.y)) * k
+    var edges := UI.safe_edges(self)      # keep clear of the notch and the home bar (try it on a computer:  -- --notch=55,30)
+    safe_top = edges.x
+    safe_bottom = edges.y
 
 func _load_car() -> void:
     var f := FileAccess.open("res://data/hud_car.json", FileAccess.READ)
@@ -134,6 +130,11 @@ func _input(ev: InputEvent) -> void:
             if w != "":
                 touches[ev.index] = {"w": w, "p0": p, "p": p}
                 press(w, true)
+            elif not touches.is_empty():      # with a thumb on the wheel only that one works the engine's own buttons, so a second finger on a road event's is passed on here
+                for b in run.hud.event_slot.find_children("*", "BaseButton", true, false):
+                    if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(ev.position):
+                        b.pressed.emit()
+                        return
         elif touches.has(ev.index):
             var held: Dictionary = touches[ev.index]
             touches.erase(ev.index)

@@ -44,7 +44,9 @@ func _ready() -> void:
     stage = Node3D.new()
     add_child(stage)
     _look(run)
-    if models.is_empty(): _others()
+    if models.is_empty():      # (the first run) the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
+        if OS.has_feature("mobile") and bool(Game.state.settings.vibrate): Input.vibrate_handheld(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
+        _others()
     told.kinds = kept.size()
     told.ms = Time.get_ticks_msec() - t0
     if stage.get_child_count() == 0: return queue_free()

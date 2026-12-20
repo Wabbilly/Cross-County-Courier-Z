@@ -402,7 +402,9 @@ static func gauge_color(share: float) -> Color:
 
 # ---------- the phone's notch and home bar
 # How much of the top and bottom of the screen to keep clear, in layout units. A Mac or PC window has neither.
+static var pretend_edges := Vector2(-1, -1)      # for the trip test: top and bottom as on a phone
 static func safe_edges(c: Control) -> Vector2:
+    if pretend_edges.x >= 0.0: return pretend_edges
     for a in OS.get_cmdline_user_args():      # testing:  -- --notch=59,34
         if a.begins_with("--notch="):
             var v := a.trim_prefix("--notch=").split_floats(",")
