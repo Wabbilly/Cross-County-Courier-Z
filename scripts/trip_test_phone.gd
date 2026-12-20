@@ -106,10 +106,9 @@ func _quality() -> String:
     await t._frames(6)
     q._follow()
     var cam: Camera3D = vp.get_camera_3d()
-    for at in [Vector3(1.0, 0.5, -3.0), Vector3(-2.0, 0.2, -6.0)]:
-        var world: Vector3 = cam.global_transform * at
-        var seen := [cam, q.eye].map(func(c): return c.get_camera_projection() * (c.get_camera_transform().affine_inverse() * world))
-        if seen[0].distance_to(seen[1]) > 0.02: return "the lighter picture looks somewhere else than the game's camera"
+    if cam.frustum_offset == Vector2.ZERO: return "the garage's camera is not a shifted one any more: check the lighter picture some other way"
+    for k in ["global_transform", "projection", "keep_aspect", "fov", "size", "near", "far", "cull_mask", "h_offset", "v_offset", "frustum_offset"]:
+        if cam.get(k) != q.eye.get(k): return "the lighter picture looks somewhere else than the game's camera (%s)" % k
     for i in range(20000): q.frame(40.0)
     if Quality.level != C.levels.size() - 1: return "a very slow phone does not go to the lowest level"
     q.step(-1)
