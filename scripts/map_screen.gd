@@ -701,11 +701,6 @@ func _process(dt: float) -> void:
     _moved()
 
 # ---------- the drawer
-func _days(n: float) -> String:
-    var whole := int(floorf(n))
-    var half := n - whole >= 0.25
-    return ("%d½" % whole if half and whole > 0 else ("½" if half else str(whole))) + (" day" if n <= 1.0 else " days")
-
 func _fill_sheet() -> void:
     frame.clear()
     if not jobs.picks.is_empty():

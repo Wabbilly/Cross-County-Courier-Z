@@ -60,7 +60,7 @@ var frame: ScreenFrame
 var strip_slot: Control  # the top plate and the drawer: placards keep between them
 var bottom: PanelContainer
 var sheet: VBoxContainer
-var over: Control        # what floats over the scene: the Yours / new part switch, the reward ad
+var over: Control        # what floats over the scene: the Yours / new part switch
 var crew_aboard := false      # the trip test puts the crew back in their seats to look at their hands
 var settings_note := ""
 var reset_armed := false      # Start over needs a second tap
@@ -362,14 +362,6 @@ func _inside(b: Button, row: Control, side_gap: int, top_gap: int) -> void:     
     m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     b.add_child(m)
 
-func _card(text: String, sign_ := "") -> PanelContainer:      # a steel plate with a sentence on it
-    var p := UI.skinned("plate")
-    var row := UI.hbox(12)
-    if sign_ != "": row.add_child(UI.middle(UI.icon_box(sign_, 26, UI.DARK)))
-    row.add_child(UI.middle(UI.grow(UI.stamped(UI.label(text, 18, UI.DARK)))))
-    p.add_child(row)
-    return p
-
 func _slot_sheet(slot: String) -> void:
     if Game.slot_job(slot) != null:
         _load_sheet(slot)
@@ -482,8 +474,7 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
     put.call(String(j.name), 76, 19, "heavy")
     put.call(town, 98, 20, "bold")
     var stops: int = 0 if float(r.miles) <= 0.0 else r.stops.size()
-    var far_text := "%s miles" % UI.miles(j.miles)
-    put.call(far_text, 133, 20, "bold")
+    put.call("%s mi" % UI.miles(j.miles), 133, 20, "bold")
     var signs := []      # one pump for each fuel stop on the way, then a skull for each danger tier above home
     for q in range(mini(stops, 3)): signs.append("pump")
     for q in range(Game.regions.tier_of(j.dest) - 1): signs.append("skull")
@@ -500,8 +491,6 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
     elif j.person == "helpless": _chip(b, "passenger", "dark", 205, w, 8)
     elif j.person == "armed": _chip(b, "shoots left", "dark", 205, w, 8)
     elif _along(j) != "": _chip(b, "on your way", "green", 205, w, 8)
-    elif String(j.get("special", "")) != "": _chip(b, "only from here", "amber", 205, w, 5)
-    elif bool(j.get("long", false)): _chip(b, "long haul", "dark", 205, w, 8)
     return b
 
 func _chip(on: Control, text: String, color: String, y: float, w: float, side_gap: float) -> void:
