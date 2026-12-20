@@ -797,7 +797,9 @@ func _far_sheet(town: String) -> void:
         var drop: String = plan.after_trailer
         _title("%s: too far while towing" % town, "", UI.BAD)
         _far_line()
-        _go("%s first" % Game.towns[drop].name, "drop the trailer", _select.bind(drop))
+        if not jobs.at_town.is_empty(): jobs.sheet()
+        if not jobs.coming().is_empty(): jobs.accept_button()      # (a job there can ride along until the trailer is off)
+        else: _go("%s first" % Game.towns[drop].name, "drop the trailer", _select.bind(drop))
     elif plan.miles == INF:
         _title("%s: road closed" % town, "", UI.BAD)
         _go("Pick jobs", "", func(): get_parent().go("garage", {"tab": "jobs"}))

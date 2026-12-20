@@ -113,9 +113,11 @@ func _board() -> void:
     if sum.kind != "arrive":      # where the car is now, and that the load is still there
         _words("%s %s%s" % ["Back in" if sum.kind == "turn" else "Towed to", town, "" if Game.state.cargo.is_empty() else ". Load safe"])
     for d in sum.delivered:
-        var cuts := _cuts(d)
-        _row(String(d.name), String(cuts[0]) if not cuts.is_empty() else "", UI.money(d.net))
-        for c in cuts.slice(1): _words(c, DUST)
+        var cuts := _cuts(d)      # beside the name where there is room, under it where there is not: what money was lost is never cut short
+        var beside := minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0 - UI.text_width(UI.money(d.net), 22, "chalkb") - UI.text_width(String(d.name), 22, "chalkb") - 26.0
+        var fits: bool = cuts.size() == 1 and UI.text_width(cuts[0], 17, "chalk") <= beside
+        _row(String(d.name), cuts[0] if fits else "", UI.money(d.net))
+        if not fits and not cuts.is_empty(): _words(", ".join(cuts), DUST)
         haul += float(d.net)
     for l in sum.lost:
         _row(String(l.name), "lost", "$0", SORE)
@@ -159,7 +161,7 @@ func _cuts(d: Dictionary) -> Array:
     var out := []
     if float(d.late) > 0.0: out.append("%s late -%d%%" % [UI.count(int(d.late), "day"), int(round((1.0 - maxf(float(Game.CFG.late_floor), 1.0 - float(d.late) * float(Game.CFG.late_fee_per_day))) * 100.0))])
     var share := float(d.get("cond_share", 1.0))      # (Game.cond_share: 1 = full pay)
-    if share < 0.995: out.append("%d%% intact -%d%%" % [int(ceil(float(d.cond))), int(round((1.0 - share) * 100.0))])
+    if share < 0.995: out.append("damaged -%d%%" % int(round((1.0 - share) * 100.0)))
     return out
 
 # Small signs with a number each, in chalk.

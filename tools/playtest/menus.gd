@@ -2,7 +2,7 @@ extends Node
 # Takes a picture of every menu between two runs (arrive, service, jobs, customize, map, set off), each in the same made-up situation every
 # time, and counts the words on it. Run it before and after a change to the menus and lay the two folders side by side:
 #   XDG_DATA_HOME=$(mktemp -d) xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 \
-#       res://tools/playtest/menus.tscn -- --out=/tmp/menus [--only=service,arrive] [--list] [--store=mock]
+#       res://tools/playtest/menus.tscn -- --out=/tmp/menus [--only=service,arrive] [--list] [--store=mock] [--film]
 # Words = everything a player can read in buttons and labels, without what is printed on the map and on the top plate.
 
 var main: Node
@@ -23,6 +23,7 @@ func _ready() -> void:
     for id in all:
         if not only.is_empty() and not only.has(id): continue
         _new()
+        if OS.get_cmdline_user_args().has("--film"): _film(id)
         await call("at_" + id)
         await _frames(45)
         await RenderingServer.frame_post_draw
@@ -31,6 +32,12 @@ func _ready() -> void:
         print("MENU %s words=%d draw_calls=%d triangles=%d | %s" % [id, " ".join(says).split(" ", false).size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " / ".join(says)])
     get_tree().quit()
+
+func _film(id: String) -> void:      # --film: every 4th frame from the moment the screen is put up as well, to see it move
+    for k in range(40):
+        for i in range(4): await get_tree().process_frame
+        await RenderingServer.frame_post_draw
+        get_viewport().get_texture().get_image().save_jpg("%s/%s_%02d.jpg" % [out, id, k])
 
 func _frames(n: int) -> void:
     for i in range(n): await get_tree().process_frame
@@ -270,3 +277,9 @@ func at_39_ad_service() -> void:
 func at_40_ad_arrive_whole() -> void:
     Game.state.cash = 40.0
     await _end("arrive", [], 0.0)
+
+func at_41_quit() -> void: await _end("quit", [], 0.0)
+
+func at_42_job_after_trailer() -> void:
+    Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trailer", "trailer": "Flatbed", "person": "", "special": "", "long": false, "fragile": false, "from": "ABQ", "dest": "FLG", "miles": 330.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
+    await _map("", "LAX")

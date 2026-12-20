@@ -646,12 +646,12 @@ func _tile(says: String, on: bool, title: String, note: String, note_color: Colo
     var lay := func(text: String, y: float, fs: int, color: Color, face: String):
         var l := UI.line(text, fs, color, face, HORIZONTAL_ALIGNMENT_CENTER)
         l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-        l.offset_left = 2
-        l.offset_right = -2
+        l.offset_left = 0
+        l.offset_right = 0
         l.offset_top = -41 + y
         l.offset_bottom = l.offset_top + fs * 1.15
         l.resized.connect(func():
-            var want := UI.fit_size(text, l.size.x, fs, 13, face)
+            var want := UI.fit_size(text, l.size.x - 1.0, fs, 13, face)
             if l.get_theme_font_size("font_size") != want: l.add_theme_font_size_override("font_size", want))
         b.add_child(l)
     lay.call(title, 0.0, 18, UI.INK, "bold")

@@ -80,7 +80,7 @@ func _after() -> String:
             await t._frames(4)
             if t.main.screen != "garage" or t.main.current.tab != "service": return "Service after %s opens %s" % [kind, t.main.screen]
     # fixing everything leads on to the jobs, and then to the map
-    Game.state.merge({"health": 30.0, "cash": 900.0}, true)
+    Game.state.merge({"health": 30.0, "cash": 900.0, "cargo": []}, true)
     t.main.current.refresh()
     await t._frames(2)
     if not t._press("Fix, fuel and reload") or Depot.bill() > 0.0: return "Service did not put everything right"
@@ -93,7 +93,7 @@ func _after() -> String:
     Game.state.cargo[1].due = -1.0
     var sum_: RunSummary = await _end("arrive")
     var d: Dictionary = sum_.sum.delivered[0]
-    if sum_._cuts(d) != ["40%% intact -%d%%" % int(round((1.0 - Game.cond_share(d)) * 100.0))] or not String(sum_._cuts(sum_.sum.delivered[1])[0]).contains("late -"): return "the board does not say why a load paid less: %s" % str(sum_._cuts(d))
+    if sum_._cuts(d) != ["damaged -%d%%" % int(round((1.0 - Game.cond_share(d)) * 100.0))] or not String(sum_._cuts(sum_.sum.delivered[1])[0]).contains("late -"): return "the board does not say why a load paid less: %s" % str(sum_._cuts(d))
     # the tag takes you to the part it names, and nothing is offered to a poor man
     _fresh("FLG", 380.0)
     await _end("arrive")
@@ -121,6 +121,7 @@ func _paint() -> String:
         var n := 0
         for g in GaragePaint.groups("color"): n += g[1].filter(func(it): return it.key == i).size()
         if n != 1: return "%s hangs on the paint page %d times" % [Game.CFG.paints[i].name, n]
+        if UI.text_width(String(Game.CFG.paints[i].name).trim_prefix("Factory "), 13, "bold") > (390.0 - 12.0) / 5.0 - 5.0: return "%s is too long for its tile" % Game.CFG.paints[i].name
     var liveries := 0
     for g in GaragePaint.groups("livery"): liveries += g[1].size()
     if liveries != Game.CFG.liveries.size() + 1: return "%d liveries on the page" % liveries
@@ -229,7 +230,7 @@ func _tickets() -> String:
                 if not t._press("Accept"): return "no way to accept the %s" % j.name
                 await t._frames(4)
                 if not Game.state.cargo.any(func(c): return int(c.id) == id) or Game.state.board.any(func(c): return int(c.id) == id): return "Accept did not load the %s" % j.name
-                if not m.drops.has(j.dest) or _named("Drive to") == null: return "after Accept the map does not lead to %s" % j.dest
+                if not m.drops.has(j.dest) or (_named("Drive to") == null and _named(" first") == null): return "after Accept the map does not lead to %s" % j.dest
                 if Game.jobs_along(j.dest).any(func(c): return int(c.id) == id): return "a job taken on the map is offered again on the way"
                 if m.full_range != Game.full_range(): return "the map's range is out of date after a trailer"
                 taken += 1
