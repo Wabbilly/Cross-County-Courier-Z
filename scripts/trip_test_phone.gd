@@ -14,6 +14,9 @@ func run() -> String:
         if bad != "": return bad
     var why: String = await _quality()
     if why != "": return why
+    why = await _hand()
+    UI.pretend_edges = Vector2(-1, -1)
+    if why != "": return why
     if not ResourceLoader.exists("res://phone_test/phone_test.gd"):
         print("TRIP phone: no trace of the phone test in this pack")
         return ""
@@ -81,6 +84,10 @@ func _presets() -> String:
         var out: bool = String(f.get_value(p, "exclude_filter", "")).contains("phone_test/*")
         seen[name] = true
         if String(f.get_value(p + ".options", "application/app_store_team_id", "")) != "": return "a Team ID is written into export_presets.cfg"
+        for use in ["camera", "microphone", "photolibrary"]:
+            if String(f.get_value(p + ".options", "privacy/%s_usage_description" % use, "")) == "": return "the App Store wants words about the %s in the preset %s" % [use, name]
+        for api in ["file_timestamp", "system_boot_time", "disk_space"]:
+            if int(f.get_value(p + ".options", "privacy/%s_access_reasons" % api, 0)) == 0: return "the privacy entry %s is missing in the preset %s" % [api, name]
         if name == "iOS" and (features.contains("phonetest") or not out or id.ends_with(".test")): return "the release export carries the phone test"
         if name == "iOS Test" and (not features.contains("phonetest") or out or not id.ends_with(".test")): return "the test export is missing the phone test or its own app ID"
     return "" if seen.has("iOS") and seen.has("iOS Test") else "an iOS export preset is missing"
@@ -120,3 +127,84 @@ func _quality() -> String:
     DirAccess.remove_absolute(Quality.FILE)
     if JSON.stringify(Game.state).contains("quality"): return "the picture level is in the player's save"
     return ""
+
+# In a hand: everything to touch and read keeps clear of the notch and the home bar, nothing stays pressed after a pause, a second finger can answer
+# the street race while the first one steers, and an app closed in the middle of a run comes back with the car at the depot it left from.
+const NOTCH := Vector2(55, 30)      # iPhone 16 Pro Max, the tallest there is
+func _hand() -> String:
+    var before: Dictionary = Game.state.duplicate(true)
+    var travel: RefCounted = load("res://scripts/trip_test_travel.gd").new(t)
+    UI.pretend_edges = NOTCH
+    for tab in ["jobs", "custom", "service"]:
+        t.main.go("garage", {"tab": tab})
+        await t._frames(6)
+        var bad := _clear(t.main.current, tab)
+        if bad != "": return bad
+    t.main.go("map")
+    await t._frames(6)
+    var off := _clear(t.main.current, "map")
+    if off != "": return off
+    var run: Node = await travel._set_out("FLG", "ABQ", ["ABQ"])
+    var h: Control = run.hud_ctl
+    if h._r_pause().position.y < NOTCH.x: return "the pause button is under the notch"
+    if h._c_fire().y + 43.0 > h.size.y - NOTCH.y: return "FIRE reaches into the home bar"
+    if run.hud.event_slot.get_global_rect().position.y < NOTCH.x: return "a road event's card is under the notch"
+    var touch := func(i: int, at: Vector2, on: bool):      # the whole way through the engine, which makes a mouse out of the first finger only
+        var ev := InputEventScreenTouch.new()
+        ev.index = i
+        ev.position = t.get_viewport().get_final_transform() * at
+        ev.pressed = on
+        Input.parse_input_event(ev)
+        Input.flush_buffered_events()
+    touch.call(0, h._c_wheel(), true)
+    touch.call(1, h._c_fire(), true)
+    if not run.fire_held: return "FIRE does not work with a thumb on the wheel"
+    run._pause()
+    await t._frames(2)
+    touch.call(0, h._c_wheel(), false)
+    touch.call(1, h._c_fire(), false)
+    run._resume()
+    await t._frames(2)
+    if run.fire_held or not h.touches.is_empty(): return "FIRE stays pressed after a pause"
+    var card := Button.new()
+    card.custom_minimum_size = Vector2(200, 60)
+    run.hud.event_slot.add_child(card)
+    var hits := [0]
+    card.pressed.connect(func(): hits[0] += 1)
+    await t._frames(2)
+    var mid := card.get_global_rect().get_center()
+    touch.call(0, mid, true)
+    touch.call(0, mid, false)
+    if hits[0] != 1: return "one tap answers a road event %d times" % hits[0]
+    touch.call(0, h._c_wheel(), true)
+    touch.call(1, mid, true)
+    touch.call(1, mid, false)
+    if hits[0] != 2: return "a road event cannot be answered with a thumb on the wheel (%d)" % (hits[0] - 1)
+    h.release_all()
+    for i in range(60): await t._frames(1)
+    Game.save_game()      # the sound switch in the pause menu saves, then the phone closes the app
+    if not Game.load_game(): return "a game saved in the middle of a run does not load"
+    if Game.state.at != "FLG" or not Game.towns.has(Game.state.at): return "after closing the app in a run the car is at %s" % Game.state.at
+    t.main.go("garage")
+    await t._frames(4)
+    if t.main.current.get("frame") == null: return "the garage does not open after the app was closed in a run"
+    Game.state = before
+    Game.save_game()
+    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause, closing the app in a run is safe")
+    return ""
+
+func _clear(screen: Node, name: String) -> String:      # no button and no words under the notch or on the home bar
+    var tall: float = t.get_viewport().get_visible_rect().size.y
+    for c in screen.find_children("*", "Control", true, false):
+        if not c.is_visible_in_tree() or not (c is BaseButton or (c is Label and c.text != "")): continue
+        var r: Rect2 = c.get_global_rect()
+        if r.size.y <= 0.0 or r.size.y > 200.0 or r.position.y < 0.0 or r.position.y > tall: continue      # (scrolled out of sight)
+        if r.position.y < NOTCH.x - 1.0: return "%s: %s is under the notch" % [name, c.text if "text" in c else c.name]
+        if c is BaseButton and r.end.y > tall - NOTCH.y + 2.0 and not _scrolls(c): return "%s: %s reaches into the home bar" % [name, c.text if "text" in c else c.name]
+    return ""
+
+func _scrolls(c: Node) -> bool:
+    while c:
+        if c is ScrollContainer: return true
+        c = c.get_parent()
+    return false

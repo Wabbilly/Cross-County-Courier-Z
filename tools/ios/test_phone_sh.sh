@@ -58,6 +58,9 @@ touch "$S/trusted"; go "same build again" "already has this build" 0 '\nq\n'
 go "put it on again" "The app is on the phone" 0 'n\nq\n'
 O="$B/Game/phone/project/build/ios-test"
 grep -q "DEVELOPMENT_TEAM = AB12CD34EF" "$O/CourierZTest.xcodeproj/project.pbxproj" && grep -q "com.wabbilly.crosscountrycourierz.test" "$O/CourierZTest.xcodeproj/project.pbxproj" && echo "ok    team and test app ID are in the Xcode project" || { bad=1; echo "WRONG team or app ID"; }
+R="$O/PrivacyInfo.xcprivacy"
+for c in C617.1 35F9.1 E174.1; do grep -q "$c" "$R" || { bad=1; echo "WRONG the privacy file has no $c"; }; done
+grep -q "does not use the microphone" "$O/CourierZTest/CourierZTest-Info.plist" && ! grep -q "<string></string>" "$O/CourierZTest/CourierZTest-Info.plist" && echo "ok    privacy file and the words for camera, microphone and photos" || { bad=1; echo "WRONG empty words for camera, microphone or photos"; }
 cp "$O/CourierZTest.pck" "$W/test.pck"; echo "test pack: $W/test.pck"
 [ $bad = 0 ] && echo "PHONE SCRIPT PASS" || echo "PHONE SCRIPT FAIL"
 exit $bad
