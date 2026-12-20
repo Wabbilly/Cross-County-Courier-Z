@@ -28,6 +28,7 @@ window/size/window_height_override=952
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+window/ios/allow_high_refresh_rate=false
 
 [input_devices]
 

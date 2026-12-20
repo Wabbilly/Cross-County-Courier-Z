@@ -291,6 +291,14 @@ var CFG := {
     # road events. each is rolled once per run; "at" is how far into the run it starts (0..1)
     # ---- shooting. Guns and ammo are in slots: kick = how hard a gun shoves, wide = how thick its tracers are; ammo: tracer = their colour,
     # through = how many more a round goes on to hit, burn = share of a round's damage a second while the target burns, splash = share that those beside it take.
+    # how fine the 3D picture is drawn (scripts/quality.gd). levels: share of the screen's own pixels each way, and smoothed edges or not. guess: from this iPhone
+    # generation on ("iPhone17,2" is 17), start at this level. A window of so many seconds is slow when more than late_share of its frames took over late_ms; so many
+    # slow windows in a row go one level down, and after try_up_after runs without one it tries a level up. settle: frames left out after a change
+    "quality": {"levels": [{"scale": 1.0, "smooth": true}, {"scale": 0.85, "smooth": true}, {"scale": 0.7, "smooth": true}, {"scale": 0.6, "smooth": true}, {"scale": 0.5, "smooth": true}, {"scale": 0.5, "smooth": false}],
+        "guess": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]], "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "try_up_after": 8},
+    # getting every kind of surface ready while a run loads (scripts/run_warm.gd): frames they are drawn behind the cover, its colour, and files that only load when something happens
+    "warm": {"frames": 3, "cover": "121315", "files": ["res://assets/enemies/raider_props.glb", "res://assets/vehicles/roadster.glb"],
+        "props": ["pick_gas", "pick_ammo", "pick_paint", "burn_barrel", "fuel_drums", "finish"]},
     "shots": {"puffs": 90, "brass": {"count": 40, "size": 1.35},
         "glow_from": 0.55,             # the barrel starts to glow at this share of the belt
         "through": {"reach": 9.0, "wide": 0.35, "keep": 0.6}, "burn": {"secs": 1.6}, "splash": {"radius": 1.1, "shown": 0.35}},

@@ -156,11 +156,13 @@ fetch() {      # what the app wrote: frame-rate logs and test rides
   if xcrun devicectl device copy from --device "$UDID" --domain-type appDataContainer --domain-identifier "$BUNDLE" --source Documents --destination "$PHONE/fetched" > "$PHONE/fetch.log" 2>&1; then
     n=0
     while IFS= read -r f; do
+      [ -n "$f" ] || continue
       cp -p "$f" "$LOGS/" && n=$((n + 1))
     done <<EOF
 $(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'log-*' \))
 EOF
     say "Fetched $n files from the phone into Phone logs."
+    [ $n -gt 0 ] || say "There is nothing on the phone yet. Open Courier Z Test and press Test ride first."
     newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt 2>/dev/null | head -1)"
     [ -n "$newest" ] && { say "Newest result: $(basename "$newest")"; }
   else

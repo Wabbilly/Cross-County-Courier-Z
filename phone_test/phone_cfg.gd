@@ -10,6 +10,7 @@ const WORST_SECS := 5.0           # "worst" on the readout looks back this far
 const SHOW_EVERY := 0.25          # seconds between updates of the readout
 const SPIKE_MS := 50.0            # a frame longer than this, and than SPIKE_TIMES the frames around it, is written down by itself
 const SPIKE_TIMES := 2.0
+const AWAY_MS := 1500.0           # longer than this is not a slow frame: another app was in front. The scene is played again
 const SPIKES_KEPT := 3            # the longest of a scene
 const GOAL_FPS := 60.0            # normal driving
 const FLOOR_FPS := 45.0           # never under this in the worst fight
@@ -22,10 +23,11 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 # One after another. Roads are "A:B@mile" from data/world.json (spots from tools/playtest/looks.gd).
 #   same: stays on the road of the scene before, only the camera or the traffic changes
 #   view: 0 chase, 1 close, 2 high, 3 bumper, 4 driver, -1 the gunner's seat
-#   play: empty, full (zombies all round and a technical), pack (five bikes), boss
+#   play: touch (every button, hit and effect once: what a phone has to get ready the first time shows up here as long frames), empty, full (zombies all round and a technical), pack (five bikes), boss
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
     {"id": "map", "name": "Map", "screen": "map", "secs": 6.0},
+    {"id": "touch", "name": "Everything once", "road": "PHX:TUS@30", "play": "touch", "secs": 16.0},
     {"id": "desert", "name": "Empty road, desert", "road": "PHX:TUS@70", "secs": 10.0},
     {"id": "woods", "name": "Empty road, woods", "road": "BNA:TYS@90", "secs": 10.0},
     {"id": "plains", "name": "Empty road, plains", "road": "DEN:SLN@300", "secs": 10.0},

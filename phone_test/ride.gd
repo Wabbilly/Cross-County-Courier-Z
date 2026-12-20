@@ -26,6 +26,10 @@ var away := false              # a call or another app is in front
 var broken := false            # this scene was cut off
 var stopped := false
 var hands_t := 0.0
+var touch_t := 0.0
+var look_t := 0.0
+var late := {}                 # kinds of surface the game had not got ready -> where
+var touched := 0               # how far through TOUCH
 var spikes: Array = []
 var samples := {"draws": [], "tris": [], "game": [], "draw": []}
 var sample_t := 0.0
@@ -71,6 +75,12 @@ func _frame(ms: float) -> void:
 
 func _process(dt: float) -> void:
     if is_instance_valid(run) and not finished: _hands(dt)
+    if taking and is_instance_valid(run):
+        look_t -= dt
+        if look_t <= 0.0:      # what turns up that was not got ready while loading (scripts/run_warm.gd)
+            look_t = 0.5
+            for q in RunWarm.missing(run):
+                if not late.has(q[0]): late[q[0]] = "%s: %s  %s" % [scene.id, String(q[1]).right(60), q[0]]
 
 # Waits in the game's own time, so a slow phone still gets the whole scene. False = the scene was cut off.
 func _wait(secs: float) -> bool:
@@ -90,11 +100,14 @@ func _go() -> void:
     kept_run = Game.pending_run.duplicate(true)
     kept_screen = main.screen
     Game.hold_saves = true
+    var free_level := Quality.fixed
+    Quality.fixed = true      # the level stays as it is while things are measured
     var on := DisplayServer.screen_is_kept_on()
     DisplayServer.screen_set_keep_on(true)
     if kind == "long": await _long()
     else: await _scenes()
     _put_back()
+    Quality.fixed = free_level
     DisplayServer.screen_set_keep_on(on)
     if not is_inside_tree(): return
     _write()
@@ -145,6 +158,9 @@ func _whole(s: Dictionary) -> Dictionary:
 func _scene(s: Dictionary) -> void:
     broken = false
     scene = s
+    touched = 0
+    phone.note("# scene %s" % s.id)
+    if OS.get_cmdline_user_args().has("--ride-say"): printerr("PHONE scene ", s.id)
     taking = false
     settle_worst = 0.0
     var t0 := Time.get_ticks_usec()
@@ -155,6 +171,7 @@ func _scene(s: Dictionary) -> void:
     elif not s.get("same", false): _road(s)
     if is_instance_valid(run): _view(int(s.get("view", 0)))
     var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
+    phone.loading = true
     if not await _wait(CFG.SETTLE * minf(1.0, fast * 2.0)): return
     _begin()
     var whole := await _wait(float(s.secs) * fast)
@@ -166,6 +183,7 @@ func _begin() -> void:
     spikes = []
     for k in samples: samples[k] = []
     sample_t = 0.0
+    if OS.get_cmdline_user_args().has("--ride-say"): printerr("PHONE counting")
     taking = true
 
 # A car with half of everything, at this town.
@@ -233,6 +251,7 @@ func _hands(dt: float) -> void:
     if scene.is_empty() or get_tree().paused: return
     _fill()
     if run.over != "": return
+    if scene.get("play", "") == "touch": return _touch(dt)
     if bot:
         if not bot.hands(dt): run.car_tx = 1.85
         return
@@ -245,12 +264,52 @@ func _hands(dt: float) -> void:
     if scene.get("play", "") == "pack" and run.raiders.cars.is_empty(): _pack()
     if run.mode == "drive": run._ai_drive()      # (the AI driver's own eyes: he keeps to a clear lane)
 
+# Every button, hit and effect once, spread over the scene. Each step is done when its share of the scene has passed.
+const TOUCH := ["fire", "boost", "view1", "view2", "view3", "view4", "view0", "gun", "aim", "drive", "grab", "ram", "gunfire", "tear", "smoke", "noammo", "roadblock", "pickups", "race"]
+func _touch(dt: float) -> void:
+    if not taking: touch_t = 0.0
+    else: touch_t += dt
+    if scene.get("smoking", false): Game.state.health = Game.max_health() * 0.2
+    if scene.get("dry", false): Game.state.ammo = 0.0
+    if run.mode == "drive": run._ai_drive()
+    var due := int(touch_t / (float(scene.secs) * fast) * (TOUCH.size() + 1))
+    while taking and touched < mini(due, TOUCH.size()):
+        var k: String = TOUCH[touched]
+        touched += 1
+        phone.note("# first %s at %.1f s" % [k, Time.get_ticks_usec() / 1e6])
+        match k:
+            "fire": run.fire_held = true
+            "boost": run._boost()
+            "gun", "drive": run._swap_seat()
+            "aim": run.aim_down = true
+            "grab":
+                run.aim_down = false
+                for i in range(3):
+                    run._spawn(i == 2, "L" if i % 2 == 0 else "R")
+                    run.zs[-1].x = run.car_x + (-1.6 if i % 2 == 0 else 1.6)
+                    run.zs[-1].z = -3.0
+            "ram":
+                run._spawn(false, "F", 0.0, 0.0)
+                run.zs[-1].x = run.car_x
+                run.zs[-1].z = -12.0
+            "gunfire": for side in [-1.0, 1.0]: run._hurt(25.0, "gunfire", side)
+            "tear": for i in range(3): run._hurt(40.0, "ram_big", 0.0)
+            "smoke": scene.smoking = true
+            "noammo": scene.dry = true
+            "roadblock": run.roadblock.at_miles = run.prog
+            "pickups": for p in run.pickups.timers: run.pickups.timers[p] = 0.0
+            "race":
+                run.race.at_miles = run.prog
+                run.race.stake = 60.0
+            _: run.cam_view = int(k.right(1))
+
 # ---------- what costs what
 func _parts() -> void:
     for again in range(CFG.MAX_REDO + 1):
         broken = false
         var got := results.size()
         _road(CFG.PARTS_ROAD)
+        phone.loading = true
         scene = CFG.PARTS_ROAD
         _view(0)
         var whole := await _wait(CFG.SETTLE * minf(1.0, fast * 2.0))
@@ -271,9 +330,10 @@ func _parts() -> void:
 # Takes one thing away; returns what puts it back.
 func _without(p: Dictionary) -> Callable:
     var vp := get_viewport()
+    var was_scale := vp.scaling_3d_scale
     if p.has("scale"):
         vp.scaling_3d_scale = p.scale
-        return func(): vp.scaling_3d_scale = 1.0
+        return func(): vp.scaling_3d_scale = was_scale
     match p.id:
         "no_shadow":
             var was: bool = run.scenery.sun.shadow_enabled
@@ -341,6 +401,7 @@ func _sum(id: String, title: String, load_ms: float) -> Dictionary:
 func table() -> String:
     var out := "Cross Country Courier: Z, %s, build %s\n" % ["ten minute drive" if kind == "long" else "test ride", phone.build]
     for line in phone.phone_lines(): out += line + "\n"
+    out += "picture level %d (%d%% of the screen's pixels each way)\n" % [Quality.level, roundi(100.0 * float(Game.CFG.quality.levels[Quality.level].scale))]
     out += "took %d s%s\n\n" % [(Time.get_ticks_msec() - started) / 1000, ", stopped early" if stopped else ""]
     out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed 60 a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture\n"
     out += "%-28s %5s %6s %6s %6s %6s %6s %6s %6s %5s %5s\n" % ["scene", "fps", "ms", "ms99", "worst", "late%", "<45%", "game", "draw", "draws", "ktris"]
@@ -350,6 +411,8 @@ func table() -> String:
     for r in results:
         if r.load_ms > 0.0: out += "%-28s %6.0f %6.0f\n" % [r.name, r.load_ms, r.start_worst]
     out += "\npictures and meshes %d MB at most\n" % int(_mid(results.map(func(r): return r.video_mb), 1.0))
+    out += "got ready while loading: %d kinds of surface in %d ms; not got ready: %d\n" % [RunWarm.told.kinds, RunWarm.told.ms, late.size()]
+    for k in late: out += "  %s\n" % late[k]
     for r in results:
         for q in r.spikes: out += "long frame in %s: %.0f ms, %s\n" % [r.name, q[0], q[1]]
     return out
