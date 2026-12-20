@@ -211,6 +211,11 @@ var CFG := {
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
         "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0, "quit": 1.8}},      # seconds between the end of a run and its summary
+    # losing the car (scripts/run_wreck.gd): a picture only. secs: until the summary; a tap skips it after skip_after. At roll_from of full speed or more it rolls
+    # this often ("rolls"), else it spins; with a trailer on it folds up against it. Angles in degrees. over: how far it goes over (270 = on its side, 180 = on the roof, 360 = back on its wheels)
+    "wreck": {"secs": 2.9, "skip_after": 0.35, "roll_from": 0.6, "rolls": 0.6, "over": [180.0, 180.0, 270.0, 360.0], "broadside": 78.0, "trip": 0.42, "roll_secs": 1.45,
+        "spin": [190.0, 340.0], "spin_secs": 1.9, "fold": 58.0, "slide": 4.5, "edge": 8.2, "hop": 0.55, "half": [0.95, 0.72], "parts": 6,
+        "cam": [3.4, 3.1, 8.6], "cam_secs": 0.7, "fov": 54.0, "cut_near": 5.0, "cam_tow": [1.0, 1.6, 4.0]},      # the camera: aside of the car, up, behind; and how much further with a trailer
     # how the car and the camera move, and what the tires throw up (scripts/car_feel.gd). None of it changes the rules.
     "feel": {
         "stiff": 95.0, "damp": 9.0,    # the body's springs: higher stiff = quicker, higher damp = fewer wobbles

@@ -517,54 +517,5 @@ func _smoke(on: bool) -> void:
     if smoke == null:
         if not on:
             return
-        smoke = CPUParticles3D.new()
-        smoke.amount = 26
-        smoke.lifetime = 1.7
-        smoke.local_coords = false
-        smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-        smoke.emission_box_extents = Vector3(0.22, 0.02, 0.25)
-        smoke.direction = Vector3.UP
-        smoke.spread = 18.0
-        smoke.initial_velocity_min = 0.5
-        smoke.initial_velocity_max = 0.9
-        smoke.gravity = Vector3(0, 0.6, 0)
-        smoke.scale_amount_min = 0.25
-        smoke.scale_amount_max = 0.5
-        var grow := Curve.new()
-        grow.add_point(Vector2(0, 0.35))
-        grow.add_point(Vector2(1, 2.2))
-        smoke.scale_amount_curve = grow
-        var fade := Gradient.new()
-        fade.set_color(0, Color(0.16, 0.15, 0.14, 0.0))
-        fade.add_point(0.15, Color(0.16, 0.15, 0.14, 0.55))
-        fade.set_color(fade.get_point_count() - 1, Color(0.2, 0.19, 0.18, 0.0))
-        smoke.color_ramp = fade
-        var q := QuadMesh.new()
-        q.size = Vector2(0.6, 0.6)
-        var m := StandardMaterial3D.new()
-        m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-        m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-        m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-        m.vertex_color_use_as_albedo = true
-        m.albedo_color = Color.WHITE
-        var puff := GradientTexture2D.new()      # a soft round puff, so the smoke is not made of squares
-        puff.fill = GradientTexture2D.FILL_RADIAL
-        puff.fill_from = Vector2(0.5, 0.5)
-        puff.fill_to = Vector2(0.5, 0.0)
-        puff.width = 64
-        puff.height = 64
-        var soft := Gradient.new()
-        soft.set_color(0, Color(1, 1, 1, 1))
-        soft.set_color(1, Color(1, 1, 1, 0))
-        puff.gradient = soft
-        m.albedo_texture = puff
-        q.material = m
-        smoke.mesh = q
-        smoke.position = Vector3(1.75, 1.02, 0.0)      # over the engine, car space
-        body.add_child(smoke)
+        smoke = Fx.smoke(body, Vector3(1.75, 1.02, 0.0))      # over the engine, car space; in a run the air carries it back over the roof
     smoke.emitting = on
-
-# In a run the air carries the smoke back over the roof.
-func smoke_wind(speed: float) -> void:
-    if smoke:
-        smoke.gravity = Vector3(0, 0.6, 9.0 * speed)

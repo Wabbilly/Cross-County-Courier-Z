@@ -26,6 +26,7 @@ var bot: BossBot
 var long := 0                  # --frames=900  film this many frames
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
+var how := ""                  # --how=roll  how the car goes in the wreck scene: roll or spin
 var draws := []
 var tris := []
 
@@ -61,6 +62,7 @@ func _ready() -> void:
         if a.begins_with("--record="): record = a.trim_prefix("--record=")
         if a.begins_with("--pack="): pack = int(a.trim_prefix("--pack="))
         if a == "--bend": in_bend = true
+        if a.begins_with("--how="): how = a.trim_prefix("--how=")
         if a.begins_with("--region="): region = a.trim_prefix("--region=")
         if a.begins_with("--frames="): long = int(a.trim_prefix("--frames="))
     DirAccess.make_dir_recursive_absolute(out)
@@ -362,6 +364,11 @@ func _hands(i: int) -> void:
                 for k in b.hauler.spots: b.hauler.break_spot(k)
             elif what == "lost" and b.t > 4.0: Game.state.health = minf(Game.state.health, 1.0)
 
+        "wreck":
+            if i == 75 and gun: run._hurt(99999.0, "ram_big", 0.0)      # (the AI driver would steer round the big one)
+            if how != "" and run.over == "wreck":
+                run.wreck.start(how)
+                how = ""
         "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
         "brake": run.brake = 1.0 if i > 15 and i < 60 else 0.0
         "shoulder": run.car_tx = 8.0 if i > 10 else 1.85

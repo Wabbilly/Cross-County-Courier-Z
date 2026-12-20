@@ -122,6 +122,7 @@ func _go() -> void:
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_terms()
+    if error == "": error = await _check_losing()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -2130,18 +2131,13 @@ func _check_run_end() -> String:
     if run._highway_now() != hwys[-1]:
         return "the HUD does not end on the trip's last highway"
     run.prog = 0.0
-    run._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    get_tree().root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)      # (more on this in trip_test_losing.gd)
+    await _frames(2)
     if not get_tree().paused:
         return "the run did not pause when the app lost focus"
     run._resume()
     if get_tree().paused:
         return "the run did not resume"
-    run.paused_layer = RunPause.new()      # focus lost while the run is still loading: the menu opens a moment later instead of breaking
-    run.paused_layer.open(run)
-    await _frames(3)
-    if not get_tree().paused or not run.paused_layer.is_inside_tree():
-        return "the pause menu did not open when focus was lost during loading"
-    run._resume()
     for i in range(3):      # three zombies hanging on as the car pulls into the depot
         run._spawn(i == 0, "L")
         var z: Dictionary = run.zs[-1]
@@ -2391,6 +2387,8 @@ func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run
     return await load("res://scripts/trip_test_terms.gd").new(self).run()
 
 func _check_exits() -> String: return await load("res://scripts/trip_test_exits.gd").new(self).run()      # closed exits and the lamps at open ones
+func _check_losing() -> String:      # losing focus, smoke that stays with its source, the crash
+    return await load("res://scripts/trip_test_losing.gd").new(self).run()
 
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",

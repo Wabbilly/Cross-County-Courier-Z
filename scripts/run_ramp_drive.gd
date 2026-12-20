@@ -207,6 +207,7 @@ func drive(dt: float) -> bool:
     if doing == "out": _out(dt)
     else: _in(dt)
     var by: float = (float(run.prog) * float(run.ramps.mpm) - metre) / maxf(dt, 0.0001)      # how fast the road goes by under the rules' car
+    FxPuffs.road = by
     run.bend.tick(float(run.prog) * run.scenery.metres_per_mile)
     run.road.tick()
     run.scenery.tick(dt)
