@@ -131,4 +131,4 @@ func _take(state: String, v: String, frames: int, hold := -1.0) -> void:
         for k in range(2): mirror[k] = RenderingServer.viewport_get_render_info(run.cams.cabin.eye_in.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, [RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME][k])
     if mirror[0] > 0: print("PART the mirror draws %d calls, %d triangles" % mirror)
     print("PART %s %s: %d draw calls, %d triangles" % [state, v, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-    get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, state.replace(":", "").replace("+", "-"), v.get_slice("=", 0)])
+    get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, state.replace(":", "").replace("+", "-"), v if not v.begins_with("cam=") else "cam%d" % views.find(v)])

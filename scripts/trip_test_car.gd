@@ -1,5 +1,6 @@
 extends RefCounted
-# The trip test's checks of the car itself, made by the "car" chat of batch B6: the driver's view (the mirror, and nothing cutting through it).
+# The trip test's checks of the car itself, made by the "car" chat of batch B6: the driver's view (the mirror, and nothing cutting through it)
+# the bolt-on extras (nothing sunk into the car, whatever else is fitted) and the trailer in the garage.
 # Run by scripts/trip_test.gd;  --only=car  runs just these, --only=car_mirror and so on a single one.
 
 var t: Node
@@ -8,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_mirror"] if one == "" else ["_" + one]):
+    for check in (["_mirror", "_extras", "_trailer"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"
         var shape := t.get_window().content_scale_aspect
@@ -127,4 +128,148 @@ func _mirror() -> String:
     if not C.mirror.transform.is_equal_approx(C.mirror_rest): return "the mirror does not go back to its place when you leave the driver's view"
     Game.state.settings.cam = 0
     print("TRIP mirror: %d by %d, all of it on the screen, strays %d at most, inside the glass and clear of everything in %d states of the car; 2 m of height in it: %s" % [still.size.x, still.size.y, most, tried, ", ".join(sizes)])
+    return ""
+
+# ---------- note N39: the bolt-on extras stand on the car and not in it. Every edge of every one of them is tried against every part of the car near it, with each front end,
+# hood, engine and headlight gun that could be in the way, with the hood and the trunk open, and against each other
+const SINK := 0.004          # a foot or a plate may settle this deep into a curved panel
+const THROUGH := {"sidepipes": ["Body", "Body_Shell", "Fender_FL_Skin", "Fender_FR_Skin", "Fender_FL_Mesh", "Fender_FR_Mesh", "EngineBay"]}      # the pipes do come out of the car
+
+func _edges(mi: MeshInstance3D) -> PackedVector3Array:
+    var seen := {}
+    var out := PackedVector3Array()
+    var f := mi.mesh.get_faces()
+    for i in range(0, f.size(), 3):
+        for k in range(3):
+            var a := f[i + k].snapped(Vector3.ONE * 0.0001)
+            var b := f[i + (k + 1) % 3].snapped(Vector3.ONE * 0.0001)
+            var key := [a, b] if a < b else [b, a]
+            if seen.has(key): continue
+            seen[key] = true
+            out.append(f[i + k])
+            out.append(f[i + (k + 1) % 3])
+    return out
+
+var _solid := {}      # mesh -> its triangles, ready to be hit
+
+# How deep the edges of one mesh go into another, at the worst. [metres, where (in the first one's space)]
+func _into(edges: PackedVector3Array, mi: MeshInstance3D, other: MeshInstance3D) -> Array:
+    var x := other.global_transform.affine_inverse() * mi.global_transform
+    var box := other.get_aabb().grow(0.001)
+    if not (x * mi.get_aabb()).intersects(box): return [0.0, Vector3.ZERO]
+    if not _solid.has(other.mesh): _solid[other.mesh] = other.mesh.generate_triangle_mesh()
+    var tm: TriangleMesh = _solid[other.mesh]
+    var worst := [0.0, Vector3.ZERO]
+    if tm == null: return worst
+    for i in range(0, edges.size(), 2):
+        var a := x * edges[i]
+        var b := x * edges[i + 1]
+        if not box.intersects_segment(a, b): continue
+        var hit := tm.intersect_segment(a, b)
+        if hit.is_empty(): continue
+        var deep := minf(absf((hit.position - a).dot(hit.normal)), absf((hit.position - b).dot(hit.normal)))      # the end that is less far through: a foot's edge that just dips in is shallow
+        if deep > worst[0]: worst = [deep, edges[i]]
+    return worst
+
+func _extras() -> String:
+    var run: Node = await t._stage()
+    var rig: CarRig = run.rig
+    var ids: Array = Game.CFG.extras.keys()
+    Game.state.extras_on = ids.duplicate()
+    rig.nose_seen = true
+    _dress(rig, {})
+    await t._frames(2)
+    var mine := {}
+    for id in ids:
+        var n := rig.part("Extra_" + id) as MeshInstance3D
+        if n == null or not n.is_visible_in_tree(): return "the %s is not on the car" % id
+        mine[id] = [n, _edges(n)]
+    # on top of each other
+    for a in ids:
+        for b in ids:
+            if a == b: continue
+            var d := _into(mine[a][1], mine[a][0], mine[b][0])
+            if d[0] > SINK: return "the %s cuts %.0f mm into the %s at %s" % [a, d[0] * 1000.0, b, d[1]]
+    # against the car, whatever is fitted
+    var states := []
+    for i in range(5): states.append([{"front": i, "headgun": i, "engine": i % 4, "plate": i, "roof": i}, {}, 0.0])
+    for e in range(4): states.append([{"engine": e}, {"hood": 0.6, "lid": 0.6}, 0.0])
+    for a in [0.3, 0.6, 1.0]: states.append([{"front": 2, "engine": 3}, {}, a])
+    var deepest := 0.0
+    for s in states:
+        Game.state.stance = states.find(s) % Game.CFG.stances.size()
+        _dress(rig, s[0], {}, s[1])
+        rig.nose_out = true
+        rig.nose_k = 1.0
+        await t._frames(2)
+        if s[2] > 0.0:      # the hood and the trunk swing open
+            rig.engine_bay(true)
+            rig.part("Hood").rotation.z = 0.95 * s[2]
+            rig.part("TrunkLid").rotation.z = -1.1 * s[2]
+        for other in rig.find_children("*", "MeshInstance3D", true, false):
+            if not other.is_visible_in_tree() or (other.layers & CarRig.ON_CAR) == 0 or String(other.name).begins_with("Extra_") or String(other.name).begins_with("Flash_"): continue
+            for id in ids:
+                if other.name in THROUGH.get(id, []): continue
+                var d := _into(mine[id][1], mine[id][0], other)
+                deepest = maxf(deepest, d[0])
+                if d[0] > SINK: return "the %s is %.0f mm deep in %s at %s, with %s%s" % [id, d[0] * 1000.0, other.name, d[1], str(s[0]), " and the hood and trunk %d%% open" % int(s[2] * 100.0) if s[2] > 0.0 else ""]
+    _dress(rig, {})
+    rig.part("Hood").rotation.z = 0.0
+    rig.part("TrunkLid").rotation.z = 0.0
+    # daylight under the horns: from their caps outward, nothing of the car within 2.5 cm below or behind them
+    var horns: MeshInstance3D = mine.horns[0]
+    for other in rig.find_children("*", "MeshInstance3D", true, false):
+        if not other.is_visible_in_tree() or (other.layers & CarRig.ON_CAR) == 0 or String(other.name).begins_with("Extra_"): continue
+        var x: Transform3D = other.global_transform.affine_inverse() * horns.global_transform
+        if not (x * horns.get_aabb()).grow(0.05).intersects(other.get_aabb()): continue
+        var tm: TriangleMesh = other.mesh.generate_triangle_mesh()
+        for p in mine.horns[1]:
+            if absf(p.z) < 0.16: continue
+            for way in [Vector3(0, -0.025, 0), -CarExtras.NOSE_OUT * 0.025, Vector3(-0.025, 0, 0)]:
+                if not tm.intersect_segment(x * p, x * (p + way)).is_empty(): return "a horn all but lies on %s at %s" % [other.name, p]
+    # the driver sees the road over them, and the bumper camera does not see them at all
+    if (horns.layers & CarRig.ON_NOSE) != 0: return "the horns are in the bumper camera's picture"
+    var eye: Array = Game.CFG.run.cams[t._cam_named("cabin")].at
+    for p in mine.horns[1]:
+        if absf(p.z) < 0.5 and (p.y - float(eye[1])) / (p.x - float(eye[0])) > -0.07: return "the horns stand in the driver's view of the road (%s)" % p      # (from 18 m ahead of him on, the road is free)
+    print("TRIP extras: all %d stand on the car, at most %.1f mm into a panel with %d sets of parts round them, hood and trunk open or shut, none in another; daylight under the horns" % [ids.size(), deepest * 1000.0, states.size()])
+    return ""
+
+# ---------- the audit's trailer: the garage shows the one you will tow. For every trailer type and every load it has: the same body, load, paint and wear as the
+# road's, its eye on the same ball, and none when nothing is on the hitch
+func _trailer() -> String:
+    var seen := 0
+    for type in Game.CFG.trailers:
+        var look = Game.CFG.trailers[type]
+        if not (look is Dictionary and look.has("loads")): continue
+        for load_name in (look.loads.keys() if not look.loads.is_empty() else ["Salvaged cars"]):
+            for cond in ([100.0, 30.0] if seen == 0 else [100.0]):
+                Game.state.cargo = [{"id": 41, "name": load_name, "slot": "trailer", "trailer": type, "person": "", "fragile": false, "from": "FLG", "dest": "ABQ",
+                    "miles": 325.0, "pay": 300.0, "due": 99.0, "cond": cond}]
+                t.main.go("garage")
+                await t._frames(3)
+                var shown: Node3D = t.main.current.room.trailer
+                if shown == null: return "trailer: the garage shows no %s" % type
+                var body := shown.get_child(0) as MeshInstance3D
+                var here := [body.mesh, body.material_override, shown.position.z]
+                var loaded: Array = Game.state.cargo
+                var run: Node = await t._stage()
+                Game.state.cargo = loaded
+                var road := RunTrailer.new()
+                run.add_child(road)
+                road.setup(run)
+                var same: bool = road.body.mesh == here[0] and road.body.material_override == here[1] and is_equal_approx(road.position.z, here[2])
+                road.free()
+                if not same: return "trailer: the garage's %s with %s is not the one on the road" % [type, load_name]
+                seen += 1
+    t.main.go("garage")
+    await t._frames(3)
+    t.main.current.sel = "trailer"
+    t.main.current._look_at_tab()
+    if t.main.current.goal.focus != t.main.current.VIEWS.trailer[3]: return "trailer: the garage does not look at the trailer when its spot is open"
+    Game.state.cargo = []
+    t.main.current.refresh()
+    await t._frames(2)
+    if t.main.current.room.trailer != null: return "trailer: it is still there with nothing to tow"
+    print("TRIP car: the garage shows the trailer you will tow, %d trailers and loads" % seen)
     return ""

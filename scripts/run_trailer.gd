@@ -29,8 +29,7 @@ func setup(r: Node) -> void:
     position = Vector3(r.car_x, 0.0, BALL)
     job = Game.slot_job("trailer")
     look = look_of(job)
-    var info: Dictionary = RoadProp.info(look.model)
-    variant = int(look.loads.get(String(job.name), 1 + absi(String(job.name).hash() + int(job.id)) % int(info.variants)))
+    variant = variant_of(job)
     body = RoadProp.make(look.model, variant)
     add_child(body)
     wheels = MultiMeshInstance3D.new()
@@ -58,11 +57,39 @@ static func look_of(of: Dictionary) -> Dictionary:
         if type.to_lower() == String(of.get("trailer", "")).to_lower(): return Game.CFG.trailers[type]
     return Game.CFG.trailers.Box
 
-# It gets darker as the load is knocked about.
-func _wear() -> void:
+# Which of its model's loads a job shows: its own if it is listed, else one picked by the job, the same one every time.
+static func variant_of(of: Dictionary) -> int:
+    var its := look_of(of)
+    return int(its.loads.get(String(of.name), 1 + absi(String(of.name).hash() + int(of.id)) % int(RoadProp.info(its.model).variants)))
+
+static func wear_of(of: Dictionary) -> float:
     var now := 0.0
     for step in Game.CFG.trailers.worn:
-        if float(job.get("cond", 100.0)) <= float(step[0]): now = float(step[1])
+        if float(of.get("cond", 100.0)) <= float(step[0]): now = float(step[1])
+    return now
+
+# The same trailer standing still (the garage): its tow eye at the node's middle, as on the road.
+static func parked(of: Dictionary) -> Node3D:
+    var its := look_of(of)
+    var n := Node3D.new()
+    n.add_child(RoadProp.make(its.model, variant_of(of), Color(String(its.paint)), 0.35, wear_of(of)))
+    for w in WHEELS:
+        var wheel := RoadProp.make("trailer_wheel")
+        wheel.transform = w
+        n.add_child(wheel)
+    var lit := MeshInstance3D.new()
+    lit.mesh = RoadProp.mesh("trailer_lamps")
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.albedo_color = Color("6e140e")
+    lit.material_override = m
+    n.add_child(lit)
+    for c in n.get_children(): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    return n
+
+# It gets darker as the load is knocked about.
+func _wear() -> void:
+    var now := wear_of(job)
     if now == worn: return
     worn = now
     body.material_override = RoadProp.material(Color(String(look.paint)), 0.35, worn)

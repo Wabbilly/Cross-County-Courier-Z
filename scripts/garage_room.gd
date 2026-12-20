@@ -186,96 +186,17 @@ func _person(who: String) -> Node3D:
     blob(Vector3(0, 0.014, 0), Vector2(1.1, 1.0), 0.7, n)
     return n
 
-# ---------- the trailer on the hitch, loaded with what it carries. kind is "" for none.
-func set_trailer(kind: String, load_name := "") -> void:
-    var key := kind + "/" + load_name if kind != "" else ""
-    if key == trailer_kind:
-        return
+# ---------- the trailer on the hitch: the one you will tow, with its load and as worn as it is (RunTrailer). kind is "" for none.
+func set_trailer(kind: String, _load_name := "") -> void:
+    var job = Game.slot_job("trailer") if kind != "" else null
+    var key := "%s/%s/%s/%.2f" % [job.trailer, job.name, str(job.id), RunTrailer.wear_of(job)] if job != null else ""
+    if key == trailer_kind: return
     trailer_kind = key
     if trailer:
         trailer.queue_free()
         trailer = null
-    if kind == "":
-        return
-    trailer = Node3D.new()
-    trailer.position = Vector3(0, 0, 3.12)      # the tow ball
+    if job == null: return
+    trailer = RunTrailer.parked(job)
+    trailer.position = Vector3(0, 0, RunTrailer.BALL)
     add_child(trailer)
-    blob(Vector3(0, 0.014, 2.9), Vector2(3.4, 5.4), 0.75, trailer)
-    var n := MeshInstance3D.new()
-    n.mesh = RunShapes.build(_frame_parts() + _load_parts(kind, load_name))
-    n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    trailer.add_child(n)
-
-func _drum(radius: float, length: float, at: Vector3, color: String, turn: Vector3) -> void:
-    var n := MeshInstance3D.new()
-    var c := CylinderMesh.new()
-    c.top_radius = radius
-    c.bottom_radius = radius
-    c.height = length
-    c.radial_segments = 20
-    c.rings = 1
-    n.mesh = c
-    var m := StandardMaterial3D.new()
-    m.albedo_color = Color(color)
-    m.roughness = 0.85
-    n.material_override = m
-    n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    n.position = at
-    n.rotation_degrees = turn
-    trailer.add_child(n)
-
-func _frame_parts() -> Array:
-    var o := []
-    for s in [-1, 1]:
-        o.append(["box", [s * 0.25, 0.42, 0.6], [0.09, 0.09, 1.25], "4a3426", [0, s * 24, 0]])
-        o.append(["box", [s * 0.93, 0.52, 2.9], [0.08, 0.16, 3.6], "4a3426"])
-        o.append(["box", [s * 0.80, 0.56, 4.71], [0.2, 0.1, 0.03], "a02018"])
-        for z in [2.6, 3.4]:
-            _drum(0.33, 0.22, Vector3(s * 0.98, 0.33, z), "1b1a19", Vector3(0, 0, 90))
-            _drum(0.17, 0.25, Vector3(s * 0.98, 0.33, z), "6f695e", Vector3(0, 0, 90))
-    return o
-
-func _load_parts(kind: String, load_name: String) -> Array:
-    var o := []
-    var planks := func():
-        for i in range(9):
-            o.append(["box", [-0.84 + i * 0.21, 0.62, 2.9], [0.2, 0.06, 3.6], ["6d4c2e", "75542f", "7c5a36"][i % 3]])
-    match kind:
-        "Box":
-            o.append(["box", [0, 1.45, 2.9], [1.96, 1.7, 3.62], "8a7f68"])
-            o.append(["box", [0, 2.32, 2.9], [2.0, 0.06, 3.66], "5f5848"])
-            for i in range(6):
-                for s in [-1, 1]: o.append(["box", [s * 0.995, 1.45, 1.35 + i * 0.62], [0.03, 1.66, 0.07], "6f664f"])
-            for x in [-0.49, 0.49]:
-                o.append(["box", [x, 1.45, 4.72], [0.92, 1.6, 0.03], "7c725b"])
-                o.append(["box", [x * 0.35, 1.45, 4.75], [0.04, 1.5, 0.04], "33302a"])
-            o.append(["box", [0.55, 1.0, 4.74], [0.5, 0.4, 0.02], "7a4a2c"])
-        "Tanker":
-            o.append(["box", [0, 0.62, 2.9], [1.9, 0.06, 3.6], "3a352e"])
-            _drum(0.82, 3.3, Vector3(0, 1.42, 2.9), "8f948f", Vector3(90, 0, 0))
-            for z in [1.6, 2.9, 4.2]: _drum(0.85, 0.08, Vector3(0, 1.42, z), "4c4f4c", Vector3(90, 0, 0))
-            o.append(["box", [0, 2.28, 2.9], [0.4, 0.14, 0.4], "5a5d5a"])
-            o.append(["box", [0, 1.42, 4.56], [0.6, 0.34, 0.02], "b07a1c"])
-        "Car hauler":
-            planks.call()
-            for c in [["6b3a2a", 1.75, 0.0], ["4a5560", 3.85, 4.0]]:
-                o.append(["box", [0, 0.98, c[1]], [1.5, 0.42, 1.95], c[0], [0, c[2], 0]])
-                o.append(["box", [0, 1.36, c[1] + 0.1], [1.25, 0.4, 1.0], "1f1d1c", [0, c[2], 0]])
-                o.append(["box", [0, 1.57, c[1] + 0.1], [1.2, 0.05, 0.95], c[0], [0, c[2], 0]])
-        _:
-            planks.call()
-            if load_name == "Scrap steel":
-                var r := RandomNumberGenerator.new()
-                r.seed = 7
-                for i in range(34):
-                    o.append(["box", [r.randf_range(-0.6, 0.6), 0.75 + 0.02 * i, r.randf_range(1.5, 4.3)], [r.randf_range(0.2, 0.9), r.randf_range(0.04, 0.2), r.randf_range(0.3, 1.2)],
-                        ["6a4a36", "5c5f5c", "7a4a2c", "43474a", "8a8c86"][i % 5], [r.randf_range(-18, 18), r.randf_range(0, 180), r.randf_range(-18, 18)]])
-            else:
-                for iy in range(5):
-                    for ix in range(6):
-                        o.append(["box", [-0.67 + ix * 0.268, 0.71 + iy * 0.122, 2.9 + 0.05 * ((ix * 7 + iy) % 3)], [0.25, 0.10, 3.25 - 0.16 * ((iy + ix * 2) % 3)],
-                            ["c49a62", "b78a52", "cfa86e", "a97d48"][(ix * 3 + iy * 5) % 4]])
-            for z in [1.9, 3.9]:
-                o.append(["box", [0, 1.28, z], [1.70, 0.03, 0.07], "a8401f"])
-                for s in [-1, 1]: o.append(["box", [s * 0.85, 0.92, z], [0.03, 0.72, 0.07], "a8401f"])
-    return o
+    blob(Vector3(0, 0.014, (RunTrailer.Z0 + RunTrailer.Z1) / 2.0 - RunTrailer.BALL), Vector2(3.4, RunTrailer.Z1 - RunTrailer.Z0 + 1.2), 0.75, trailer)
