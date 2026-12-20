@@ -98,6 +98,9 @@ func _ready() -> void:
     tab = String(start.get("tab", "jobs"))
     _look_at_tab()
     refresh()
+    if start.has("part"):      # the upgrade the arrival board said you can afford
+        if start.part.has("extra"): _pick("extras")
+        else: _open_part(start.part.gid, start.part.slot, int(start.part.i))
     await get_tree().process_frame
     _place_camera(1.0)
     Store.changed.connect(refresh)
@@ -292,9 +295,8 @@ func _jobs_home() -> void:
     if slot != "":
         _tags_sheet(slot)
     elif Game.state.cargo.is_empty():
-        _button_row("No loads here today")
-        sheet.add_child(_card("Every job on this board is out of range or gone. Drive on to another depot: each one has its own board.", "pump"))
-        _go("Open the map", "pick a depot to drive to", func(): get_parent().go("map"))
+        _button_row("No loads in range")
+        _go("Open the map", "every depot has its own board", func(): get_parent().go("map"))
     else:
         _loaded_sheet()
     _reward()
@@ -318,29 +320,30 @@ func _loaded_sheet() -> void:
     for j in jobs: total += float(j.pay)
     var drops: Array = Game.drops()
     var title := "Loaded for %s" % Game.towns[drops[0].town].name if drops.size() == 1 else "Loaded for %d towns" % drops.size()
-    _button_row(title, _hint(UI.money(total) + ("" if jobs.size() == 1 else (" for both" if jobs.size() == 2 else " for all"))))
+    _button_row(title, _hint(UI.money(total)))
     for slot in ORDER:
         sheet.add_child(_slot_plate(slot))
     var plan: Dictionary = Game.plan_drive(drops[0].town)
-    _go("Open the map", "first drop %s, %s miles" % [Game.towns[plan.run.to].name, UI.miles(plan.run.miles)] if plan.kind != "far" else "to %s" % Game.towns[drops[0].town].name, func(): get_parent().go("map"))
+    _go("Open the map", "%s, %s miles" % [Game.towns[plan.run.to].name, UI.miles(plan.run.miles)] if plan.kind != "far" else String(Game.towns[drops[0].town].name), func(): get_parent().go("map"))
 
 func _slot_plate(slot: String) -> Button:
     var j = Game.slot_job(slot)
     var n: int = Game.board_for(slot).size()
     var b := UI.skin_button("plate", "%s: %s" % [Game.SLOT_NAME[slot], String(j.name) + " to " + String(Game.towns[j.dest].name) if j != null else ("empty, " + UI.count(n, "job") if n > 0 else "empty, nothing here")])
-    b.custom_minimum_size = Vector2(0, 72)
+    b.custom_minimum_size = Vector2(0, 66)
     b.pressed.connect(_pick.bind(slot))
     var row := UI.hbox(12)
     var hole := UI.space(42, 42)
     hole.draw.connect(func():
         _hole(hole, Rect2(0, 0, 42, 42))
-        if j != null: UI.icon(hole, "check", Vector2(8, 8), 26, UI.GOOD))
+        hole.draw_rect(Rect2(0, 3, 42, 39), UI.SLOT[slot] if j != null else Color(UI.SLOT[slot], 0.35))
+        UI.icon(hole, "check" if j != null else slot, Vector2(9, 10), 24, UI.INK if j != null else UI.MUT))
     row.add_child(UI.middle(hole))
     var v := UI.vbox(-2)
     v.alignment = BoxContainer.ALIGNMENT_CENTER
     var where: String = Game.SLOT_NAME[slot] if j == null else "%s by %s" % [Game.towns[j.dest].name, UI.day(float(j.due))]
     v.add_child(UI.stamped(UI.line(String(j.name) if j != null else where, 23, UI.DARK, "heavy")))
-    v.add_child(UI.stamped(UI.line(where if j != null else "empty", 18, UI.DARK, "bold")))
+    if j != null: v.add_child(UI.stamped(UI.line(where, 18, UI.DARK, "bold")))
     row.add_child(UI.grow(v))
     var side := UI.vbox(-2)
     side.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -377,15 +380,14 @@ func _slot_sheet(slot: String) -> void:
     if Game.slot_job(slot) != null:
         _load_sheet(slot)
     elif Game.board_for(slot).is_empty():
-        _button_row(Game.SLOT_NAME[slot])
-        sheet.add_child(_card("Nothing for the %s at this depot today." % Game.SLOT_NAME[slot].to_lower()))
+        _button_row("%s: no jobs" % Game.SLOT_NAME[slot])
         var other := ""
         for s in ORDER:
             if other == "" and Game.slot_job(s) == null and not Game.board_for(s).is_empty(): other = s
         if other != "":
             _go("See the %s" % Game.SLOT_NAME[other].to_lower(), UI.count(Game.board_for(other).size(), "job") + " here", _pick.bind(other))
         else:
-            _go("Open the map", "every spot is settled", func(): get_parent().go("map"))
+            _go("Open the map", "", func(): get_parent().go("map"))
     else:
         _tags_sheet(slot)
 
@@ -431,7 +433,7 @@ func _board_in_order(slot: String) -> Array:
 func _tags_sheet(slot: String) -> void:
     var board := _board_in_order(slot)
     var i := clampi(int(choice.get(slot, 0)), 0, board.size() - 1)
-    _button_row("Pick a load for the %s" % Game.SLOT_NAME[slot].to_lower(), _hint("%d ›" % board.size()) if board.size() > 3 else null)
+    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""))
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 16.0) / 3.0)
     var strip := UI.space(board.size() * (w + 8.0) - 8.0, 246)
     for k in range(board.size()):
@@ -491,7 +493,10 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
             b.draw_colored_polygon(Transform2D(0, Vector2(2 + q * 0.6, 4 + q * 2.0)) * shape, Color(0, 0, 0, 0.16))
         if on:
             b.draw_colored_polygon(Transform2D(0, Vector2(1.035, 1.022), 0, Vector2(-w * 0.0175, -2.6)) * shape, UI.ACC)
-        b.draw_texture_rect(pic, Rect2(0, 0, w, 236), false, Color(0.62, 0.62, 0.62) if far else (Color("ffdfa0") if String(j.get("special", "")) != "" else Color.WHITE)))      # what only this region ships hangs on a brass tag
+        b.draw_texture_rect(pic, Rect2(0, 0, w, 236), false, Color(0.62, 0.62, 0.62) if far else (Color("ffdfa0") if String(j.get("special", "")) != "" else Color.WHITE))      # what only this region ships hangs on a brass tag
+        b.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.165, 1), Vector2(w * 0.835, 1), Vector2(w - 1, 25), Vector2(w - 1, 31), Vector2(1, 31), Vector2(1, 25)]), Color(UI.SLOT[j.slot], 0.45 if far else 0.9))      # the paint of its spot on the car
+        b.draw_circle(Vector2(w / 2.0, 17), 9.0, Color(0, 0, 0, 0.45), true, -1.0, true)
+        UI.icon(b, j.slot, Vector2(w / 2.0 - 6.5, 10.5), 13, UI.INK))
     var put := func(text: String, y: float, fs: int, face: String):
         var l := UI.stamped(UI.line(text, UI.fit_size(text, w - 10.0, fs, 13, face), UI.DARK, face, HORIZONTAL_ALIGNMENT_CENTER))
         l.position = Vector2(3, y)
@@ -545,14 +550,14 @@ func _load_sheet(slot: String) -> void:
     pay.custom_minimum_size.x = UI.text_width(pay.text, 28, "heavy") + 4.0
     top.add_child(pay)
     v.add_child(top)
-    v.add_child(UI.stamped(UI.line("to %s, %s miles, due %s" % [Game.towns[j.dest].name, UI.miles(Game.depot_miles(Game.state.at, j.dest)), UI.day(float(j.due))], 19, UI.DARK, "bold")))
+    v.add_child(UI.stamped(UI.line("%s, %s miles" % [Game.towns[j.dest].name, UI.miles(Game.depot_miles(Game.state.at, j.dest))], 19, UI.DARK, "bold")))
     var reach := _reach_line(j, true)
-    v.add_child(UI.stamped(UI.line(String(reach[0]).capitalize().left(1) + String(reach[0]).substr(1), 18, UI.DARK_BAD if reach[1] else UI.DARK)))
+    if reach[1]: v.add_child(UI.stamped(UI.line(String(reach[0]), 18, UI.DARK_BAD)))
     var left: float = float(j.due) - float(Game.state.day)
-    v.add_child(UI.stamped(UI.label("Late: %d%% less for each day." % int(round(float(Game.CFG.late_fee_per_day) * 100.0)) if left >= 0.0 else "Already late. It still pays at least %d%%." % int(round(float(Game.CFG.late_floor) * 100.0)), 17, UI.DARK if left >= 0.0 else UI.DARK_BAD)))
+    v.add_child(UI.stamped(UI.line(("by %s" if left >= 0.0 else "late, was due %s") % UI.day(float(j.due)), 18, UI.DARK if left >= 0.0 else UI.DARK_BAD, "bold")))
     sheet.add_child(p)
     if here:
-        var off := UI.button("Take it off again", false, 18)
+        var off := UI.button("Take it off", false, 18)
         off.pressed.connect(func():
             Game.put_back(int(j.id))
             choice = {}
@@ -561,16 +566,22 @@ func _load_sheet(slot: String) -> void:
     if float(j.cond) < 100.0:
         _cargo_care(j)
     else:
-        _go("Keep it", "in one piece, 100%", _pick.bind(""))
+        _go("Keep it", "", _pick.bind(""))
 
 # How the load (or the passenger) is holding up, and a button to pay for putting it fully right.
 # Arriving at a depot already restores some for free (CFG.arrival_restore).
 func _cargo_care(j: Dictionary) -> void:
     var person: bool = j.person != ""
     var cost: float = Game.cargo_fix_cost(j)
-    sheet.add_child(_card("%s %d%%. At zero the job fails." % ["Hurt:" if person else "Damaged:", int(ceil(float(j.cond)))], "heart" if person else ""))
+    var share := clampf(float(j.cond) / 100.0, 0.0, 1.0)
+    var row := UI.hbox(8)
+    row.add_child(UI.middle(UI.icon_box("heart" if person else "trunk", 18, UI.INK)))
+    row.add_child(UI.middle(UI.bar(share, UI.gauge_color(share), 12)))
+    row.add_child(_hint("%d%%" % int(ceil(float(j.cond)))))
+    if Depot.low(share): row.add_child(UI.middle(UI.chip("Low", UI.RED)))
+    sheet.add_child(row)
     var ok: bool = float(Game.state.cash) >= cost
-    _go("Patch them up" if person else "Fix it up", UI.money(cost) + (", back to 100%" if ok else ", you have " + UI.money(Game.state.cash)), func():
+    _go("Patch them up" if person else "Fix it up", UI.money(cost) + ("" if ok else ", you have " + UI.money(Game.state.cash)), func():
         if Game.fix_cargo(int(j.id)): Sfx.play("cash")
         refresh(), ok)
 
@@ -609,7 +620,7 @@ func _custom_home() -> void:
     place.add_child(all)
     all.accessibility_name = "Parts you own"
     all.pressed.connect(_pick.bind("parts"))
-    _button_row("Tap a part of the car", place)
+    _button_row("", place)
     var best := []      # the cheapest upgrade you can pay for right now
     for g in Game.CFG.groups:
         var n := _next_part(g.id)
@@ -617,9 +628,9 @@ func _custom_home() -> void:
         var cost: float = Game.CFG.slots[n[0]].parts[n[1]].cost
         if float(Game.state.cash) >= cost and (best.is_empty() or cost < float(best[2])): best = [n[0], n[1], cost, g.id]
     if best.is_empty():
-        _go("Open the map", "deliver a load to pay for parts", func(): get_parent().go("map"))
+        _go("Open the map", "", func(): get_parent().go("map"))
     else:
-        _go("Try the %s" % GarageParts.short(best[0], best[1]), "the cheapest upgrade, %s" % UI.money(best[2]), _open_part.bind(best[3], best[0], best[1]))
+        _go("Try the %s" % GarageParts.short(best[0], best[1]), UI.money(best[2]), _open_part.bind(best[3], best[0], best[1]))
 
 func _open_part(gid: String, slot: String, i: int) -> void:
     sub[gid] = slot
@@ -768,13 +779,13 @@ func _group_sheet(gid: String) -> void:
             choice.erase(slot)
             choice[slot] = at
             refresh())
-        "owned": _go("Fit it", "free, it is yours", func():
+        "owned": _go("Fit it", "free", func():
             Game.fit_part(slot, at)
             Sfx.play("fit")
             refresh())
-        "short": _go("%s short" % UI.money(cost - cash), "costs %s, you %s %s" % [UI.money(cost), "have" if cash >= 0.0 else "owe", UI.money(absf(cash))], func(): pass, false)
+        "short": _go("%s short" % UI.money(cost - cash), "costs %s" % UI.money(cost), func(): pass, false)
         "locked": _go("Locked", "get the %s first" % GarageParts.short(slot, at - 1).to_lower(), func(): pass, false)
-        _: _go("Back to the car", "already worn" if gid == "crew" else "this one is on it", _pick.bind(""))
+        _: _go("Back to the car", "", _pick.bind(""))
 
 # The plate with what changes: the car now, and with the picked part.
 func _before_after(rows: Array, same: bool) -> void:
@@ -855,7 +866,7 @@ func _stance_sheet() -> void:
     var then: Dictionary = Game.CFG.stances[at]
     _before_after([["Lane changes", GarageParts.pct(now.steer), GarageParts.pct(then.steer)], ["Speed on the shoulder", GarageParts.pct(now.shoulder), GarageParts.pct(then.shoulder)]], at == int(Game.state.stance))
     if at == int(Game.state.stance):
-        _go("Back to the car", "this is how it stands", _pick.bind(""))
+        _go("Back to the car", "", _pick.bind(""))
     else:
         _switch(String(then.name))
         _go("Set it %s" % String(then.name).to_lower(), "free", func():
@@ -865,7 +876,6 @@ func _stance_sheet() -> void:
 # Everything you own, slot by slot. Tap a row to go to that slot.
 func _inventory_sheet() -> void:
     _back_row("Parts you own")
-    sheet.add_child(UI.label("Every part you buy stays yours and swaps for free at any depot.", 17, UI.MUT))
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size = Vector2(0, 330)
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1090,81 +1100,56 @@ func _extra_picture(b: Button, r: Rect2, what: String, id: String) -> void:
     b.draw_texture_rect(pic, Rect2(at + Vector2(4, 5), s), false, Color(0, 0, 0, 0.42))
     b.draw_texture_rect(pic, Rect2(at, s), false)
 
-# ---------- Service: what is low, what it costs, and what happens if you leave it
+# ---------- Service: what is low and what it costs
 func _service() -> void:
-    var c: Dictionary = Game.fill_cost()
     var t: Dictionary = Game.towns[Game.state.at]
-    var s: Dictionary = Game.state
-    var cash: float = s.cash
-    var total: float = c.ammo + c.repair + c.gas
-    _button_row("Fix, fuel, reload", _hint("gas $%.2f, 100 rounds %s" % [float(t.gas), UI.money(t.ammo)]))
-    var body: Array = Game.damage_report()
-    var hurt := "at zero you lose the load" if body.is_empty() else _short_hurt()
-    for row in [["heart", "Health", "%d of %d" % [int(ceil(float(s.health))), int(Game.max_health())], hurt, "Fix", c.repair, func(): Game.repair(), float(s.health) / Game.max_health()],
-            ["pump", "Gas", "%d of %d mi" % [int(Game.range_miles()), int(Game.full_range())], "the map tops it up", "Fill", c.gas, func(): Game.buy_gas(Game.tank_gal()), float(s.gas) / Game.tank_gal()],
-            ["shell", "Ammo", "%d of %d" % [int(s.ammo), int(Game.CFG.ammo_max)], "run dry: handguns only", "Load", c.ammo, func(): Game.buy_ammo(), float(s.ammo) / float(Game.CFG.ammo_max)]]:
-        sheet.add_child(_service_plate(row, cash))
-    if cash < 0.0:
-        sheet.add_child(UI.label("You owe %s. Your next pay covers it first; trips still go on the tab." % UI.money(-cash), 18, UI.BAD, "bold"))
-    if total < 0.5:
-        if Game.state.cargo.is_empty(): _go("Pick a load", "the car is ready", open_tab.bind("jobs"))
-        else: _go("Open the map", "the car is ready", func(): get_parent().go("map"))
-    elif cash < 1.0:
-        _go("No cash for this", "deliver a load to earn some", func(): pass, false)
+    var cash: float = Game.state.cash
+    var total := Depot.bill()
+    _button_row("Service", UI.signs([["pump", "$%.2f" % float(t.gas), UI.MUT], ["shell", "%s per 100" % UI.money(t.ammo), UI.MUT]]))
+    for r in Depot.rows(): sheet.add_child(_service_plate(r, cash))
+    if total <= 0.0 or cash < 1.0:      # nothing to do here, or nothing to do it with: on to the jobs, and from there to the map
+        var why := "" if total <= 0.0 else ("no cash for this" if cash >= 0.0 else "you owe %s" % UI.money(-cash))
+        var can: bool = ORDER.any(func(s): return Game.slot_job(s) == null and Game.board_for(s).any(func(j): return Game.job_reach(j).ok))
+        if can: _go("Pick jobs", why, open_tab.bind("jobs"))
+        else: _go("Open the map", why, func(): get_parent().go("map"))
     else:
-        _go("Fix, fuel and reload", UI.money(total) + " for everything" if cash >= total else "%s of %s, all you have" % [UI.money(cash), UI.money(total)], func():
-            Game.repair()
-            Game.buy_gas(Game.tank_gal())
-            Game.buy_ammo()
+        _go("Fix, fuel and reload", UI.money(total) if cash >= total else "%s of %s" % [UI.money(cash), UI.money(total)], func():
+            for r in Depot.rows(): Depot.fill(r.id)
             Sfx.play("cash")
             refresh())
 
-# Body damage in a few words: "2 torn off, 5 dented, glass broken".
-static func _short_hurt() -> String:
-    var n := [0, 0, 0]
-    for z in Game.CFG.damage.zones: n[Game.zone_state(z)] += 1
-    var out := []
-    if n[2] > 0: out.append("%d torn" % n[2])
-    if n[1] > 0: out.append("%d dented" % n[1])
-    if Game.CFG.damage.glass.keys().any(func(k): return Game.glass_state(k) > 0): out.append("glass broken" if Game.CFG.damage.glass.keys().any(func(k): return Game.glass_state(k) == 2) else "glass cracked")
-    return ", ".join(out)
-
-func _service_plate(row: Array, cash: float) -> PanelContainer:
+func _service_plate(r: Dictionary, cash: float) -> PanelContainer:
     var p := UI.skinned("plate")
     var face: SkinBox = p.get_theme_stylebox("panel")
-    face.content_margin_top = 7
-    face.content_margin_bottom = 7
-    face.content_margin_left = 20
-    face.content_margin_right = 20
+    face.content_margin_top = 8
+    face.content_margin_bottom = 8
+    face.content_margin_left = 18
+    face.content_margin_right = 16
     var h := UI.hbox(11)
     p.add_child(h)
-    var share: float = clampf(row[7], 0.0, 1.0)
+    var share: float = clampf(r.share, 0.0, 1.0)
+    var need: bool = float(r.cost) >= 0.5
     var hole := UI.space(34, 46)      # a window that fills up with what is left
     hole.draw.connect(func():
         _hole(hole, Rect2(0, 0, 34, 46))
         var f := 43.0 * share
         hole.draw_rect(Rect2(2, 45 - f, 30, f), UI.gauge_color(share).darkened(0.12))
-        for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1.6)]: UI.icon(hole, row[0], Vector2(8, 14) + d, 18, UI.BG)
-        UI.icon(hole, row[0], Vector2(8, 14), 18, UI.INK))
+        for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1.6)]: UI.icon(hole, r.icon, Vector2(8, 14) + d, 18, UI.BG)
+        UI.icon(hole, r.icon, Vector2(8, 14), 18, UI.INK))
     h.add_child(UI.middle(hole))
-    var v := UI.vbox(-3)
-    var top := UI.hbox(7)
-    var name_ := _word(row[1], 22, UI.DARK, "heavy")
-    top.add_child(name_)
-    top.add_child(UI.middle(UI.grow(UI.stamped(UI.line(row[2], 19, UI.DARK, "bold")))))
+    var v := UI.vbox(-2)
+    var top := UI.hbox(8)
+    top.add_child(_word(r.name, 22, UI.DARK, "heavy"))
+    if Depot.low(share): top.add_child(UI.middle(UI.chip("Low", UI.RED)))
+    elif r.id == "health" and need and share >= 1.0: top.add_child(UI.middle(UI.chip("Dents", UI.DARK_MUT)))
     v.add_child(top)
-    var why := UI.stamped(UI.label(String(row[3]).left(1).to_upper() + String(row[3]).substr(1), 18, UI.DARK, "bold"))
-    if UI.text_width(why.text, 18, "bold") > minf(frame.size.x, UI.WIDE) - 232.0:
-        why.custom_minimum_size.y = 34
-    v.add_child(why)
+    v.add_child(UI.stamped(UI.line("%d of %d%s" % [int(r.has), int(r.full), " mi" if r.id == "gas" else ""], 19, UI.DARK, "bold")))
     h.add_child(UI.middle(UI.grow(v)))
-    var need: bool = float(row[5]) >= 0.5
-    var b := UI.button("%s %s" % [row[4], UI.money(row[5])] if need else "Full", false, 18)
+    var b := UI.button("%s %s" % [r.does, UI.money(r.cost)] if need else "Full", false, 18)
     b.custom_minimum_size = Vector2(86, 46)
     b.disabled = not need or cash < 1.0
-    var act: Callable = row[6]
     b.pressed.connect(func():
-        act.call()
+        Depot.fill(r.id)
         Sfx.play("cash")
         refresh())
     h.add_child(UI.middle(b))
@@ -1269,7 +1254,7 @@ func _fill_pins() -> void:
             var j = Game.slot_job(s[0])
             var n: int = Game.board_for(s[0]).size()
             done = j != null
-            note = String(j.name) if done else ("fill this one" if lit == s[0] else (UI.count(n, "job") if n > 0 else "no jobs"))
+            note = String(j.name) if done else (UI.count(n, "job") if n > 0 else "no jobs")
         pins[s[0]] = _placard(s[0], title, note, done, lit == s[0] and not done, s[3] in ["group", "extras"] and _can_buy(s[0]))
         pin_root.add_child(pins[s[0]])
 

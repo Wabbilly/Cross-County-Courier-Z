@@ -71,6 +71,8 @@ func _go() -> void:
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
+
+            error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await _check_depot(name.trim_prefix("depot_")) if name.begins_with("depot_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
             return get_tree().quit(0)
@@ -119,6 +121,7 @@ func _go() -> void:
     if error == "": error = await _check_exits()
     if error == "": error = await _check_travel()
     if error == "": error = await _check_comfort()
+    if error == "": error = await _check_depot()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_terms()
@@ -2389,6 +2392,9 @@ func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run
 func _check_exits() -> String: return await load("res://scripts/trip_test_exits.gd").new(self).run()      # closed exits and the lamps at open ones
 func _check_losing() -> String:      # losing focus, smoke that stays with its source, the crash
     return await load("res://scripts/trip_test_losing.gd").new(self).run()
+
+func _check_depot(one := "") -> String:      # the way through a depot: the board after a run, Service, paint, jobs on the map, filling the car, setting off, the ads
+    return await load("res://scripts/trip_test_depot.gd").new(self).run(one)
 
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",

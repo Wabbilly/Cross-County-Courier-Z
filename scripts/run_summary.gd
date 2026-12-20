@@ -19,6 +19,8 @@ var list: VBoxContainer
 var total: Label
 var counted := 0.0
 var net := 0.0
+var extras: HBoxContainer      # over the main button: the upgrade you can afford
+var below: HBoxContainer       # under it: going on without Service
 
 func open(r: Node3D) -> void:
     run = r
@@ -93,24 +95,20 @@ func _board() -> void:
     frame.sheet.add_child(b)
     b.resized.connect(queue_redraw)
     var town: String = Game.towns[sum.at].name
-    var title: String = {"wreck": "Wrecked", "gas": "Out of gas", "turn": "Turned back"}.get(sum.kind, "Delivered to %s" % town if not sum.delivered.is_empty() else "Stopped in %s" % town)
+    var title: String = {"wreck": "Wrecked", "gas": "Out of gas", "turn": "Turned back"}.get(sum.kind, town)
     var head := UI.hbox(8)
-    head.add_child(UI.grow(UI.line(title, 27, CHALK if sum.kind in ["arrive", "turn"] else SORE, "chalkb")))
     var when := UI.line(UI.day(float(Game.state.day)).get_slice(",", 0), 18, DUST, "chalk", HORIZONTAL_ALIGNMENT_RIGHT)
     when.custom_minimum_size.x = UI.text_width(when.text, 18, "chalk") + 4.0
+    var room_ := minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0 - when.custom_minimum_size.x - 10.0
+    head.add_child(UI.middle(UI.grow(UI.line(title, UI.fit_size(title, room_, 27, 18, "chalkb"), CHALK if sum.kind in ["arrive", "turn"] else SORE, "chalkb"))))
     head.add_child(UI.middle(when))
     list.add_child(head)
-    if sum.kind == "wreck":
-        _words("Towed to %s. The load is gone." % town if not sum.lost.is_empty() else "Towed to %s." % town)
-    elif sum.kind == "gas":
-        _words("Towed back to %s.%s" % [town, " Your load is still on board." if not Game.state.cargo.is_empty() else ""])
-    elif sum.kind == "turn":
-        _words("Back in %s.%s" % [town, " Your load is still on board." if not Game.state.cargo.is_empty() else ""])
-    elif sum.delivered.is_empty() and sum.lost.is_empty():
-        _words("Nothing was due here.", DUST)
+    if sum.kind != "arrive":      # where the car is now, and that the load is still there
+        _words("%s %s%s" % ["Back in" if sum.kind == "turn" else "Towed to", town, "" if Game.state.cargo.is_empty() else ". Load safe"])
     for d in sum.delivered:
-        var how: String = "%d%% intact" % int(ceil(float(d.cond))) if float(d.late) <= 0.0 else "%d day%s late" % [int(d.late), "" if int(d.late) == 1 else "s"]
-        _row(String(d.name), how, UI.money(d.net))
+        var cuts := _cuts(d)
+        _row(String(d.name), String(cuts[0]) if not cuts.is_empty() else "", UI.money(d.net))
+        for c in cuts.slice(1): _words(c, DUST)
     for l in sum.lost:
         _row(String(l.name), "lost", "$0", SORE)
     var notes := []
@@ -122,8 +120,8 @@ func _board() -> void:
         elif text.begins_with("Paint can: "): notes.append(text.trim_prefix("Paint can: ").replace(" (", " paint, ").trim_suffix(")") + " cans")
         elif not text.begins_with("New livery") and text != "Roadblock ambush": notes.append(text)
     var gas: float = run.run.get("gas_paid", 0.0)
-    if gas > 0.5: _row("Gas before leaving", "", UI.money(-gas), SORE)
-    if sum.kind in ["wreck", "gas", "quit"]: _row("Tow truck", "", UI.money(-Game.tow_fee()), SORE)
+    if gas > 0.5: _row("Gas", "", UI.money(-gas), SORE)
+    if sum.kind in ["wreck", "gas", "quit"]: _row("Tow", "", UI.money(-Game.tow_fee()), SORE)
     var rule := UI.space(0, 9)
     rule.draw.connect(func(): rule.draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(rule.size.x * 0.3, 3), Vector2(rule.size.x * 0.7, 5), Vector2(rule.size.x, 3)]), CHALK, 2.4, true))
     list.add_child(rule)
@@ -137,18 +135,33 @@ func _board() -> void:
     total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46, "chalkb") + 10.0, 54)
     row.add_child(total)
     list.add_child(row)
-    for e in sum.earned: notes.push_front("New livery: %s. Put it on in the garage." % e)
-    if float(run.taken.gas) > 0.05 or float(run.taken.ammo) > 0.5:
-        var got := []
-        if float(run.taken.gas) > 0.05: got.append("%.1f gallons" % float(run.taken.gas))
-        if float(run.taken.ammo) > 0.5: got.append("%d rounds" % int(run.taken.ammo))
-        notes.append("Off the road: " + " and ".join(got))
-    if run.kills > 0 and notes.is_empty(): notes.append("%s put down" % UI.count(run.kills, "zombie"))
+    for e in sum.earned: notes.push_front("New livery: %s" % e)
     if not notes.is_empty():
         _dashes()
         for n in notes.slice(0, 2): _words(n)
     _dashes()
     _car()
+
+# What was taken off a load's pay, and for what: ["2 days late -30%"]. Empty when it paid in full.
+func _cuts(d: Dictionary) -> Array:
+    var out := []
+    if float(d.late) > 0.0: out.append("%s late -%d%%" % [UI.count(int(d.late), "day"), int(round((1.0 - maxf(float(Game.CFG.late_floor), 1.0 - float(d.late) * float(Game.CFG.late_fee_per_day))) * 100.0))])
+    if Game.has_method("cond_share"):      # (the gameplay chat's rule for a damaged load: 1 = full pay)
+        var share := float(Game.call("cond_share", d))
+        if share < 0.995: out.append("%d%% intact -%d%%" % [int(ceil(float(d.cond))), int(round((1.0 - share) * 100.0))])
+    return out
+
+# Small signs with a number each, in chalk.
+func _signs(what: Array, fs: int, color: Color) -> Control:
+    var c := UI.space(0, fs + 6)
+    c.draw.connect(func():
+        var x := 0.0
+        for w in what:
+            UI.icon(c, w[0], Vector2(x, 3), fs, color)
+            x += fs + 5.0
+            c.draw_string(UI.font("chalkb"), Vector2(x, fs), w[1], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+            x += UI.text_width(w[1], fs, "chalkb") + 15.0)
+    return c
 
 func _row(what: String, how: String, amount: String, color := CHALK) -> void:
     var h := UI.hbox(7)
@@ -201,38 +214,57 @@ func _car() -> void:
             pic.draw_arc(o + Vector2(x, 38), 8.5, 0, TAU, 24, CHALK, 1.8, true))
     h.add_child(UI.middle(pic))
     var v := UI.vbox(-4)
-    v.add_child(UI.line("Car health", 18, CHALK, "chalk"))
     var share: float = float(Game.state.health) / Game.max_health()
-    v.add_child(UI.line("%d of %d" % [int(ceil(float(Game.state.health))), int(Game.max_health())], 25, CHALK if share >= 0.5 else SORE, "chalkb"))
+    v.add_child(_signs([["heart", "%d of %d" % [int(ceil(float(Game.state.health))), int(Game.max_health())]]], 24, SORE if Depot.low(share) else CHALK))
+    var got := []      # off the road, and what it took
+    if float(run.taken.gas) > 0.05: got.append(["pump", "+%.1f" % float(run.taken.gas)])
+    if float(run.taken.ammo) > 0.5: got.append(["shell", "+%d" % int(run.taken.ammo)])
+    if run.kills > 0: got.append(["skull", str(int(run.kills))])
+    if not got.is_empty(): v.add_child(_signs(got, 18, DUST))
     h.add_child(UI.middle(UI.grow(v)))
     list.add_child(h)
 
-# ---------- the one thing to do now
+# ---------- what to do now: Service first, every time (note N30). What the rest of the cash buys hangs above it, going on without it stands below.
 func _next() -> void:
-    var cost: float = Game.fill_cost().repair
-    var cash: float = Game.state.cash
     var go := func(to: String, open_on: Dictionary): return func(): run.get_parent().go(to, open_on)
-    if float(Game.state.health) < Game.max_health() * float(Game.CFG.service_low) and cash >= minf(cost, 20.0):
-        var b := UI.go_button("Fix the car", "%s, back to full health" % UI.money(cost) if cash >= cost else "%s of %s, all you have" % [UI.money(cash), UI.money(cost)])
-        b.pressed.connect(func():
-            Game.repair()
-            Sfx.play("cash")
-            run.get_parent().go("garage", {"tab": "jobs" if Game.state.cargo.is_empty() else "service"}))
-        frame.sheet.add_child(b)
-    elif String(Game.state.trip) != "" and Game.held_by(Game.state.trip) != "":      # somebody still holds the road there
-        var b := UI.go_button("Open the map", "%s still holds the road" % Game.regions.boss(Game.held_by(Game.state.trip)).name)
-        b.pressed.connect(go.call("map", {}))
-        frame.sheet.add_child(b)
-    elif String(Game.state.trip) != "":      # stopped on the way: the rest of the trip is still planned
-        var b := UI.go_button("Carry on", "to %s, %s miles on" % [Game.towns[Game.state.trip].name, UI.miles(Game.depot_miles(sum.at, Game.state.trip))])
-        b.pressed.connect(go.call("map", {}))
-        frame.sheet.add_child(b)
-    elif not Game.state.cargo.is_empty():
-        var d: Dictionary = Game.drops()[0]
-        var b := UI.go_button("Open the map", "%s is %s miles on" % [Game.towns[d.town].name, UI.miles(d.miles)])
-        b.pressed.connect(go.call("map", {}))
-        frame.sheet.add_child(b)
-    else:
-        var b := UI.go_button("Pick a load", "%s here" % UI.count(Game.state.board.size(), "job") if not Game.state.board.is_empty() else "see what is here")
-        b.pressed.connect(go.call("garage", {"tab": "jobs"}))
-        frame.sheet.add_child(b)
+    var it := Depot.afford()
+    if not it.is_empty():
+        extras = UI.hbox(8)      # (the bar for a part you are saving for, note N36, goes beside the tag)
+        extras.add_child(_tag(it, go.call("garage", {"tab": "custom", "part": it})))
+        extras.add_child(UI.grow(UI.space()))
+        frame.sheet.add_child(extras)
+    var bill := Depot.bill()
+    var b := UI.go_button("Service, %s" % UI.money(bill) if bill > 0.0 else "Service", "" if bill > 0.0 else "all good")
+    if bill > 0.0: UI.sub_line(b, Depot.rows().filter(func(r): return float(r.cost) >= 0.5).map(func(r): return [r.icon, UI.money(r.cost), UI.DARK_BAD if Depot.low(r.share) else UI.DARK]))
+    b.pressed.connect(go.call("garage", {"tab": "service"}))
+    frame.sheet.add_child(b)
+    below = UI.hbox(8)
+    var on: bool = String(Game.state.trip) != "" or not Game.state.cargo.is_empty()
+    var to: String = String(Game.state.trip) if String(Game.state.trip) != "" else (String(Game.drops()[0].town) if on else "")
+    var skip := UI.button("Drive on" if on else "Next run", false, 19)
+    skip.accessibility_name = "Drive on to %s" % Game.towns[to].name if on else "Next run: %s" % UI.count(Game.state.board.size(), "job")
+    skip.pressed.connect(go.call("map", {}) if on else go.call("garage", {"tab": "jobs"}))
+    below.add_child(UI.grow(skip))
+    frame.sheet.add_child(below)
+
+# One upgrade you can buy now: its picture, name and price. A tap opens it in Customize.
+func _tag(it: Dictionary, act: Callable) -> Button:
+    var b := UI.skin_button("spot", "You can buy the %s, %s" % [it.name, UI.money(it.cost)])
+    var name_ := String(it.name)
+    var price := UI.money(it.cost)
+    b.custom_minimum_size = Vector2(clampf(maxf(UI.text_width(name_, 18, "bold"), UI.text_width(price, 18, "heavy")) + 74.0, 150.0, 210.0), 52)
+    var pic := Depot.picture(it)
+    b.draw.connect(func():
+        if pic:
+            var k := minf(46.0 / pic.get_width(), 40.0 / pic.get_height())
+            var s := pic.get_size() * k
+            b.draw_texture_rect(pic, Rect2(Vector2(33, 26) - s / 2.0, s), false)
+        else:      # nothing to see on the car: the number it changes
+            var num := GarageParts.number(it.slot, int(it.i))
+            b.draw_string(UI.font("heavy"), Vector2(6, 27), num[0], HORIZONTAL_ALIGNMENT_CENTER, 54, 22, UI.INK)
+            b.draw_string(UI.font("body"), Vector2(6, 42), num[1], HORIZONTAL_ALIGNMENT_CENTER, 54, 14, UI.MUT)
+        b.draw_string(UI.font("bold"), Vector2(62, 23), name_, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 70.0, 18, UI.INK)
+        b.draw_string(UI.font("heavy"), Vector2(62, 43), price, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UI.WARN))
+    UI.up_mark(b)
+    b.pressed.connect(act)
+    return b

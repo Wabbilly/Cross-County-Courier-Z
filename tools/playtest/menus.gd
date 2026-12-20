@@ -1,0 +1,185 @@
+extends Node
+# Takes a picture of every menu between two runs (arrive, service, jobs, customize, map, set off), each in the same made-up situation every
+# time, and counts the words on it. Run it before and after a change to the menus and lay the two folders side by side:
+#   XDG_DATA_HOME=$(mktemp -d) xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 \
+#       res://tools/playtest/menus.tscn -- --out=/tmp/menus [--only=service,arrive] [--list] [--store=mock]
+# Words = everything a player can read in buttons and labels, without what is printed on the map and on the top plate.
+
+var main: Node
+var out := "/tmp/menus"
+var only := []
+
+func _ready() -> void:
+    for a in OS.get_cmdline_user_args():
+        if a.begins_with("--out="): out = a.trim_prefix("--out=")
+        if a.begins_with("--only="): only = Array(a.trim_prefix("--only=").split(","))
+    var all: Array = get_method_list().map(func(m): return String(m.name)).filter(func(n): return n.begins_with("at_")).map(func(n): return n.trim_prefix("at_"))
+    if OS.get_cmdline_user_args().has("--list"):
+        print(" ".join(all))
+        return get_tree().quit()
+    DirAccess.make_dir_recursive_absolute(out)
+    main = load("res://scripts/main.gd").new()
+    add_child(main)
+    for id in all:
+        if not only.is_empty() and not only.has(id): continue
+        _new()
+        await call("at_" + id)
+        await _frames(45)
+        await RenderingServer.frame_post_draw
+        get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, id])
+        var says := _words(main.current, [])
+        print("MENU %s words=%d draw_calls=%d triangles=%d | %s" % [id, " ".join(says).split(" ", false).size(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+            RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), " / ".join(says)])
+    get_tree().quit()
+
+func _frames(n: int) -> void:
+    for i in range(n): await get_tree().process_frame
+
+func _new(at := "ABQ", cash := 615.0) -> void:
+    seed(108)
+    Game.new_game(at)
+    Game.state.cash = cash
+    Game.state.day = 9.0
+    for j in Game.state.board: j.due = float(j.due) + 8.0
+
+# Everything there is to read on the screen's own controls. A button that paints its own letters is counted by what a screen reader says of it.
+func _words(n: Node, got: Array) -> Array:
+    if n is CanvasItem and not n.visible: return got
+    if n is CanvasLayer and not n.visible: return got
+    var f = main.current.get("frame")
+    if f and (n == f.plate or n == f.rail): return got
+    if n is Label and n.text != "": got.append(n.text)
+    if n is Button:
+        var inside := []
+        for c in n.get_children(): _words(c, inside)
+        if n.text != "": got.append(n.text)
+        elif inside.is_empty() and not n.accessibility_name in ["Back", "Settings", "Back to the map"]: got.append(n.accessibility_name)
+        got.append_array(inside)
+        return got
+    for c in n.get_children(): _words(c, got)
+    return got
+
+func _hurt() -> void:
+    Game.state.merge({"health": 38.0, "gas": 7.0, "ammo": 190.0}, true)
+    Game.state.dmg = {"hood": 0.6, "bumpF": 1.0, "dFL": 0.5}
+    Game.state.glass = {"ws": 0.6}
+
+func _garage(tab: String, pick := "") -> void:
+    main.go("garage", {"tab": tab})
+    await _frames(4)
+    if pick != "": main.current._pick(pick)
+
+func _map(town := "", card := "") -> void:
+    main.go("map", {"town": town})
+    await _frames(6)
+    if card != "": main.current._select(card, false)
+    await _frames(4)
+
+func _load(slots: Array) -> void:
+    for slot in slots:
+        for j in Game.board_for(slot):
+            if Game.take_job(int(j.id)): break
+
+# The end of a run from Flagstaff: how it ended, what happened on it.
+func _end(kind: String, events: Array, cash_on_road: float, load_it := true) -> void:
+    Game.state.at = "FLG"
+    if load_it:
+        Game.state.cargo = [{"id": 900001, "name": "Medicine crate", "slot": "trunk", "trailer": "", "person": "", "special": "", "long": false, "fragile": true, "from": "FLG", "dest": "ABQ", "miles": 325.0, "pay": 385.0, "due": 12.0, "cond": 58.0}]
+    var r: Dictionary = Game.plan_drive("ABQ").run
+    r.gas_paid = 12.0
+    Game.pending_run = r
+    main.go("run")
+    await _frames(4)
+    var run: Node = main.current
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    run.prog = run.miles * (1.0 if kind == "arrive" else 0.4)
+    run.over = kind
+    run.events = events
+    run.kills = 31
+    Game.state.cash = float(Game.state.cash) + cash_on_road
+    run.taken.gas = 2.5
+    run._summary()
+    await _frames(60)
+
+func at_01_arrive() -> void:
+    _hurt()
+    await _end("arrive", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0)
+
+func at_02_arrive_whole() -> void:
+    Game.state.cash = 220.0
+    await _end("arrive", [], 0.0)
+
+func at_03_wreck() -> void: await _end("wreck", ["Wrecked a raider bike: +$40"], 40.0)
+
+func at_04_gas() -> void: await _end("gas", [], 0.0)
+
+func at_05_service() -> void:
+    _hurt()
+    await _garage("service")
+
+func at_06_service_whole() -> void: await _garage("service")
+
+func at_07_service_broke() -> void:
+    _hurt()
+    Game.state.cash = -120.0
+    await _garage("service")
+
+func at_08_jobs() -> void: await _garage("jobs")
+
+func at_09_jobs_loaded() -> void:
+    _load(["trunk", "seat"])
+    await _garage("jobs")
+
+func at_10_job_on_board() -> void:
+    _load(["trunk"])
+    Game.state.cargo[0].cond = 64.0
+    await _garage("jobs", "trunk")
+
+func at_11_custom() -> void: await _garage("custom")
+
+func at_12_armor() -> void: await _garage("custom", "armor")
+
+func at_13_paint() -> void:
+    Game.state.paints.append(Game.paint_named("Bluebonnet"))
+    await _garage("custom", "paint")
+
+func at_14_livery() -> void:
+    await _garage("custom", "paint")
+    main.current.paint_page = "livery"
+    main.current.refresh()
+
+func at_15_exclusives() -> void: await _garage("custom", "extras")
+
+func at_16_parts() -> void: await _garage("custom", "parts")
+
+func at_17_map() -> void:
+    _load(["trunk"])
+    await _map()
+
+func at_18_map_empty() -> void: await _map()
+
+func at_19_map_depot() -> void: await _map("", "DFW")
+
+func at_20_map_gate() -> void:
+    Game.state.at = "DFW"
+    Game.refresh_board()
+    await _map("", "MSY")
+
+func at_21_map_far() -> void:
+    Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trailer", "trailer": "Flatbed", "person": "", "special": "", "long": false, "fragile": false, "from": "ABQ", "dest": "ELP", "miles": 265.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
+    await _map("", "SLC")
+
+func at_22_on_your_way() -> void:
+    for sd in range(1, 60):
+        seed(sd)
+        Game.new_game("DEN")
+        var best = null
+        for j in Game.state.board:
+            if Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j
+        if best == null: continue
+        Game.take_job(int(best.id))
+        if Game.jobs_along(best.dest).size() >= 2: break
+    await _map()
+    main.current._drive(false)
