@@ -2010,7 +2010,7 @@ func _check_cams() -> String:
         return "the bumper camera did not come back after the exit camera"
     run._swap_seat()
     await _frames(40)
-    if run.cam.cull_mask != CarRig.SEEN[""]:
+    if run.cam.cull_mask != CarRig.SEEN[run.gunview.now().id]:
         return "the gunner's seat still draws the car as the bumper camera does"
     Game.state.settings.cam = 0
     main.go("garage")
@@ -2077,7 +2077,7 @@ func _check_cabin() -> String:
     # out of his head: across to the gun and back, and away
     run._swap_seat()
     await _frames(50)
-    if run.cam.cull_mask != CarRig.SEEN[""] or rig.crew.from_seat or drawn.call("Cabin_Detail"): return "the gunner's seat still shows the cockpit as the driver sees it"
+    if run.cam.cull_mask != CarRig.SEEN[run.gunview.now().id] or rig.crew.from_seat or drawn.call("Cabin_Detail"): return "the gunner's seat still shows the cockpit as the driver sees it"
     run._swap_seat()
     await _frames(50)
     if not drawn.call("Cabin_Detail"): return "the driver's view did not come back after the gunner's seat"
