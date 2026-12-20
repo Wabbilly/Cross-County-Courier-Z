@@ -123,6 +123,7 @@ func _go() -> void:
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
+    if error == "": error = await _check_phone()
     if error == "": error = _check_save()
     if error != "":
         return _fail(error)
@@ -2543,3 +2544,5 @@ func _check_save() -> String:
     Game.save_game()
     print("TRIP save: backup kept, a broken save falls back to it, an incomplete save is repaired, Start over keeps settings")
     return ""
+
+func _check_phone() -> String: return await load("res://scripts/trip_test_phone.gd").new(self).run()

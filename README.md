@@ -138,7 +138,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 
 ## Known limits
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
-  until it can be timed on a real iPhone.
+  until it can be timed on a real iPhone. `docs/ios-release.md` says how the test app gets onto one.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
 - Trailer, roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
 - State-line and exit positions were written from memory of the real highways and scaled to the map's miles. They are approximate.

@@ -2030,7 +2030,9 @@ func new_game(start: String = "FLG", keep_settings := false) -> void:
 
 # Written to a temporary file first and swapped in, with the save before it kept as a backup,
 # so a crash or a kill half way through a write can never leave the player without a save.
+var hold_saves := false      # the phone's test ride plays on a car of its own (phone_test/ride.gd): nothing is written until it has put the player's game back
 func save_game() -> void:
+    if hold_saves: return
     var f := FileAccess.open(SAVE_TEMP, FileAccess.WRITE)
     if f == null:
         return

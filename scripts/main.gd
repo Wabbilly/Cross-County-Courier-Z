@@ -32,6 +32,8 @@ func _ready() -> void:
                 Game.state.at = ends[0]
                 Game.pending_run = Game.route(ends[0], ends[1])
                 Game.state.gas = Game.tank_gal()
+    if (OS.has_feature("phonetest") or OS.get_cmdline_user_args().has("--phone-test")) and ResourceLoader.exists("res://phone_test/phone_test.gd"):
+        add_child(load("res://phone_test/phone_test.gd").new())      # frame-rate readout and test ride: only in the test app on the phone, see docs/ios-release.md
     go(want)
     if OS.get_cmdline_user_args().has("--trip-test"):      # scripted full trip, see scripts/trip_test.gd
         add_child(load("res://scripts/trip_test.gd").new())

@@ -2,6 +2,33 @@
 
 Nothing has been submitted anywhere. No Apple, Google or AdMob account was touched. This file is the hand-off.
 
+## The test app on Billy's own iPhone (Dec 19, 2026)
+
+For trying the game on one phone and measuring it. Free: a normal Apple ID is enough, the $99 program is not needed yet.
+
+- Limits of a free Apple ID, from Apple's own page (developer.apple.com/support/compare-memberships, read Dec 19): the app
+  stops opening after 7 days and has to be put on again, 3 such apps on a phone, 3 phones and 10 app IDs at a time. No
+  purchases, no TestFlight, no App Store.
+- One double-click does it: `Put Courier Z on my iPhone.command` (kept in `tools/ios/`, a copy sits next to the game on the
+  Mac). It fetches the newest build, runs `tools/ios/phone.sh`, and that looks at what is there. When something only Billy
+  can do is missing it says that one step and stops: macOS too old, Xcode missing, Xcode never opened, no Apple ID in Xcode,
+  no phone, Trust, Developer Mode, Xcode's iPhone part. Then it exports, builds, installs, opens the app and fetches results.
+- The steps that are Billy's: get Xcode (it needs macOS 26.6 or later for Xcode 27), open it once and accept the terms, sign
+  in under Xcode, Settings, Accounts, tap Trust on the phone, turn on Developer Mode (Settings, Privacy and Security), and
+  after the first install trust his own Apple ID (Settings, General, VPN and Device Management).
+- Godot's iPhone part is 198 MB. `phone.sh` fetches only that part of the 1.2 GB export templates and checks it against the
+  official file. It asks first.
+- The test app is the preset `iOS Test`: app ID `com.wabbilly.crosscountrycourierz.test`, name Courier Z Test, feature
+  `phonetest`. The preset `iOS` is the release and leaves the folder `phone_test/` out. The trip test checks both.
+- In the test app: a readout (frames a second now and the worst of the last 5 seconds, frame time, the share of the scripts
+  and of drawing, draw calls, triangles, memory, build stamp). A tap hides it. "Test ride" plays 18 scenes by itself and then
+  leaves out one thing at a time (shadows, dash, scenery ...) to see what costs what, about five minutes in all. "10 min"
+  drives for ten minutes and writes a line for every 45 seconds, for heat and battery. The player's game is not touched.
+- Results: `Phone logs/` next to the game on the Mac, fetched by the double-click file, or Copy on the phone.
+- Tested here: `tools/ios/test_phone_sh.sh` plays the script with stand-ins for Apple's tools, also on bash 3.2, the old one
+  macOS has, with the real Godot export in the middle. Not tested: the real Xcode, signing, and a phone.
+- To try readout and ride on a computer: `godot --path . -- --phone-test` (and `--ride`). Numbers: `phone_test/phone_cfg.gd`.
+
 ## What is already in the repo
 
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
@@ -31,9 +58,8 @@ Nothing has been submitted anywhere. No Apple, Google or AdMob account was touch
 
 - The live wiring was written against the plugins' published interfaces (AdMob plugin 5.2.0 by Poing Studios, godot-iap
   4.6.2 by hyodotdev) and has never been run with them. Expect a round of fixes on the first real phone build.
-- The iOS export itself. Exporting needs a Mac with Xcode. What was checked here: the `iOS` preset packs the game
-  (`godot --headless --export-pack iOS game.pck`, 211 files, 7 MB) and the full trip test passes when run from that pack
-  alone, so the preset's file list is complete.
+- Building with Xcode. Since Dec 19 Godot's own step is checked: both presets make an Xcode project here on Linux, with the
+  team, the app ID and a privacy file in it. Xcode has not built it yet.
 - Anything on an iPhone: frame rate, touch, safe areas around the notch, sound.
 
 ## What Billy has to do

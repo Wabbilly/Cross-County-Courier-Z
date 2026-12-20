@@ -1,0 +1,69 @@
+extends RefCounted
+# Every number of the phone test. It is kept apart from CFG in scripts/game.gd because none of it is in the normal game:
+# the "iOS" export leaves the whole phone_test folder out, and only the "iOS Test" export carries the feature "phonetest".
+
+const FEATURE := "phonetest"
+const DIR := "user://perf"       # on the phone: the app's own Documents/perf. The double-click file on the Mac copies it off
+const KEEP_FILES := 12            # older logs are thrown away
+
+const WORST_SECS := 5.0           # "worst" on the readout looks back this far
+const SHOW_EVERY := 0.25          # seconds between updates of the readout
+const SPIKE_MS := 50.0            # a frame longer than this, and than SPIKE_TIMES the frames around it, is written down by itself
+const SPIKE_TIMES := 2.0
+const SPIKES_KEPT := 3            # the longest of a scene
+const GOAL_FPS := 60.0            # normal driving
+const FLOOR_FPS := 45.0           # never under this in the worst fight
+const SLACK_MS := 1.5             # a frame may be this much late before it counts as a miss (the display's own jitter)
+
+const SETTLE := 2.0               # seconds at the start of a scene that count as loading, not as driving
+const CAR := 0.5                  # share of every upgrade the test car has, so armor, engine and guns are on it
+const MAX_REDO := 2               # a scene cut off by a call or a message is played again at most this often
+
+# One after another. Roads are "A:B@mile" from data/world.json (spots from tools/playtest/looks.gd).
+#   same: stays on the road of the scene before, only the camera or the traffic changes
+#   view: 0 chase, 1 close, 2 high, 3 bumper, 4 driver, -1 the gunner's seat
+#   play: empty, full (zombies all round and a technical), pack (five bikes), boss
+const SCENES := [
+    {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
+    {"id": "map", "name": "Map", "screen": "map", "secs": 6.0},
+    {"id": "desert", "name": "Empty road, desert", "road": "PHX:TUS@70", "secs": 10.0},
+    {"id": "woods", "name": "Empty road, woods", "road": "BNA:TYS@90", "secs": 10.0},
+    {"id": "plains", "name": "Empty road, plains", "road": "DEN:SLN@300", "secs": 10.0},
+    {"id": "rain", "name": "Rain, Northwest", "road": "PDX:SEA@90", "air": {"rain": 1.0}, "secs": 10.0},
+    {"id": "city", "name": "City", "road": "CHI:TOL@5", "secs": 10.0},
+    {"id": "cam_close", "name": "City, Close camera", "same": true, "view": 1, "secs": 6.0},
+    {"id": "cam_high", "name": "City, High camera", "same": true, "view": 2, "secs": 6.0},
+    {"id": "cam_bumper", "name": "City, Bumper camera", "same": true, "view": 3, "secs": 6.0},
+    {"id": "cam_driver", "name": "City, Driver camera", "same": true, "view": 4, "secs": 6.0},
+    {"id": "cam_gunner", "name": "City, gunner's seat", "same": true, "view": -1, "secs": 6.0},
+    {"id": "full", "name": "Full road", "road": "HOU:MSY@55", "play": "full", "secs": 14.0},
+    {"id": "full_driver", "name": "Full road, Driver camera", "same": true, "play": "full", "view": 4, "secs": 8.0},
+    {"id": "pack", "name": "Pack of five bikes", "road": "ATL:CAE@110", "play": "pack", "secs": 14.0},
+    {"id": "boss", "name": "Boss fight", "boss": "heartland", "play": "boss", "secs": 24.0},
+    {"id": "boss_driver", "name": "Boss fight, Driver camera", "boss": "heartland", "play": "boss", "view": 4, "secs": 16.0},
+    {"id": "desert_again", "name": "Desert again, phone warm", "road": "PHX:TUS@70", "secs": 10.0},
+]
+
+# What costs what: the full road again, with one thing changed at a time.
+const PARTS_ROAD := {"id": "parts", "name": "As it is", "road": "HOU:MSY@55", "play": "full"}
+const PARTS_SECS := 5.0
+const PARTS_SETTLE := 0.6
+const PARTS := [
+    {"id": "as_is", "name": "As it is"},
+    {"id": "no_shadow", "name": "No shadows"},
+    {"id": "no_hud", "name": "No dash"},
+    {"id": "no_scenery", "name": "No scenery"},
+    {"id": "no_car", "name": "No car"},
+    {"id": "no_crowd", "name": "No zombies drawn"},
+    {"id": "no_msaa", "name": "No edge smoothing"},
+    {"id": "as_is_again", "name": "As it is, again"},
+    {"id": "scale_70", "name": "3D at 70% size", "scale": 0.7},
+    {"id": "scale_50", "name": "3D at 50% size", "scale": 0.5},
+    {"id": "scale_130", "name": "3D at 130% size", "scale": 1.3},
+    {"id": "no_picture", "name": "Nothing drawn at all"},
+]
+
+# The long drive, for heat and battery: these roads in turn until the time is up.
+const LONG_MINUTES := 10.0
+const LONG_ROADS := ["PHX:TUS@20", "BNA:TYS@40", "CHI:TOL@5", "HOU:MSY@55", "PDX:SEA@60"]
+const LONG_SECS := 45.0           # on each road
