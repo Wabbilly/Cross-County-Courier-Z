@@ -39,5 +39,5 @@ need `--store=mock`.
 
 The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
 extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `CarRig.GUN_HIDES`:
-run it again after moving a camera in `CFG.gun_cams`), `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to
+run it again after moving a camera in `CFG.gun_cams`), `--arms` measures whether any of his arms is in the door, the rail, the pillar or his head at every aim, `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to
 the nearest target and shoots), `--guncam=1` films from the second view and `--guncam=2` changes view all the time.
