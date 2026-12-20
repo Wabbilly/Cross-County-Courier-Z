@@ -21,6 +21,9 @@ var good := 0                  # runs without one, at this level
 var was_run := false
 var slipped := false
 var skip := 0
+var small: SubViewport         # the 3D picture at another size than the screen, only while one is asked for
+var eye: Camera3D              # it sees what the game's camera sees
+var glass: CanvasLayer         # and is shown behind the dash and the menus
 
 func _ready() -> void:
     main = get_parent()
@@ -35,6 +38,7 @@ func _ready() -> void:
         return
     if not fixed: level = _remembered()
     use()
+    RenderingServer.frame_pre_draw.connect(_follow)      # after everything has moved
 
 static func guess(model: String) -> int:      # "iPhone17,2": the first number goes up with every generation
     if not model.begins_with("iPhone"): return 0
@@ -58,9 +62,57 @@ func _keep() -> void:
 func use() -> void:
     level = clampi(level, 0, C.levels.size() - 1)
     var l: Dictionary = C.levels[level]
-    var vp := get_viewport()
-    vp.scaling_3d_scale = float(l.scale)
-    vp.msaa_3d = Viewport.MSAA_2X if l.smooth else Viewport.MSAA_DISABLED
+    draw_at(float(l.scale), bool(l.smooth))
+
+# The 3D picture at this share of the screen's own pixels each way. Not with the viewport's own scaling_3d_scale: that sends the picture through
+# another path of the renderer, which washes the colours out (seen Dec 19). Here it is drawn just as before, only smaller, and stretched.
+func draw_at(share: float, smooth := true) -> void:
+    var root := get_viewport()
+    var fine := Viewport.MSAA_2X if smooth else Viewport.MSAA_DISABLED
+    if is_equal_approx(share, 1.0):
+        if small:
+            small.queue_free()
+            glass.queue_free()
+            small = null
+            glass = null
+        root.disable_3d = false
+        root.msaa_3d = fine
+        return
+    if small == null:
+        small = SubViewport.new()
+        small.own_world_3d = false
+        small.handle_input_locally = false
+        small.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+        add_child(small)
+        small.world_3d = root.find_world_3d()
+        eye = Camera3D.new()
+        small.add_child(eye)
+        glass = CanvasLayer.new()
+        glass.layer = -100
+        var pane := TextureRect.new()
+        pane.set_anchors_preset(Control.PRESET_FULL_RECT)
+        pane.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        pane.stretch_mode = TextureRect.STRETCH_SCALE
+        pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        pane.texture = small.get_texture()
+        glass.add_child(pane)
+        add_child(glass)
+    small.msaa_3d = fine
+    root.msaa_3d = Viewport.MSAA_DISABLED
+    root.disable_3d = true
+    small.set_meta("share", share)
+    _follow()
+
+func _follow() -> void:
+    if small == null: return
+    var want := Vector2i(Vector2(DisplayServer.window_get_size()) * float(small.get_meta("share")))
+    if want.x > 0 and small.size != want: small.size = want
+    var cam := get_viewport().get_camera_3d()
+    if cam == null: return
+    eye.global_transform = cam.global_transform
+    for k in ["projection", "keep_aspect", "fov", "size", "near", "far", "cull_mask", "h_offset", "v_offset", "frustum_offset", "environment", "attributes"]:
+        if eye.get(k) != cam.get(k): eye.set(k, cam.get(k))
+    if not eye.current: eye.current = true
 
 func step(by: int) -> void:
     level += by

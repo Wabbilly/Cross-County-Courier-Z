@@ -329,20 +329,18 @@ func _parts() -> void:
 
 # Takes one thing away; returns what puts it back.
 func _without(p: Dictionary) -> Callable:
-    var vp := get_viewport()
-    var was_scale := vp.scaling_3d_scale
+    var eyes: Quality = main.get_children().filter(func(c): return c is Quality)[0]
     if p.has("scale"):
-        vp.scaling_3d_scale = p.scale
-        return func(): vp.scaling_3d_scale = was_scale
+        eyes.draw_at(p.scale)
+        return eyes.use
     match p.id:
         "no_shadow":
             var was: bool = run.scenery.sun.shadow_enabled
             run.scenery.sun.shadow_enabled = false
             return func(): if is_instance_valid(run): run.scenery.sun.shadow_enabled = was
         "no_msaa":
-            var was := vp.msaa_3d
-            vp.msaa_3d = Viewport.MSAA_DISABLED
-            return func(): vp.msaa_3d = was
+            eyes.draw_at(float(Game.CFG.quality.levels[Quality.level].scale), false)
+            return eyes.use
         "no_hud": return _hide(run.hud_ctl)
         "no_scenery": return _hide(run.scenery)
         "no_car": return _hide(run.rig)

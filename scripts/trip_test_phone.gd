@@ -12,7 +12,7 @@ func run() -> String:
     if FileAccess.file_exists("res://export_presets.cfg"):      # (only next to the source: a pack does not carry it)
         var bad := _presets()
         if bad != "": return bad
-    var why := _quality()
+    var why: String = await _quality()
     if why != "": return why
     if not ResourceLoader.exists("res://phone_test/phone_test.gd"):
         print("TRIP phone: no trace of the phone test in this pack")
@@ -59,7 +59,7 @@ func run() -> String:
     if ride.late.size() > 0: return "first seen in the middle of a run, so a phone would stop for it (add it to scripts/run_warm.gd): %s" % str(ride.late.values())
     if JSON.stringify(Game.state) != state or JSON.stringify(Game.pending_run) != pending: return "the test ride did not give the player's game back"
     if Game.hold_saves: return "the game does not save any more after a test ride"
-    if vp.msaa_3d != smooth or vp.scaling_3d_scale != 1.0 or not RenderingServer.render_loop_enabled: return "the test ride left the picture changed"
+    if vp.msaa_3d != smooth or vp.disable_3d or not RenderingServer.render_loop_enabled: return "the test ride left the picture changed"
     if not Array(DirAccess.get_files_at("user://perf")).any(func(f): return f.begins_with("ride-") and f.ends_with(".txt")): return "the test ride wrote no table"
     var n: int = ride.results.size()
     phone.queue_free()
@@ -92,7 +92,7 @@ func _quality() -> String:
     if Quality.guess("iPhone17,2") != 0 or Quality.guess("iPhone11,8") <= Quality.guess("iPhone14,5") or Quality.guess("iPhone99,1") != 0: return "the first guess does not follow the phone's model"
     if Quality.level != 0 or Quality.fixed: return "the picture level is not left alone on a computer"
     var vp: Viewport = t.get_viewport()
-    var before := [vp.scaling_3d_scale, vp.msaa_3d]
+    var before := vp.msaa_3d
     var q := Quality.new()
     t.main.add_child(q)
     q.set_process(false)
@@ -101,15 +101,23 @@ func _quality() -> String:
     if Quality.level != 0: return "a few long frames lowered the picture level"
     for i in range(800): q.frame(24.0)
     var low := Quality.level
-    if low < 1 or vp.scaling_3d_scale >= 1.0: return "a slow phone did not get a lighter picture"
+    if low < 1 or not vp.disable_3d or q.small == null: return "a slow phone did not get a lighter picture"
+    t.main.go("garage")      # the smaller picture must show exactly what the game's camera sees, the garage's shifted view included
+    await t._frames(6)
+    q._follow()
+    var cam: Camera3D = vp.get_camera_3d()
+    for at in [Vector3(1.0, 0.5, -3.0), Vector3(-2.0, 0.2, -6.0)]:
+        var world: Vector3 = cam.global_transform * at
+        var seen := [cam, q.eye].map(func(c): return c.get_camera_projection() * (c.get_camera_transform().affine_inverse() * world))
+        if seen[0].distance_to(seen[1]) > 0.02: return "the lighter picture looks somewhere else than the game's camera"
     for i in range(20000): q.frame(40.0)
     if Quality.level != C.levels.size() - 1: return "a very slow phone does not go to the lowest level"
     q.step(-1)
     if Quality.level != C.levels.size() - 2: return "the picture level does not come up again"
-    q.free()
     Quality.level = 0
-    vp.scaling_3d_scale = before[0]
-    vp.msaa_3d = before[1]
+    q.use()
+    if vp.disable_3d or vp.msaa_3d != before: return "the full picture does not come back"
+    q.free()
     DirAccess.remove_absolute(Quality.FILE)
     if JSON.stringify(Game.state).contains("quality"): return "the picture level is in the player's save"
     return ""
