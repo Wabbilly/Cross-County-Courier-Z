@@ -20,7 +20,7 @@ var CFG := {
     "ammo_max": 600, "ammo_more": 1.15, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
     # broke at a depot (less than "cash" in hand): it still sends you out able to fight. Without this one bad wreck was the end:
     # no cash, so no ammo and no repairs, so another wreck. Health is a share of full by the danger tier of that depot's region, ammo is rounds; both only ever top up.
-    "broke": {"cash": 50.0, "health": [0.6, 0.6, 1.0, 1.0], "ammo": 250.0},
+    "broke": {"cash": 50.0, "health": [0.8, 0.8, 1.0, 1.0], "ammo": 400.0},      # (at 60% and 288 rounds the next long trip ended in a wreck about every other time, and debts piled up)
     # dropping a load picked up at another depot: this share of its pay, and at least so many dollars. On the tab if cash is short.
     "drop": {"share": 0.1, "least": 25.0},
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
