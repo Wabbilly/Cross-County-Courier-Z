@@ -169,6 +169,7 @@ func _ready() -> void:
     _camera(1.0)
     crowd.setup(self)
     add_child(RunSound.new())      # engine, wind, tires, the engines of others, the place (scripts/run_sound.gd)
+    RunWarm.start(self)            # the phone gets every effect ready now, not when it is first seen (scripts/run_warm.gd)
 
 func _exit_tree() -> void:
     Sfx.stop_engine()

@@ -1,0 +1,159 @@
+class_name RunWarm
+extends Node
+# Gets everything a run can show ready while the first run of a session loads, so nothing has to be prepared the moment it is first seen.
+# Why: a phone's graphics chip compiles each kind of material the first time it is drawn. On Billy's iPhone 16 Pro Max (Dec 19) the first shot,
+# the first smoke, the first bike each stopped the picture for 0.1 to 0.4 seconds; driving itself ran at 60.
+# How: it looks through the run and through one of every raider, takes one of each kind of surface (material, vertex layout, single or many at once),
+# draws all of them for a few frames as specks in front of the camera behind a cover, and then keeps one of each material for good: Godot throws
+# a shader away when its last material goes, and would compile it again at the next puff of smoke.
+# Numbers: CFG.warm. On later runs only kinds not seen before are drawn.
+
+static var kept := {}           # kind of surface -> its material, for the whole session
+static var kinds := {}          # the kinds of material among them
+static var switches: Array = []      # the on and off settings of a standard material
+static var models: Array = []   # the raiders' files stay loaded
+static var told := {"kinds": 0, "ms": 0}      # tests and the phone test's log
+
+var run: Node
+var stage: Node3D
+var cover: CanvasLayer
+var left := 0
+var listing: Array = []        # tests: only write down what is missing, draw nothing
+var dry := false
+var names := {}                 # material -> its kind, while looking
+
+static func start(r: Node) -> void:
+    var w := RunWarm.new()
+    w.run = r
+    r.add_child(w)
+
+# Tests: the kinds of surface in this run that were not got ready, with the node that has them.
+static func missing(r: Node) -> Array:
+    var w := RunWarm.new()
+    w.run = r
+    w.dry = true
+    w._look(r)
+    var out := w.listing
+    w.free()
+    return out
+
+func _ready() -> void:
+    var t0 := Time.get_ticks_msec()
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    process_priority = 1000
+    stage = Node3D.new()
+    add_child(stage)
+    _look(run)
+    if models.is_empty(): _others()
+    told.kinds = kept.size()
+    told.ms = Time.get_ticks_msec() - t0
+    if stage.get_child_count() == 0: return queue_free()
+    left = int(Game.CFG.warm.frames)
+    cover = CanvasLayer.new()
+    cover.layer = 100
+    var dark := ColorRect.new()
+    dark.color = Color(Game.CFG.warm.cover)
+    dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+    cover.add_child(dark)
+    add_child(cover)
+
+func _process(_dt: float) -> void:
+    if run.cam: stage.global_transform = run.cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, 0, -4.0))
+    left -= 1
+    if left <= 0: queue_free()
+
+# What is not in the run yet: raiders, the rival, and the effects that are made when something happens.
+func _others() -> void:
+    var away := Node3D.new()      # (never in the tree: nothing on it starts to live)
+    for kind in EnemyRig.rig_data():
+        if typeof(EnemyRig.rig_data()[kind]) != TYPE_DICTIONARY or not EnemyRig.rig_data()[kind].has("file"): continue
+        var path := "res://assets/enemies/%s" % String(EnemyRig.rig_data()[kind].file)
+        if ResourceLoader.exists(path): models.append(load(path))
+    for path in Game.CFG.warm.files:
+        if ResourceLoader.exists(path): models.append(load(path))
+    for m in models:
+        if m is PackedScene: away.add_child(m.instantiate())
+    Fx.smoke(away, Vector3.ZERO)
+    Fx.fire(away, Vector3.ZERO)
+    Fx.scrape(away)
+    for glow in [false, true]: run._box(away, Vector3.ONE, Vector3.ZERO, Color.WHITE, glow)
+    for id in Game.CFG.warm.props: away.add_child(RoadProp.make(id))
+    var bare := SurfaceTool.new()      # a shape that has nothing but corners, like the ring where a mine will lie
+    bare.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for q in [Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]: bare.add_vertex(q)
+    var lit := StandardMaterial3D.new()      # the red patches under what lies on the road
+    lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    lit.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    var shape := RunShapes.build([["box", [0, 0, 0], [1, 1, 1], "ffffff"]])
+    var flare: StandardMaterial3D = lit.duplicate()      # a gun's light on the road
+    flare.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    var leaves: String = RunScenery.models().keys().filter(func(id): return bool(RunScenery.models()[id].get("leaf", false)))[0]
+    for pair in [[RunBend.strip(1.0, 8.0), RunBend.paint(Color(1, 0, 0, 0.5), true, true)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED, false, true)],
+            [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)], [shape, RunBlocks.lamp_material()],
+            [shape, RunExits.glow()], [shape, RunShapes.material()], [QuadMesh.new(), lit], [PlaneMesh.new(), flare], [bare.commit(), lit]]:
+        var n := MeshInstance3D.new()
+        n.mesh = pair[0]
+        n.material_override = pair[1]
+        n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        away.add_child(n)
+    _look(away)
+    away.free()
+
+func _look(n: Node) -> void:
+    if n is RunWarm: return
+    if n is MeshInstance3D and n.mesh:
+        for i in range(n.mesh.get_surface_count()):
+            var m: Material = n.material_override if n.material_override else n.get_surface_override_material(i)
+            _add(m if m else n.mesh.surface_get_material(i), n.mesh, i, n, 0)
+    elif n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh:
+        for i in range(n.multimesh.mesh.get_surface_count()):
+            _add(n.material_override if n.material_override else n.multimesh.mesh.surface_get_material(i), n.multimesh.mesh, i, n, 1 + int(n.multimesh.use_colors) * 2 + int(n.multimesh.use_custom_data) * 4)
+    elif n is CPUParticles3D and n.mesh:
+        _add(n.material_override if n.material_override else n.mesh.surface_get_material(0), n.mesh, 0, n, 7)
+    for c in n.get_children(): _look(c)
+
+# Two materials with the same switches share one shader, whatever their colours and pictures.
+func _kind(m: Material) -> String:
+    if m is ShaderMaterial: return str(m.shader.get_rid().get_id()) if m.shader else ""
+    if not m is BaseMaterial3D: return ""
+    if switches.is_empty():
+        for q in m.get_property_list():
+            if q.type in [TYPE_BOOL, TYPE_INT] and q.usage & PROPERTY_USAGE_STORAGE and q.name != "render_priority": switches.append(q.name)
+    var bits := []
+    for q in switches: bits.append(int(m.get(q)))
+    return m.get_class() + str(bits)
+
+func _add(m: Material, mesh: Mesh, surface: int, from: GeometryInstance3D, many: int) -> void:
+    if m == null: return
+    var id := m.get_instance_id()
+    if not names.has(id): names[id] = _kind(m)
+    if names[id] == "": return
+    var form: int = mesh.surface_get_format(surface) if mesh is ArrayMesh else -1
+    var casts := from.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var key := "%s %d %d %s" % [names[id], form, many, casts]
+    if kept.has(key) or (not casts and kept.has(key.trim_suffix("false") + "true")): return      # (what casts a shadow has been drawn both ways)
+    if dry:      # (a known material on a new vertex layout is cheap; a new kind of material is what stops the picture)
+        if not kinds.has(names[id]): listing.append([names[id], str(run.get_path_to(from)) if from.is_inside_tree() else String(from.name)])
+        return
+    kept[key] = m
+    kinds[names[id]] = true
+    var speck: GeometryInstance3D
+    if many > 0:
+        speck = MultiMeshInstance3D.new()
+        var mm := MultiMesh.new()
+        mm.transform_format = MultiMesh.TRANSFORM_3D
+        mm.use_colors = many & 2 != 0
+        mm.use_custom_data = many & 4 != 0
+        mm.mesh = mesh
+        mm.instance_count = 1
+        mm.set_instance_transform(0, Transform3D.IDENTITY)
+        speck.multimesh = mm
+    else:
+        speck = MeshInstance3D.new()
+        speck.mesh = mesh
+        if from is MeshInstance3D and from.skin: speck.skin = from.skin
+    speck.material_override = m
+    speck.cast_shadow = from.cast_shadow
+    speck.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)      # never left out for being off the screen
+    speck.ignore_occlusion_culling = true
+    stage.add_child(speck)

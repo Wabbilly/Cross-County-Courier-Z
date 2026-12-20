@@ -29,6 +29,30 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   macOS has, with the real Godot export in the middle. Not tested: the real Xcode, signing, and a phone.
 - To try readout and ride on a computer: `godot --path . -- --phone-test` (and `--ride`). Numbers: `phone_test/phone_cfg.gd`.
 
+## Measured on a phone (Dec 19, 2026)
+
+iPhone 16 Pro Max, iOS 26.3.1, Compatibility renderer (OpenGL ES on Metal), build 2026-12-20.015253, the test ride three times:
+
+| Frames a second | Ride 1, app just opened | Ride 2, same session | Ride 3, Low Power Mode off |
+|---|---|---|---|
+| Empty roads (three) | 57 | 60 | 60 |
+| Rain, city, every camera | 60 | 60 (a break of 28 s in one) | 60 |
+| Full road | 57 | 56 (a break near it) | 60 |
+| Five bikes | 60 | 60 | 60 |
+| Boss, behind the car and driver's view | 60, 60 | 60, 60 | 60, 60 |
+| Longest frame on an empty road | 349 ms | 18 ms | 24 ms |
+
+Rides 1 and 2 had Low Power Mode on, which slows the phone and its screen. Fingers on the screen changed some scenes of ride 1.
+- The game's own work is 1 to 2.5 ms a frame. Nearly all the rest is the graphics chip. In Low Power Mode it was near its limit: 30% more pixels
+  each way gave 43 to 50 frames a second. With it off that still held 60.
+- The long frames of ride 1 were materials compiled the first time they were drawn. Fixed: `scripts/run_warm.gd` gets every kind ready behind a cover
+  while the first run loads. To see them on Linux: the test ride's "got ready while loading" lines, and the trip test's check "phone".
+- The screen runs at 120 and the game at 60, which came out uneven (up to 39% of frames a little late with five bikes). The app now asks for 60
+  (`display/window/ios/allow_high_refresh_rate` off).
+- `scripts/quality.gd` draws the 3D picture less fine on a phone that cannot keep up, by itself. Levels and first guesses per model: `CFG.quality`.
+  Not tried on an older phone yet.
+- Battery: less than 1% in a ride of five minutes. Heat not noted.
+
 ## What is already in the repo
 
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
@@ -63,7 +87,7 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   4.6.2 by hyodotdev) and has never been run with them. Expect a round of fixes on the first real phone build.
 - Building with Xcode. Since Dec 19 Godot's own step is checked: both presets make an Xcode project here on Linux, with the
   team, the app ID and a privacy file in it. Xcode has not built it yet.
-- Anything on an iPhone: frame rate, touch, safe areas around the notch, sound.
+- On an iPhone: touch, safe areas around the notch, sound and the buzz have not been gone through yet. Frame rate has (above). No older model was tried.
 
 ## What Billy has to do
 

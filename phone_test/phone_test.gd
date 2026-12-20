@@ -23,6 +23,7 @@ var t_game := 0                # ... when every script was done with it
 var game_ms := 0.0             # the last frame: the game's own work (scripts, positions, animation)
 var draw_ms := 0.0             # ... and handing the picture to the graphics chip. What is left of the frame is waiting, for the chip or for the display
 var skip := 2                  # frames not to count: after coming back from the background a "frame" is as long as the break was
+var loading := false          # the ride is building a scene in this frame: a long one is no surprise
 var layer: CanvasLayer
 var panel: PanelContainer
 var text: Label
@@ -101,6 +102,13 @@ func _process(_dt: float) -> void:
     var ms := (now - last) / 1000.0
     last = now
     t_begin = now
+    if ms > CFG.AWAY_MS and last > ms * 1000.0 and not recent.is_empty() and not loading:
+        note("# away for %.1f s, %s" % [ms / 1000.0, where()])
+        skip = 3
+        recent.clear()
+        if ride: ride.broken = true
+        return
+    loading = false
     if skip > 0:
         skip -= 1
         return
@@ -185,6 +193,11 @@ func button(words: String, what: Callable) -> Button:
     b.focus_mode = Control.FOCUS_NONE
     b.pressed.connect(what)
     return b
+
+# While a ride plays, a finger on the glass does nothing to the game (Dec 19: taps opened the map and changed cameras in the middle of it).
+func _input(ev: InputEvent) -> void:
+    if ride == null or ride.card: return
+    if ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse or ev is InputEventKey: get_viewport().set_input_as_handled()
 
 func hide_it(on: bool) -> void:
     panel.visible = not on
