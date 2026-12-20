@@ -53,6 +53,40 @@ Rides 1 and 2 had Low Power Mode on, which slows the phone and its screen. Finge
   Not tried on an older phone yet.
 - Battery: less than 1% in a ride of five minutes. Heat not noted.
 
+## Five-minute check on the phone
+
+1. Garage, all four tabs: nothing hidden by the camera cutout or the home bar, small words readable at arm's length.
+2. A drive: steer with the right thumb and hold FIRE with the left at the same time. Both thumbs reach everything. Say if the steering is
+   too quick or too slow.
+3. Run into something big: the phone buzzes, not too much.
+4. Silent mode on: the game goes quiet. Off: the sound is back. Nothing crackles on the speaker.
+5. In a drive, swipe up to the home screen, wait, come back: "Pulled over" is up, nothing fires by itself, the sound is back after
+   "Back to the road". The same after a call, or after pulling down Control Center.
+6. In a drive, close the app for good and open it: the car is at the depot it left from, loads and cash as they were at the start of that drive.
+7. The eye button through every view, the seat swap, aiming and shooting from the gun.
+8. After ten minutes: is the phone warm or hot, how much battery did it take.
+
+How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). A drive itself is not
+saved, only what was there when it began.
+
+Checked without a phone (`--only=phone` in the trip test, with the edges of an iPhone 16 Pro Max): menus and HUD clear of cutout and home bar, two
+fingers at once, nothing stays pressed after a pause, opening again after being closed in a run. To see the edges on a computer: `-- --notch=55,30`.
+
+## Privacy entries
+
+In both presets, under `privacy/`. Godot writes them into the app's privacy file (`PrivacyInfo.xcprivacy`) and Info.plist.
+
+| What Apple asks about | Reason given | Why |
+|---|---|---|
+| File times | C617.1 | Godot reads them for files inside the app's own folders |
+| Time since the phone was started | 35F9.1 | Godot measures time between frames with it |
+| Free space | E174.1 | Godot can check there is room before writing |
+| Keyboards, user defaults | none | Godot 4.6 does not use either (looked for in the library itself) |
+| Tracking | no | no ads in the build yet |
+| Camera, microphone, photos | "This game does not use ..." | Godot's library names the microphone, so Apple wants words for it. The game never asks |
+
+Not checked: Apple's own check after an upload, because nothing has been uploaded.
+
 ## What is already in the repo
 
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
@@ -87,7 +121,7 @@ Rides 1 and 2 had Low Power Mode on, which slows the phone and its screen. Finge
   4.6.2 by hyodotdev) and has never been run with them. Expect a round of fixes on the first real phone build.
 - Building with Xcode. Since Dec 19 Godot's own step is checked: both presets make an Xcode project here on Linux, with the
   team, the app ID and a privacy file in it. Xcode has not built it yet.
-- On an iPhone: touch, safe areas around the notch, sound and the buzz have not been gone through yet. Frame rate has (above). No older model was tried.
+- On an iPhone: the five-minute check above has not been gone through yet. Frame rate has (above). No older model was tried.
 
 ## What Billy has to do
 
@@ -153,9 +187,9 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    hyodotdev (4.6 or newer). Enable both in Project, Project Settings, Plugins. The AdMob plugin downloads its iOS
    library when it is enabled.
 3. In Project Settings, AdMob, General, iOS: tick Enabled and paste the AdMob App ID.
-4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID (the bundle identifier is already set), and
-   choose the privacy manifest reasons Godot lists under Privacy. Apple emails a warning after upload if any are
-   missing. They are not set in the preset yet: the right choices could not be confirmed without the editor.
+4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID (the bundle identifier is already set). The
+   privacy entries are in the preset since Dec 19, see "Privacy entries" above. Going live with ads changes them: the
+   tracking switch and domains, and what is collected. Take those from Google's own page for the AdMob version you install.
 5. Set `CFG.store.mode` to `"live"` in `scripts/game.gd`.
 6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
    Capabilities, select your iPhone and press Run.
