@@ -158,7 +158,9 @@ var CFG := {
     # share of all upgrades owned (Game.upgrade_share, 0 on a new car, 1 with everything bought). Each pair is the value on a
     # new car and on a car with everything: "count" multiplies how often zombies come (and roadblock crowds), "tough"
     # multiplies their health, the damage they do hanging on and the hit from running one down.
-    "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25]},
+    # "big" is on top of those two, for the big ones alone: how many, how much they take, how hard running one down (or having one hang on) hits. They are
+    # what FIRE and a good swerve are for, so they grow with the car. "hurt": everything that hits the car outside a boss fight, raiders and wrecks too.
+    "threat": {"count": [1.0, 1.8], "tough": [1.0, 1.25], "big": {"count": [1.0, 1.0], "hp": [1.0, 1.0], "hit": [1.0, 1.0]}, "hurt": [1.0, 1.0]},
     # danger tiers (data/regions.json, scripts/regions.gd): what tier 1 to 4 does to zombies, on top of "threat". The two together never
     # go past "most", or a car with everything in a top region would meet a crowd nobody gets through. Raiders: raiders.tier. Pay: jobs.
     "danger": {"count": [1.0, 1.1, 1.22, 1.38], "tough": [1.0, 1.04, 1.09, 1.16], "most": {"count": 2.3, "tough": 1.45}},
@@ -1243,6 +1245,7 @@ func upgrade_share() -> float:
         have += owned_count(slot) - 1
     return clampf(float(have) / float(maxi(1, all)), 0.0, 1.0)
 func zombie_count_mult() -> float: return lerpf(float(CFG.threat.count[0]), float(CFG.threat.count[1]), upgrade_share())
+func grown(pair: Array) -> float: return lerpf(float(pair[0]), float(pair[1]), upgrade_share())      # [on a new car, on one with everything]
 func zombie_tough_mult() -> float: return lerpf(float(CFG.threat.tough[0]), float(CFG.threat.tough[1]), upgrade_share())
 
 # How dangerous the country is at this mile of a trip: 1 (home) to 4, by the region the road is in there (data/regions.json).

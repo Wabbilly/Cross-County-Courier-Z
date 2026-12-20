@@ -7,6 +7,7 @@ extends Node
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
 # --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run.
+# --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
@@ -20,6 +21,14 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():
         var kv := a.trim_prefix("--").split("=")
         if kv.size() == 2: arg[kv[0]] = kv[1]
+    for a in OS.get_cmdline_user_args():      # --set=threat.hurt:1,2;big_rate:0.1  other numbers in CFG for these runs
+        if a.begins_with("--set="):
+            for one in a.trim_prefix("--set=").split(";", false):
+                var at: Variant = Game.CFG
+                var path := one.get_slice(":", 0).split(".")
+                for k in path.slice(0, -1): at = at[k]
+                var v := one.get_slice(":", 1).split_floats(",")
+                at[path[-1]] = Array(v) if v.size() > 1 else v[0]
     _go.call_deferred()
 
 func go(_to: String) -> void:
