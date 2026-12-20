@@ -151,7 +151,7 @@ func _go() -> void:
         _hands(i)
         if track and run.mode == "gun": _track()
         if gun_cam == 2 and run.mode == "gun" and i % 75 == 74: run.gunview.next()
-        if arms and run.mode == "gun": _arms(i)
+        if arms: _arms(i)
         RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
         await get_tree().process_frame
         if i % EVERY == 0:

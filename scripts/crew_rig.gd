@@ -905,7 +905,7 @@ func _palm_of(it: Dictionary, dir: Vector3) -> Vector3:
     var g: Transform3D = to_body * (it.n as Node3D).global_transform
     return (g.basis * (it.u as Vector3)).normalized()
 
-# ----- the gunner's elbows and the door (you are on the gun, so you see them from close by)
+# ----- the gunner's elbows and the door (seen from close by when you are on the gun, and through the window when you drive)
 const GRIPS_OVER := -0.02       # how far his hands may come below their place at a level gun
 const ARM_FAT := [0.056, 0.046]  # half the thickness of his upper arm and forearm, with a little to spare
 const RAIL := Vector2(1.042, 1.035)      # the gun's rail: height, and how far out
@@ -929,7 +929,7 @@ func _door_top(x: float, z: float) -> float:
     return y
 
 # Turns the elbow about the line from shoulder to hand, as little as possible, until neither half of the arm is in the door or the rail.
-func _clear_of_door(a: Dictionary, sh: Vector3, rd: Vector3, reach: float, x: float, hgt: float, want: Vector3) -> Vector3:
+func _clear_of_door(a: Dictionary, sh: Vector3, rd: Vector3, reach: float, x: float, hgt: float, want: Vector3, share := 1.0) -> Vector3:
     var best := 0.0
     var least := INF
     var hand := sh + rd * reach
@@ -941,31 +941,34 @@ func _clear_of_door(a: Dictionary, sh: Vector3, rd: Vector3, reach: float, x: fl
     var had: float = own if fresh else a.turn
     var gaze := Vector3(sin(lean_aim.x) * cos(lean_aim.y), sin(lean_aim.y), cos(lean_aim.x) * cos(lean_aim.y))
     for i in range(33):
-        # (each elbow stays on its own side, or it would have to swing through his chest or his head on the way)
-        if i > 0 and (wrapf(own + deg_to_rad(10.0 * ((i + 1) / 2) * (1.0 if i % 2 == 1 else -1.0)), -PI, PI) * -float(a.s) < 0.0): continue
         var turn := deg_to_rad(10.0 * ((i + 1) / 2) * (1.0 if i % 2 == 1 else -1.0))
+        var cost := absf(turn) * 0.25
+        if cost >= least: break      # (nothing further round can be better)
+        # each elbow stays on its own side, or it would have to swing through his chest or his head on the way
+        if i > 0 and wrapf(own + turn, -PI, PI) * -float(a.s) < 0.0: continue
+        if not fresh: cost += absf(angle_difference(own + turn, had)) * 0.15      # staying where it was keeps it from jumping about
         var el := sh + rd * x + want.rotated(rd, turn) * hgt
-        var bad := 0.0
+        cost += maxf(0.0, el.y - 1.14) * 18.0      # no higher than it must: it is in front of what he shoots at
         for k in range(10):
+            if cost >= least: break
             var upper := k < 5
             var q := sh.lerp(el, 0.2 + 0.2 * k) if upper else el.lerp(hand, 0.2 * (k - 5) + 0.1)
             var fat: float = ARM_FAT[0 if upper else 1]
-            bad += maxf(0.0, _door_top(q.x, q.z) + fat - q.y)
+            var bad := maxf(0.0, _door_top(q.x, q.z) + fat - q.y)
             if q.x > 0.1: bad += maxf(0.0, fat - 0.012 - q.distance_to(Geometry3D.get_closest_point_to_segment(q, PILLAR[0], PILLAR[1])))
             if k < 9: bad += maxf(0.0, fat + 0.015 - Vector2(q.y, q.z).distance_to(RAIL))
             bad += maxf(0.0, HEAD_ROUND + fat - q.distance_to(skull))
             if eye != Vector3.INF and k < 8:
                 var off := q - eye
                 bad += maxf(0.0, 0.22 - off.length()) * 0.5 + maxf(0.0, 0.5 - off.angle_to(gaze)) * 0.1
-        bad += maxf(0.0, el.y - 1.14) * 0.3      # no higher than it must: it is in front of what he shoots at
-        var cost := bad * 60.0 + absf(turn) * 0.25 + (0.0 if fresh else absf(angle_difference(own + turn, had)) * 0.15)      # (staying where it was keeps it from jumping about)
+            cost += bad * 60.0
         if cost < least:
             least = cost
             best = turn
     a.turn = own + best if fresh else had + clampf(angle_difference(had, own + best) * 0.35, -ELBOW_RATE, ELBOW_RATE)
     a.turn_t = t
     a.own = own
-    return down.rotated(rd, a.turn)
+    return down.rotated(rd, own + wrapf(a.turn - own, -PI, PI) * share)
 
 func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     var r := _resolve(a.A)
@@ -1032,7 +1035,10 @@ func _solve_arm(p: Dictionary, a: Dictionary) -> void:
     if rp.length_squared() < 0.000001:
         rp = Vector3(0.01, -1, 0.01) + rd * rd.y
     rp = rp.normalized()
-    if p == GN and lean_k > 0.5: rp = _clear_of_door(a, sh, rd, reach, x, hgt, rp)
+    if p == GN:      # (with nobody's thumb on the gun too: as soon as a hand goes out over the door)
+        var hand := sh + rd * reach
+        var over := maxf(smoothstep(0.5, 0.6, lean_k), smoothstep(0.5, 0.66, hand.z) * smoothstep(0.98, 1.06, hand.y))
+        if over > 0.0: rp = _clear_of_door(a, sh, rd, reach, x, hgt, rp, over)
     a.sh = sh
     a.el = sh + rd * x + rp * hgt
     a.wrist = sh + rd * reach

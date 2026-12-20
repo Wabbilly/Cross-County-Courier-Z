@@ -132,6 +132,7 @@ func spot(dt: float) -> Array:
 func tick(view: float) -> String:
     var crew: CrewRig = run.rig.crew
     crew.lean_k = smoothstep(0.3, 1.0, view)
+    if view < 0.3: crew.eye = Vector3.INF
     if view > 0.0:
         var a: Dictionary = cams()[0].lean
         var b: Dictionary = cams()[1].lean
