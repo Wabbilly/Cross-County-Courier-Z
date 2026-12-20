@@ -522,6 +522,8 @@ var CFG := {
         "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
+    # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
+    "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
     "scenery": SceneryCfg.DATA,
     # the map in data/world.json, for its check (world_problems): how many miles one step on the map stands for, and how much longer (real
@@ -539,7 +541,7 @@ var CFG := {
         "rise": [5.0, 7.5], "rise_after": 56.0, "rise_by": 155.0, "crest": 172.0, "bank": 1.6,      # how high it climbs or how deep it drops, where that starts, where it is reached, where a climbing one tips over, and how far its banks run out per metre of height
         "up": 0.45, "down": 0.3, "level_looks": ["swamp", "lowcountry", "florida", "petro", "dry_lake"],      # the share that climb and that drop; the rest, and all in these looks, stay level
         "apron": 16.0, "end_bank": 19.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
-        "rail_from": 26.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose, how far outside the surface they stand, their posts
+        "rail_from": 26.0, "rail_from_shut": 58.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose (and at a closed exit), how far outside the surface they stand, their posts
         "depot_before": 70.0, "start_at": 40.0,      # a depot's exit leaves the road this far before the depot; the ramp a trip starts on joins it this far in
         "on_gap": 10.0, "clear_after": 96.0,      # between an exit's far end and the on-ramp's; how far past its nose a ramp is clear of the road
         "see_ahead": 420.0,
@@ -582,6 +584,7 @@ var CFG := {
         "border": 0.14, "corner": 0.34,      # width of the white edge round a sign face and the radius of its corners, metres
         # light weathering: how grimy the lower half gets, stains per square metre, the share of signs somebody shot at
         "wear": {"grime": "2c2a22", "low": 0.28, "stains": 0.16, "rust": "4a2d1a", "shot": 0.3},
+        "clean": 1.25,               # how much brighter than the others the sign faces of a depot are, which somebody keeps clean
         # Overpass: an open-source cut of Highway Gothic, the lettering on real American road signs (assets/fonts/README.md)
         "font": "res://assets/fonts/overpass-latin-700-normal.woff", "font_heavy": "res://assets/fonts/overpass-latin-800-normal.woff",
         "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
@@ -801,7 +804,8 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
 #                                        and the number of the town's own exit ("" = none known)
 #   states [{from, to, st}]              which state the road is in
 #   lines  [{at, from, to}]              state lines, with the state on each side in driving order
-#   exits  [{at, name, num}]             real towns passed between the map's towns, with the exit's real number ("" = none known)
+#   exits  [{at, name, num, road, exit}] real towns passed between the map's towns, with the exit's real number ("" = none known), and
+#                                        which road and which exit of that road it is
 #   posts  [{from, to, hwy, real, by, mile0, mile1}]   the highway really followed, and (when real) its own miles at both ends: they
 #                                        start again at state lines and count down when it is driven south or west (mile_at)
 #   landmarks [{at, name, kind, side}]   things worth seeing, side "left" or "right" as driven
@@ -846,7 +850,7 @@ func trip_track(run: Dictionary) -> Dictionary:
             looks.append({"from": at + float(s.from), "to": at + float(s.to), "look": s.look})
         var exits := []
         for e in road.get("exits", []):
-            var x := {"at": at + (length - float(e.at) if back else float(e.at)), "name": String(e.name), "num": String(e.get("num", ""))}
+            var x := {"at": at + (length - float(e.at) if back else float(e.at)), "name": String(e.name), "num": String(e.get("num", "")), "road": int(leg.road), "exit": road.exits.find(e)}
             if back: exits.push_front(x)
             else: exits.append(x)
         out.exits.append_array(exits)

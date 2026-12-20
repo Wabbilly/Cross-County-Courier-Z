@@ -110,6 +110,7 @@ func settle(_dt: float, v: float) -> void:
 
 # Moves it sideways toward a spot; it picks up and loses sideways speed instead of jumping to it.
 func steer_to(want_x: float, speed: float, dt: float, pull := 30.0) -> void:
+    if want_x > run.ROAD_HALF - 1.0: want_x = minf(want_x, maxf(run.ramps.blocks.room(float(run.prog) * run.ramps.mpm - z, 1.1), run.car_x + 2.2))      # a closed exit's blockade stands there (scripts/run_blocks.gd): squeeze past it, beside the car
     var to_go := want_x - x
     vx = move_toward(vx, signf(to_go) * minf(speed, absf(to_go) * 5.0), pull * dt)
     x += vx * dt
