@@ -206,3 +206,21 @@ func at_26_exclusives_owned() -> void:
 func at_27_custom_long_name() -> void:
     Game.state.at = "DFW"
     await _garage("custom")
+
+func at_28_map_job() -> void: await _map("", "LAX")
+
+func at_29_map_jobs_two() -> void: await _map("", "OKC")
+
+func at_30_map_both() -> void:
+    _load(["seat"])
+    await _map()
+
+func at_31_fill() -> void:
+    main.go("map", {"fill": true})
+    await _frames(8)
+
+func at_32_fill_one_out() -> void:
+    main.go("map", {"fill": true})
+    await _frames(8)
+    main.current.jobs.out[int(main.current.jobs.picks[0].id)] = true
+    main.current.replan()

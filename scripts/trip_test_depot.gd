@@ -7,7 +7,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["after", "paint"]:
+    for check in ["after", "paint", "tickets", "fill"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         if error != "": return "depot, %s: %s" % [check, error]
@@ -162,3 +162,149 @@ func _paint() -> String:
         if UI.text_width(Depot.only_in("part", id), 18, "bold") > 310.0: return "too long: " + Depot.only_in("part", id)
     print("TRIP paint page: %d colours and %d liveries, each in one place; what is yours goes on free anywhere, the rest says where it is sold and is bought there" % [Game.CFG.paints.size(), liveries])
     return ""
+
+# ---------- jobs on the map: a ticket for every one on the board at its town, taken there with the Jobs tab's own checks, and never offered twice
+func _tickets() -> String:
+    var seen := 0
+    var shared := 0
+    var taken := 0
+    var refused := 0
+    for k in range(24):
+        _fresh(["FLG", "ABQ", "DEN", "DFW", "OKC", "CHI", "ATL", "SEA"][k % 8])
+        Game.state.gates = [] if k % 3 == 0 else Game.state.gates
+        Game.gates_changed()
+        Game.refresh_board()
+        if k % 4 == 1:
+            for j in Game.state.board:
+                if Game.take_job(int(j.id)): break
+        t.main.go("map", {"town": Game.state.at})      # (nothing picked)
+        await t._frames(4)
+        var m: Node = t.main.current
+        m._select("", false)
+        await t._frames(4)
+        var on_map := {}
+        for q in m.jobs.tickets:
+            if q.jobs.size() > 1: shared += 1
+            for j in q.jobs:
+                if on_map.has(int(j.id)): return "a job has two tickets"
+                if j.dest != q.town or q.on != Game.state.cargo.has(j): return "the ticket for the %s is wrong" % j.name
+                on_map[int(j.id)] = true
+        for j in Game.state.board + Game.state.cargo:
+            if not on_map.has(int(j.id)): return "the %s to %s has no ticket in %s" % [j.name, j.dest, Game.state.at]
+            seen += 1
+        for q in m.jobs.tickets:
+            for p in m.jobs.tickets:
+                if p != q and p.town == q.town and p.on == q.on: return "two tickets for one town"
+        # each of them: a tap on its ticket, its job, and Accept exactly when the Jobs tab would load it
+        for j in Game.state.board.duplicate():
+            if not Game.state.board.has(j): continue
+            m._select("", false)
+            await t._frames(3)
+            var q: Array = m.jobs.tickets.filter(func(x): return x.town == j.dest and not x.on)
+            m.card.visible = false
+            m.legend.visible = false
+            m._tap(m._to_screen(m._town_pos(j.dest)) + q[0].at)
+            await t._frames(3)
+            m.legend.visible = true
+            if m.sel != j.dest: return "the ticket in %s opens %s" % [j.dest, m.sel]
+            if m.jobs.at_town.size() > 1:
+                if not t._press("%s, %s" % [j.name, String(Game.SLOT_NAME[j.slot]).to_lower()]): return "the %s is not in the drawer" % j.name
+                await t._frames(3)
+            var can: bool = Game.slot_job(j.slot) == null and Game.job_reach(j).ok
+            var same: bool = m.jobs.focus.name == j.name and m.jobs.focus.slot == j.slot      # (two alike: either will do)
+            if same and (_named("Accept") != null) != Depot.can_take(m.jobs.focus): return "Accept and the range rule disagree about the %s to %s" % [j.name, j.dest]
+            if not can: refused += 1
+            if can and k % 2 == 0 and same:
+                var id := int(m.jobs.focus.id)
+                var bad: String = t._menu_ok("a job on the map", m.sheet, m.frame.open_rect())
+                if bad != "": return bad
+                if not t._press("Accept"): return "no way to accept the %s" % j.name
+                await t._frames(4)
+                if not Game.state.cargo.any(func(c): return int(c.id) == id) or Game.state.board.any(func(c): return int(c.id) == id): return "Accept did not load the %s" % j.name
+                if not m.drops.has(j.dest) or _named("Drive to") == null: return "after Accept the map does not lead to %s" % j.dest
+                if Game.jobs_along(j.dest).any(func(c): return int(c.id) == id): return "a job taken on the map is offered again on the way"
+                if m.full_range != Game.full_range(): return "the map's range is out of date after a trailer"
+                taken += 1
+    if shared == 0 or taken < 10 or refused == 0: return "the boards tested nothing: %d shared, %d taken, %d refused" % [shared, taken, refused]
+    print("TRIP jobs on the map: %d jobs each with one ticket, %d tickets shared, %d taken there, %d refused as on the Jobs tab" % [seen, shared, taken, refused])
+    return ""
+
+# ---------- fill the car: only empty spots, the range rule, everything on time when driven the way the map leads, what is on board no later
+func _fill() -> String:
+    var sizes := [0, 0, 0, 0]
+    var slowest := 0
+    for k in range(60):
+        _fresh(["FLG", "ABQ", "DEN", "DFW", "OKC", "CHI", "ATL", "SLC", "STL", "LAX"][k % 10])
+        Game.refresh_board()
+        if k % 3 == 2:
+            for j in Game.state.board:
+                if Game.take_job(int(j.id)): break
+        var on: Array = Game.state.cargo.duplicate()
+        var before := JSON.stringify(Game.state)
+        var was := _drive_round()
+        var at := Time.get_ticks_msec()
+        var picks := Depot.best_fill()
+        slowest = maxi(slowest, Time.get_ticks_msec() - at)
+        sizes[picks.size()] += 1
+        if JSON.stringify(Game.state) != before: return "asking what fits changes the car"
+        var single := 0.0      # at least as good as the best load that fits by itself
+        for j in Game.state.board:
+            if on.is_empty() and Depot.can_take(j): single = maxf(single, float(j.pay))
+        var pay := 0.0
+        for j in picks: pay += float(j.pay)
+        if pay < single: return "%s: %s pays less than one load for %s" % [Game.state.at, UI.money(pay), UI.money(single)]
+        Depot.take(picks)
+        for j in picks:
+            if not Game.state.cargo.has(j): return "the %s was picked but the range rule turns it down" % j.name
+        if Game.state.cargo.size() != on.size() + picks.size() or not on.all(func(j): return Game.state.cargo.has(j)): return "filling the car took something off it"
+        var now := _drive_round()
+        for j in picks:
+            if Game.days_late(j, now.get(int(j.id), INF)) > 0.0: return "the %s from %s to %s is late when driven as the map leads" % [j.name, Game.state.at, j.dest]
+        for j in on:
+            if Game.late_share(j, now[int(j.id)]) < Game.late_share(j, was[int(j.id)]) - 0.001: return "a load on board gets there later"
+    if sizes[2] + sizes[3] < 20: return "hardly ever more than one load: %s" % str(sizes)
+    # the button, the picks on the map, leaving one out, taking the rest
+    for k in range(40):
+        _fresh("OKC" if k % 2 == 0 else "ABQ")
+        Game.refresh_board()
+        if Depot.best_fill().size() >= 2: break
+    var picks := Depot.best_fill()
+    t.main.go("garage", {"tab": "jobs"})
+    await t._frames(3)
+    if not t._press("Fill the car"): return "no button on the Jobs tab"
+    await t._frames(5)
+    if t.main.screen != "map" or not Game.state.cargo.is_empty(): return "the button loads something before asking"
+    var m: Node = t.main.current
+    var bad: String = t._menu_ok("the picks", m.sheet, m.frame.open_rect())
+    if bad != "": return bad
+    for j in picks:
+        if not m.chain.has(String(j.dest)) or _named("Leave out %s" % j.name) == null: return "the pick for %s is not shown" % j.dest
+    if not t._press("Leave out %s" % picks[0].name): return "a pick cannot be left out"
+    await t._frames(3)
+    var take := _main_button()
+    if take == null or not take.accessibility_name.begins_with("Take it" if picks.size() == 2 else "Take both"): return "no button to take the rest"
+    take.pressed.emit()
+    await t._frames(4)
+    if Game.state.cargo.has(picks[0]) or Game.state.cargo.size() != picks.size() - 1: return "what was left out came along, or the rest did not (%d on board)" % Game.state.cargo.size()
+    if _named("Drive to") == null: return "after taking them the map does not lead on"
+    print("TRIP fill the car: %s of 60 boards gave 0, 1, 2 and 3 loads, all in range and on time, nothing on board moved or later; %d ms at most" % [str(sizes), slowest])
+    return ""
+
+# Drives everything on board home on paper, always to the drop the map opens on. {job id: day it gets there}
+func _drive_round() -> Dictionary:
+    var keep: Dictionary = Game.state
+    Game.state = Game.state.duplicate(true)
+    var days := {}
+    var n := 0
+    while not Game.state.cargo.is_empty() and n < 12:
+        n += 1
+        var run: Dictionary = Game.plan_drive(String(Game.drops()[0].town))
+        if run.kind == "far": break
+        Game.state.day = float(run.marks.filter(func(q): return q.town == run.run.to)[0].day)
+        Game.state.at = String(run.run.to)
+        for j in Game.state.cargo.duplicate():
+            if j.dest == Game.state.at:
+                days[int(j.id)] = float(Game.state.day)
+                Game.state.cargo.erase(j)
+    Game.state = keep
+    return days

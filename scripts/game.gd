@@ -29,9 +29,11 @@ var CFG := {
     # what pushes the player outward (note N12). long: pay per mile climbs from its normal rate at from_miles up to 1 + extra times that rate at
     # full_miles. tier: pay by the danger tier of the drop; step_up: more for every tier it lies above this depot; homeward: less when it lies below.
     # Every board has one long haul toward a farther region (at least long_min miles if there is one, long_max at most) that this car can finish, and
-    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships.
+    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships. same_way: "on your way" and "fill the car" call
+    # it the same way as long as the drive gets no longer than this many times the miles.
     "jobs": {"long": {"from_miles": 250.0, "full_miles": 1200.0, "extra": 0.5}, "tier": [1.0, 1.12, 1.27, 1.45], "step_up": 0.08, "homeward": 0.9,
-        "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25},
+        "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25,
+        "same_way": 1.1},
     # extras: bolt-on parts sold in one region only (data/regions.json says where). Never part of a T1 to T4 track, so no tier needs one. Once bought
     # they are yours and go on or off for free at any depot. Each has its own place on the car (scripts/car_extras.gd), so all can be on at once.
     # gives: what it does, as a factor (Game.perk). says: the same in a few words.

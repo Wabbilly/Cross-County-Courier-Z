@@ -52,6 +52,8 @@ var sides := {}            # depot -> where its name goes, worked out per zoom s
 var shields := []          # roads whose number is shown
 var sides_for := -1.0
 var strip_at := 0.0
+var jobs: MapJobs          # tickets at the drops on this depot's board, and "Fill the car"
+var range_glow: SubViewport
 var gates := []            # roads that are shut, where somebody stands between you and the region: [{at, way = along the road, region}]
 
 func _ready() -> void:
@@ -61,6 +63,7 @@ func _ready() -> void:
     for d in Game.drops():
         drops[d.town] = d
     _find_gates()
+    jobs = MapJobs.new(self)
     _build_map()
     frame = ScreenFrame.new()
     frame.tab = "map"
@@ -74,6 +77,10 @@ func _ready() -> void:
     frame.move_child(legend, 0)
     var start: Dictionary = get_parent().get("opening") if get_parent().get("opening") is Dictionary else {}
     var first := String(start.get("town", ""))
+    if start.has("fill"): jobs.offer()
+    if not jobs.picks.is_empty():
+        _select("", false)
+        return
     if first == "": first = String(Game.state.trip)      # the rest of a trip that stopped on the way
     if first == "" and not drops.is_empty():
         first = Game.drops()[0].town
@@ -156,7 +163,9 @@ static func _fill(on: CanvasItem, flat: Array, color: Color) -> void:
 
 # Draws how close every spot is to a road in reach, once, for the highlighter: one tank above, with fuel stops below.
 func _range_picture() -> ViewportTexture:
+    if range_glow: range_glow.queue_free()
     var view := SubViewport.new()
+    range_glow = view
     view.size = Vector2i(int(AREA.size.x * SHARP), int(AREA.size.y * 2.0 * SHARP))
     view.disable_3d = true
     view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -238,6 +247,7 @@ func _place_names() -> void:
         var p := _town_pos(id) * zoom
         var r := 16.0 if w >= 800.0 else 7.0
         taken.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0))
+    if frame: jobs.place(taken, lines, open, off)
     order.sort_custom(func(a, b): return a[0] > b[0])
     for o in order:
         if o[0] < 0.0: continue
@@ -438,9 +448,10 @@ func _draw_ink() -> void:
     for id in drops:
         if not chain.has(id): _stop(id, "cross", false)
     for i in range(chain.size() - 1, 0, -1):
-        _stop(chain[i], "cross" if drops.has(chain[i]) else ("pump" if i < chain.size() - 1 or chain[i] != sel else "ring"), i == 1)
+        _stop(chain[i], "cross" if drops.has(chain[i]) or jobs.coming().any(func(j): return j.dest == chain[i]) else ("pump" if i < chain.size() - 1 or chain[i] != sel else "ring"), i == 1)
     if sel != "" and not chain.has(sel): _stop(sel, "cross" if drops.has(sel) else "ring", false)
     _stop(Game.state.at, "star", false)
+    jobs.draw(ink)
     for edge in [true, false]:      # every name's pale edge first, then the letters
         for id in sides:
             var key: bool = id == Game.state.at or id == sel or chain.has(id) or drops.has(id)
@@ -597,11 +608,22 @@ func _place_card() -> void:
 # ---------- the way there
 func _select(id: String, glide := true) -> void:
     sel = "" if id == Game.state.at else id
+    if sel != "": jobs.picks = []
+    jobs.look_at(sel)
+    replan(glide)
+
+# The way there with what is being looked at on board as well: the job of the open ticket, or what "Fill the car" picked.
+func replan(glide := true) -> void:
     info = ""
-    plan = {} if sel == "" else Game.plan_drive(sel)
+    plan = {}
     chain = []
     ways = []
-    if not plan.is_empty() and plan.kind == "far" and Game.held_by(sel) != "": plan = Game.plan_challenge(Game.held_by(sel))      # somebody holds the road there
+    if not jobs.picks.is_empty():
+        var round_ := Depot.tour(Game.state.cargo + jobs.taking())
+        if not round_.is_empty() and not round_.stops.is_empty(): plan = {"kind": "round", "marks": round_.stops}
+    elif sel != "":
+        plan = Depot.with_loads(jobs.coming(), func(): return Game.plan_drive(sel))
+        if plan.kind == "far" and Game.held_by(sel) != "": plan = Game.plan_challenge(Game.held_by(sel))      # somebody holds the road there
     if not plan.is_empty() and plan.kind != "far":
         chain = [Game.state.at] + plan.marks.map(func(m): return m.town)
         if plan.has("gate"): ways = plan.ways
@@ -616,6 +638,20 @@ func _select(id: String, glide := true) -> void:
     await get_tree().process_frame
     if is_inside_tree(): _fit(glide)
 
+# The loads changed while the map was open: what is on board decides the drops, and a trailer the range.
+func reload(town: String) -> void:
+    drops = {}
+    for d in Game.drops(): drops[d.town] = d
+    full_range = Game.full_range()
+    range_now = MapRange.reach(Game.state.at, full_range)
+    highlighter.set_shader_parameter("zone", _range_picture())
+    var fresh := _make_legend()
+    frame.add_child(fresh)
+    frame.move_child(fresh, 0)
+    legend.queue_free()
+    legend = fresh
+    _select(town if town != "" else (String(Game.drops()[0].town) if not drops.is_empty() else ""))
+
 func _arrival(stop: int) -> float:      # the day the car gets to a stop of the chain, driving there without a break
     return float(plan.marks[stop - 1].day) if stop > 0 else float(Game.state.day)
 
@@ -625,8 +661,10 @@ func _fit(glide: bool) -> void:
     for way in ways:
         for id in way: pts.append(_town_pos(id))
     if sel != "": pts.append(_town_pos(sel))
-    else:
+    elif jobs.picks.is_empty():
         for id in drops: pts.append(_town_pos(id))
+        for j in Game.state.board:      # every drop on the board this car can make
+            if Game.job_reach(j).ok: pts.append(_town_pos(j.dest))
     if pts.size() == 1:
         for id in range_now.near: pts.append(_town_pos(id))
     var box := Rect2(pts[0], Vector2.ZERO)
@@ -669,10 +707,12 @@ func _days(n: float) -> String:
 
 func _fill_sheet() -> void:
     frame.clear()
+    if not jobs.picks.is_empty():
+        jobs.offer_sheet()
+        return
     if sel == "":
-        _title("Nothing on board" if drops.is_empty() else "Pick a drop", "")
-        sheet.add_child(UI.label("Load a job and the way to its drop shows here. Or tap any depot to drive there empty." if drops.is_empty() else "Tap one of your drops on the map.", 18, UI.MUT))
-        _go("Pick a load", "back in the garage", func(): get_parent().go("garage", {"tab": "jobs"}))
+        _title(UI.count(Game.state.board.size(), "job") + " here" if drops.is_empty() else "Pick a drop", "")
+        _go("Pick jobs", "", func(): get_parent().go("garage", {"tab": "jobs"}))
         return
     if drops.size() > 1 or (not drops.is_empty() and not drops.has(sel)):      # every drop, one tap away
         var row := UI.hbox(5)
@@ -692,6 +732,7 @@ func _fill_sheet() -> void:
     var n := chain.size() - 1
     var there := "there " + UI.day(_arrival(n)).replace("Day", "day").replace(", evening", " evening")
     var late := 0.0
+    var look: bool = not jobs.coming().is_empty()      # a job to take there: that is the next step
     if drops.has(sel):
         for j in drops[sel].jobs: late = maxf(late, Game.days_late(j, _arrival(n)))
     _title("%s, %s miles" % [town, UI.miles(plan.marks[-1].total)], there, UI.BAD if late > 0.0 else (UI.GOOD if drops.has(sel) else UI.MUT))
@@ -710,8 +751,9 @@ func _fill_sheet() -> void:
     var back := strip_at
     (func(): scroll.scroll_horizontal = int(back)).call_deferred()
     sheet.add_child(scroll)
+    if not jobs.at_town.is_empty(): jobs.sheet()
     _loads_sheet(late > 0.0)
-    if plan.kind == "leg" and plan.risk:
+    if plan.kind == "leg" and plan.risk and jobs.at_town.is_empty():
         var risk := UI.button("Risk it: straight there, %d miles on a %d mile tank" % [int(plan.miles), int(full_range)], false, 17)
         risk.accessibility_name = "Risk it to " + town
         risk.pressed.connect(_drive.bind(true))
@@ -726,7 +768,17 @@ func _fill_sheet() -> void:
     var line := UI.count(fuel, "fuel stop") if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
     if cost >= 0.5:
         line += ", gas %s%s" % ["about " if fuel > 0 else "", UI.money(cost)] + (" on the tab" if float(Game.state.cash) < cost else "")
-    _go("Drive to %s" % Game.towns[r.to].name if drops.has(r.to) else "Drive here", line, _drive.bind(false))
+    var says: String = "Drive to %s" % Game.towns[r.to].name if drops.has(r.to) else "Drive here"
+    if look:
+        jobs.accept_button()
+        var plain := UI.button(says, false, 18)      # or go there without it
+        plain.pressed.connect(func():
+            jobs.focus = {}
+            jobs.at_town = []
+            replan(false)
+            _drive(false))
+        sheet.add_child(plain)
+    else: _go(says, line, _drive.bind(false))
 
 # What this drive does to the loads: for a drop only when it would be late, for anywhere else every load on board (note N14).
 func _loads_sheet(late: bool) -> void:
@@ -801,8 +853,8 @@ func _title(text: String, right: String, color := UI.GOOD) -> void:
         row.add_child(UI.middle(l))
     sheet.add_child(row)
 
-func _go(title: String, sub: String, act: Callable) -> void:
-    var b := UI.go_button(title, sub)
+func _go(title: String, sub: String, act: Callable, on := true) -> void:
+    var b := UI.go_button(title, sub, on)
     b.pressed.connect(act)
     sheet.add_child(b)
 
@@ -810,8 +862,8 @@ func _go(title: String, sub: String, act: Callable) -> void:
 func _stop_plate(i: int, w: float) -> Button:
     var id: String = chain[i]
     var pay := 0.0
-    if drops.has(id):
-        for j in drops[id].jobs: pay += float(j.pay) * Game.late_share(j, _arrival(i))
+    for j in Game.state.cargo + jobs.coming():
+        if j.dest == id: pay += float(j.pay) * Game.late_share(j, _arrival(i))
     var mark: Dictionary = plan.marks[i - 1]
     var what := "get %s" % UI.money(pay) if pay > 0.0 else ("fuel up" if mark.what == "fuel" else "the depot")
     var b := UI.skin_button("plate", "Stop %d, %s, %d miles, %s" % [i, Game.towns[id].name, int(mark.miles), what])
@@ -877,6 +929,7 @@ func _tap(at: Vector2) -> void:
         if d < bd:
             bd = d
             best = id
+    if jobs.tapped(at) != "": best = jobs.tapped(at)
     if best == "":      # a bar across a road: whoever holds it, at the nearest depot behind it
         for g in gates:
             if _to_screen(g.at).distance_to(at) > 26.0: continue
@@ -887,7 +940,9 @@ func _tap(at: Vector2) -> void:
     if best == "" or best == Game.state.at:
         return
     Sfx.play("click", 0.05, 0.03)
-    if chain.has(best):      # a stop on the way: open its card, keep the trip
+    if not jobs.picks.is_empty():
+        return      # the picks are on the table: the drawer says yes or no to them first
+    if chain.has(best) and (jobs.tapped(at) == "" or MapJobs.open_jobs(best).is_empty()):      # a stop on the way: open its card, keep the trip
         info = "" if info == best else best
         _fill_card()
         _fill_sheet()

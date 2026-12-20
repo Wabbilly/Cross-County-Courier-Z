@@ -309,14 +309,25 @@ func _reward() -> void:      # a reward ad is only ever started by this button
     b.pressed.connect(Store.watch_reward)
     over.add_child(b)
 
+# The best paid loads going the same way, for every empty spot at once (note N33). The map shows them before anything is loaded.
+func _fill_button() -> Control:
+    if Depot.best_fill().is_empty(): return null
+    var b := UI.button("Fill the car", false, 17)
+    var place := UI.space(104, 30)      # as tall as the title's line, though the button itself is a full finger high
+    place.mouse_filter = Control.MOUSE_FILTER_PASS
+    b.size = Vector2(104, 44)
+    b.position = Vector2(0, -8)
+    b.pressed.connect(func(): get_parent().go("map", {"fill": true}))
+    place.add_child(b)
+    return place
+
 # Everything on board, one plate per spot, and the way out.
 func _loaded_sheet() -> void:
     var jobs: Array = Game.state.cargo
     var total := 0.0
     for j in jobs: total += float(j.pay)
     var drops: Array = Game.drops()
-    var title := "Loaded for %s" % Game.towns[drops[0].town].name if drops.size() == 1 else "Loaded for %d towns" % drops.size()
-    _button_row(title, _hint(UI.money(total)))
+    _button_row("%s on board" % UI.money(total), _fill_button())
     for slot in ORDER:
         sheet.add_child(_slot_plate(slot))
     var plan: Dictionary = Game.plan_drive(drops[0].town)
@@ -387,24 +398,6 @@ func _slot_sheet(slot: String) -> void:
     else:
         _tags_sheet(slot)
 
-# How a job can be finished on this car, in a few words: [text, problem]. A load already on board is only out of range when
-# no chain of depots gets there at all; the long way round is still a way.
-func _reach_line(j: Dictionary, loaded: bool) -> Array:
-    var r: Dictionary = Game.job_reach(j)
-    if float(r.miles) <= 0.0 and not r.ok:
-        return ["out of range, even with fuel stops", true]
-    if not r.ok and not loaded and r.after != "":
-        return ["%s miles by way of %s" % [UI.miles(r.miles), Game.towns[r.after].name], true]
-    if not r.ok and not loaded:
-        return ["%s miles by way of the fuel stops" % UI.miles(r.miles), true]
-    if r.after != "":
-        return ["drop the trailer in %s first" % Game.towns[r.after].name, false]
-    if r.stops.is_empty():
-        return ["in range on one tank", false]
-    if r.stops.size() <= 2:
-        return ["fuel in " + " and ".join(r.stops.map(func(id): return Game.towns[id].name)), false]
-    return ["%d fuel stops on the way" % r.stops.size(), false]
-
 # Does this job go where the car is going anyway? "same drop as the lumber", "on the way to Dallas" or "".
 func _along(j: Dictionary) -> String:
     for c in Game.state.cargo:
@@ -412,7 +405,7 @@ func _along(j: Dictionary) -> String:
             return "same drop as the %s" % String(c.name).to_lower()
     for c in Game.state.cargo:
         var straight: float = Game.depot_miles(Game.state.at, c.dest)
-        if Game.depot_miles(Game.state.at, j.dest) + Game.depot_miles(j.dest, c.dest) <= straight * 1.1:
+        if Game.depot_miles(Game.state.at, j.dest) + Game.depot_miles(j.dest, c.dest) <= straight * float(Game.CFG.jobs.same_way):
             return "on the way to %s" % Game.towns[c.dest].name
     return ""
 
@@ -429,7 +422,7 @@ func _board_in_order(slot: String) -> Array:
 func _tags_sheet(slot: String) -> void:
     var board := _board_in_order(slot)
     var i := clampi(int(choice.get(slot, 0)), 0, board.size() - 1)
-    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""))
+    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _fill_button())
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 16.0) / 3.0)
     var strip := UI.space(board.size() * (w + 8.0) - 8.0, 246)
     for k in range(board.size()):
@@ -442,7 +435,7 @@ func _tags_sheet(slot: String) -> void:
     var scroll := _side_scroll(strip, 246)
     sheet.add_child(scroll)
     var j: Dictionary = board[i]
-    var reach := _reach_line(j, false)
+    var reach := Depot.reach_line(j, false)
     var near := _along(j)
     if reach[1]:
         _go("Too far", reach[0], func(): pass, false)
@@ -547,7 +540,7 @@ func _load_sheet(slot: String) -> void:
     top.add_child(pay)
     v.add_child(top)
     v.add_child(UI.stamped(UI.line("%s, %s miles" % [Game.towns[j.dest].name, UI.miles(Game.depot_miles(Game.state.at, j.dest))], 19, UI.DARK, "bold")))
-    var reach := _reach_line(j, true)
+    var reach := Depot.reach_line(j, true)
     if reach[1]: v.add_child(UI.stamped(UI.line(String(reach[0]), 18, UI.DARK_BAD)))
     var left: float = float(j.due) - float(Game.state.day)
     v.add_child(UI.stamped(UI.line(("by %s" if left >= 0.0 else "late, was due %s") % UI.day(float(j.due)), 18, UI.DARK if left >= 0.0 else UI.DARK_BAD, "bold")))
