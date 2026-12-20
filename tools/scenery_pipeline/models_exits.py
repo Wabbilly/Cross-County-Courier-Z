@@ -167,7 +167,7 @@ def slant(x0, s0, x1, s1): return ((x0 + x1) / 2, (s0 + s1) / 2, -math.degrees(m
 def semi_over(m):      # a truck on its side, the roof of its trailer to the traffic, its load spilled
     m.tinted = 0; stain(m, 13.6, 38, 4.6, 9, "383430", 2); x, s, turn, _ = slant(10.5, 42.6, 20.6, 34.6); L = 13.0
     with m.at((x, 1.3, -s), y=turn):      # along the local x: the trailer; its roof looks to +z
-        W, H = 2.6, 2.75; C = "f2eee2"
+        W, H = 2.6, 2.75; C = "fffcf2"
         for a, b, lay, c in (((0, -W / 2, 0), (L, W, H), "container", C),): m.box(a, b, lay, c, dark=.7)
         for k in range(14): m.box((-L / 2 + .45 + k * (L - .9) / 13, -W / 2 + .06, H / 2 + .01), (.07, W - .12, .04), "paintmetal", mul(C, .86))
         m.box((0, -W / 2, -H / 2 - .12), (L - .4, W, .2), "rust", "4a4038")
@@ -175,7 +175,7 @@ def semi_over(m):      # a truck on its side, the roof of its trailer to the tra
             for y in (-.95, .95): m.rod((xx, y, -H / 2 - .62), (xx, y + .32 * (1 if y > 0 else -1), -H / 2 - .62), .5, .5, 10, "plain", "2a2826", caps=2)
             m.rod((xx, -1.2, -H / 2 - .62), (xx, 1.2, -H / 2 - .62), .09, .09, 5, "rust", "5a4a40")
         for y in (-.62, .62): m.box((-L / 2 - .03, y - .6, 0), (.05, 1.16, H - .2), "container", mul(C, .8))
-        brush(m, "NO EXIT", (.3, .02, H / 2 + .05), (1, 0, 0), (0, 1, 0), 1.75, RED, .15, 12)
+        brush(m, "NO EXIT", (.3, .02, H / 2 + .05), (1, 0, 0), (0, 1, 0), 1.75, "e23c28", .17, 12)
     place(m, part(base.tractor, 3, "ffffff"), (14.6, 0, -47.0), 74, 0, 0, "8c3a2c")
     r = random.Random(4)
     for k in range(9): q = r.uniform(.6, .95); xx, ss = r.uniform(10.4, 13.6), r.uniform(29, 36); m.box((max(xx, NEAR + q), 0, -ss), (q, q * .8, q), "planks", mul("a58c66", r.uniform(.8, 1.15)), y=r.uniform(0, 90), z=r.choice((0, 0, 12)))
