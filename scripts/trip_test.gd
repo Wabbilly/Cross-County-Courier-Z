@@ -118,6 +118,7 @@ func _go() -> void:
     if error == "": error = await _check_comfort()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
+    if error == "": error = await _check_terms()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -2379,6 +2380,9 @@ func _check_boss() -> String:      # the gates and the boss fight
 
 func _check_travel() -> String:      # regions, gates, pay, free travel, depots on the way, arrivals and departures
     return await load("res://scripts/trip_test_travel.gd").new(self).run()
+
+func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run off, dropping a load, the broke rule
+    return await load("res://scripts/trip_test_terms.gd").new(self).run()
 
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",

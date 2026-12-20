@@ -14,10 +14,15 @@ var CFG := {
     "job_detour": 1.25,
     "garage_people": true,      # the two leads stand in the garage (about 110,000 triangles between them before level of detail)
     "gas_risk_factor": 1.25, "gas_low_warn": 0.15, "service_low": 0.5,
-    "ammo_max": 600, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
+    # ammo_more: all the ammo there is times this (note N26): the reserve, what a new game starts with, the packs on the road and what a broke player
+    # gets. It is worked into ammo_max, pickups.ammo.rounds and broke.ammo once, when the game starts, so everything else just reads those. The price
+    # is per round, so a full refill costs as much more. A save keeps its share of a full bar when this changes.
+    "ammo_max": 600, "ammo_more": 1.15, "tow_fee": 150, "repair_per_point": 1.5, "wreck_health": 0.6,      # the tow patches a wreck up to this share of full health
     # broke at a depot (less than "cash" in hand): it still sends you out able to fight. Without this one bad wreck was the end:
-    # no cash, so no ammo and no repairs, so another wreck. Health is a share of full, ammo is rounds; both only ever top up.
-    "broke": {"cash": 50.0, "health": 0.6, "ammo": 250.0},
+    # no cash, so no ammo and no repairs, so another wreck. Health is a share of full by the danger tier of that depot's region, ammo is rounds; both only ever top up.
+    "broke": {"cash": 50.0, "health": [0.6, 0.6, 1.0, 1.0], "ammo": 250.0},
+    # dropping a load picked up at another depot: this share of its pay, and at least so many dollars. On the tab if cash is short.
+    "drop": {"share": 0.1, "least": 25.0},
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
     "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
@@ -204,7 +209,7 @@ var CFG := {
         "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
-        "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0}},      # seconds between the end of a run and its summary
+        "end_wait": {"wreck": 1.6, "arrive": 1.2, "gas": 4.0, "quit": 1.8}},      # seconds between the end of a run and its summary
     # how the car and the camera move, and what the tires throw up (scripts/car_feel.gd). None of it changes the rules.
     "feel": {
         "stiff": 95.0, "damp": 9.0,    # the body's springs: higher stiff = quicker, higher damp = fewer wobbles
@@ -303,7 +308,8 @@ var CFG := {
         "Car hauler": {"model": "hauler", "paint": "8c3a2c", "loads": {}},      # (no list: any of its variants)
         "worn": [[75.0, 0.18], [50.0, 0.38], [25.0, 0.6]]},      # below this condition of the load it is this dark with soot and dents
     # what you carry. durability: every hit on a load, whatever did it, is divided by this (2 = it takes twice as much to ruin it).
-    "cargo": {"durability": 2.0},
+    # full_pay: at this condition (percent) or better it pays in full. Below it the pay falls in a straight line to "worst" just above zero; at zero the job fails.
+    "cargo": {"durability": 2.0, "full_pay": 75.0, "worst": 0.7},
     # raiders: one event at a time comes after the car (scripts/run_raiders.gd). A run rolls "chance" for one; long runs can get a second.
     # A kind only shows up once the player has driven "from_miles" in total. hp is against the car's guns; r is how big a target it is.
     # tier: what the danger tier of the country (Game.danger_tier, 1 to 4) does: how often they come, how tough they are, what they pay.
@@ -693,6 +699,7 @@ var start_town := "FLG"
 var regions: Regions
 
 func _ready() -> void:
+    for at in [[CFG, "ammo_max"], [CFG.pickups.ammo, "rounds"], [CFG.broke, "ammo"]]: at[0][at[1]] = roundf(float(at[0][at[1]]) * float(CFG.ammo_more))
     var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
     towns = world.towns
     roads = world.roads
@@ -1551,6 +1558,10 @@ func days_late(j: Dictionary, day: float) -> float: return maxf(0.0, ceilf(day -
 func late_share(j: Dictionary, day: float) -> float:
     return maxf(float(CFG.late_floor), 1.0 - days_late(j, day) * float(CFG.late_fee_per_day)) if days_late(j, day) > 0.0 else 1.0
 
+# What is left of a load's pay for the state it arrives in: 1 = all of it. Asked before the depot looks after it (arrival_restore).
+func cond_share(j: Dictionary) -> float:
+    return lerpf(float(CFG.cargo.worst), 1.0, clampf(float(j.cond) / float(CFG.cargo.full_pay), 0.0, 1.0))
+
 # Gallons to buy before leaving so the tank covers "miles" (never more than the tank holds).
 func gas_to_buy(miles: float) -> float:
     return maxf(0.0, minf(tank_gal(), gallons_for(miles) * 1.02) - float(state.gas))
@@ -1813,6 +1824,25 @@ func put_back(id: int) -> void:   # changed your mind before leaving: the job go
             save_game()
             return
 
+# Dropping a load for good. One taken on at this depot still comes off for free and goes back on the board; for one from anywhere else there is a fee.
+func drop_fee(j: Dictionary) -> float:
+    return 0.0 if j.from == state.at else maxf(float(CFG.drop.least), roundf(float(j.pay) * float(CFG.drop.share) / 5.0) * 5.0)
+
+# Takes it off the car and the fee off the cash (below zero if need be). False if it is not on board.
+func drop_load(j: Dictionary) -> bool:
+    for mine in state.cargo:
+        if int(mine.id) != int(j.id): continue
+        var fee := drop_fee(mine)
+        if fee <= 0.0:
+            put_back(int(mine.id))
+            return true
+        state.cargo.erase(mine)
+        state.cash = float(state.cash) - fee
+        if state.trip == mine.dest and not state.cargo.any(func(o): return o.dest == mine.dest): state.trip = ""      # nothing left to go there for
+        save_game()
+        return true
+    return false
+
 func drops() -> Array:   # where your cargo has to go, nearest first
     var dist: Dictionary = distances(state.at).dist
     var seen := {}
@@ -1885,6 +1915,10 @@ func route_depots(run: Dictionary) -> Array:
             out.append({"town": leg.to, "at": at})
     return out
 
+# The last depot a run has gone past after this many miles, or where it started: where a tow takes the car.
+func last_depot(run: Dictionary, driven: float) -> Dictionary:
+    return route_depots(run).filter(func(d): return float(d.at) <= driven or float(d.at) == 0.0).back()
+
 func finish_run(kind: String, info: Dictionary) -> Dictionary:
     var run := pending_run
     var driven: float = info.get("driven", 0.0)
@@ -1906,12 +1940,12 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
             if j.dest != state.at:
                 continue
             var late := days_late(j, float(state.day))
-            var share := late_share(j, float(state.day))
-            var net: float = roundf(float(j.pay) * share)
+            var intact := cond_share(j)
+            var net: float = roundf(float(j.pay) * late_share(j, float(state.day)) * intact)
             state.cash = float(state.cash) + net
             if j.person != "":
                 state.stats.passengers = int(state.stats.passengers) + 1
-            sum.delivered.append({"name": j.name, "slot": j.slot, "pay": j.pay, "net": net, "late": late, "cond": j.cond})
+            sum.delivered.append({"name": j.name, "slot": j.slot, "pay": j.pay, "net": net, "late": late, "cond": j.cond, "cond_share": intact})
             state.cargo.erase(j)
     elif kind == "wreck":
         # towed to the closest depot on the route; everything on board is lost
@@ -1928,26 +1962,21 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         state.health = roundf(max_health() * float(CFG.wreck_health))
         wreck_damage()
     elif kind == "turn":      # turned round in front of a boss: back to the last depot on this side of his gate, with everything on board
-        var last: Dictionary = depots[0]
-        for d in depots:
-            if float(d.at) <= driven: last = d
+        var last := last_depot(run, driven)
         state.at = last.town
         state.day = float(state.day) + run_days(driven + driven - float(last.at))
         state.gas = float(state.gas) - gallons_for(driven - float(last.at))
-    else:   # out of gas: towed back to the last depot already passed (or where the run started); cargo kept
-        var back: Dictionary = depots[0]
-        for d in depots:
-            if float(d.at) <= driven:
-                back = d
-        state.at = back.town
+    else:   # out of gas, or called off ("quit", see quit_run in scripts/run.gd): towed back to the last depot already passed (or where the run started); cargo kept
+        state.at = last_depot(run, driven).town
         state.day = float(state.day) + 0.5
         state.cash = float(state.cash) - tow_fee()
     state.health = maxf(1.0, float(state.health))
     state.gas = maxf(0.0, float(state.gas))
     var broke: Dictionary = CFG.broke
-    if float(state.cash) < float(broke.cash) and (float(state.ammo) < float(broke.ammo) or float(state.health) < max_health() * float(broke.health)):
+    var patched: float = float(broke.health[regions.tier_of(state.at) - 1])      # dangerous country needs a whole car
+    if float(state.cash) < float(broke.cash) and (float(state.ammo) < float(broke.ammo) or float(state.health) < max_health() * patched):
         state.ammo = maxf(float(state.ammo), float(broke.ammo))
-        state.health = maxf(float(state.health), roundf(max_health() * float(broke.health)))
+        state.health = maxf(float(state.health), roundf(max_health() * patched))
         sum.events = sum.events + ["Short on cash: the depot patched you up and gave you some rounds"]
     for j in state.cargo:
         j.cond = minf(100.0, float(j.cond) + float(CFG.arrival_restore))
@@ -1962,12 +1991,13 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
 
 # ---------- save
 const SAVE_VERSION := 3
+const OLD_RESERVE := 600.0      # a full reserve until Dec 19, 2026, for saves without "ammo_full"
 const SAVE_BACKUP := "user://save.bak"
 const SAVE_TEMP := "user://save.tmp"
 
 # A brand-new save, before the car is filled up.
 func _blank_state(start: String) -> Dictionary:
-    var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "owned": {}, "fit": {}, "stance": 1,
+    var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "",      # bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
@@ -2040,6 +2070,9 @@ func _load_from(path: String) -> bool:
 # longer fits the world (a job to a town that is gone), so a damaged or old save loads instead of breaking a screen.
 func _repaired(data: Dictionary) -> Dictionary:
     var fresh := _blank_state(start_town)
+    # the reserve has grown since this was saved: it keeps its share of a full bar (saves from before Dec 19 do not say how big theirs was)
+    if typeof(data.get("ammo")) in [TYPE_INT, TYPE_FLOAT]: data.ammo = float(data.ammo) * float(CFG.ammo_max) / maxf(1.0, float(data.get("ammo_full", OLD_RESERVE)))
+    data.ammo_full = float(CFG.ammo_max)
     for key in fresh:
         if not data.has(key) or typeof(data[key]) != typeof(fresh[key]):
             if not (typeof(fresh[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(data.get(key)) in [TYPE_INT, TYPE_FLOAT]):

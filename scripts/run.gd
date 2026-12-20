@@ -257,6 +257,24 @@ func _resume() -> void:
         paused_layer = null
     get_tree().paused = false
 
+# Calling the run off (decided Dec 19), from the pause menu: like running out of gas, so a tow back to the last depot passed, the fee, and the load stays
+# on board. While a boss fights you it counts as turning back instead, which costs no tow. Not on a ramp, and not while a beaten boss goes down.
+func can_quit() -> bool: return over == "" and ramp_drive.doing == "" and not boss.safe()
+
+func quit_costs() -> Dictionary:      # for the button: where you would end up and what it costs
+    return {"town": String(Game.last_depot(run, driven()).town), "fee": 0.0 if boss.state in ["fight", "last"] else Game.tow_fee()}
+
+func quit_run() -> bool:
+    if not can_quit(): return false
+    _resume()
+    if boss.state in ["fight", "last"]:
+        boss.turn_back("Turned back from %s" % boss.who.name)
+        return true
+    over = "quit"
+    over_t = float(R.end_wait.quit)
+    _say("PULLING OVER · THE TOW TRUCK IS COMING", over_t)
+    return true
+
 # Dragging the wheel: sideways steers.
 func steer_by(dx: float) -> void:
     if mode == "drive" and over == "":
@@ -465,8 +483,7 @@ func _process(dt: float) -> void:
     var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(float(R.grab_drag.max), drag))
     if exits.on_shoulder(): target *= Game.shoulder()
     target *= race.pull()      # in the roadster's slipstream
-    if over == "wreck": target = 0.0
-    if over == "gas": target = 0.0
+    if over in ["wreck", "gas", "quit"]: target = 0.0
     var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
     target *= lerpf(1.0, float(R.brake_min), braking)      # the wheel pulled back: slow down, to let something pass or pick a gap
     speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else (maxf(float(R.slow_down), float(R.brake_rate) * braking) if over != "gas" else float(R.coast_down))) * dt)
