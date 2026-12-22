@@ -228,7 +228,7 @@ func lose_control() -> void:
     var L: Dictionary = ev.C.loose
     tg.st = "dead"      # nobody needs to shoot at it any more
     _count()
-    pay("Shot the driver of a %s" % title().to_lower(), "DRIVER DOWN · %s OUT OF CONTROL" % title().to_upper(), bounty)
+    pay("Shot the driver of a %s" % title().to_lower(), "DRIVER DOWN", bounty)
     go_to("loose", randf_range(float(L.secs[0]), float(L.secs[1])))
     veer = signf(x - run.car_x) if randf() < float(L.away) else -signf(x - run.car_x)
     if rig: rig.brake(false)

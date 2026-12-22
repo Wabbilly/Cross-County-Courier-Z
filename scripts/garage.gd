@@ -63,6 +63,7 @@ var sheet: VBoxContainer
 var over: Control        # what floats over the scene: the Yours / new part switch
 var crew_aboard := false      # the trip test puts the crew back in their seats to look at their hands
 var settings := SettingsSheet.new()
+var hint := {}                # the first-time hint on this page (Hints.strip)
 var drop_armed := false       # dropping a load for good needs a second tap
 var scroll_at := 0.0
 
@@ -120,19 +121,36 @@ func refresh() -> void:
         over.remove_child(c)
         c.queue_free()
     frame.clear()
-    if sel == "":
-        match tab:
-            "jobs": _jobs_home()
-            "custom": _custom_home()
-            "service": _service()
-        return
-    match String(_spot(sel)[3]):
+    match tab if sel == "" else String(_spot(sel)[3]):
+        "jobs": _jobs_home()
+        "custom": _custom_home()
+        "service": _service()
         "slot": _slot_sheet(sel)
         "group": _group_sheet(sel)
         "inventory": _inventory_sheet()
         "settings": _settings_sheet()
         "paint": GaragePaint.fill(self)
         "extras": _extras_sheet()
+    Hints.strip(hint, "%s %s" % [tab, sel], _hints(), sheet)
+
+# What this page has to explain, once.
+func _hints() -> Array:
+    var out := []
+    match sel if sel != "" else tab:
+        "jobs", "trailer", "trunk", "seat":
+            if float(Game.state.stats.miles) <= 0.0: out.append("job")
+            if Game.state.cargo.any(func(j): return float(j.cond) < float(Game.CFG.cargo.full_pay)): out.append("damaged")
+            if int(Game.state.runs) > 0:
+                if _filling() != "" and Game.board_for(_filling()).any(func(j): return String(j.get("special", "")) != ""): out.append("brass")
+                out.append("late")
+        "service":
+            if float(Game.state.cash) < 0.0: out.append("owe")
+            for r in Depot.rows():
+                if float(r.share) < 0.995: out.append({"health": "health", "ammo": "handgun", "gas": "topup"}[r.id])
+        "custom", "armor", "engine", "gun", "wheels", "crew":
+            if sel != "" or Game.CFG.slots.keys().any(func(s): return Game.owned_count(s) > 1): out.append("parts")
+        "extras": out.append("exclusive")
+    return out
 
 func _spot(id: String) -> Array:
     for s in SPOTS:

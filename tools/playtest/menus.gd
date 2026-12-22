@@ -144,6 +144,12 @@ func at_10_job_on_board() -> void:
     Game.state.cargo[0].cond = 64.0
     await _garage("jobs", "trunk")
 
+func at_10b_drop() -> void:      # a load from another depot, one tap on Drop it
+    Game.state.cargo = [{"id": 900001, "name": "Medicine crate", "slot": "trunk", "trailer": "", "person": "", "special": "", "long": false, "fragile": true, "from": "FLG", "dest": "DFW", "miles": 650.0, "pay": 385.0, "due": 12.0, "cond": 64.0}]
+    await _garage("jobs", "trunk")
+    main.current.drop_armed = true
+    main.current.refresh()
+
 func at_11_custom() -> void: await _garage("custom")
 
 func at_12_armor() -> void: await _garage("custom", "armor")

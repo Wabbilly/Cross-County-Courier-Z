@@ -559,6 +559,7 @@ var CFG := {
         "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
+    "hints": HintsCfg.DATA.duplicate(true),
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
     "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
@@ -2057,10 +2058,10 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [],      # (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "hints": [],      # (hints: the first-time hints seen, scripts/hints.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0}}
+        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)
@@ -2132,6 +2133,7 @@ func _repaired(data: Dictionary) -> Dictionary:
     # the reserve has grown since this was saved: it keeps its share of a full bar (saves from before Dec 19 do not say how big theirs was)
     if typeof(data.get("ammo")) in [TYPE_INT, TYPE_FLOAT]: data.ammo = float(data.ammo) * float(CFG.ammo_max) / maxf(1.0, float(data.get("ammo_full", OLD_RESERVE)))
     data.ammo_full = float(CFG.ammo_max)
+    if typeof(data.get("hints")) != TYPE_ARRAY: data.hints = Hints.known(float(data.stats.get("miles", 0.0)) if typeof(data.get("stats")) == TYPE_DICTIONARY else 0.0)      # a save from before the hints knows the first ones already
     for key in fresh:
         if not data.has(key) or typeof(data[key]) != typeof(fresh[key]):
             if not (typeof(fresh[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(data.get(key)) in [TYPE_INT, TYPE_FLOAT]):

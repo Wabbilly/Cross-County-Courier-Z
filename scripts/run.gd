@@ -218,6 +218,10 @@ func _build_hud() -> void:
     col.add_child(top)
     hud.msg = RunMsg.new()      # (scripts/run_msg.gd)
     col.add_child(hud.msg)
+    hud.hints = RunHints.new()      # on the same line, when nothing is said (scripts/run_hints.gd)
+    hud.msg.add_child(hud.hints)
+    hud.hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.hints.setup(self)
     hud.race = UI.label("", 15, UI.INK)
     hud.race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hud.race.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
@@ -241,7 +245,8 @@ func _boost() -> void:
         return
     if float(b.power) <= 0.0:      # the empty socket explains itself
         Sfx.play("error", 0.0, 0.3)
-        _say("NO NITROUS FITTED", 2.4)
+        _say("NO NITROUS FITTED", 1.4)
+        hud.hints.tell("nitro")
         return
     boost_t = float(b.seconds)
     boost_cool = float(b.seconds) + float(b.cooldown)
@@ -531,7 +536,7 @@ func _process(dt: float) -> void:
         if sway > float(R.sway_free):
             if not sway_told and over == "" and Game.state.cargo.any(func(j): return j.fragile or j.person != ""):
                 sway_told = true
-                _say("EASY ON THE LOAD", 2.4)
+                hud.hints.tell("sway")
             _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
     rig.position.x = car_x
     feel.tick(dt, v, braking)
@@ -838,10 +843,10 @@ func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud
     if msg_t <= 0.0 and over == "":
         var on_car := zs.any(func(z): return z.st == "grab")
         var on_trailer := zs.any(func(z): return z.st == "grabT")
-        if (on_car or on_trailer) and mode == "drive":
+        if (on_car or on_trailer) and mode == "drive" and hud.hints.id != "grab":
             hud.msg.text = "SWERVE HARD" if on_car else "ON THE TRAILER · SWERVE"
         else:
-            hud.msg.text = "DRAG TO AIM · HOLD FIRE" if mode == "gun" and not (aim_down or fire_held) else ""
+            hud.msg.text = ""
     if over != "" and not hud_ctl.touches.is_empty():
         hud_ctl.release_all()
 

@@ -10,7 +10,7 @@ const DANGER := Color("d0281f")
 const TONE := {"danger": DANGER, "warn": Color("f0b41c"), "good": Color("7fd08a"), "info": Color("efe5cb")}
 # The first entry whose word is in the message wins: [word, sign, tone].
 const LOOK := [
-    ["VIEW: ", "eye", "info"], ["HOLDS ", "gate", "danger"], ["LAST EXIT", "exit", "warn"], ["IS OPEN", "gate", "good"], ["DRAG TO AIM", "aim", "info"], ["EASY ON", "trunk", "warn"], ["+$", "coin", "good"], ["-$", "coin", "warn"], ["PAINT", "star", "good"], ["DEPOT", "exit", "good"],
+    ["VIEW: ", "eye", "info"], ["HOLDS ", "gate", "danger"], ["LAST EXIT", "exit", "warn"], ["IS OPEN", "gate", "good"], ["+$", "coin", "good"], ["-$", "coin", "warn"], ["PAINT", "star", "good"], ["DEPOT", "exit", "good"],
     ["OUT OF GAS", "pump", "danger"], ["LOW FUEL", "pump", "danger"], ["LOW GAS", "pump", "danger"], ["TOO LITTLE GAS", "pump", "danger"], ["TANK FULL", "pump", "good"], ["GAS +", "pump", "good"],
     ["OUT OF AMMO", "shell", "danger"], ["AMMO +", "shell", "good"], ["NITROUS", "bolt", "info"], ["TOW TRUCK", "tow", "info"], ["TURNING BACK", "exit", "info"],
     ["NO MORE", "check", "good"], ["GONE", "check", "good"], ["TIRE FIXED", "check", "good"], ["FELL OFF", "check", "good"], ["HE MISSED", "check", "good"], ["BLOWN OPEN", "check", "good"], ["ARMOR IS COMING OFF", "check", "good"],

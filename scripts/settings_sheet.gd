@@ -1,6 +1,6 @@
 class_name SettingsSheet
 extends RefCounted
-# The Settings: sound, camera shake, vibration (a phone's only), the size of the hit marker, starting over, and with the store switched on
+# The Settings: sound, camera shake, vibration (a phone's only), hints, the size of the hit marker, starting over, and with the store switched on
 # remove ads, Restore Purchases and privacy choices. The garage shows them in its drawer, the title screen in one of its own.
 
 var note := ""                # what a restore came to
@@ -23,6 +23,16 @@ func fill(sheet: VBoxContainer, again: Callable, restarted: Callable) -> void:
     feel.add_child(UI.grow(UI.switch("swerve", "Camera shake" if not phone() else "Shake", bool(Game.state.settings.shake), flip.call("shake"))))
     if phone(): feel.add_child(UI.grow(UI.switch("phone", "Vibration", bool(Game.state.settings.vibrate), flip.call("vibrate"))))
     sheet.add_child(feel)
+    var tips := UI.hbox(8)
+    tips.add_child(UI.grow(UI.switch("bulb", "Hints", Hints.on(), flip.call("hints"))))
+    var show := UI.button("Show them again", false, 18)
+    show.custom_minimum_size.x = 150
+    show.disabled = Game.state.hints.is_empty()
+    show.pressed.connect(func():
+        Hints.again()
+        again.call())
+    tips.add_child(show)
+    sheet.add_child(tips)
     sheet.add_child(_hit_size_row())
     if Store.enabled(): _store(sheet, again)
     var wipe := UI.button("Tap again: erase this save and start over" if reset_armed else "Start over", false, 19)

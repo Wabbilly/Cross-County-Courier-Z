@@ -701,8 +701,19 @@ func _process(dt: float) -> void:
     _moved()
 
 # ---------- the drawer
+var hint := {}      # the first-time hint on this page (Hints.strip)
 func _fill_sheet() -> void:
     frame.clear()
+    _sheet_for()
+    var due := []
+    if sel != "" and jobs.picks.is_empty():
+        if plan.has("gate"): due = ["gate"]
+        elif plan.kind == "far": due = ["towing"] if plan.has("after_trailer") else []
+    elif jobs.picks.is_empty(): due = ["map"]
+    if due.is_empty() and jobs.picks.is_empty() and int(Game.state.runs) > 0: due = ["map"]
+    Hints.strip(hint, "%s %s" % [sel, not jobs.picks.is_empty()], due, sheet)
+
+func _sheet_for() -> void:
     if not jobs.picks.is_empty():
         jobs.offer_sheet()
         return

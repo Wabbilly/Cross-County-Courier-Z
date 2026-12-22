@@ -10,7 +10,7 @@ func _init(test: Node) -> void:
     travel = load("res://scripts/trip_test_travel.gd").new(test)
 
 func run(one := "") -> String:
-    for check in ["words", "switches", "quit", "drop"]:
+    for check in ["words", "switches", "quit", "drop", "road", "old", "menu"]:
         if one != "" and one != check: continue
         var before: Dictionary = Game.state.duplicate(true)
         var error: String = await call("_" + check)
@@ -123,4 +123,202 @@ func _drop() -> String:
     if not t._press("Tap again: drop it for %s" % UI.money(fee)): return "no second tap to drop a load"
     if Game.state.cargo.size() != 1 or float(Game.state.cash) != 500.0 - fee: return "dropping it left %d loads and $%d" % [Game.state.cargo.size(), int(Game.state.cash)]
     print("TRIP drop button: %s for a $600 load, two taps; free where it was taken on" % UI.money(fee))
+    return ""
+
+# ---------- first-time hints (note N37)
+func _hint_run(depart := false) -> Node:      # an empty road, a stock car, no zombies
+    Game.new_game("FLG")
+    t._open_gates()
+    Game.pending_run = Game.route("FLG", "ABQ")
+    Game.pending_run.merge({"gas_paid": 0.0, "depart": depart}, true)
+    t.main.go("run")
+    await t._frames(3)
+    var run: Node = t.main.current
+    run.calm = true
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
+    return run
+
+func _wait_for(run: Node, id: String, secs := 12.0) -> bool:      # until that hint is on screen
+    for i in range(int(secs * 30.0)):
+        if run.hud.hints.id == id and run.hud.hints.modulate.a > 0.9: return true
+        await t._frames(1)
+    return false
+
+func _gone(run: Node, secs := 8.0) -> bool:
+    for i in range(int(secs * 30.0)):
+        if run.hud.hints.id == "": return true
+        await t._frames(1)
+    return false
+
+# Every hint on the road: it comes when its thing happens, once, on the message line, never over a control or the road, and any message beats it.
+func _road() -> String:
+    var run: Node = await _hint_run(true)
+    var h: RunHints = run.hud.hints
+    await t._frames(20)
+    if h.id != "": return "a hint shows while the car is still on the ramp"
+    run.ramp_drive.skip()
+    if not await _wait_for(run, "steer"): return "the first run does not say how to steer"
+    # where it stands: under the gauges, clear of every control, and above the road
+    var r: Rect2 = h.face()
+    r.position += h.global_position
+    var hud: RunHud = run.hud_ctl
+    if r.position.y < hud.top_origin().y + 146.0 or r.end.y > 200.0 or r.position.x < 0.0 or r.end.x > hud.size.x: return "the hint is at %s" % str(r)
+    for at in [r.position, r.end, r.get_center()]:
+        if hud.widget_at(at) != "": return "the hint covers the %s" % hud.widget_at(at)
+    if t.get_tree().paused: return "a hint pauses the run"
+    # a warning wins at once, and the hint comes back after it
+    run._say("LOW FUEL · TAKE THIS EXIT", 1.0)
+    await t._frames(2)
+    if h.modulate.a > 0.0: return "a hint and a warning are on screen together"
+    var up: float = h.up
+    await t._frames(15)
+    if h.up > up + 0.05: return "a hint's time runs out behind a warning"
+    if not await _wait_for(run, "steer", 3.0): return "the hint does not come back after the warning"
+    # doing it ends it, and then it is seen
+    run.hud_ctl.down["wheel"] = true
+    for i in range(75):
+        run.car_tx = run.car_x + (1.5 if run.car_x < 0.0 else -1.5)
+        await t._frames(1)
+    run.hud_ctl.down["wheel"] = false
+    if h.id == "steer" or not Hints.seen("steer"): return "steering does not end the steering hint (%s up %.2f did %.2f turned %.2f msg %s)" % [h.id, h.up, h.did, h.turned, run.hud.msg.text]
+    if not await _wait_for(run, "fire", 20.0): return "the first run does not say how to shoot (%s)" % h.id
+    run.fire_held = true
+    await t._frames(60)
+    run.fire_held = false
+    if not Hints.seen("fire") or not await _wait_for(run, "brake", 15.0): return "the first run does not say how to brake (%s, %s)" % [h.id, str(Game.state.hints)]
+    run.brake = 1.0
+    await t._frames(50)
+    run.brake = 0.0
+    if not Hints.seen("brake"): return "braking does not end the braking hint"
+    # the rest, each staged
+    var stage := {
+        "grab": func(run):
+            run._spawn(false, "L")
+            run._grab(run.zs[-1], Game.CFG.small, -1.0),
+        "gas": func(run): Game.state.gas = Game.tank_gal() * 0.1,
+        "ammo": func(run): Game.state.ammo = 60.0,
+        "raider": func(run):
+            run.raiders.spawn("bike")
+            run.raiders.first().tg.hp = 1e6
+            for p in run.raiders.first().people: p.hp = 1e6,
+        "sway": func(run): run.hud.hints.tell("sway"),
+        "nitro": func(run): run._boost(),
+        "swap": func(run): run._swap_seat(),
+        "roadblock": func(run): run.roadblock.at_miles = run.prog + run.mi_per_sec * 9.0,
+        "closed": func(run):
+            var r_: Dictionary = {}
+            for x in run.ramps.list:
+                if r_.is_empty() and x.kind == "off" and not RunBlocks.open(x) and float(x.at) > run.exits.metre() + 260.0: r_ = x
+            travel._jump(run, (float(r_.at) - 220.0) / run.ramps.mpm)}
+    var basics: Array = Game.state.hints.duplicate()
+    for id in stage:
+        run = await _hint_run()
+        h = run.hud.hints
+        Game.state.hints = (basics + stage.keys()).filter(func(k): return k != id)
+        run.calm = id != "roadblock"
+        stage[id].call(run)
+        if not await _wait_for(run, id): return "nothing explains \"%s\" the first time (%s, %s)" % [id, h.id, run.hud.msg.text]
+        if id == "grab" and run.hud.msg.text != "": return "the first grab shows a hint and a warning"
+        if not await _gone(run, 45.0) or not Hints.seen(id): return "the hint \"%s\" does not end (up %.1f, %s)" % [id, h.up, run.hud.msg.text]
+        if run.hud.msg.text == "" and id == "grab" and run.zs.any(func(z): return z.st == "grab"):
+            await t._frames(3)
+            if not run.hud.msg.text.contains("SWERVE"): return "after the hint nothing says to swerve"
+        var again := false
+        stage[id].call(run)
+        for i in range(60):
+            await t._frames(1)
+            again = again or h.id == id
+        if again: return "the hint \"%s\" came twice" % id
+    # with a trailer, an exit that can be taken, and a race
+    run = await travel._set_out("FLG", "OKC", ["OKC"], 3)
+    Game.state.hints = Hints.all().map(func(x): return x.id).filter(func(x): return x != "exit")
+    travel._to_exit(run, 200.0)
+    if not await _wait_for(run, "exit"): return "the first exit he can take has no hint"
+    Game.state.cargo = [t._test_job("trailer", "OKC")]
+    run = await _hint_run()
+    Game.state.cargo = [t._test_job("trailer", "ABQ")]
+    t.main.go("run")
+    await t._frames(3)
+    run = t.main.current
+    run.calm = true
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    Game.state.hints = Hints.all().map(func(x): return x.id).filter(func(x): return x != "trailer")
+    if not await _wait_for(run, "trailer", 16.0): return "the first trailer has no hint"
+    # switched off, nothing shows
+    Game.state.settings.hints = false
+    Game.state.hints = []
+    run = await _hint_run()
+    Game.state.settings.hints = false
+    await t._frames(90)
+    if run.hud.hints.id != "": return "hints show although they are switched off"
+    var longest := ""
+    for x in Hints.all():
+        var says := Hints.text(x)
+        if says.length() > longest.length(): longest = says
+        if says.contains("%d") or Array(says.split(" ")).size() > 10: return "the hint %s reads: %s" % [x.id, says]
+        if not UiIcons.has(x.icon) and not UI.ICONS.has(x.icon) and not x.icon in ["pump", "star", "trailer", "trunk"]: return "the hint %s has no sign" % x.id
+    if UI.text_width(longest, 18, "bold") > 330.0: return "too long for a phone: %s" % longest
+    print("TRIP hints: %d on the road and %d in the menus; one at a time, a warning wins, once each" % [Game.CFG.hints.road.size(), Game.CFG.hints.menu.size()])
+    return ""
+
+# Saves from before the hints: with miles behind them no beginner hint shows; a new one starts with none seen; what is seen survives saving.
+func _old() -> String:
+    for miles in [0.0, 40.0, 5000.0]:
+        var s: Dictionary = Game.state.duplicate(true)
+        s.erase("hints")
+        s.settings.erase("hints")
+        s.stats.miles = miles
+        var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+        f.store_string(JSON.stringify(s))
+        f.close()
+        if not Game.load_game(): return "a save from before the hints does not load"
+        if not Hints.on(): return "an old save starts with the hints off"
+        for id in ["steer", "brake", "fire", "grab", "gas", "ammo", "swap", "job", "parts"]:
+            if Hints.seen(id) != (miles > 0.0): return "a save with %d miles %s told about \"%s\"" % [int(miles), "is still" if miles > 0.0 else "is not", id]
+        if Hints.seen("closed") or Hints.seen("mine"): return "a hint for something new is counted as seen"
+        if Hints.seen("raider") != (miles > 300.0): return "at %d miles raiders are%s known" % [int(miles), "" if miles < 300.0 else " not"]
+    Hints.mark("closed")
+    Game.save_game()
+    Game.load_game()
+    if not Hints.seen("closed"): return "a hint that was seen is forgotten by the save"
+    t.main.go("garage")
+    await t._frames(3)
+    t.main.current._pick("settings")
+    await t._frames(2)
+    if not t._press("Hints") or Hints.on(): return "Settings cannot switch the hints off"
+    await t._frames(2)
+    if not t._press("Show them again") or not Game.state.hints.is_empty() or not Hints.on(): return "Settings cannot show the hints again"
+    print("TRIP old saves: 40 miles and no beginner hint; Settings switches hints off and shows them again")
+    return ""
+
+# In the menus: a line on top of the drawer, one a page, gone the next time.
+func _menu() -> String:
+    var strips := func() -> Array: return t.main.current.get("sheet").get_children().filter(func(c): return c is Hints.Line and not c.is_queued_for_deletion())
+    Game.new_game("FLG")
+    t.main.go("garage")
+    await t._frames(3)
+    if strips.call().size() != 1 or strips.call()[0].h.id != "job": return "a new player's first page has no hint"
+    t.main.current.refresh()
+    if strips.call().size() != 1: return "the hint does not stay up while the page does"
+    t.main.current.open_tab("service")
+    await t._frames(2)
+    if strips.call().size() != 0: return "a full car gets a hint on Service"
+    t.main.current.open_tab("jobs")
+    await t._frames(2)
+    if strips.call().size() != 0: return "a menu hint came twice"
+    Game.state.health = 30.0
+    t.main.current.open_tab("service")
+    await t._frames(2)
+    if strips.call().size() != 1 or strips.call()[0].h.id != "health": return "a hurt car's first visit to Service explains nothing"
+    var bad: String = t._menu_ok("service", t.main.current.frame.sheet, t.main.current.frame.open_rect())
+    if bad != "": return bad
+    t.main.go("map")
+    await t._frames(4)
+    if strips.call().size() != 1 or strips.call()[0].h.id != "map": return "the empty map explains nothing"
+    print("TRIP menu hints: one a page, once")
     return ""
