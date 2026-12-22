@@ -108,19 +108,19 @@ func _take(it: Dictionary) -> void:
             var g: float = minf(float(Game.CFG.pickups.gas.gallons) * Game.perk("pickup"), Game.tank_gal() - float(Game.state.gas))
             Game.state.gas = float(Game.state.gas) + g
             run.taken.gas += g
-            run._say("GAS CAN · +%.1f GAL" % g if g > 0.05 else "GAS CAN · TANK IS FULL", 1.6)
+            run._say("GAS +%.1f GAL" % g if g > 0.05 else "TANK FULL", 1.6)
         "ammo":
             var r: float = minf(float(Game.CFG.pickups.ammo.rounds) * Game.perk("pickup"), float(Game.CFG.ammo_max) - float(Game.state.ammo))
             Game.state.ammo = float(Game.state.ammo) + r
             run.taken.ammo += r
-            run._say("AMMO PACK · +%d ROUNDS" % int(r), 1.6)
+            run._say("AMMO +%d" % int(r), 1.6)
         "paint":
             var p: Dictionary = Game.CFG.paints[paint_index]
             var done: bool = Game.add_paint_can(paint_index)
             if done:
                 run.events.append("New paint unlocked: %s" % p.name)
-                run._say("%s UNLOCKED · PAINT IT AT ANY DEPOT" % String(p.name).to_upper(), 3.0)
+                run._say("%s PAINT UNLOCKED" % String(p.name).to_upper(), 3.0)
                 paint_index = Game.paint_for_region(Game.region_of(run.run.to))
             else:
                 run.events.append("Paint can: %s (%d of %d)" % [p.name, Game.cans_of(paint_index), int(Game.CFG.paint_cans_needed)])
-                run._say("%s PAINT · %d OF %d CANS" % [String(p.name).to_upper(), Game.cans_of(paint_index), int(Game.CFG.paint_cans_needed)], 2.2)
+                run._say("%s PAINT · %d/%d" % [String(p.name).to_upper(), Game.cans_of(paint_index), int(Game.CFG.paint_cans_needed)], 2.2)

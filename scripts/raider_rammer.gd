@@ -129,7 +129,7 @@ func _next_move() -> void:
         dir = ev.test_dir if ev.test_dir != "" else ("rear" if randf() < float(c.rear_share) else "front")
         if dir == "front":
             side = _open_side()
-            run._say("THE RAMMER TEARS OFF AHEAD", 1.8)
+            run._say("RAMMER GONE AHEAD", 1.8)
 
 # The side with more road on it: from there it shoves the car toward the nearer shoulder.
 # With you on the gun it keeps to the gun side, where you can shoot at it.
@@ -175,7 +175,7 @@ func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
     var name_side := "LEFT" if side < 0.0 else "GUN SIDE"
     match st:
         "line":
-            run._say("RAMMER COMING UP ON YOUR %s" % name_side, 0.3)
+            run._say("RAMMER ON YOUR %s" % name_side, 0.3)
             _pull_alongside(float(m.along), 12.0, dt, v, surge)
             if absf(z - float(m.along)) < 1.6 and absf(x - run.car_x - side * float(c.berth)) < 0.9: _roar("ready", float(m.warn))
             elif at <= 0.0: _fall_back("never got there")
@@ -201,7 +201,7 @@ func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
                 go_to("hold", float(m.pin))
             elif at <= 0.0: _fall_back("missed")
         "hold":      # pinned: it leans on the car and walks it toward the shoulder until the car slips out or it lets go
-            run._say("PINNED · BRAKE TO GET OFF IT", 0.3)
+            run._say("PINNED · BRAKE", 0.3)
             if mark: mark.visible = false
             run.car_tx = clampf(run.car_tx - side * float(m.push) * dt, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
             vx = clampf((run.car_x + side * float(c.width) - x) / maxf(dt, 0.001), -float(m.follow), float(m.follow))
@@ -229,7 +229,7 @@ func _block(dt: float, v: float, surge: float) -> void:
                 if absf(x - run.car_x) < 1.2 and z < ahead + 2.5: _roar("ready", float(m.warn))
             if st == "line" and at <= 0.0: _fall_back("never got there")
         "ready":      # its brake lights pump while it sits on your lane
-            run._say("BRAKE CHECK · GET OUT OF ITS LANE", 0.3)
+            run._say("BRAKE CHECK · CHANGE LANES", 0.3)
             steer_to(run.car_x, float(m.track_ready), dt)      # slower than a lane change: leave its lane at the first warning and it misses
             drive_to(ahead, 8.0, 8.0, surge, dt, v)
             if rig: rig.brake(fposmod(since * 5.0, 1.0) < 0.5)
@@ -266,7 +266,7 @@ func _push(dt: float, v: float, surge: float) -> void:
     var tail := back_of_car() + half
     match st:
         "line", "ready":
-            run._say("RAMMER BEHIND · SWERVE OFF ITS LINE", 0.3)
+            run._say("RAMMER BEHIND · SWERVE", 0.3)
             steer_to(run.car_x, float(m.track) if st == "line" else float(m.track_ready), dt)
             drive_to(tail + float(m.gap), 8.0, 8.0, surge, dt, v)
             _mark(x, back_of_car(), z - half, false)
@@ -287,7 +287,7 @@ func _push(dt: float, v: float, surge: float) -> void:
             elif z < tail - 1.5: _fall_back("dodged")
             elif at <= 0.0: _fall_back("outrun" if run.boost_t > 0.0 else "never got there")
         "hold":      # locked on: it drives the car along, faster than it wants to go, and the tail wanders
-            run._say("LOCKED ON YOUR BUMPER · SWERVE OFF IT", 0.3)
+            run._say("ON YOUR BUMPER · SWERVE", 0.3)
             if mark: mark.visible = false
             z = tail
             own = v
@@ -355,7 +355,7 @@ func _charge_front(dt: float, v: float, surge: float) -> void:
             own = -float(c.front_speed)
             z += (v - own) * dt
             if st == "ready":
-                run._say("RAMMER AHEAD · GET OUT OF ITS LANE", 0.3)
+                run._say("RAMMER AHEAD · CHANGE LANES", 0.3)
                 steer_to(run.car_x, float(c.track), dt)
                 if z >= -(v - own) * float(c.front_commit): go_to("go", 9.0)      # it stops following your lane this many seconds out
             else: vx = move_toward(vx, 0.0, 30.0 * dt)

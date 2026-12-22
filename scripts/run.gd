@@ -216,10 +216,7 @@ func _build_hud() -> void:
     top.custom_minimum_size = Vector2(0, hud_ctl.top_height())
     top.mouse_filter = Control.MOUSE_FILTER_IGNORE
     col.add_child(top)
-    hud.msg = UI.label("", 17, UI.WARN)
-    hud.msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hud.msg.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-    hud.msg.add_theme_constant_override("outline_size", 5)
+    hud.msg = RunMsg.new()      # (scripts/run_msg.gd)
     col.add_child(hud.msg)
     hud.race = UI.label("", 15, UI.INK)
     hud.race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -244,14 +241,13 @@ func _boost() -> void:
         return
     if float(b.power) <= 0.0:      # the empty socket explains itself
         Sfx.play("error", 0.0, 0.3)
-        _say("NO NITROUS FITTED · BUY IT UNDER ENGINE AT A DEPOT", 2.4)
+        _say("NO NITROUS FITTED", 2.4)
         return
     boost_t = float(b.seconds)
     boost_cool = float(b.seconds) + float(b.cooldown)
     rig.crew.boost(float(b.seconds))
     feel.shake(float(Game.CFG.feel.knock.boost))
     Sfx.play("boost", 0.03)
-    _say("BOOST", 1.0)
 
 func _pause() -> void:
     if over != "" or paused_layer or not is_inside_tree() or is_queued_for_deletion():
@@ -282,7 +278,7 @@ func quit_run() -> bool:
         return true
     over = "quit"
     over_t = float(R.end_wait.quit)
-    _say("PULLING OVER · THE TOW TRUCK IS COMING", over_t)
+    _say("TOW TRUCK COMING", over_t)
     return true
 
 # Dragging the wheel: sideways steers.
@@ -302,11 +298,11 @@ func aim_by(rel: Vector2) -> void:
 func next_view() -> void:
     if mode == "gun":
         gunview.next()
-        _say("VIEW · %s" % String(gunview.now().name).to_upper(), 1.2)
+        _say("VIEW: %s" % String(gunview.now().name).to_upper(), 1.2)
         return
     cam_view = (cam_view + 1) % R.cams.size()
     Game.state.settings.cam = cam_view
-    _say("VIEW · %s" % String(R.cams[cam_view].name).to_upper(), 1.2)
+    _say("VIEW: %s" % String(R.cams[cam_view].name).to_upper(), 1.2)
 
 func _swap_seat() -> void:
     if over != "": return
@@ -420,7 +416,7 @@ func _hurt_cargo(dps_fragile: float, dps_person: float) -> void:
         if float(j.cond) <= 0.0:
             Game.state.cargo.erase(j)
             lost.append({"name": j.name, "why": "passenger lost on the road" if j.person != "" else "destroyed on the road"})
-            _say("%s LOST · JOB FAILED" % j.name.to_upper(), 3.0)
+            _say("%s LOST" % j.name.to_upper(), 3.0)
             rig.apply()
             if j.slot == "trailer" and trailer:
                 trailer.queue_free()
@@ -433,7 +429,7 @@ func _cargo_warn(j: Dictionary) -> void:
     for mark in Game.CFG.hud.cargo_warn:
         if float(j.cond) <= float(mark) and float(j.get("warned", 101.0)) > float(mark) and float(j.cond) > 0.0:
             j.warned = float(mark)
-            _say("%s DOWN TO %d%%" % [String(j.name).to_upper(), int(mark)], 2.2)
+            _say("%s %d%%" % [String(j.name).to_upper(), int(mark)], 2.2)
 
 var msg_t := 0.0
 func _say(text: String, secs := 2.0) -> void:
@@ -509,7 +505,7 @@ func _process(dt: float) -> void:
         Game.state.gas = maxf(0.0, float(Game.state.gas) - Game.gallons_for(step_miles - boss.extra(prog - step_miles, prog)))
         if not gas_warned and float(Game.state.gas) < Game.tank_gal() * float(C.gas_low_warn) and exits.short():
             gas_warned = true
-            _say("LOW ON GAS · GRAB A GAS CAN", 3.0)
+            _say("LOW GAS", 3.0)
     FxPuffs.road = v
     # ----- steering (you, or the AI when you are on the gun)
     if over == "":
@@ -535,7 +531,7 @@ func _process(dt: float) -> void:
         if sway > float(R.sway_free):
             if not sway_told and over == "" and Game.state.cargo.any(func(j): return j.fragile or j.person != ""):
                 sway_told = true
-                _say("EASY · HARD SWERVING HURTS WHAT YOU CARRY", 2.4)
+                _say("EASY ON THE LOAD", 2.4)
             _hurt_cargo(float(R.swerve_cargo.fragile) * dt, float(R.swerve_cargo.person) * dt)
     rig.position.x = car_x
     feel.tick(dt, v, braking)
@@ -736,7 +732,7 @@ func _hurt_trailer(amount: float) -> void:
         if float(j.cond) <= 0.0:
             Game.state.cargo.erase(j)
             lost.append({"name": j.name, "why": "torn off the trailer"})
-            _say("%s LOST · JOB FAILED" % j.name.to_upper(), 3.0)
+            _say("%s LOST" % j.name.to_upper(), 3.0)
             if trailer:
                 trailer.queue_free()
                 trailer = null
@@ -843,7 +839,7 @@ func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud
         var on_car := zs.any(func(z): return z.st == "grab")
         var on_trailer := zs.any(func(z): return z.st == "grabT")
         if (on_car or on_trailer) and mode == "drive":
-            hud.msg.text = "SWERVE HARD TO SHAKE THEM OFF" if on_car else "THEY ARE ON THE TRAILER · SWERVE"
+            hud.msg.text = "SWERVE HARD" if on_car else "ON THE TRAILER · SWERVE"
         else:
             hud.msg.text = "DRAG TO AIM · HOLD FIRE" if mode == "gun" and not (aim_down or fire_held) else ""
     if over != "" and not hud_ctl.touches.is_empty():

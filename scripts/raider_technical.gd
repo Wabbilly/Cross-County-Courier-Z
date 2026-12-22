@@ -64,7 +64,7 @@ func tick(dt: float, v: float) -> void:
             swipe_t = 1.0
             run._hurt(float(c.swipe), "shove", side)
             Sfx.play("ram_metal", 0.06)
-            run._say("TRADING PAINT WITH THE TECHNICAL", 1.4)
+            run._say("SCRAPING THE TRUCK", 1.4)
             hurt_self(float(c.swipe_self))
 
 func _rolling(dt: float) -> void:      # (shared with the flatbed)
@@ -78,7 +78,7 @@ func come_back() -> void:
     if absf(run.car_x + side * float(c.gap)) > run.ROAD_HALF + 1.8: side = -side
     go_to("return", 8.0)
     Sfx.play("horn", 0.05, 0.0, 0.92, Vector3(x, 1.0, z))
-    run._say("THE TRUCK IS COMING BACK TO RAM YOU", 2.2)
+    run._say("TRUCK COMING TO RAM YOU", 2.2)
 
 func _fury(dt: float, v: float) -> void:
     var m: Dictionary = c.ram
@@ -96,7 +96,7 @@ func _fury(dt: float, v: float) -> void:
             if clear and absf(z - 0.4) < 1.6 and absf(x - beside) < 0.8: go_to("line", randf_range(float(m.wind[0]), float(m.wind[1])))
             elif at <= 0.0: go_to("line", 0.6)
         "line":      # he leans away first: that is the warning
-            run._say("RAM COMING · SWERVE OR BRAKE", 0.3)
+            run._say("RAM COMING · SWERVE", 0.3)
             steer_to(beside + side * 0.8, 5.0, dt)
             drive_to(0.4, 6.0, 6.0, surge, dt, v)
             if at <= 0.0:

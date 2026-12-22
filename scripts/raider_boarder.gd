@@ -65,7 +65,7 @@ func tick(dt: float) -> void:
     remind -= dt
     if remind <= 0.0 and run.over == "":
         remind = 6.0
-        run._say("HE IS ON THE CAR · SWERVE HARD TO THROW HIM OFF", 2.2)
+        run._say("RAIDER ON THE CAR · SWERVE", 2.2)
     beat -= dt
     if beat <= 0.0:
         beat = float(C.every)
@@ -109,7 +109,7 @@ func fall(how: String) -> void:
     doll.let_go(Vector3(out * ev.rng.randf_range(3.0, 5.5), 2.4, ev.rng.randf_range(2.0, 5.0)), Vector3(ev.rng.randf_range(2.0, 5.0), 0.0, -out * 4.0), ev.rng)
     if how == "slip":
         ev.off += 1
-        run._say("HE LOST HIS GRIP", 1.8)
+        run._say("HE FELL OFF", 1.8)
     elif how != "end":
         ev.off += 1
         var money := roundf(float(C.bounty) * ev._tier(ev.C.tier.bounty, run.prog) / 5.0) * 5.0

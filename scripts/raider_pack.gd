@@ -157,10 +157,10 @@ func begin(k: String) -> void:
         "pincer":
             if free.size() == 1: free[0].side = -free[0].side if run.mode != "gun" else 1.0
             else: _even_out(free)
-            _telegraph(["L", "R"] if free.size() > 1 else [("L" if free[0].side < 0.0 else "R") if free.size() > 0 else "L"], "THEY ARE SPLITTING UP" if free.size() > 1 else "HE IS CHANGING SIDES")
+            _telegraph(["L", "R"] if free.size() > 1 else [("L" if free[0].side < 0.0 else "R") if free.size() > 0 else "L"], "BIKES ON BOTH SIDES" if free.size() > 1 else "BIKE CHANGING SIDES")
         "hit_run":
             _even_out(free)
-            _telegraph(["B"], "BIKES DROPPING BACK FOR A RUN" if free.size() > 1 else "HE IS DROPPING BACK FOR A RUN")
+            _telegraph(["B"], "BIKES DROPPING BACK" if free.size() > 1 else "BIKE DROPPING BACK")
         "harass":
             if run.mode != "gun" and randf() < float(C.swap) and free.size() > 0: free.pick_random().side *= -1.0
 

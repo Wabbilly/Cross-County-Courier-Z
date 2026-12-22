@@ -113,7 +113,7 @@ func ride_ahead() -> void:
     if rig: EnemyParts.hold(rig, {"caltrops": "Weapon_Caltrops", "oil": "Weapon_OilCan", "bottle": "Weapon_Bottle"}[drops])
     go_to("ahead", 7.0)
     Sfx.play("bike_rev", 0.05, 0.4, 1.15, Vector3(x, 0.8, z))
-    run._say("ONE IS GETTING IN FRONT", 1.6)
+    run._say("BIKE GETTING IN FRONT", 1.6)
     ev.warn.show_side("F", 2.4)
 
 func _pick(weights: Array) -> int:
@@ -128,7 +128,7 @@ func _pick(weights: Array) -> int:
 func tailgate() -> void:
     go_to("tail", 6.0)
     Sfx.play("bike_rev", 0.05, 0.4, 0.95, Vector3(x, 0.8, z))
-    run._say("ONE IS ON YOUR TAIL", 1.6)
+    run._say("BIKE ON YOUR TAIL", 1.6)
     ev.warn.show_side("B", 2.4)
 
 func make_a_run() -> void:
@@ -218,7 +218,7 @@ func _bat() -> void:
         struck = true
         run._hurt(float(c.bat), run._side_source(clampf(z, -2.4, 2.4)), side)
         Sfx.play("bat_hit", 0.08)
-        run._say("BAT ON THE DOOR · SWERVE INTO THE BIKE", 1.8)
+        run._say("BAT · RAM THE BIKE", 1.8)
 
 func _spray(dt: float, v: float) -> void:
     var m: Dictionary = c.smg
@@ -283,7 +283,7 @@ func _tail(dt: float, v: float) -> void:
     if st == "tail":
         if z < tail + 1.0 and absf(x - run.car_x) < 0.8:
             go_to("crouch", float(P.crouch))
-            run._say("HE IS GOING TO JUMP · SWERVE OR BRAKE", float(P.crouch))
+            run._say("HE WILL JUMP · SWERVE", float(P.crouch))
             ev.warn.show_side("B", float(P.crouch))
         elif at <= 0.0: _settle_down()
         return
@@ -330,7 +330,7 @@ func _run(dt: float, v: float) -> void:
                 x = run.car_x + side * 3.0
                 struck = false
                 go_to("oncoming", 9.0)
-                run._say("ONE IS COMING BACK HEAD-ON", 1.8)
+                run._say("BIKE HEAD-ON", 1.8)
                 ev.warn.show_side("F", 1.8)
                 Sfx.play("bike_rev", 0.05, 0.0, 1.2, Vector3(x, 0.8, -30.0))
         "oncoming":
@@ -355,7 +355,7 @@ func come_back() -> void:
     if randf() < 0.4: side = -side
     go_to("return", 6.0)
     Sfx.play("bike_rev", 0.05, 0.0, 1.1, Vector3(x, 0.8, z))
-    run._say("THE RIDER IS BACK · SWERVE INTO HIM", 2.2)
+    run._say("RIDER BACK · RAM HIM", 2.2)
     ev.warn.show_side("L" if side < 0.0 else "R", 1.6)
 
 func _fury(dt: float, v: float) -> void:
@@ -374,7 +374,7 @@ func _fury(dt: float, v: float) -> void:
             if absf(x - run.car_x) < float(m.reach) + 0.25 and absf(z) < 2.8:
                 run._hurt(float(m.hit), run._side_source(clampf(z, -2.4, 2.4)), side)
                 Sfx.play("bat_hit", 0.1, 0.0, 0.85)
-                run._say("KICKED · SWERVE INTO THE RIDER", 1.6)
+                run._say("KICKED · RAM THE BIKE", 1.6)
                 go_to("rest", randf_range(float(m.every[0]), float(m.every[1])))
             elif at <= 0.0: go_to("rest", randf_range(float(m.every[0]), float(m.every[1])))
     if gone: return

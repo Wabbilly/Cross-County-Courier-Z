@@ -74,6 +74,7 @@ func _go() -> void:
             var name: String = a.trim_prefix("--only=")
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
@@ -130,6 +131,7 @@ func _go() -> void:
     if error == "": error = await _check_terms()
     if error == "": error = await _check_losing()
     if error == "": error = await _check_balance()
+    if error == "": error = await _check_hints()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -2396,6 +2398,9 @@ func _check_balance() -> String:      # hits that grow with the car, big ones sh
 
 func _check_depot(one := "") -> String:      # the way through a depot: the board after a run, Service, paint, jobs on the map, filling the car, setting off, the ads
     return await load("res://scripts/trip_test_depot.gd").new(self).run(one)
+
+func _check_hints(one := "") -> String:      # Settings, calling a run off, dropping a load, the words of a run, hints, saving up, the boss checklist, the title screen
+    return await load("res://scripts/trip_test_hints.gd").new(self).run(one)
 
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",

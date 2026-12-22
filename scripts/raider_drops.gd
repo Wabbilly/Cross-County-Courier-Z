@@ -91,7 +91,7 @@ func tick(dt: float, v: float) -> void:
         run.speed = minf(run.speed, Game.top_speed() * float(C.caltrops.speed))
         run.car_tx = clampf(run.car_tx + flat_side * float(C.caltrops.pull) * dt, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
         run.feel.heave[1] += sin(flat_t * 38.0) * 0.16      # the flat slaps the road
-        if flat_t <= 0.0: run._say("THE TIRE HOLDS AGAIN", 1.6)
+        if flat_t <= 0.0: run._say("TIRE FIXED", 1.6)
     if slip_t > 0.0:
         slip_t -= dt
         run.car_tx = clampf(run.car_tx + slip_dir * float(C.oil.slide) * dt, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
@@ -105,9 +105,9 @@ func _over(i: Dictionary) -> void:
         run._hurt(float(C.caltrops.hurt), "side_front", flat_side)
         run.feel.shake(0.35)
         Sfx.play("tire_pop", 0.05)
-        run._say("TIRE CUT · SLOW UNTIL IT SEALS", 2.6)
+        run._say("FLAT TIRE", 2.6)
     else:
         slip_t = float(C.oil.secs)
         slip_dir = signf(run.car_vx) if absf(run.car_vx) > 0.5 else (1.0 if randf() < 0.5 else -1.0)
         Sfx.play("skid", 0.05, 0.0, 1.1)
-        run._say("OIL · HOLD ON", 1.6)
+        run._say("OIL · SLIDING", 1.6)

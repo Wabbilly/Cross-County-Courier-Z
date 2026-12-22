@@ -285,10 +285,10 @@ func metres_to_fight() -> float: return float(G.fight) - run.exits.metre()
 func _ahead(dt: float, v: float) -> void:
     if run.over != "": return
     var left := metres_to_fight()
-    if left < float(C.road.boards[0]) + 120.0: once("who", "%s HOLDS THE ROAD INTO\n%s" % [String(who.name).to_upper(), the_region().to_upper()], 4.0)
+    if left < float(C.road.boards[0]) + 120.0: once("who", "%s\nHOLDS %s" % [String(who.name).to_upper(), the_region().to_upper()], 4.0)
     if not exit.is_empty():
         var to_exit: float = float(exit.from) - run.exits.metre()
-        if to_exit < 170.0 and run.exits.metre() < float(exit.at): once("exit", "LAST EXIT · TAKE IT TO TURN BACK\nWITH YOUR LOAD", 4.5)
+        if to_exit < 170.0 and run.exits.metre() < float(exit.at): once("exit", "LAST EXIT · TURN BACK", 4.5)
         if run.exits.metre() >= float(exit.at) and not told.has("passed"):
             told.passed = true
             if run.car_x > run.ROAD_HALF + float(Game.CFG.exits.take_at):
@@ -324,7 +324,7 @@ func _begin() -> void:
     run.hud.mid.move_child(bar, run.hud.race.get_index() + 1)
     bar.setup(self)
     Sfx.play("boss_horn", 0.02, 0.0, 1.0, Vector3(hauler.x, 2.0, hauler.z))
-    say("SHOOT OUT THE STRIPED PARTS", 3.0)
+    say("SHOOT THE STRIPED PARTS", 3.0)
     for z in run.zs:
         if not z.has("veh") and z.z < -30.0 and z.st in ["walk", "wait"]: z.st = "dead"
 
@@ -338,7 +338,7 @@ func _going_on(dt: float, v: float) -> bool:
         return false
     # too far behind him for too long: he is gone
     lost_t = lost_t + dt if hauler.gap() > float(C.let_go.gap) else 0.0
-    if lost_t > 0.4: run._say("HE IS GETTING AWAY · CATCH UP OR TURN BACK", 0.3)
+    if lost_t > 0.4: run._say("LOSING HIM · CATCH UP", 0.3)
     if lost_t > float(C.let_go.secs):
         turn_back("Let %s go" % who.name)
         return false
@@ -535,7 +535,7 @@ func _swing(dt: float, v: float) -> void:
             if run.mode == "gun": side = 1.0      # (where you can shoot at him)
             if absf(run.car_x + side * float(S.line)) > keep + 0.8: side = -side
             act_data.side = side
-            say("HE IS DROPPING BACK · %s" % ("GUN SIDE" if side > 0.0 else "DRIVER SIDE"), 1.8)
+            say("HAULER · %s" % ("GUN SIDE" if side > 0.0 else "DRIVER SIDE"), 1.8)
         var to: float = clampf(run.car_x + float(act_data.side) * float(S.line), -keep, keep)
         hauler.steer_to(to, float(C.drive.lateral) * 1.9, dt)
         var clear: bool = absf(hauler.x - run.car_x) > 3.1
@@ -626,7 +626,7 @@ func _mines(dt: float) -> void:
         rest.shuffle()
         for l in rest.slice(0, n - 1): mine_spots.append(run.LANES[l])
         for x in mine_spots: mines.aim(x, hauler.tail_z() + 7.0, float(M.wind))
-        once("mines", "MINES · STAY OUT OF THE RED RINGS", 2.4)
+        once("mines", "MINES · MISS THE RED RINGS", 2.4)
     mine_t += dt
     var k := clampf(mine_t / float(M.wind), 0.0, 1.0)
     EnemyParts.move(hauler.rig, "Mine_Arm", smoothstep(0.35, 1.0, k))
@@ -648,9 +648,9 @@ func _mines(dt: float) -> void:
 func broke(k: String) -> void:
     order.append(k)
     var d: Dictionary = hauler.spots[k].def
-    var over := {"zombies": "NO MORE ZOMBIES", "bikes": "NO MORE BIKES", "gunmen": "NO MORE GUNMEN", "mines": "NO MORE MINES", "swing": "THE TRAILER CANNOT SWING"}
+    var over := {"zombies": "NO MORE ZOMBIES", "bikes": "NO MORE BIKES", "gunmen": "NO MORE GUNMEN", "mines": "NO MORE MINES", "swing": "NO MORE SWINGS"}
     if hauler.can(String(d.shuts)): say("%s GONE" % d.says, 1.6)
-    else: say("%s GONE · %s" % [d.says, over[d.shuts]], 2.4)
+    else: say(over[d.shuts], 2.4)
     if String(d.shuts) == "swing" and act == "swing" and not hauler.can("swing"): _rest()
     if String(d.shuts) == "mines":
         for r in mines.rings: r.t = r.all
@@ -671,7 +671,7 @@ func _expose() -> void:
     swap = ""
     hauler.bend_to = float(C.last.angle) * (1.0 if hauler.x < 0.0 or run.mode == "gun" else -1.0)      # out over the emptier half of the road
     hauler.bend_rate = 0.7
-    say("HIS TRAILER IS FINISHED · THE ARMOR IS COMING OFF", 2.4)
+    say("HIS ARMOR IS COMING OFF", 2.4)
     Sfx.play("boss_horn", 0.03, 0.0, 0.85, Vector3(hauler.x, 2.0, hauler.z))
 
 func _last(dt: float, v: float) -> void:
@@ -684,7 +684,7 @@ func _last(dt: float, v: float) -> void:
         act_n += 1
         if act_n == 3:
             hauler.expose(float(C.driver.hp) * tier_of("tough") * lerpf(float(C.with_car[0]), float(C.with_car[1]), Game.upgrade_share()))
-            say("THE CAB IS OPEN · SHOOT THE DRIVER" if run.mode == "gun" else "GET BEHIND THE CAB · SHOOT THE DRIVER", 3.0)
+            say("SHOOT THE DRIVER" if run.mode == "gun" else "GET BEHIND THE CAB · SHOOT", 3.0)
     var gun: bool = run.mode == "gun"      # with you on the gun he is beside the car, over on that side
     if gun: hauler.steer_to(float(L.gun_x), float(L.lateral), dt)
     else: _weave(dt, float(L.lateral), float(L.weave))
@@ -698,7 +698,7 @@ func _last(dt: float, v: float) -> void:
                 swap_t = float(L.warn)
                 swap_v = v
                 Sfx.play("boss_horn", 0.03, 0.0, 1.1, Vector3(hauler.x, 2.0, hauler.z))
-                say("THE TRAILER IS COMING OVER · BRAKE", 1.6)
+                say("TRAILER SWING · BRAKE", 1.6)
         "warn":
             if not gun: stand += 7.5      # he drops back into you for it
             _strip(hauler.x - side * 3.0, 4.6, hauler.z + 0.5, hauler.tail_z() + 0.5)
@@ -814,7 +814,7 @@ func _win() -> void:
     run.events.push_front("Beat %s: +%s" % [who.name, UI.money(paid)])
     run.events.insert(1, "Every road into %s is open" % the_region())
     Game.open_gate(G.region)
-    run._say("%s IS DOWN · +%s\nEVERY ROAD INTO %s IS OPEN" % [String(who.name).to_upper(), UI.money(paid), the_region().to_upper()], 5.0)
+    run._say("%s DOWN · +%s\n%s IS OPEN" % [String(who.name).to_upper(), UI.money(paid), the_region().to_upper()], 5.0)
     Sfx.play("win")
     if bar: bar.visible = false
 
@@ -843,7 +843,7 @@ func turn_back(why: String, ramp := {}) -> void:
     run.over = "turn"
     run.over_t = float(run.R.end_wait.wreck)
     if not ramp.is_empty(): run.ramp_drive.leave(ramp)
-    else: run._say("HE IS GONE · TURNING BACK", 3.0)
+    else: run._say("TURNING BACK", 3.0)
 
 func _lost() -> void:
     state = "gone"

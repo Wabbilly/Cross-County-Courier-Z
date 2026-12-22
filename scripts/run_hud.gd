@@ -48,11 +48,8 @@ func setup(r) -> void:
     run = r
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
-    font = ThemeDB.fallback_font
-    var fv := FontVariation.new()
-    fv.base_font = font
-    fv.variation_embolden = 0.7
-    bold = fv
+    font = UI.font("bold")      # the menus' lettering
+    bold = UI.font("heavy")
     _load_car()
     var edges := UI.safe_edges(self)      # keep clear of the notch and the home bar (try it on a computer:  -- --notch=55,30)
     safe_top = edges.x
@@ -339,7 +336,7 @@ func _threat_badge(c: Vector2, e: Dictionary, a: float) -> void:
             draw_line(c + Vector2(5, 5), c + Vector2(9, 0), ink, 2.3, true)
             if int(e.n) > 1:
                 draw_circle(c + Vector2(12, -12), 8.0, RED, true, -1.0, true)
-                _text(c + Vector2(12, -7.5), str(int(e.n)), 12, Color.WHITE, 1)
+                _text(c + Vector2(12, -7.0), str(int(e.n)), 14, Color.WHITE, 1)
         "bike":      # head on: bars, lamp, one wheel
             draw_line(c + Vector2(-8, -4), c + Vector2(8, -4), ink, 2.2, true)
             draw_circle(c + Vector2(0, -8), 3.4, ink, true, -1.0, true)
@@ -362,11 +359,11 @@ func _draw_top() -> void:
     draw_style_box(_box("sign_in", SIGN, [5, 5, 5, 5], Color.WHITE, 2, false), Rect2(64, 62, 260, 27))
     var name: String = Game.towns[run.run.to].name
     var mi := "%d mi" % int(ceil(left))
-    var px := 14
-    while px > 10 and bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + bold.get_string_size(mi, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 10.0 > 209.0:
+    var px := 19
+    while px > 13 and bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + bold.get_string_size(mi, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 10.0 > 209.0:
         px -= 1
-    _text(Vector2(108, 81), name, px, Color.WHITE)
-    _text(Vector2(316, 81), mi, px, Color.WHITE, 2)
+    _text(Vector2(110, 82), name, px, Color.WHITE)
+    _text(Vector2(316, 82), mi, px, Color.WHITE, 2)
     # trip line: start dot, the part driven, the car's marker, dashes for what is left, flag at the end
     var x0 := 118.0
     var x1 := 316.0
@@ -410,7 +407,7 @@ func _draw_dial(c: Vector2) -> void:
         draw_line(c + d * (R - 3.0), c + d * (R - (8.0 if major else 5.5)), CREAM, 1.6 if major else 1.0, true)
         if major:
             var lp := c + d * (R - (19.0 if mph >= 100 else 16.0))
-            _text(lp + Vector2(0, 3.8), str(mph), 11, CREAM, 1)
+            _text(lp + Vector2(0, 4.6), str(mph), 13, CREAM, 1)
     # gas, in the gap at the bottom of the dial: empty on the left, full on the right
     var gf: float = clampf(float(Game.state.gas) / Game.tank_gal(), 0.0, 1.0)
     var short: bool = run.exits.short()
@@ -422,7 +419,7 @@ func _draw_dial(c: Vector2) -> void:
     draw_arc(c, R - 7.0, a0, deg_to_rad(108.0), 8, RED, 5.5, true)
     _gas_mark(c, R, a0, a1)
     _pump(c + Vector2(0, 12.5), CREAM)
-    _text(c + Vector2(0, 31), str(int(Game.range_miles())), 12, RED if short else CREAM, 1)
+    _text(c + Vector2(0, 32), str(int(Game.range_miles())), 15, RED if short else CREAM, 1)
     # speed
     var mph_now: float = run.speed * float(Game.CFG.world_speed) * 2.237
     var nd := _dir(135.0 + 270.0 * clampf(mph_now / 120.0, 0.0, 1.0))
@@ -503,7 +500,7 @@ func _draw_can(at: Vector2) -> void:      # the ammo can: what is left of the re
     draw_rect(Rect2(25, 12, 6, 7), Color("2c3418"))
     var share: float = float(Game.state.ammo) / float(Game.CFG.ammo_max)
     var low: bool = share < float(Game.CFG.hud.ammo_low)
-    _text(Vector2(28, 38), "%d%%" % int(ceil(share * 100.0)), 19, Color(RED.lightened(0.25), _flash()) if low else Color("f5d547"), 1)
+    _text(Vector2(28, 39), "%d%%" % int(ceil(share * 100.0)), 23, Color(RED.lightened(0.25), _flash()) if low else Color("f5d547"), 1)
 
 func trailer_color(share: float) -> Color:      # green at full, through yellow and orange, to dark red
     var prev: Array = TRAILER_SCALE[0]
@@ -559,7 +556,7 @@ func _draw_bottom() -> void:
             elif not ready: share = 1.0 - run.boost_cool / maxf(0.01, float(bp.cooldown))
             _ring(_c_nos(), 31.0, NEEDLE if burning else Color("6fb1ff"), share)
             var nc := _button(_c_nos(), 27.0, CAP_BLUE, "nos", not ready and not burning)
-            _text(nc + Vector2(0, 5.5), "NOS", 15, Color(1, 1, 1, 0.6 if (not ready and not burning) else 1.0), 1)
+            _text(nc + Vector2(0, 6.5), "NOS", 19, Color(1, 1, 1, 0.6 if (not ready and not burning) else 1.0), 1)
         else:
             draw_circle(_c_nos(), 27.0, Color(0.07, 0.07, 0.075, 0.55), true, -1.0, true)
             for i in range(18):
@@ -575,7 +572,7 @@ func _draw_bottom() -> void:
         _ring(_c_fire(), 42.0, NEEDLE, 1.0 - run.heat / Game.belt())
     var dead: bool = (out or (cooling and not (run.mode == "drive" and run.guns.has_nose()))) and not _gun_handgun()      # the headlight guns fire on while the main gun cools
     var fc := _button(_c_fire(), 38.0, CAP_RED, "fire", dead)
-    _text(fc + Vector2(0, 8), "FIRE", 22, Color(1, 1, 1, 0.6 if dead else 1.0), 1)
+    _text(fc + Vector2(0, 10), "FIRE", 28, Color(1, 1, 1, 0.6 if dead else 1.0), 1)
     # camera
     var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
     _eye_icon(ec)

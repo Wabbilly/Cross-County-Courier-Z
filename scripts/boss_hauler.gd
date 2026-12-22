@@ -200,7 +200,7 @@ func shot(tg: Dictionary, amount: float) -> void:
         Sfx.play("ricochet", 0.1, 0.3, 1.0, Vector3(tg.x, 1.5, tg.z))
         if told_armor < 3 and b.state == "fight" and b.say_t <= 0.0:
             told_armor += 1
-            b.say("THE TRAILER IS IN THE WAY · GET BEHIND THE CAB" if not driver.is_empty() else "ARMOR · SHOOT THE STRIPED PARTS", 2.0)
+            b.say("GET BEHIND THE CAB" if not driver.is_empty() else "SHOOT THE STRIPED PARTS", 2.0)
 
 func hurt_spot(k: String, amount: float) -> void:
     var s: Dictionary = spots[k]

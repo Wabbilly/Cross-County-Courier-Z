@@ -373,7 +373,7 @@ func _bottles(dt: float, _v: float) -> void:
             if absf(run.car_x - float(b.aim)) < 1.3 and run.over == "":      # it lands where the car was when it was thrown
                 run._hurt(float(b.dmg), "fire", side)
                 Fx.fire(run.rig, Vector3(-0.95, 1.25, 0.1 * -side), 0.8, 1.6)
-                run._say("FIRE BOTTLE · SWERVE INTO THE BIKE", 1.8)
+                run._say("FIRE BOTTLE · RAM THE BIKE", 1.8)
             else:      # missed: it burns on the road and is left behind
                 var spot := Node3D.new()
                 add_child(spot)

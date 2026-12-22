@@ -175,7 +175,7 @@ func _main_gun(dt: float, firing: bool) -> void:
             if hit != null: run.shots.strike(hit, Game.gun_damage(), muzzle)
     if out_of_ammo and firing and run.mode == "drive":
         Sfx.play("empty", 0.05, 0.35)
-        run._say("OUT OF AMMO · THE GUNNER IS ON HIS HANDGUN", 1.2)
+        run._say("OUT OF AMMO", 1.2)
     if run.cool > 0.0:
         run.cool -= dt
         if run.cool <= 0.0: run.heat = 0.0

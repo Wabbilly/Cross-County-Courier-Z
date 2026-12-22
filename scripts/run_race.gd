@@ -105,17 +105,17 @@ func _show_banner() -> void:
     banner = UI.panel(Color(UI.BG, 0.92), 14, 10)
     var v := UI.vbox(6)
     banner.add_child(v)
-    var l := UI.label("STREET RACE? First to the banner takes %s." % UI.money(stake), 15, UI.WARN)
+    var l := UI.label("STREET RACE · %s" % UI.money(stake), 19, UI.WARN, "heavy")
     l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     v.add_child(l)
     var row := UI.hbox(8)
     v.add_child(row)
-    var yes := UI.button("RACE · bet %s" % UI.money(stake), true, 16)
+    var yes := UI.button("Race", true, 20)
     yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     yes.custom_minimum_size = Vector2(0, 54)
     yes.pressed.connect(accept)
     row.add_child(yes)
-    var no := UI.button("No thanks", false, 15)
+    var no := UI.button("No", false, 18)
     no.custom_minimum_size = Vector2(110, 54)
     no.pressed.connect(decline)
     row.add_child(no)
@@ -149,7 +149,7 @@ func _drive(dt: float) -> void:
         nos_at = 0.0
         nos_t = float(c.nitrous.secs)
         Sfx.play("boost", 0.03, 0.0, 1.1, Vector3(rx, 0.8, rz))
-        run._say("THE ROADSTER HIT ITS NITROUS", 1.4)
+        run._say("ROADSTER ON NITROUS", 1.4)
     if nos_t > 0.0:
         nos_t -= dt
         pace += top * float(c.nitrous.power)
@@ -211,7 +211,7 @@ func tick(dt: float, v: float) -> void:
                 nos_at = float(c.seconds) * randf_range(float(c.nitrous.at[0]), float(c.nitrous.at[1]))
                 _finish_line()
                 Sfx.play("beep", 0.0, 0.0, 1.5)
-                run._say("GO! FIRST TO THE BANNER", 1.5)
+                run._say("GO!", 1.5)
         "racing":
             t += dt
             _drive(dt)
@@ -221,7 +221,7 @@ func tick(dt: float, v: float) -> void:
                 run.speed = minf(run.speed, rv)
             finish.position.z += v * dt
             finish_z = finish.position.z
-            run.hud.race.text = "RACE · %d m TO GO · %s%s" % [int(maxf(0.0, -finish_z)), "SIDE BY SIDE" if absf(rz) < 1.5 else "%d m %s" % [roundi(absf(rz)), "AHEAD" if rz > 0.0 else "BEHIND"], "\nSLIPSTREAM" if drafting else ("\nTUCK IN BEHIND IT" if rz < -4.0 and draft < 0.2 and run.mode == "drive" else "")]
+            run.hud.race.text = "%d m TO GO · %s%s" % [int(maxf(0.0, -finish_z)), "SIDE BY SIDE" if absf(rz) < 1.5 else "%d m %s" % [roundi(absf(rz)), "AHEAD" if rz > 0.0 else "BEHIND"], "\nSLIPSTREAM" if drafting else ""]
             if run.over == "arrive":      # the depot came first: nobody won, nobody pays
                 _void()
             elif run.over != "":
@@ -297,4 +297,4 @@ func _end(won: bool, why: String) -> void:
         Game.state.stats.races_lost = int(Game.state.stats.races_lost) + 1
         run.events.append("%s: -%s" % ["Lost the street race" if why == "" else why, UI.money(stake)])
         Sfx.play("lose")
-        run._say("THE ROADSTER TOOK IT · -%s" % UI.money(stake), 3.0)
+        run._say("YOU LOST · -%s" % UI.money(stake), 3.0)

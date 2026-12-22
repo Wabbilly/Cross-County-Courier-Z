@@ -47,7 +47,7 @@ func tick(dt: float, v: float) -> void:
             swipe_t = 1.0
             run._hurt(float(c.swipe), "shove", side)
             Sfx.play("ram_metal", 0.06)
-            run._say("TRADING PAINT WITH THE FLATBED", 1.4)
+            run._say("SCRAPING THE FLATBED", 1.4)
             hurt_self(float(c.swipe_self))
 
 func _rifle(g: Dictionary, dt: float) -> void:

@@ -62,8 +62,8 @@ var bottom: PanelContainer
 var sheet: VBoxContainer
 var over: Control        # what floats over the scene: the Yours / new part switch
 var crew_aboard := false      # the trip test puts the crew back in their seats to look at their hands
-var settings_note := ""
-var reset_armed := false      # Start over needs a second tap
+var settings := SettingsSheet.new()
+var drop_armed := false       # dropping a load for good needs a second tap
 var scroll_at := 0.0
 
 func _ready() -> void:
@@ -242,7 +242,8 @@ func _pick(id: String) -> void:
     sel = "" if id == sel else id
     if sel != "" and String(_spot(sel)[4]) != "":
         tab = String(_spot(sel)[4])
-    reset_armed = false
+    settings.reset_armed = false
+    drop_armed = false
     trying = true
     if sel != was:
         choice = {}
@@ -528,10 +529,30 @@ func _load_sheet(slot: String) -> void:
             choice = {}
             refresh())
         sheet.add_child(off)
+    else: sheet.add_child(_drop_button(j))
     if float(j.cond) < 100.0:
         _cargo_care(j)
     else:
         _go("Keep it", "", _pick.bind(""))
+
+# Leaving a load from another depot here for good (decided Dec 19): the fee is on the button, and it takes a second tap.
+func _drop_button(j: Dictionary) -> Button:
+    var fee := UI.money(Game.drop_fee(j))
+    var b := UI.button("Tap again: drop it for %s" % fee if drop_armed else "Drop it, %s" % fee, false, 18)
+    if drop_armed: UI._letters(b, UI.BAD, 18, "bold")
+    b.pressed.connect(func():
+        if not drop_armed:
+            drop_armed = true
+            refresh()
+            return
+        drop_armed = false
+        Game.drop_load(j)
+        Sfx.play("load", 0.04)
+        sel = ""
+        choice = {}
+        _look_at_tab()
+        refresh())
+    return b
 
 # How the load (or the passenger) is holding up, and a button to pay for putting it fully right.
 # Arriving at a depot already restores some for free (CFG.arrival_restore).
@@ -1024,87 +1045,10 @@ func _service_plate(r: Dictionary, cash: float) -> PanelContainer:
         h.add_child(UI.middle(free))
     return p
 
-# ---------- Settings: sound, and when the store is switched on: remove ads, Restore Purchases, privacy choices.
+# ---------- Settings (scripts/settings_sheet.gd)
 func _settings_sheet() -> void:
     _back_row("Settings")
-    var snd := UI.button("Sound: on" if Sfx.on() else "Sound: off", false, 19)
-    snd.pressed.connect(func():
-        Sfx.set_on(not Sfx.on())
-        refresh())
-    sheet.add_child(snd)
-    sheet.add_child(_hit_size_row())
-    if Store.enabled():
-        if Store.no_ads():
-            sheet.add_child(UI.label("Ads removed. Thank you. Reward ads stay available if you want a bonus.", 18, UI.GOOD))
-        else:
-            var price: String = Store.price_text()
-            var buy := UI.button("Remove ads" + (", " + price if price != "" else ""), true, 21)
-            buy.custom_minimum_size = Vector2(0, 52)
-            buy.disabled = Store.busy
-            buy.pressed.connect(Store.buy_remove_ads)
-            sheet.add_child(buy)
-            sheet.add_child(UI.label("One purchase, kept for good. It removes the ads that show at a depot after a run. Reward ads you choose to watch stay.", 17, UI.MUT))
-        var restore := UI.button("Restore Purchases", false, 19)
-        restore.disabled = Store.busy
-        restore.pressed.connect(func():
-            Store.restore(func(found: int):
-                settings_note = "Purchases restored." if found > 0 else "Nothing to restore on this account."
-                refresh()))
-        sheet.add_child(restore)
-        if settings_note != "":
-            sheet.add_child(UI.label(settings_note, 17, UI.MUT))
-        if Store.privacy_available():
-            var privacy := UI.button("Privacy choices", false, 19)
-            privacy.pressed.connect(Store.show_privacy)
-            sheet.add_child(privacy)
-    var again := UI.button("Tap again: erase this save and start over" if reset_armed else "Start over", false, 19)
-    if reset_armed:
-        UI._letters(again, UI.BAD, 19, "bold")
-    again.pressed.connect(func():
-        if reset_armed:
-            Game.new_game(Game.start_town, true)      # the sound switch and a remove-ads purchase are kept
-            settings_note = ""
-            get_parent().go("garage")
-        else:
-            reset_armed = true
-            refresh())
-    sheet.add_child(again)
-    var stamp := FileAccess.get_file_as_string("res://build.txt").strip_edges()
-    sheet.add_child(UI.label("Build %s. Fonts: Barlow, Saira Stencil, Kalam and Overpass, under the SIL Open Font License." % (stamp if stamp != "" else "unknown"), 16, UI.MUT))
-
-# How big the mark is on a hit: a slider, with a hit and a kill as they will look on a bright road and on a dark one.
-func _hit_size_row() -> Control:
-    var C: Dictionary = Game.CFG.sight
-    var col := UI.vbox(0)
-    var top := UI.hbox(8)
-    top.add_child(UI.grow(UI.line("Hit marker size", 19, UI.INK, "bold")))
-    var says := UI.line("", 19, UI.WARN, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
-    says.custom_minimum_size.x = 60.0
-    top.add_child(says)
-    col.add_child(top)
-    var row := UI.hbox(14)
-    var s := UI.slider(float(C.hit_least) * 100.0, float(C.hit_most) * 100.0, 5.0, "Hit marker size")
-    row.add_child(UI.grow(s))
-    var show := Control.new()
-    show.custom_minimum_size = Vector2(116, 58)
-    show.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    show.draw.connect(func():
-        for i in range(2):
-            var r := Rect2(i * 59.0, 0, 57, 58)
-            show.draw_rect(r, Color("d2ad7c") if i == 0 else Color("2b2a2c"))
-            RunSight.aim_mark(show, r.get_center(), 0.3, RunSight.INK if i == 0 else Color("ff4a35"), Game.hit_size())
-            RunSight.cross(show, r.get_center(), 0.8, i == 1, Game.hit_size()))
-    row.add_child(show)
-    col.add_child(row)
-    var tell := func(): says.text = "%d%%" % int(round(Game.hit_size() * 100.0))
-    s.set_value_no_signal(Game.hit_size() * 100.0)
-    tell.call()
-    s.value_changed.connect(func(v: float):
-        Game.state.settings.hit_size = v / 100.0
-        tell.call()
-        show.queue_redraw())
-    s.drag_ended.connect(func(_changed: bool): Game.save_game())
-    return col
+    settings.fill(sheet, refresh, func(): get_parent().go("garage"))
 
 # ---------- placards on the car
 func _fill_pins() -> void:

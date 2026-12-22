@@ -274,6 +274,20 @@ static func up_mark(on: Control, wide := 20.0) -> void:
         m.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6) * k, c + Vector2(5.5, 0) * k, c + Vector2(2, 0) * k, c + Vector2(2, 5.5) * k, c + Vector2(-2, 5.5) * k, c + Vector2(-2, 0) * k, c + Vector2(-5.5, 0) * k]), Color.WHITE))
     on.add_child(m)
 
+# A setting that is on or off: its sign, its name, and a switch. The whole row is the button.
+static func switch(sign_: String, name_: String, on: bool, act: Callable) -> Button:
+    var b := skin_button("spot", "%s: %s" % [name_, "on" if on else "off"])
+    b.custom_minimum_size = Vector2(0, 46)
+    b.draw.connect(func():
+        var y := b.size.y / 2.0
+        icon(b, sign_, Vector2(14, y - 10), 20, INK if on else MUT)
+        b.draw_string(font("bold"), Vector2(46, y + 7), name_, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 116.0, 19, INK if on else MUT)
+        var r := Rect2(b.size.x - 62.0, y - 12.0, 48, 24)
+        b.draw_style_box(box(MARK if on else Color("0d0e0f"), 12, 0, LINE), r)
+        b.draw_circle(Vector2(r.end.x - 12.0 if on else r.position.x + 12.0, y), 9.0, INK if on else MUT, true, -1.0, true))
+    b.pressed.connect(act)
+    return b
+
 static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     var p := ProgressBar.new()
     p.min_value = 0.0
@@ -369,6 +383,7 @@ static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
                 c.draw_line(at + (Vector2(8, 8) + d * 4.0) * k, at + (Vector2(8, 8) + d * 7.2) * k, color, 2.6 * k)
             c.draw_arc(at + Vector2(8, 8) * k, 4.0 * k, 0, TAU, 24, color, 2.6 * k, true)
         _:
+            if UiIcons.has(id): return UiIcons.draw(c, id, at, s, color)
             for ring in ICONS[id]:
                 var pts := PackedVector2Array()
                 for i in range(0, ring.size(), 2): pts.append(at + Vector2(ring[i], ring[i + 1]) * k)

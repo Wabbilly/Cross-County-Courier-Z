@@ -61,7 +61,7 @@ func tick(dt: float, v: float) -> void:
         return
     if state == "warned":
         warn_t -= dt
-        run._say("ROADBLOCK · TAKE THE %s LANE%s" % [LANE_NAMES[open_lanes[0]], "\nOR SHOOT THE RED DRUMS" if drums and not blown else ""], 0.3)
+        run._say("ROADBLOCK · %s LANE%s" % [LANE_NAMES[open_lanes[0]], "\nOR SHOOT THE DRUMS" if drums and not blown else ""], 0.3)
         if warn_t <= 0.0:
             state = "live"
     mark.position.z += v * dt

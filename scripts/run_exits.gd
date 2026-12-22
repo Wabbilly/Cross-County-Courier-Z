@@ -146,7 +146,7 @@ func tick(dt: float) -> void:
             if steers_in(next) or run.car_x > run.ROAD_HALF + float(C.take_at):
                 taken = next
                 return
-            if tag == "low" and kind(next) != "stop": run._say("NOT ENOUGH GAS FOR THE NEXT DEPOT", 3.0)
+            if tag == "low" and kind(next) != "stop": run._say("TOO LITTLE GAS", 3.0)
             _ahead()
     _signs()
 
