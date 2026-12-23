@@ -45,7 +45,7 @@ func _ready() -> void:
             RenderingServer.render_loop_enabled = false      # only the frames that are kept are drawn
     get_tree().quit()
 
-# --time: what the messages cost the processor, by leaving them out and putting them back, a second at a time.
+# --time (with --headless --fixed-fps 60): what the messages cost the processor, by leaving them out and putting them back, a second at a time.
 func _time() -> void:
     main = load("res://scripts/main.gd").new()
     add_child(main)
