@@ -6,8 +6,8 @@ extends RefCounted
 const DATA := {
     "gates": true,                 # false: no road is shut anywhere (and no save is told about the gates)
     # what the map says about your chances (scripts/boss_ready.gd): the guns' damage a second against his health, times what the car can take to the power of
-    # "armor", over "one" = 1 when a car should win. nose: how much of the headlight guns lands; front: how much of the front end's share of a ram counts.
-    "odds": {"one": 400.0, "armor": 0.3, "nose": 0.5, "front": 0.5},
+    # "armor", over "one" (by danger) = 1 when a car should win. nose: how much of the headlight guns lands; front: how much of the front end's share of a ram counts.
+    "odds": {"one": [400.0, 400.0, 400.0, 450.0], "armor": 0.3, "nose": 0.5, "front": 0.5},
     "nearly": 0.8,                 # this share of it counts as close
     # ---- the road to him. The trip gets extra road put in just before the state line, so the fight never runs into a depot; what is left of it
     # after the fight is taken out again beyond the haze. None of it counts as miles or burns gas.
