@@ -25,6 +25,8 @@ var net := 0.0
 var haul := 0.0                # everything earned on this run: loads, bounties, races, the boss, and what was picked up at this depot's prices
 var taking: Button             # the boosted take, for an ad (note N41)
 var taken := false
+var saving: Button             # after a wreck: the load back, for an ad (note N43, scripts/save_load.gd)
+var saved := []                # what it brought back
 var extras: HBoxContainer      # over the main button: the upgrade you can afford
 var below: HBoxContainer       # under it: going on without Service
 
@@ -120,8 +122,17 @@ func _board() -> void:
         _row(String(d.name), cuts[0] if fits else "", UI.money(d.net))
         if not fits and not cuts.is_empty(): _words(", ".join(cuts), DUST)
         haul += float(d.net)
+    var gone: Array = SaveLoad.loads(sum) if Store.enabled() else []      # what went down with the car, with its pay while an ad can still bring it back
     for l in sum.lost:
-        _row(String(l.name), "lost", "$0", SORE)
+        var how := "lost"
+        for j in gone:
+            if l.why == SaveLoad.WHY and j.name == l.name:
+                how = "was %s" % UI.money(j.pay)
+                gone.erase(j)
+                break
+        _row(String(l.name), how, "$0", SORE)
+    for j in saved:
+        _row(String(j.name), "saved", "%d%%" % int(round(float(j.cond))), GOLD)
     var notes := []
     for e in sum.events:      # "Won the street race: +$80" goes in the sum; anything else is a note
         var text := String(e)
@@ -260,6 +271,7 @@ func _next() -> void:
             extras.add_child(UI.grow(Savings.meter(go.call("garage", {"tab": "custom", "part": opens} if not opens.is_empty() else {"tab": "custom"}))))
         else: extras.add_child(UI.grow(UI.space()))
         frame.sheet.add_child(extras)
+    _save_button()
     var bill := Depot.bill()
     var b := UI.go_button("Service, %s" % UI.money(bill) if bill > 0.0 else "Service", "" if bill > 0.0 else "all good")
     if bill > 0.0: UI.sub_line(b, Depot.rows().filter(func(r): return float(r.cost) >= 0.5).map(func(r): return [r.icon, UI.money(r.cost), UI.DARK_BAD if Depot.low(r.share) else UI.DARK]))
@@ -274,12 +286,61 @@ func _next() -> void:
     below.add_child(UI.grow(skip))
     _boost_button()
     frame.sheet.add_child(below)
+    if is_instance_valid(saving) and not saving.is_queued_for_deletion(): get_tree().process_frame.connect(_fit, CONNECT_ONE_SHOT)      # (once the board has its size)
+
+# A full car and an eventful run fill the board. Then the tag makes room for the button that saves the load, and if that is not enough the button
+# goes beside the one that goes on, so the tabs stay on the screen.
+func _fit() -> void:
+    if not is_instance_valid(saving) or saving.get_parent() != frame.sheet: return
+    var tall := func(): return frame.col.get_combined_minimum_size().y > get_viewport_rect().size.y - UI.safe_edges(self).x
+    if tall.call() and is_instance_valid(extras): extras.visible = false
+    if tall.call():
+        saving.reparent(below)
+        saving.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+# After a wreck with a load on board, a row of its own over Service: all of it back for one ad. The screen has one ad button, so the boosted take stays
+# away. Like that one it only comes alive when the total has counted up. Not pressing it, or closing the game, leaves the load lost.
+func _save_button() -> void:
+    if not SaveLoad.offered(sum): return
+    var pay := UI.money(SaveLoad.worth(sum))      # (no plus: it is paid when they are delivered)
+    var how := "Back to %s, %d%% condition" % [Game.towns[SaveLoad.town(sum)].name, int(SaveLoad.best(sum))]
+    saving = UI.button("", false, 19)
+    saving.accessibility_name = "Save the load, %s when delivered. %s: watch an ad" % [pay, how]
+    saving.custom_minimum_size = Vector2(0, 56)
+    saving.draw.connect(func():
+        UI.icon(saving, "play", Vector2(13, 17), 22, UI.GOOD)
+        var wide := saving.size.x > 260.0      # a row of its own; else it stands beside the button that goes on (_fit)
+        var pw := UI.text_width(pay, 24, "heavy")
+        var room_ := saving.size.x - 48.0 - (pw + 26.0 if wide else 6.0)
+        saving.draw_string(UI.font("bold"), Vector2(46, 24), "Save the load", HORIZONTAL_ALIGNMENT_LEFT, room_, 20 if wide else 18, UI.INK)
+        if wide: saving.draw_string(UI.font("body"), Vector2(46, 45), how, HORIZONTAL_ALIGNMENT_LEFT, room_, UI.fit_size(how, room_, 16, 13, "body"), UI.MUT)
+        saving.draw_string(UI.font("heavy"), Vector2(saving.size.x - pw - 14.0, 37) if wide else Vector2(46, 46), pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 24 if wide else 20, UI.GOOD))
+    saving.disabled = true
+    saving.modulate.a = 0.0
+    saving.pressed.connect(func(): Store.reward("Watch it to the end to keep what was on board.", _load_saved))
+    frame.sheet.add_child(saving)
+
+func _load_saved() -> void:      # the ad was watched: the car stands at the last depot it passed, with the load, and the board is written again
+    var back := SaveLoad.loads(sum)
+    if not SaveLoad.take(sum): return
+    saved = back
+    var town: String = Game.towns[sum.at].name
+    room.set_town(town)
+    frame.says = {"jobs": "Continue in %s" % town}
+    frame.alert = ScreenFrame.needs_service()
+    for c in frame.sheet.get_children():
+        frame.sheet.remove_child(c)
+        c.queue_free()
+    haul = 0.0
+    _board()
+    _next()
+    _count(net)
 
 # The second button under Service: everything this run earned once more, or half of it, for watching an ad. It stands there from the start but
 # only comes alive when the total has counted up.
 func _boost_button() -> void:
     var it := Depot.boost(haul)
-    if it.is_empty() or not Store.enabled(): return
+    if it.is_empty() or not Store.enabled() or not sum.get("aboard", []).is_empty(): return      # (a load to save, or saved: that was this screen's ad)
     taking = UI.button("", false, 18)
     taking.accessibility_name = "%s, +%s: watch an ad" % [it.name, UI.money(it.plus)]
     taking.custom_minimum_size = Vector2(0, 52)
@@ -295,9 +356,10 @@ func _boost_button() -> void:
     below.add_child(UI.grow(taking))
 
 func _offer_boost() -> void:      # the total has counted up
-    if not is_instance_valid(taking) or taken or not Store.can_reward(): return
-    taking.disabled = false
-    create_tween().tween_property(taking, "modulate:a", 1.0, 0.2)
+    for b in [saving, taking]:
+        if not is_instance_valid(b) or b == taking and taken or not Store.can_reward(): continue
+        b.disabled = false
+        create_tween().tween_property(b, "modulate:a", 1.0, 0.2)
 
 func _boosted(it: Dictionary) -> void:      # the ad was watched: paid at once, written on the board, and the total counts on
     if taken: return

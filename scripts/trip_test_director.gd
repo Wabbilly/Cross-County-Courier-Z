@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of the road director (note N42) and its log in the test app, and of Save the load (note N43).
-#   -- --trip-test --only=director      or one of them:  --only=director_rules  _moves  _crowd  _breather  _wreck  _acts  _log  _save
+#   -- --trip-test --only=director      or one of them:  --only=director_rules  _moves  _crowd  _breather  _wreck  _acts  _log  _save  _button
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["rules", "moves", "crowd", "breather", "wreck", "acts", "log", "save"]:
+    for check in ["rules", "moves", "crowd", "breather", "wreck", "acts", "log", "save", "button"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -480,3 +480,103 @@ func _save() -> String:
     Store.mode = mode
     print("TRIP save the load: %d wrecks, %d of them towed to a depot ahead without it; with it always back to the last one passed, at %d%% at most, once, never by closing the game; also after losing to %d bosses" % [tried, back, int(cap), bosses])
     return ""
+
+# The button for it on the wreck screen, pressed as a player would: only after a wreck with a load on board, the store on and an ad ready; the only ad
+# there; Service stays the big one; the board says what came back and where the car is.
+func _button() -> String:
+    var mode: String = Store.mode
+    var seconds: float = Game.CFG.store.mock_seconds
+    Game.CFG.store.mock_seconds = 0.2
+    var error: String = await _button_ways()
+    Store.mode = mode
+    Game.CFG.store.mock_seconds = seconds
+    if error == "": print("TRIP save the load, the button: one to three loads, on a phone's screen; asleep until the total has counted up, one ad, never beside the bigger take, none with the store off, no ad ready or nothing on board")
+    return error
+
+func _button_ways() -> String:
+    var rows := {}
+    for case in [["off", "wreck", 1, false], ["mock", "wreck", 1, false], ["mock", "wreck", 3, true], ["mock", "wreck", 3, true, 3], ["mock", "wreck", 3, true, 5], ["mock", "wreck", 0, false], ["mock", "gas", 1, false], ["mock", "arrive", 1, false], ["busy", "wreck", 2, false]]:
+        var n: int = case[2]
+        var what := "%s with %d loads, store %s" % [case[1], n, case[0]]
+        Store.mode = "off" if case[0] == "off" else "mock"
+        Game.new_game("FLG")
+        t._open_gates()
+        Game.state.cash = 900.0
+        Game.state.settings["no_ads"] = bool(case[3])
+        var all := [t._test_job("trunk", "AMA"), t._test_job("seat", "AMA"), t._test_job("trailer", "AMA")]
+        for i in range(3): all[i].merge({"id": 990020 + i, "name": ["Medicine crate", "Night nurse", "Lumber"][i], "cond": [90.0, 30.0, 100.0][i]}, true)
+        Game.state.cargo = all.slice(0, n)
+        Store.showing = case[0] == "busy"      # no ad to be had
+        var s: RunSummary = await _over(String(case[1]), case[4] if case.size() > 4 else 1)
+        var b := _find(s, "Save the load")
+        var take := _find(s, "your take")
+        if take == null: take = _find(s, "x1.")
+        if case[0] == "mock" and case[1] == "wreck" and n > 0:
+            if b == null: return "%s: no button" % what
+            if not b.disabled: return "%s: it can be pressed before the total has counted up" % what
+            if take != null: return "%s: two ad buttons on one screen" % what
+            await t._frames(60)
+            if b.disabled or b.modulate.a < 0.9: return "%s: it never wakes up" % what
+            if _find(s, "Service") == null or _find(s, "Service").custom_minimum_size.y <= b.custom_minimum_size.y: return "%s: Service is not the big one" % what
+            if s.frame.rail.get_global_rect().end.y > s.get_viewport_rect().size.y + 1.0: return "%s, %d events: the tabs are pushed off the screen by %d" % [what, case[4] if case.size() > 4 else 1, int(s.frame.rail.get_global_rect().end.y - s.get_viewport_rect().size.y)]
+            rows["beside" if b.get_parent() == s.below else ("no tag" if is_instance_valid(s.extras) and not s.extras.visible else "own row")] = true
+            var bad: String = t._menu_ok("save the load", s.frame.sheet, Rect2(0, 0, 390, 200))
+            if bad != "": return bad
+            if t._small_text(s) != "": return "too small to read: " + t._small_text(s)
+            var closest: String = Game.state.at
+            var cash: float = Game.state.cash
+            var ads: int = Store.shown.rewarded
+            b.pressed.emit()
+            if not Game.state.cargo.is_empty(): return "%s: the load is back before the ad was watched" % what
+            await t.get_tree().create_timer(0.6).timeout
+            Store.card.get_child(0).get_child(0).get_child(0).get_child(2).pressed.emit()
+            await t._frames(4)
+            if Store.shown.rewarded != ads + 1: return "%s: %d ads" % [what, Store.shown.rewarded - ads]
+            if Game.state.cargo.size() != n or float(Game.state.cash) != cash: return "%s: %d came back, cash %+.0f" % [what, Game.state.cargo.size(), float(Game.state.cash) - cash]
+            if Game.state.at != "FLG" or closest == "FLG": return "%s: towed from %s to %s" % [what, closest, Game.state.at]
+            if _find(s, "Save the load") != null or _find(s, "your take") != null or _find(s, "x1.") != null: return "%s: another ad after it" % what
+            var words: String = " ".join(_says(s.list))
+            if not words.contains(String(Game.towns.FLG.name)) or words.contains("lost") or words.count("saved") != n: return "%s: the board says %s" % [what, words]
+            bad = t._menu_ok("the load saved", s.frame.sheet, Rect2(0, 0, 390, 200))
+            if bad != "": return bad
+            _find(s, "Drive on").pressed.emit()
+            await t._frames(4)
+            if t.main.screen != "map": return "%s: no way on from there" % what
+        else:
+            await t._frames(60)
+            if b != null and not b.disabled or _find(s, "Save the load") != null: return "%s: offered" % what
+            if case[0] == "mock" and case[1] == "wreck" and take == null: return "%s: the bigger take is gone as well" % what
+        Store.showing = false
+    if not rows.has("own row"): return "the button never has a row of its own (%s)" % str(rows.keys())
+    print("TRIP save the load, where the button stands: ", ", ".join(rows.keys()))
+    return ""
+
+func _over(kind: String, events := 1) -> RunSummary:
+    var r: Dictionary = Game.plan_drive("AMA").run      # (by way of Albuquerque, which is the closest depot by then)
+    r.gas_paid = 0.0
+    Game.pending_run = r
+    t.main.go("run")
+    await t._frames(3)
+    var run: Node = t.main.current
+    _clear(run)
+    run.prog = 300.0
+    if kind == "arrive": run.prog = run.miles
+    run.over = kind
+    run.events = ["Wrecked a rammer: +$160", "Won the street race: +$80", "Wrecked a raider bike: +$40", "Paint can: Taxi yellow (2 of 3)", "Blew a hole in a roadblock"].slice(0, events)
+    Game.state.cash = float(Game.state.cash) + 160.0
+    run._summary()
+    await t._frames(2)
+    for c in run.hud.mid.get_parent().get_children():
+        if c is RunSummary: return c
+    return null
+
+func _find(n: Node, text: String) -> Button:
+    for b in t._all_buttons(n, []):
+        if (b.text + " " + b.accessibility_name).to_lower().contains(text.to_lower()): return b
+    return null
+
+func _says(n: Node) -> Array:
+    var out := []
+    if n is Label: out.append(n.text)
+    for c in n.get_children(): out.append_array(_says(c))
+    return out

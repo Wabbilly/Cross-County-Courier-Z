@@ -1,6 +1,7 @@
 class_name SaveLoad
 extends RefCounted
-# Save the load (note N43): after a wreck, one ad keeps everything that was on board. The rule only; the button belongs on the wreck screen (scripts/run_summary.gd).
+const WHY := "lost in the wreck"      # (what Game.finish_run writes beside them)
+# Save the load (note N43): after a wreck, one ad keeps everything that was on board. The rule; the button is on the wreck screen (scripts/run_summary.gd).
 #   - The wreck stays a wreck: the tow, its fee, half a day and the damage have been settled by Game.finish_run before this is ever offered.
 #   - The car goes back to the last depot it passed, the same as out of gas, and not to the closest one: a tow never moves a load forward.
 #   - The load arrives banged up: at most CFG.store.save_load.cond percent, without the 25% a depot gives on a normal arrival, so Game.cond_share still makes
@@ -22,6 +23,13 @@ static func pay(sum: Dictionary) -> float:      # what the loads would have paid
     for j in loads(sum): out += float(j.pay)
     return out
 
+static func cond_of(j: Dictionary) -> float: return minf(float(j.cond), float(Game.CFG.store.save_load.cond))
+
+static func best(sum: Dictionary) -> float: return loads(sum).reduce(func(a, j): return maxf(a, cond_of(j)), 0.0)
+
+static func worth(sum: Dictionary) -> float:      # and what they will pay as they come back, if nobody fixes them and nothing is late
+    return loads(sum).reduce(func(a, j): return a + float(j.pay) * Game.cond_share({"cond": cond_of(j)}), 0.0)
+
 # The ad was watched to the end. True when the loads are back on board.
 static func take(sum: Dictionary) -> bool:
     var back := loads(sum)
@@ -29,10 +37,10 @@ static func take(sum: Dictionary) -> bool:
     var S: Dictionary = Game.state
     var moved: bool = S.at != town(sum)
     S.at = town(sum)
-    for j in back: j.cond = minf(float(j.cond), float(Game.CFG.store.save_load.cond))
+    for j in back: j.cond = cond_of(j)
     S.cargo = back
     sum.saved = true
-    sum.lost = sum.lost.filter(func(l): return l.why != "lost in the wreck")
+    sum.lost = sum.lost.filter(func(l): return l.why != WHY)
     sum.at = S.at
     var run: Dictionary = Game.pending_run      # the rest of the trip stays planned, as after an empty tank
     var end := String(run.get("final", run.get("to", "")))

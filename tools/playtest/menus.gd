@@ -290,6 +290,30 @@ func at_42_job_after_trailer() -> void:
     Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trailer", "trailer": "Flatbed", "person": "", "special": "", "long": false, "fragile": false, "from": "ABQ", "dest": "FLG", "miles": 330.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
     await _map("", "LAX")
 
+func _loads(n: int) -> void:      # what is on board for the three below
+    Game.state.cargo = [{"id": 900001, "name": "Medicine crate", "slot": "trunk", "trailer": "", "person": "", "special": "", "long": false, "fragile": true, "from": "FLG", "dest": "ABQ", "miles": 325.0, "pay": 385.0, "due": 12.0, "cond": 88.0},
+        {"id": 900002, "name": "Tied-up informant", "slot": "seat", "trailer": "", "person": "helpless", "special": "", "long": false, "fragile": false, "from": "FLG", "dest": "ABQ", "miles": 325.0, "pay": 540.0, "due": 12.0, "cond": 41.0},
+        {"id": 900003, "name": "Lumber", "slot": "trailer", "trailer": "Flatbed", "person": "", "special": "", "long": true, "fragile": false, "from": "FLG", "dest": "ABQ", "miles": 325.0, "pay": 1260.0, "due": 12.0, "cond": 100.0}].slice(0, n)
+
+func at_43_save_load() -> void:
+    _loads(1)
+    await _end("wreck", ["Wrecked a raider bike: +$40"], 40.0, false)
+
+func at_44_save_load_full() -> void:
+    _hurt()
+    _loads(3)
+    await _end("wreck", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0, false)
+
+func at_46_save_load_crowded() -> void:
+    _hurt()
+    _loads(3)
+    await _end("wreck", ["Wrecked a raider bike: +$40", "Won the street race: +$80", "Wrecked a rammer: +$160", "Blew a hole in a roadblock"], 280.0, false)
+
+func at_45_load_saved() -> void:
+    await at_44_save_load_full()
+    for c in main.current.hud.mid.get_parent().get_children():
+        if c is RunSummary: c._load_saved()
+
 # ---------- batch B6, chat hints: the title, saving up, the boss checklist, hints
 func at_60_title() -> void:
     main.go("title")

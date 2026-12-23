@@ -124,7 +124,7 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   - a full-screen ad only when the garage opens at a depot after a run, never during a run
   - a cap: none in the first 3 runs ever, then at most one per 3 runs and never two within 4 minutes (`CFG.store`)
   - no banner ads (none are ever requested)
-  - reward ads only from a button the player presses, offered to everyone, buyers included. There are two, and a third whose rule is in but has no button yet:
+  - reward ads only from a button the player presses, offered to everyone, buyers included. There are three:
     - "x1.5 your take" on the board after a run: everything earned on that run (loads, bounties, races, boss money, pickups) pays half
       again, and never less than $300 or the haul itself if that is smaller. Once per run, no cap (`CFG.store.take`)
     - "Free" beside each row on Service (health, gas, ammo): fills that row. Each row once per visit to a depot, kept in the save

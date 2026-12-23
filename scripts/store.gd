@@ -100,8 +100,8 @@ func _ad_closed() -> void:
     last_ad_ms = Time.get_ticks_msec()
     changed.emit()
 
-# ---------- reward ads: only ever from a button the player pressed, for everyone, also those who bought Remove ads. Two things give one:
-# the boosted take on the board after a run (Depot.boost) and a free fill on Service (Depot.free_left).
+# ---------- reward ads: only ever from a button the player pressed, for everyone, also those who bought Remove ads. Three things give one:
+# the boosted take on the board after a run (Depot.boost), a free fill on Service (Depot.free_left) and the load back after a wreck (SaveLoad).
 func can_reward() -> bool:
     return enabled() and not in_run and not showing and (mode == "mock" or ads.rewarded_ready())
 
