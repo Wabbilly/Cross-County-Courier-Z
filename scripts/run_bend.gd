@@ -170,9 +170,10 @@ func tick(at: float) -> void:
 
 # How far the road at this z is off the straight: x aside, y up.
 func at(z: float) -> Vector3:
-    var f := clampf((BACK - z) / STEP, 0.0, N - 1.001)
-    var i := int(f) * 4
-    var r := f - int(f)
+    var f := minf((BACK - z) / STEP, N - 1.001)
+    var j := int(maxf(f, 0.0))      # (further back than the picture knows it goes straight on, the same as in the shader)
+    var i := j * 4
+    var r := f - j
     return Vector3(rows[i] + (rows[i + 4] - rows[i]) * r, rows[i + 1] + (rows[i + 5] - rows[i + 1]) * r, 0.0)
 
 func point(p: Vector3) -> Vector3:      # where a point of the straight road is seen

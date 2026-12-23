@@ -55,6 +55,7 @@ static var DATA := {
     "see_ahead_near": 400.0,     # the same for bushes, trees and wrecks
     "see_ahead_verge": 130.0,    # and for the small things at the road's edge
     "see_behind": 40.0,
+    "land_behind": 100.0,        # the land itself goes on further back: the gunner looks behind the car, and it must not end before what stands on it (keep_behind)
     "keep_behind": 70.0,         # what has been passed stays standing this far back (the gunner's view and the mirror look back)
     "mirror_from": 1.6,      # metres: anything lower is left out of the driver's mirror (too small to see there)
     "thin_from": 120.0,          # heavy models are drawn in their simple version beyond this ...

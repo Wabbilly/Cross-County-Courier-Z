@@ -6,7 +6,7 @@ const float BEND_STEP = 6.0;
 const float BEND_LAST = 142.999;
 
 vec3 road_bend(float z) {
-    float f = clamp((BEND_BACK - z) / BEND_STEP, 0.0, BEND_LAST);
-    int i = int(f);
-    return mix(texelFetch(bend_map, ivec2(i, 0), 0).xyz, texelFetch(bend_map, ivec2(i + 1, 0), 0).xyz, fract(f));
+    float f = min((BEND_BACK - z) / BEND_STEP, BEND_LAST);
+    int i = int(max(f, 0.0));      // (further back than the picture knows it goes straight on)
+    return mix(texelFetch(bend_map, ivec2(i, 0), 0).xyz, texelFetch(bend_map, ivec2(i + 1, 0), 0).xyz, f - float(i));
 }

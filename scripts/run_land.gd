@@ -71,7 +71,7 @@ func setup(r: Node, s: Node) -> void:
     fine.fractal_octaves = 2
     for i in range(HALF.size() - 1, -1, -1): cols.append(-HALF[i])
     for x in HALF: cols.append(x)
-    rows = int(ceil((float(S.see_ahead) + float(S.see_behind)) / row)) + 5
+    rows = int(ceil((float(S.see_ahead) + float(S.land_behind)) / row)) + 5
     tall = rows + 3
     shape = Image.create(cols.size(), tall, false, Image.FORMAT_RGBAF)
     paint = Image.create(cols.size(), tall, false, Image.FORMAT_RGBA8)
@@ -410,7 +410,7 @@ func _lay(i: int) -> void:
 # ---------- every frame
 func tick(car: float) -> void:
     var before := laid
-    first = maxi(0, int(floor((car - float(S.see_behind) - row0) / row)) - 1)
+    first = maxi(0, int(floor((car - float(S.land_behind) - row0) / row)) - 1)
     first -= first % 2
     laid = maxi(laid, first)      # after a jump, start again where the car is
     while laid < first + rows or (laid < first + tall and row0 + (laid + 0.5) * row < car + float(S.see_ahead) + row * 1.75):
@@ -435,7 +435,7 @@ func lay_under(m: ShaderMaterial) -> void:
     on_it.append(m)
 
 func jump() -> void:
-    row0 = -float(S.see_behind) - row * 2.0
+    row0 = -float(S.land_behind) - row * 2.0
     laid = 0
     lines.clear()
     _ctx_d = -1e9

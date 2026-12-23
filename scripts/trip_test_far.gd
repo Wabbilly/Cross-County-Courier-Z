@@ -87,6 +87,8 @@ func horizon() -> String:
             var d := length * k / 12.0
             _to(run, d)
             var where := "%s to %s, mile %d" % [ends[0], ends[1], int(run.prog)]
+            var ends_at: float = d - (sc.land.row0 + (sc.land.first + 0.5) * sc.land.row)      # looked back at from the gun
+            if d > 200.0 and ends_at < float(S.keep_behind) + 30.0: return "the land ends %d m behind the car, and things stand until %d (%s)" % [int(ends_at), int(S.keep_behind), where]
             if sc.haze_share(ahead - 10.0) < 0.99: return "the land ends in plain view: the haze there is %.2f (%s)" % [sc.haze_share(ahead - 10.0), where]
             if sc.haze_share(120.0) > 0.35: return "the haze is %.2f thick only 120 m off (%s)" % [sc.haze_share(120.0), where]
             var air: Color = sc.sky.get_shader_parameter("air")
