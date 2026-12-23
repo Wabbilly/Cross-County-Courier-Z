@@ -177,6 +177,13 @@ func _road() -> String:
     await t._frames(15)
     if h.up > up + 0.05: return "a hint's time runs out behind a warning"
     if not await _wait_for(run, "steer", 3.0): return "the hint does not come back after the warning"
+    # on the gun there is no wheel: the line goes, and comes back with the wheel
+    run._swap_seat()
+    if not await _gone(run, 0.5) and h.id == "steer": return "the steering hint stays up on the gun"
+    if Hints.seen("steer"): return "a steering hint nobody could follow counts as read"
+    Hints.mark("swap")
+    run._swap_seat()
+    if not await _wait_for(run, "steer", 8.0): return "the steering hint does not come back with the wheel"
     # doing it ends it, and then it is seen
     run.hud_ctl.down["wheel"] = true
     for i in range(75):

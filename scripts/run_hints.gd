@@ -85,7 +85,9 @@ func _process(dt: float) -> void:
     else: behind += dt
     if done(id): did += dt
     if up >= float(C.show) or (up > 0.0 and did >= float(C.did)): _end(true)
-    elif not id in ["steer", "brake", "fire"] and not now(id):      # its moment is over: whoever has started to read it can finish, one nobody has seen waits for the next time
+    elif id in ["steer", "brake", "fire"]:
+        if run.mode != "drive": _end(up >= float(C.read))      # on the gun there is no wheel
+    elif not now(id):      # its moment is over: whoever has started to read it can finish, one nobody has seen waits for the next time
         if up >= float(C.read): _end(true)
         elif up <= 0.0 or behind > float(C.read): _end(false)
 
