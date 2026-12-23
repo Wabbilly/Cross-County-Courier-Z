@@ -289,3 +289,48 @@ func at_41_quit() -> void: await _end("quit", [], 0.0)
 func at_42_job_after_trailer() -> void:
     Game.state.cargo = [{"id": 900002, "name": "Lumber", "slot": "trailer", "trailer": "Flatbed", "person": "", "special": "", "long": false, "fragile": false, "from": "ABQ", "dest": "FLG", "miles": 330.0, "pay": 385.0, "due": 12.0, "cond": 100.0}]
     await _map("", "LAX")
+
+# ---------- batch B6, chat hints: the title, saving up, the boss checklist, hints
+func at_60_title() -> void:
+    main.go("title")
+    await _frames(6)
+
+func at_61_title_settings() -> void:
+    main.go("title")
+    await _frames(4)
+    main.current.open_settings()
+
+func at_62_pin_part() -> void:
+    Game.state.pin = {"slot": "plate", "i": 3}
+    Game.state.runs = 5
+    Hints.mark("parts")
+    Hints.mark("pin")
+    await _garage("custom")
+    main.current._open_part("armor", "plate", 3)
+
+func at_63_pin_customize() -> void:
+    Game.state.pin = {"slot": "plate", "i": 3}
+    await _garage("custom")
+
+func at_64_pin_arrive() -> void:
+    Game.state.cash = 480.0
+    Game.state.pin = {"slot": "gun", "i": 2}
+    await _end("arrive", ["Wrecked a raider bike: +$40"], 40.0)
+
+func at_65_pin_full() -> void:
+    Game.state.cash = 1500.0
+    Game.state.pin = {"slot": "gun", "i": 2}
+    await _end("arrive", ["Wrecked a raider bike: +$40"], 40.0)
+
+func at_66_gate() -> void:
+    Game.new_game("DEN")
+    Game.state.cash = 900.0
+    Game.state.hints = Hints.all().map(func(h): return h.id)
+    var town: String = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.held_by(id) == "heartland")[0]
+    await _map("", town)
+
+func at_67_first_garage() -> void:
+    Game.new_game("FLG")
+    await _garage("jobs")
+
+func at_68_settings() -> void: await _garage("jobs", "settings")

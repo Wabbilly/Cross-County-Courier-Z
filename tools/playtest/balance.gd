@@ -8,6 +8,7 @@ extends Node
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
 # --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run.
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
+# --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
@@ -45,6 +46,16 @@ func _prepare(sd: int) -> void:
         for i in range(1, int(round(top * lv)) + 1): Game.buy_part(slot, i)
     if arg.has("parts"):      # the first so many parts a career buys: always the cheapest next one
         for i in range(int(arg.parts)): _buy_next(0.0)
+    if arg.has("own"):      # --own=gun:2,ammo:1,plate:3  exactly these parts up to these tiers, on top of --car
+        for one in String(arg.own).split(","):
+            for i in range(1, int(one.get_slice(":", 1)) + 1): Game.buy_part(one.get_slice(":", 0), i)
+    if arg.has("ready"):      # --ready=1  what the boss's checklist says to buy, until it calls the car ready
+        var bought := []
+        while BossReady.chance(arg.boss) < 2:
+            var b: Dictionary = BossReady.buys(arg.boss)[0]
+            Game.buy_part(b.slot, int(b.i))
+            bought.append("%s %d" % [b.slot, b.i])
+        if sd % 1000 == 0: print("CHECKLIST ", ", ".join(bought))
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
@@ -133,6 +144,7 @@ func _career(n: int) -> void:
 # One fight: the drive there is skipped, the health is what a serviced car has.
 func _fight(i: int) -> void:
     _prepare(int(arg.seed) * 1000 + i)
+    var odds := BossReady.odds(arg.boss)
     var run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
     await get_tree().process_frame
@@ -150,7 +162,7 @@ func _fight(i: int) -> void:
         if run.boss.state == "last" and not at.has("last"): at.last = snappedf(run.boss.t, 0.1)
         guard += 1
     var b = run.boss
-    print("BOSS ", JSON.stringify({"region": arg.boss, "car": arg.car, "play": arg.play, "i": i, "end": "won" if b.state == "won" else run.over, "secs": snappedf(b.fight_secs, 0.1), "last_from": at.get("last", -1), "hp": snappedf(float(Game.state.health) / Game.max_health(), 0.01),
+    print("BOSS ", JSON.stringify({"odds": snappedf(odds, 0.01), "share": snappedf(Game.upgrade_share(), 0.01), "region": arg.boss, "car": arg.car, "play": arg.play, "i": i, "end": "won" if b.state == "won" else run.over, "secs": snappedf(b.fight_secs, 0.1), "last_from": at.get("last", -1), "hp": snappedf(float(Game.state.health) / Game.max_health(), 0.01),
         "ammo": int(Game.state.ammo), "broken": b.order.size(), "order": b.order, "used": b.used, "landed": b.landed, "mines": [b.mines.hits, b.mines.laid], "hurt": run.log_hurt, "frames": guard}))
     run.queue_free()
     await get_tree().process_frame

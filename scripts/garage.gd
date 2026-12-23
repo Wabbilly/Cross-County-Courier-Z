@@ -100,9 +100,7 @@ func _ready() -> void:
     tab = String(start.get("tab", "jobs"))
     _look_at_tab()
     refresh()
-    if start.has("part"):      # the upgrade the arrival board said you can afford
-        if start.part.has("extra"): _pick("extras")
-        else: _open_part(start.part.gid, start.part.slot, int(start.part.i))
+    if start.has("part"): open_thing(start.part)      # the upgrade the arrival board said you can afford, or a boss's checklist
     await get_tree().process_frame
     _place_camera(1.0)
     Store.changed.connect(refresh)
@@ -149,6 +147,7 @@ func _hints() -> Array:
                 if float(r.share) < 0.995: out.append({"health": "health", "ammo": "handgun", "gas": "topup"}[r.id])
         "custom", "armor", "engine", "gun", "wheels", "crew":
             if sel != "" or Game.CFG.slots.keys().any(func(s): return Game.owned_count(s) > 1): out.append("parts")
+            if sel != "" and Savings.pin().is_empty() and int(Game.state.runs) > 0: out.append("pin")
         "extras": out.append("exclusive")
     return out
 
@@ -631,10 +630,37 @@ func _custom_home() -> void:
         if n.is_empty(): continue
         var cost: float = Game.CFG.slots[n[0]].parts[n[1]].cost
         if float(Game.state.cash) >= cost and (best.is_empty() or cost < float(best[2])): best = [n[0], n[1], cost, g.id]
+    _saving_row()
     if best.is_empty():
         _go("Open the map", "", func(): get_parent().go("map"))
     else:
         _go("Try the %s" % GarageParts.short(best[0], best[1]), UI.money(best[2]), _open_part.bind(best[3], best[0], best[1]))
+
+func open_thing(it: Dictionary) -> void:      # {gid, slot, i} or {extra, what}
+    if not it.has("extra"): _open_part(it.gid, it.slot, int(it.i))
+    elif it.get("what", "part") == "part": _pick("extras")
+    else: open_paint(it.what, it.extra)
+
+# Saving up (note N36): the pin stands beside the yellow button of anything that is not owned yet.
+func pin_beside(go: Button, it: Dictionary) -> void:
+    var row := UI.hbox(8)
+    var at := go.get_index()
+    sheet.remove_child(go)
+    row.add_child(Savings.pin_button(it, refresh))
+    row.add_child(UI.grow(go))
+    sheet.add_child(row)
+    sheet.move_child(row, at)
+
+func _saving_row() -> void:      # what is being saved for, and taking the pin off
+    var p := Savings.pin()
+    if p.is_empty(): return
+    var row := UI.hbox(8)
+    var off := Savings.pin_button(p, refresh)
+    off.custom_minimum_size = Vector2(52, 52)
+    row.add_child(off)
+    var to := Savings.opens()
+    row.add_child(UI.grow(Savings.meter(func(): if not to.is_empty(): open_thing(to))))
+    sheet.add_child(row)
 
 func _open_part(gid: String, slot: String, i: int) -> void:
     sub[gid] = slot
@@ -791,6 +817,7 @@ func _group_sheet(gid: String) -> void:
         "short": _go("%s short" % UI.money(cost - cash), "costs %s" % UI.money(cost), func(): pass, false)
         "locked": _go("Locked", "get the %s first" % GarageParts.short(slot, at - 1).to_lower(), func(): pass, false)
         _: _go("Back to the car", "", _pick.bind(""))
+    if not Game.owns(slot, at): pin_beside(sheet.get_child(-1), {"slot": slot, "i": at})
 
 # The plate with what changes: the car now, and with the picked part.
 func _before_after(rows: Array, same: bool) -> void:
@@ -988,6 +1015,7 @@ func _extras_sheet() -> void:
             Game.fit_extra(e[1], not on)
             Sfx.play("fit")
             refresh())
+    if not Game.extra_owned("part", e[1]): pin_beside(sheet.get_child(-1), {"extra": "part", "id": e[1]})
 
 func _extra_on(what: String, id: String) -> bool:
     match what:

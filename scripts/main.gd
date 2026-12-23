@@ -1,12 +1,14 @@
 extends Node
-# Swaps between the three screens: garage (home), map, run.
+# Swaps between the screens: garage (home), map, run, and the title when the game opens.
 
 var current: Node
 var screen := ""
 var opening := {}      # what the next screen should open on: {"tab": "service"} for the garage, {"town": "AMA"} for the map
 
 func _ready() -> void:
-    var want := "garage"
+    var want := "title" if get_tree().current_scene == self else "garage"      # (the playtest tools make a main of their own and go where they like)
+    for a in OS.get_cmdline_user_args():       # a test switch goes straight in
+        if ["--screen", "--trip-test", "--shot", "--phone-test", "--dump-parts", "--check-world", "--road"].any(func(s): return a.begins_with(s)): want = "garage"
     for a in OS.get_cmdline_user_args():       # testing hook:  -- --screen=map --shot=/tmp/x.png
         if a.begins_with("--screen="):
             want = a.trim_prefix("--screen=")
@@ -53,6 +55,7 @@ func go(to: String, open := {}) -> void:
     match to:
         "map": current = load("res://scripts/map_screen.gd").new()
         "run": current = load("res://scripts/run.gd").new()
+        "title": current = TitleScreen.new()
         _: current = load("res://scripts/garage.gd").new()
     add_child(current)
 
@@ -66,7 +69,7 @@ func _shot(path: String) -> void:
             after = int(a.trim_prefix("--after="))
     for i in range(frames):
         await get_tree().process_frame
-    if current.has_method("test_hook"):
+    if current.has_method("test_hook") and screen != "title":
         current.test_hook()
         for i in range(after):
             await get_tree().process_frame

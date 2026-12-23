@@ -10,7 +10,7 @@ func _init(test: Node) -> void:
     travel = load("res://scripts/trip_test_travel.gd").new(test)
 
 func run(one := "") -> String:
-    for check in ["words", "switches", "quit", "drop", "road", "old", "menu"]:
+    for check in ["words", "switches", "quit", "drop", "road", "old", "menu", "save_up", "boss", "title"]:
         if one != "" and one != check: continue
         var before: Dictionary = Game.state.duplicate(true)
         var error: String = await call("_" + check)
@@ -321,4 +321,171 @@ func _menu() -> String:
     await t._frames(4)
     if strips.call().size() != 1 or strips.call()[0].h.id != "map": return "the empty map explains nothing"
     print("TRIP menu hints: one a page, once")
+    return ""
+
+# ---------- saving up for a part (note N36)
+func _save_up() -> String:
+    var arrive := func(cash: float) -> RunSummary:
+        var d = load("res://scripts/trip_test_depot.gd").new(t)
+        Game.state.at = "FLG"
+        Game.state.cash = cash
+        return await d._end("arrive")
+    var meters := func() -> int: return t._buttons_named("Saving for the")
+    Game.new_game("ABQ")
+    t._open_gates()
+    if not Savings.pin().is_empty(): return "a new game has something pinned"
+    # a tier behind two others: all three count
+    var it := {"slot": "plate", "i": 3}
+    var parts: Array = Game.CFG.slots.plate.parts
+    var all: float = float(parts[1].cost) + float(parts[2].cost) + float(parts[3].cost)
+    if Savings.cost(it) != all: return "tier 3 plating costs %s with what comes before it, not %s" % [UI.money(Savings.cost(it)), UI.money(all)]
+    Game.state.cash = 400.0
+    t.main.go("garage", {"tab": "custom"})
+    await t._frames(3)
+    if meters.call() != 0: return "a bar shows with nothing pinned"
+    t.main.current._open_part("armor", "plate", 3)
+    await t._frames(2)
+    if not t._press("Save up for the %s" % GarageParts.short("plate", 3)): return "a locked part has no pin"
+    await t._frames(2)
+    if not Savings.on(it): return "the pin does not stick"
+    var bad: String = t._menu_ok("a pinned part", t.main.current.frame.sheet, t.main.current.frame.open_rect())
+    if bad != "": return bad
+    Game.load_game()
+    if not Savings.on(it): return "the pin is not in the save"
+    t.main.current._pick("")
+    await t._frames(2)
+    if meters.call() != 1 or absf(Savings.share() - 400.0 / all) > 0.01 or Savings.ready(): return "Customize shows no bar, or a wrong one (%.2f)" % Savings.share()
+    t.main.current._open_part("gun", "gun", 1)      # one at a time
+    await t._frames(2)
+    t._press("Save up for the %s" % GarageParts.short("gun", 1))
+    if Savings.on(it) or not Savings.on({"slot": "gun", "i": 1}): return "a second pin does not take the place of the first"
+    await t._frames(2)
+    if not t._press("Stop saving for the") or not Savings.pin().is_empty(): return "the pin does not come off"
+    # the arrival board: the bar while it is too dear, the tag names it first when it can be paid, never the main button
+    Savings.toggle({"slot": "gun", "i": 1})
+    var s: RunSummary = await arrive.call(100.0)
+    if meters.call() != 1: return "the arrival board has no bar"
+    Savings.toggle({"slot": "gun", "i": 1})
+    Savings.toggle({"slot": "gun", "i": 1})
+    s = await arrive.call(5000.0)
+    var tag := Depot.afford()
+    if tag.get("slot", "") != "gun" or int(tag.i) != 1 or t._buttons_named("You can buy the %s" % GarageParts.short("gun", 1)) != 1: return "the tag does not name the pinned part first: %s" % str(tag)
+    if not Savings.ready(): return "the bar is not full with $5,000"
+    var big: Array = t._all_buttons(t.main.current, []).filter(func(b): return b.custom_minimum_size.y == 62.0)
+    if big.size() != 1 or not big[0].accessibility_name.begins_with("Service"): return "with a part pinned Service is not the main button"
+    if not t._press("You can buy the"): return "the tag does nothing"
+    await t._frames(4)
+    if t.main.screen != "garage" or t.main.current._open_slot("gun") != "gun" or t.main.current._picked("gun") != 1: return "the tag does not open the pinned part"
+    Game.buy_part("gun", 1)
+    if not Savings.pin().is_empty(): return "buying the part leaves the pin on"
+    # exclusives: a part of this region, a paint of another
+    var id: String = Game.regions.sells(Game.state.at, "part")
+    Savings.toggle({"extra": "part", "id": id})
+    if Savings.cost(Savings.pin()) != float(Game.extra_def("part", id).cost) or Savings.opens().get("extra", "") != id: return "an exclusive part cannot be saved for"
+    Game.buy_extra("part", id)
+    if not Savings.pin().is_empty(): return "buying an exclusive leaves the pin on"
+    var far := ""
+    for p in Game.CFG.paints:
+        if p.has("cost") and Game.extra_state("paint", String(p.name)) == "elsewhere": far = String(p.name)
+    Savings.toggle({"extra": "paint", "id": far})
+    if not Savings.on({"extra": "paint", "id": far}) or not Savings.afford(99999.0).is_empty(): return "a paint of another region: %s" % str(Savings.pin())
+    s = await arrive.call(9000.0)
+    if meters.call() != 1: return "no bar for a paint of another region"
+    # old and broken saves
+    for was in [null, {}, [], "gun", {"slot": "wings", "i": 2}, {"slot": "gun", "i": 9}, {"slot": "gun", "i": 1}, {"extra": "paint", "id": "No such"}, {"extra": "part", "id": id}]:
+        var d: Dictionary = Game.state.duplicate(true)
+        if was == null: d.erase("pin")
+        else: d.pin = was
+        var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+        f.store_string(JSON.stringify(d))
+        f.close()
+        if not Game.load_game() or Game.state.at != d.at or not Savings.pin().is_empty(): return "a save with the pin %s loads as %s" % [str(was), str(Game.state.get("pin"))]
+    print("TRIP saving up: earlier tiers count, one pin, first on the tag, off when bought; old saves have none")
+    return ""
+
+# ---------- the boss checklist (note N38)
+func _boss() -> String:
+    load("res://scripts/trip_test_boss.gd").new(t)._shut_all()
+    var fit := func(parts: Dictionary):
+        Game.new_game("DEN")
+        for slot in parts:
+            for i in range(1, int(parts[slot]) + 1):
+                Game.state.owned[slot].append(i)
+                Game.state.fit[slot] = i
+    var comforts := {"engine": 3, "boost": 3, "trans": 3, "wheels": 2, "tank": 2, "handgun": 1, "gloves": 1, "shades": 1, "win": 3}
+    fit.call({})
+    var first := {}
+    for region in Game.regions.guarded():
+        if BossReady.chance(region) != 0: return "a stock car is not \"not ready\" for %s" % region
+        var buys: Array = BossReady.buys(region)
+        if buys.size() != 3 or buys.any(func(b): return not b.gid in ["gun", "armor"]): return "the checklist for %s: %s" % [region, str(buys.map(func(b): return b.name))]
+        first[region] = buys[0].name
+        if BossReady.share(region) > 0.01: return "a stock car's bar is not empty"
+    var before := BossReady.odds("heartland")
+    fit.call(comforts)
+    if BossReady.odds("heartland") > before or BossReady.chance("heartland") != 0: return "rims, engine and boost make the car look ready for a boss"
+    # following the checklist gets the car ready, step by step
+    fit.call({})
+    var steps := 0
+    var spent := 0.0
+    while BossReady.chance("heartland") < 2 and steps < 20:
+        var b: Dictionary = BossReady.buys("heartland")[0]
+        var was := BossReady.odds("heartland")
+        Game.state.owned[b.slot].append(int(b.i))
+        Game.state.fit[b.slot] = int(b.i)
+        if BossReady.odds("heartland") <= was: return "buying the %s does not move the bar" % b.name
+        steps += 1
+        spent += b.cost
+    if steps >= 20: return "the checklist never gets the car ready"
+    if BossReady.share("heartland") < 1.0: return "a ready car's bar is not full"
+    # the card: a bar, three tiles, and each opens its part
+    fit.call({})
+    Game.state.cash = 5000.0
+    t.main.go("map")
+    await t._frames(4)
+    var m: Node = t.main.current
+    var town: String = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.held_by(id) == "heartland")[0]
+    m._select(town, false)
+    await t._frames(3)
+    var buys: Array = BossReady.buys("heartland")
+    for b in buys:
+        if t._buttons_named("%s, %s" % [b.name, UI.money(b.cost)]) != 1: return "the boss's card does not show the %s" % b.name
+    var bad: String = t._menu_ok("a boss's card", m.sheet, m.frame.open_rect())
+    if bad != "": return bad
+    if not t._press("%s, %s" % [buys[0].name, UI.money(buys[0].cost)]): return "a tile on the boss's card does nothing"
+    await t._frames(4)
+    if t.main.screen != "garage" or t.main.current._open_slot(buys[0].gid) != buys[0].slot or t.main.current._picked(buys[0].slot) != int(buys[0].i): return "the tile does not open its part"
+    print("TRIP boss checklist: %s; ready for danger 3 after %d buys, %s" % [str(first), steps, UI.money(spent)])
+    return ""
+
+# ---------- the title screen
+func _title() -> String:
+    for new_ in [true, false]:
+        Game.new_game("ABQ")
+        if not new_: Game.state.runs = 3
+        var state: String = JSON.stringify(Game.state)
+        var t0 := Time.get_ticks_msec()
+        t.main.go("title")
+        var title: TitleScreen = t.main.current
+        if t._buttons_named("Start" if new_ else "Continue") != 1: return "the title has no %s button" % ("Start" if new_ else "Continue")
+        if title.opened - t0 > 2000: return "the title took %d ms" % (title.opened - t0)
+        await t._frames(60)
+        if title.drive == null or not title.drive.is_inside_tree(): return "no car behind the title"
+        if not title.drive.zs.is_empty() or title.drive.raiders.busy(): return "somebody is on the road behind the title"
+        await t._frames(120)
+        if JSON.stringify(Game.state) != state: return "the title changes the save"
+        if t._all_buttons(title, []).filter(func(b): return b.custom_minimum_size.y == 62.0).size() != 1: return "the title does not have one yellow button"
+        if not t._press("Settings"): return "the title has no Settings"
+        await t._frames(2)
+        if t._buttons_named("Sound") != 1 or t._buttons_named("Continue") + t._buttons_named("Start,") != 0: return "Settings do not open on the title"
+        if t._small_text(title.box) != "" or title.box.get_global_rect().position.y < 60.0: return "Settings do not fit on the title"
+        t._press("Done")
+        await t._frames(2)
+        if not t._press("Start" if new_ else "Continue"): return "the title's button is gone after Settings"
+        await t._frames(3)
+        if t.main.screen != "garage" or not Game.pending_run.is_empty() and Game.pending_run.has("calm"): return "one tap does not lead to the garage"
+    var main_: String = FileAccess.get_file_as_string("res://scripts/main.gd")
+    for s in ["--screen", "--trip-test", "--shot"]:
+        if not main_.contains("\"%s\"" % s): return "%s does not skip the title" % s
+    print("TRIP title: Start or Continue, one tap to the garage, the save untouched")
     return ""

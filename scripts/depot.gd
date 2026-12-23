@@ -31,6 +31,8 @@ static func fill(id: String) -> void:
 # the bolt-on part only this region sells.
 static func afford() -> Dictionary:
     var cash := float(Game.state.cash) - bill()
+    var saved := Savings.afford(cash)      # what is being saved for comes first (note N36)
+    if not saved.is_empty(): return saved
     var best := {}
     for g in Game.CFG.groups:
         for slot in g.slots:
@@ -45,7 +47,7 @@ static func afford() -> Dictionary:
     return best
 
 static func picture(it: Dictionary) -> Texture2D:
-    return UI.art("extra_" + String(it.extra)) if it.has("extra") else GarageParts.picture(it.slot, int(it.i))
+    return UI.art("extra_" + String(it.extra)) if it.has("extra") else GarageParts.picture(it.slot, int(it.get("show", it.i)))
 
 # ---------- what only one region sells (note N29). One name for it everywhere: "Texas and Oklahoma exclusives", "Only sold in the Deep South".
 static func exclusives(town: String) -> String: return "%s exclusives" % Game.regions.of_town(town).name

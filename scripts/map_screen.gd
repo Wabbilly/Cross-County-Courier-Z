@@ -838,9 +838,22 @@ func _gate_sheet(town: String) -> void:
     var depots: int = Game.towns.keys().filter(func(id): return Game.towns[id].depot and Game.regions.of_town(id).id == plan.gate).size()
     row.call("Behind him", "%s, %d depots" % [r.name, depots], UI.INK)
     row.call("Pays", UI.money(Game.boss_bounty(plan.gate)), UI.GOOD)
-    var chance := Game.boss_chance(plan.gate)
-    row.call("Your car", ["far from ready", "nearly ready", "ready"][chance], [UI.BAD, UI.WARN, UI.GOOD][chance])
     sheet.add_child(facts)
+    # how far along the car is, and what would help most in this fight (note N38)
+    var chance := Game.boss_chance(plan.gate)
+    var color: Color = [UI.BAD, UI.WARN, UI.GOOD][chance]
+    var how := UI.hbox(8)
+    how.add_child(UI.middle(UI.icon_box("aim", 18, color)))
+    how.add_child(UI.middle(UI.bar(BossReady.share(plan.gate), [Color("d8412a"), Color("e9ae1e"), UI.MARK][chance], 13)))
+    var word := UI.line(["not ready", "nearly ready", "ready"][chance], 18, color, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+    word.custom_minimum_size.x = UI.text_width(word.text, 18, "bold") + 4.0
+    how.add_child(word)
+    sheet.add_child(how)
+    var buys: Array = BossReady.buys(plan.gate) if chance < 2 else []
+    if not buys.is_empty():
+        var tiles := UI.hbox(8)
+        for it in buys: tiles.add_child(UI.grow(BossReady.tile(it, func(): get_parent().go("garage", {"tab": "custom", "part": it}))))
+        sheet.add_child(tiles)
     if plan.kind == "far":
         _go("Get more range", "too far on a %d mile tank" % int(full_range), func(): get_parent().go("garage", {"tab": "custom"}))
         return

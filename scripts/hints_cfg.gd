@@ -49,6 +49,7 @@ const DATA := {
         {"id": "topup", "icon": "pump", "text": "Setting off also buys the gas you need", "miles": 1},
         {"id": "owe", "icon": "coin", "text": "Broke? You can still drive, on the tab", "miles": 600},
         {"id": "parts", "icon": "spanner", "text": "Parts stay yours and swap for free", "miles": 1},
+        {"id": "pin", "icon": "pin", "text": "Pin a part to save up for it", "miles": -1},
         {"id": "exclusive", "icon": "star", "text": "Once yours, it fits at any depot", "miles": 600},
         {"id": "map", "icon": "flag", "text": "Tap any depot to drive there", "miles": 1},
         {"id": "towing", "icon": "trailer", "text": "A trailer shortens your range: drop it first", "miles": 600},

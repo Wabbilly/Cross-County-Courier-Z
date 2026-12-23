@@ -420,8 +420,9 @@ func _fights() -> String:
     var won := 0
     var n := 0
     for region in Game.regions.guarded():
-        var share: float = Game.CFG.boss.ready[int(Game.regions.by_id[region].tier) - 1]
+        var share: float = [0.2, 0.3, 0.45, 0.65][int(Game.regions.by_id[region].tier) - 1]      # an even car the boss card calls ready
         var r: Node = await _fight(region, share)
+        if BossReady.chance(region) < 2: return "a car with %d%% of every slot is not ready for %s (%.2f)" % [int(share * 100.0), region, BossReady.odds(region)]
         if n % 2 == 1: r._swap_seat()
         n += 1
         var bot := BossBot.new(r)

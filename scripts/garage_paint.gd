@@ -74,6 +74,7 @@ static func fill(g: Node) -> void:
         _:
             if cur.what == "paint": g._go("%s to go" % UI.count(int(Game.CFG.paint_cans_needed) - Game.cans_of(int(cur.key)), "can"), String(Game.CFG.region_names[cur.def.region]), func(): pass, false)
             else: g._go(String(cur.def.hint), progress(cur.def), func(): pass, false)
+    if cur.st in ["buy", "short", "elsewhere"]: g.pin_beside(g.sheet.get_child(-1), {"extra": cur.what, "id": cur.id})
 
 # The groups one under the other on one board that scrolls.
 static func _list(g: Node, all: Array, page: String, at) -> Control:
@@ -198,4 +199,3 @@ static func livery(b: CanvasItem, r: Rect2, id: String, mine: bool) -> void:
     if not mine:
         b.draw_rect(h, Color(0, 0, 0, 0.45))
     b.draw_rect(h, Color(0, 0, 0, 0.5), false, 1.5)
-

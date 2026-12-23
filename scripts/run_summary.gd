@@ -252,10 +252,13 @@ func _next() -> void:
         c.queue_free()
     var go := func(to: String, open_on: Dictionary): return func(): run.get_parent().go(to, open_on)
     var it := Depot.afford()
-    if not it.is_empty():
-        extras = UI.hbox(8)      # (the bar for a part you are saving for, note N36, goes beside the tag)
-        extras.add_child(_tag(it, go.call("garage", {"tab": "custom", "part": it})))
-        extras.add_child(UI.grow(UI.space()))
+    if not it.is_empty() or not Savings.pin().is_empty():
+        extras = UI.hbox(8)
+        if not it.is_empty(): extras.add_child(_tag(it, go.call("garage", {"tab": "custom", "part": it})))
+        if not Savings.pin().is_empty():      # how far along the thing he is saving for is (note N36)
+            var opens := Savings.opens()
+            extras.add_child(UI.grow(Savings.meter(go.call("garage", {"tab": "custom", "part": opens} if not opens.is_empty() else {"tab": "custom"}))))
+        else: extras.add_child(UI.grow(UI.space()))
         frame.sheet.add_child(extras)
     var bill := Depot.bill()
     var b := UI.go_button("Service, %s" % UI.money(bill) if bill > 0.0 else "Service", "" if bill > 0.0 else "all good")
@@ -316,12 +319,13 @@ func _tag(it: Dictionary, act: Callable) -> Button:
     b.custom_minimum_size = Vector2(clampf(maxf(UI.text_width(name_, 18, "bold"), UI.text_width(price, 18, "heavy")) + 74.0, 150.0, 210.0), 52)
     var pic := Depot.picture(it)
     b.draw.connect(func():
-        if pic:
+        if it.get("what", "part") != "part": GaragePaint.thing(b, Rect2(6, 4, 52, 44), it.what, it.extra)
+        elif pic:
             var k := minf(46.0 / pic.get_width(), 40.0 / pic.get_height())
             var s := pic.get_size() * k
             b.draw_texture_rect(pic, Rect2(Vector2(33, 26) - s / 2.0, s), false)
         else:      # nothing to see on the car: the number it changes
-            var num := GarageParts.number(it.slot, int(it.i))
+            var num := GarageParts.number(it.slot, int(it.get("show", it.i)))
             b.draw_string(UI.font("heavy"), Vector2(6, 27), num[0], HORIZONTAL_ALIGNMENT_CENTER, 54, 22, UI.INK)
             b.draw_string(UI.font("body"), Vector2(6, 42), num[1], HORIZONTAL_ALIGNMENT_CENTER, 54, 14, UI.MUT)
         b.draw_string(UI.font("bold"), Vector2(62, 23), name_, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 70.0, 18, UI.INK)

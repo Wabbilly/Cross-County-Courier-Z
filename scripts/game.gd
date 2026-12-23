@@ -560,6 +560,10 @@ var CFG := {
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
     "hints": HintsCfg.DATA.duplicate(true),
+    # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; speed and brake: how fast the car rolls (share of its top speed); hour: how low the sun, how warm, toward what color;
+    # eye and at: the camera and what it looks at, from the car in metres (toward the gun side, up, behind); fetch: what the garage needs, loaded behind the title
+    "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.42, "warm": 0.62, "tone": "ff9a55"}, "speed": 0.6, "brake": 0.7, "lane": 1.85, "weave": 0.35, "drift": 0.11, "eye": [3.4, 1.2, 6.5], "at": [-0.85, 2.3, -2.0], "fov": 52.0, "fade": 0.45,
+        "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"]},
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
     "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
@@ -1227,6 +1231,7 @@ func buy_part(slot: String, i: int) -> bool:
         state.owned[slot] = [0]
     state.owned[slot].append(i)
     _refit(slot, i)
+    Savings.tidy()
     save_game()
     return true
 
@@ -1347,11 +1352,8 @@ func plan_challenge(region: String) -> Dictionary:
             at += float(leg.miles)
         return plan)
 
-# What the map says about a car's chances against a region's boss: 0 = far from ready, 1 = close, 2 = ready.
-func boss_chance(region: String) -> int:
-    var want: float = CFG.boss.ready[clampi(int(regions.by_id[region].tier), 1, 4) - 1]
-    var have := upgrade_share()
-    return 2 if have >= want else (1 if have >= want * float(CFG.boss.nearly) else 0)
+# What the map says about a car's chances against a region's boss: 0 = far from ready, 1 = close, 2 = ready (scripts/boss_ready.gd).
+func boss_chance(region: String) -> int: return BossReady.chance(region)
 func boss_bounty(region: String) -> float: return float(CFG.boss.tier.bounty[clampi(int(regions.by_id[region].tier), 1, 4) - 1])
 
 # A boss is beaten: every road into his region is open for good. Saved at once, so nothing that happens on the rest of the run can take it back.
@@ -1736,6 +1738,7 @@ func buy_extra(kind: String, id: String) -> bool:      # bought and put on the c
         "livery":
             state.liveries.append(id)
             state.livery = id
+    Savings.tidy()
     save_game()
     return true
 
@@ -2058,7 +2061,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "hints": [],      # (hints: the first-time hints seen, scripts/hints.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "hints": [], "pin": {},      # (hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true}}
@@ -2161,6 +2164,7 @@ func _repaired(data: Dictionary) -> Dictionary:
         if not j.has("long"): j.long = false
         if not j.has("miles"): j.miles = 0.0
     state = data                                    # the sums below read the fitted parts from the save
+    Savings.tidy()
     data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())
     data.gas = clampf(float(data.get("gas", tank_gal())), 0.0, tank_gal())
     data.ammo = clampf(float(data.get("ammo", CFG.ammo_max)), 0.0, float(CFG.ammo_max))
