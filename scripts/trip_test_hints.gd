@@ -10,7 +10,7 @@ func _init(test: Node) -> void:
     travel = load("res://scripts/trip_test_travel.gd").new(test)
 
 func run(one := "") -> String:
-    for check in ["words", "switches", "quit", "drop", "road", "old", "menu", "save_up", "boss", "title"]:
+    for check in ["words", "messages", "switches", "quit", "drop", "road", "old", "menu", "save_up", "boss", "title"]:
         if one != "" and one != check: continue
         var before: Dictionary = Game.state.duplicate(true)
         var error: String = await call("_" + check)
@@ -39,7 +39,7 @@ func _words() -> String:
                     if n > 6: return "%s says %d words at once: %s" % [f, n, line]
                 said.append(text)
     if said.size() < 60: return "only %d messages were found in the scripts" % said.size()
-    for l in RunMsg.LOOK + RunMsg.DO:
+    for l in RunMsg.LOOK:
         if not UiIcons.has(l[1]) and not UI.ICONS.has(l[1]) and not l[1] in ["pump", "check", "cross", "star", "trailer", "trunk"]: return "no such sign: %s" % l[1]
     if RunMsg.look("LOW FUEL · TAKE THIS EXIT").tone != "danger" or RunMsg.look("AMMO +103").tone != "good" or RunMsg.look("SOMETHING NEW").tone != "danger": return "a message has the wrong colour"
     print("TRIP words: %d messages in a run, none over 6 words a line" % said.size())
@@ -153,7 +153,7 @@ func _gone(run: Node, secs := 8.0) -> bool:
         await t._frames(1)
     return false
 
-# Every hint on the road: it comes when its thing happens, once, on the message line, never over a control or the road, and any message beats it.
+# Every hint on the road: it comes when its thing happens, once, over the wheel, never over a control or the road ahead, and a danger beats it.
 func _road() -> String:
     var run: Node = await _hint_run(true)
     var h: RunHints = run.hud.hints
@@ -161,13 +161,13 @@ func _road() -> String:
     if h.id != "": return "a hint shows while the car is still on the ramp"
     run.ramp_drive.skip()
     if not await _wait_for(run, "steer"): return "the first run does not say how to steer"
-    # where it stands: under the gauges, clear of every control, and above the road
+    # where it stands: just over the wheel, clear of every control and of the road ahead
     var r: Rect2 = h.face()
     r.position += h.global_position
     var hud: RunHud = run.hud_ctl
-    if r.position.y < hud.top_origin().y + 146.0 or r.end.y > 200.0 or r.position.x < 0.0 or r.end.x > hud.size.x: return "the hint is at %s" % str(r)
+    if r.position.y < hud.size.y * 0.62 or r.end.y > hud._c_wheel().y - 77.0 or r.position.x < 0.0 or r.end.x > hud.size.x: return "the hint is at %s" % str(r)
     for at in [r.position, r.end, r.get_center()]:
-        if hud.widget_at(at) != "": return "the hint covers the %s" % hud.widget_at(at)
+        if not hud.widget_at(at) in ["", "wheel"]: return "the hint covers the %s" % hud.widget_at(at)      # (the wheel is taken hold of from all round it, also through the hint)
     if t.get_tree().paused: return "a hint pauses the run"
     # a warning wins at once, and the hint comes back after it
     run._say("LOW FUEL · TAKE THIS EXIT", 1.0)
@@ -495,4 +495,97 @@ func _title() -> String:
     for s in ["--screen", "--trip-test", "--shot"]:
         if not main_.contains("\"%s\"" % s): return "%s does not skip the title" % s
     print("TRIP title: Start or Continue, one tap to the garage, the save untouched")
+    return ""
+
+# ---------- what the run says (note N45): never more than three, the newest at the bottom, each gone after its time, the same thing counted, dangers first,
+# and in every camera clear of the gauges, the bars, the hints, the raider badges, the exit card and the controls
+func _messages() -> String:
+    var run: Node = await _hint_run()
+    Game.state.settings.hints = false
+    await t._frames(20)
+    var M: RunMsg = run.hud.msg
+    var C: Dictionary = Game.CFG.messages
+    M.clear()
+    # three at most, in order
+    for i in range(6):
+        run._say("%s TORN OFF" % "ABCDEF"[i], 2.0)
+        await t._frames(3)
+        if M.lines.size() > int(C.most): return "%d messages at once" % M.lines.size()
+        if M.lines[-1].text != "%s TORN OFF" % "ABCDEF"[i]: return "the newest is not the last"
+    await t._frames(20)
+    if M.lines.map(func(m): return m.text) != ["D TORN OFF", "E TORN OFF", "F TORN OFF"]: return "left after six: %s" % M.text
+    for i in range(1, M.lines.size()):
+        if M._spot(M.lines[i]).position.y < M._spot(M.lines[i - 1]).end.y - 1.0: return "a newer one is not below the older one"
+        if M._px(M.lines[-1]) <= M._px(M.lines[0]): return "the newest is no bigger than the older ones"
+    # each has its time, in seconds: the same at 30 and at 120 frames a second
+    for fps in [30.0, 120.0]:
+        for what in [["HOOD TORN OFF", 2.0, float(C.stay)], ["TANK FULL", 3.0, 3.0], ["LOW GAS", 2.0, float(C.stay) + float(C.danger_more)], ["3", 0.6, 0.6]]:
+            M.clear()
+            M.say(what[0], what[1])
+            var secs := 0.0
+            while not M.lines.is_empty() and secs < 20.0:
+                M.tick(1.0 / fps)
+                secs += 1.0 / fps
+            if absf(secs - float(what[2]) - float(C.fade)) > 0.08: return "\"%s\" of %.1f s is gone after %.2f at %d frames a second" % [what[0], what[1], secs, int(fps)]
+    # coming in, no two lie on each other
+    M.clear()
+    for w in ["A TORN OFF", "B TORN OFF", "C TORN OFF", "D TORN OFF"]:
+        M.say(w, 2.0)
+        for i in range(5):
+            M.tick(1.0 / 60.0)
+            for k in range(1, M.lines.size()):
+                if M._spot(M.lines[k]).position.y < M._spot(M.lines[k - 1]).end.y - 2.0: return "%s slides over %s" % [M.lines[k].text, M.lines[k - 1].text]
+    # the same twice is one line that counts, and it is the newest again
+    M.clear()
+    for w in ["HOOD TORN OFF", "AMMO +20", "HOOD TORN OFF", "HOOD TORN OFF"]: M.say(w, 2.0)
+    if M.lines.size() != 2 or M.lines[-1].n != 3 or not M._says(M.lines[-1]).ends_with("x3"): return "the same thing three times is %s" % str(M.lines.map(func(m): return M._says(m)))
+    # one that goes on is one line without a count, and gone soon after it ends
+    M.clear()
+    for i in range(60):
+        M.say("SWERVE HARD", 0.0)
+        M.tick(1.0 / 60.0)
+    if M.lines.size() != 1 or M.lines[0].n != 1: return "a danger that goes on is said %d times" % M.lines[0].n
+    for i in range(60): M.tick(1.0 / 60.0)
+    if not M.lines.is_empty(): return "SWERVE stays when nothing hangs on any more"
+    # a load going down is one line with the newest number; a count is one line
+    for w in ["MEDICINE CRATE 75%", "MEDICINE CRATE 50%"]: M.say(w, 2.2)
+    if M.lines.size() != 1 or not M.text.contains("50"): return "a load's condition: %s" % M.text
+    M.clear()
+    for w in ["3", "2", "1"]: M.say(w, 0.6)
+    if M.text != "1": return "a count reads %s" % M.text
+    # a danger is not pushed out by anything else, and says so to the hints
+    M.clear()
+    M.say("LOW GAS", 3.0)
+    for i in range(5): M.say("%s TORN OFF" % "ABCDE"[i], 2.0)
+    if not M.text.contains("LOW GAS") or M.dangers() != ["pump"]: return "news pushes a danger out: %s" % M.text
+    # where they stand, in every camera, with a notch and without, with a bar, a hint and the badges up
+    var kept: Vector2 = UI.pretend_edges
+    for edges in [Vector2.ZERO, Vector2(55, 30)]:
+        UI.pretend_edges = edges
+        for v in range(run.R.cams.size() + 1):
+            run = await _hint_run()
+            Game.state.settings.hints = false
+            M = run.hud.msg
+            var gun: bool = v == run.R.cams.size()
+            run.cam_view = 0 if gun else v
+            if gun: run._swap_seat()
+            await t._frames(40)
+            run.hud.race.text = "900 m TO GO · 40 m AHEAD"
+            for i in range(3): M.say(["FIRE BOTTLE AHEAD · CHANGE LANES", "LOW FUEL · TAKE THIS EXIT", "MEDICINE CRATE 50%"][i], 9.0)
+            var h: RunHints = run.hud.hints
+            h.put(Hints.def("trailer"))
+            await t._frames(3)
+            for i in range(20): M.tick(0.05)
+            var r := M.area()
+            var name_ := "gunner" if gun else String(run.R.cams[v].name)
+            var hud: RunHud = run.hud_ctl
+            var clear := {"the gauges": Rect2(0, 0, hud.size.x, hud.top_origin().y + 50.0 + hud.top_height()), "the bar": run.hud.race.get_global_rect(), "the hint": Rect2(h.global_position + h.face().position, h.face().size),
+                "the wheel": Rect2(hud._c_wheel() - Vector2(77, 77), Vector2(154, 154)), "a badge on the left": Rect2(0, hud.size.y * 0.33 - 34.0, 47, hud.size.y * 0.35),
+                "a badge on the right": Rect2(hud.size.x - 47.0, hud.size.y * 0.33 - 34.0, 47, hud.size.y * 0.35), "the seat button": Rect2(hud._c_swap() - Vector2(26, 26), Vector2(52, 52))}
+            for what in clear:
+                if r.intersects(clear[what]): return "%s camera%s: the messages %s lie on %s %s" % [name_, " with a notch" if edges.x > 0 else "", r, what, clear[what]]
+            if M.lines.size() < 2: return "%s camera: room for only %d" % [name_, M.lines.size()]
+            if C.views["gun" if gun else name_].has("low") and r.end.y > hud.size.y * 0.33 + 1.0: return "%s camera: the messages hang down to %d, over the road" % [name_, int(r.end.y)]
+    UI.pretend_edges = kept
+    print("TRIP messages: never more than three, newest last, gone after their time at 30 and 120 frames a second, doubles counted, clear of everything in 5 cameras and the gunner's")
     return ""

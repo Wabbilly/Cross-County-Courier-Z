@@ -221,11 +221,11 @@ func _build_hud() -> void:
     top.custom_minimum_size = Vector2(0, hud_ctl.top_height())
     top.mouse_filter = Control.MOUSE_FILTER_IGNORE
     col.add_child(top)
-    hud.msg = RunMsg.new()      # (scripts/run_msg.gd)
-    col.add_child(hud.msg)
-    hud.hints = RunHints.new()      # on the same line, when nothing is said (scripts/run_hints.gd)
-    hud.msg.add_child(hud.hints)
-    hud.hints.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    hud.msg = RunMsg.new()      # what the run says (scripts/run_msg.gd)
+    hud_ctl.add_child(hud.msg)
+    hud.msg.setup(self)
+    hud.hints = RunHints.new()      # over the wheel (scripts/run_hints.gd)
+    hud_ctl.add_child(hud.hints)
     hud.hints.setup(self)
     hud.race = UI.label("", 15, UI.INK)
     hud.race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -471,10 +471,9 @@ func _cargo_warn(j: Dictionary) -> void:
             j.warned = float(mark)
             _say("%s %d%%" % [String(j.name).to_upper(), int(mark)], 2.2)
 
-var msg_t := 0.0
-func _say(text: String, secs := 2.0) -> void:
-    hud.msg.text = text
-    msg_t = secs
+# Says something in a few words. A line said again every frame gets a short time and stays for as long as it is said. "" takes everything away.
+# How the lines stand and when they go: scripts/run_msg.gd.
+func _say(text: String, secs := 2.0) -> void: hud.msg.say(text, secs)
 
 # Tracers share one stretched box and are used again, so a burst makes nothing new.
 # a and b are on the straight road of the rules, unless seen = true: then they are where the player sees them.
@@ -875,15 +874,13 @@ func _camera(k: float) -> void:
         cam.look_at(Vector3(car_x + test_cam[3], test_cam[4], test_cam[5]))
         cam.fov = 40.0
 
-func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud.gd); this is only the line of text under them
-    msg_t -= dt
-    if msg_t <= 0.0 and over == "":
+func _hud(dt: float) -> void:      # the gauges draw themselves (scripts/run_hud.gd); this is only what it says
+    if over == "":
         var on_car := zs.any(func(z): return z.st == "grab")
         var on_trailer := zs.any(func(z): return z.st == "grabT")
         if (on_car or on_trailer) and mode == "drive" and hud.hints.id != "grab":
-            hud.msg.text = "SWERVE HARD" if on_car else "ON THE TRAILER · SWERVE"
-        else:
-            hud.msg.text = ""
+            _say("SWERVE HARD" if on_car else "ON THE TRAILER · SWERVE", 0.0)
+    hud.msg.tick(dt)
     if over != "" and not hud_ctl.touches.is_empty():
         hud_ctl.release_all()
 

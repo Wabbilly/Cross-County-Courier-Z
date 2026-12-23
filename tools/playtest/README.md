@@ -55,3 +55,6 @@ Every hint as a picture: `hint_cards.tscn` (command at the top of the file). The
 
 Boss fights: `balance.tscn -- --boss=heartland --own=gun:2,plate:1` fits exactly those parts, `--ready=1` buys what the boss's checklist says until his card
 reads "ready". The line in `CFG.boss.odds` was set with these: when a part, a gun or the boss changes, play them again.
+
+The HUD: `hud.tscn` takes a picture of a run with everything on the glass in the same made-up moments every time (`--only=busy,hint,grab,roadblock,offer,race,exit,boss,pause --views=0,4,gun,seat --notch=55,30 --list`),
+with the draw calls. `hint` is the fullest: three messages, a hint, a raider bar and three badges. Run it before and after a change to the HUD, the hints or the messages.

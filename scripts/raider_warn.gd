@@ -25,7 +25,7 @@ func tick(dt: float) -> void:
 func _draw() -> void:
     for k in left:
         if left[k] <= 0.0: continue
-        var at: Vector2 = {"L": Vector2(34, size.y * 0.43), "R": Vector2(size.x - 34, size.y * 0.43), "B": Vector2(size.x * 0.5, size.y * 0.69), "F": Vector2(size.x * 0.5, size.y * 0.27)}[k]
+        var at: Vector2 = {"L": Vector2(34, size.y * 0.43), "R": Vector2(size.x - 34, size.y * 0.43), "B": Vector2(size.x - 34, size.y * 0.56), "F": Vector2(size.x - 34, size.y * 0.33)}[k]      # (the middle belongs to the road, the messages and the hints)
         var dir: Vector2 = {"L": Vector2.LEFT, "R": Vector2.RIGHT, "B": Vector2.DOWN, "F": Vector2.UP}[k]
         _badge(at, dir, (0.55 + 0.45 * absf(sin(t * 8.0))) * minf(1.0, float(left[k]) * 4.0))
 

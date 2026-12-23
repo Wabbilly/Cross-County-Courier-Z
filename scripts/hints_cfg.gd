@@ -9,6 +9,9 @@ const DATA := {
     "did": 1.0,                    # how long it stays once you have done what it says
     "gap": 1.6,                    # seconds between two hints
     "fade": 0.18,
+    "over_wheel": 14.0,            # where it stands: this far above the wheel, the same in every view (the messages have the sky, scripts/run_msg.gd)
+    # any danger that is up sends a hint away, but for these: it may stand beside a warning (by its sign) that is about the same thing
+    "beside": {"raider": ["bike", "truck"], "gas": ["pump"], "ammo": ["shell"], "exit": ["pump", "exit"], "roadblock": ["barrier"], "mine": ["mine"], "trailer": ["trailer"]},
     "start": 1.0,                  # seconds into a run before the first one
     "tell": 6.0,                   # how long something that just happened may wait for its turn
     "turned": 0.5, "braked": 0.4, "fired": 0.5,      # seconds of steering, braking and firing that count as having got it

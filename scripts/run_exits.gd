@@ -154,7 +154,7 @@ func _announce() -> void:
     if kind(next) == "stop": return
     if tag == "low":
         Sfx.play("beep", 0.0)
-        run._say("LOW FUEL · TAKE THIS EXIT", 3.0)
+        run._say("LOW FUEL · EXIT HERE", 3.0)
 
 # The road events of a stretch are rolled when the car gets to it, each with the chance one run used to have.
 func _roll(i: int) -> void:

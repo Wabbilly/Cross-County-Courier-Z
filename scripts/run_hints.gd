@@ -1,7 +1,8 @@
 class_name RunHints
 extends Hints.Line
-# The hints of a run (note N37). One at a time, on the line under the gauges where the messages stand, over the sky: never over the road or a
-# control, and nothing pauses. Any message beats a hint: it goes away while one is up and its time stands still. A hint whose moment has passed
+# The hints of a run (note N37). One at a time, just over the wheel, the same place in every view: never over the road ahead or a control, and nothing
+# pauses. A danger beats a hint: it goes away while one is up and its time stands still, unless the danger is what it explains. Anything else that is
+# said has a place of its own (scripts/run_msg.gd). A hint whose moment has passed
 # before it could be read comes back the next time. What each one waits for is in now(). Numbers and words: CFG.hints (scripts/hints_cfg.gd).
 
 var run: Node
@@ -24,7 +25,11 @@ func setup(r: Node) -> void:
     run = r
     gap = float(C.start)
     modulate.a = 0.0
-    custom_minimum_size = Vector2(0, 28)
+
+func _place() -> void:
+    var hud: RunHud = run.hud_ctl
+    size = Vector2(hud.size.x, 28)
+    position = Vector2(0, hud._c_wheel().y - 77.0 - float(C.over_wheel) - 28.0)      # (77 = half of the wheel)
 
 # Something just happened that has a hint: tell("sway").
 func tell(what: String) -> void: told[what] = float(C.tell)
@@ -77,7 +82,8 @@ func _process(dt: float) -> void:
         var first := _first()
         if first != id and first in ["grab", "mine"]: _put(first)
     if id == "": return
-    var free: bool = run.hud.msg.text == ""
+    _place()
+    var free: bool = run.hud.msg.dangers().all(func(sign_): return sign_ in C.beside.get(id, []))
     modulate.a = move_toward(modulate.a, 1.0, dt / float(C.fade)) if free else 0.0
     if free:
         up += dt

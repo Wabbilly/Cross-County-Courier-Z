@@ -55,7 +55,7 @@ func _process(dt: float) -> void:
     brake = float(T.brake)
     super(minf(dt, 0.05))
     Game.state.gas = gas
-    msg_t = 0.0
+    hud.msg.clear()
 
 func _look(c: Camera3D, _k: float) -> void:
     var drift := sin(clock * float(T.drift)) * 0.5

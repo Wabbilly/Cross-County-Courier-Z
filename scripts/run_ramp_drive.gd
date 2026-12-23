@@ -223,6 +223,5 @@ func drive(dt: float) -> bool:
     run._camera(1.0)
     run.crowd.tick(dt, by)
     run.bend.lay()
-    run.msg_t -= dt
-    if run.msg_t <= 0.0: run.hud.msg.text = ""
+    run.hud.msg.tick(dt)
     return true

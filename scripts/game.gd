@@ -568,6 +568,7 @@ var CFG := {
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
     "hints": HintsCfg.DATA.duplicate(true),
+    "messages": MessagesCfg.DATA.duplicate(true),
     # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; speed and brake: how fast the car rolls (share of its top speed); hour: how low the sun, how warm, toward what color;
     # eye and at: the camera and what it looks at, from the car in metres (toward the gun side, up, behind); fetch: what the garage needs, loaded behind the title
     "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.42, "warm": 0.62, "tone": "ff9a55"}, "speed": 0.6, "brake": 0.7, "lane": 1.85, "weave": 0.35, "drift": 0.11, "eye": [3.4, 1.2, 6.5], "at": [-0.85, 2.3, -2.0], "fov": 52.0, "fade": 0.45,
