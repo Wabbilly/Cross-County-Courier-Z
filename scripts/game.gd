@@ -554,6 +554,8 @@ var CFG := {
         "grace_runs": 3,                     # no forced ad until this many runs have been driven, ever
         "interstitial_every_runs": 3,        # then at most one forced ad per this many runs...
         "interstitial_min_seconds": 240.0,   # ...and never two within this many seconds
+        # Save the load (note N43, scripts/save_load.gd): after a wreck one ad keeps what was on board. cond: the best condition it can still be in, percent
+        "save_load": {"cond": 50.0},
         # boosted take, on the board after a run: everything earned on it pays this share again, and never less than floor (or the haul itself,
         # if that is smaller), so that a small haul is worth an ad too. The button is named after the first step it reaches. No cap.
         "take": {"share": 0.5, "floor": 300.0, "least": 40.0, "names": [[2.0, "Double your take"], [1.75, "x1.75 your take"], [1.5, "x1.5 your take"]]},
@@ -570,6 +572,8 @@ var CFG := {
     # eye and at: the camera and what it looks at, from the car in metres (toward the gun side, up, behind); fetch: what the garage needs, loaded behind the title
     "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.42, "warm": 0.62, "tone": "ff9a55"}, "speed": 0.6, "brake": 0.7, "lane": 1.85, "weave": 0.35, "drift": 0.11, "eye": [3.4, 1.2, 6.5], "at": [-0.85, 2.3, -2.0], "fov": 52.0, "fade": 0.45,
         "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"]},
+    # ---- the road director (note N42): when things come, never how many. Every number is in scripts/director_cfg.gd
+    "director": DirectorCfg.DATA.duplicate(true),
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
     "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
@@ -2021,6 +2025,8 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
                 best = d
         state.at = best.town
         state.day = float(state.day) + 0.5
+        sum.aboard = state.cargo      # (what Save the load can bring back: scripts/save_load.gd)
+        sum.passed = last_depot(run, driven).town
         for j in state.cargo:
             sum.lost.append({"name": j.name, "why": "lost in the wreck"})
         state.cargo = []

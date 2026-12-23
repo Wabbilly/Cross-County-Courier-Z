@@ -49,6 +49,8 @@ var road: RunRoad               # posts and tar patches (scripts/run_road.gd)
 var crowd: ZombieCrowd          # what the zombies look like and how they fall
 var spawn_small := 1.5
 var spawn_big := 6.0
+var lane_later := 0             # how many small ones from the front were put in the car's own lane that way: as many later ones stay out of it
+var small_later: Array = []      # sides of small ones that were brought forward from the front instead: the next from the front come from there (small_ones)
 var threat_n := 1.0              # zombies come this many times as often, from how far the car is upgraded and how dangerous the country is (CFG.threat, CFG.danger)
 var threat_t := 1.0              # and are this much tougher
 var threat_big := 1.0            # how hard running a big one down hits, on top of that (CFG.threat.big_hit)
@@ -81,6 +83,7 @@ var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
 var boss := RunBoss.new()       # the one who holds the road into a region (scripts/run_boss.gd); idle on every run that does not go through his gate
+var director := RunDirector.new()      # brings the next thing forward when the road has been quiet too long (scripts/run_director.gd)
 var wreck := RunWreck.new()     # what losing the car looks like (scripts/run_wreck.gd)
 var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
@@ -167,6 +170,8 @@ func _ready() -> void:
     boss.setup(self)
     add_child(wreck)
     wreck.setup(self)
+    add_child(director)
+    director.setup(self)
     if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
@@ -361,6 +366,36 @@ func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     crowd.add(z)
     zs.append(z)
 
+# So many small ones now, that were due next, and up the road where you see them coming (the road director asks). The clock gets their time back, and
+# the next ones that would have come from the front come from the sides these would have come from. The first is in the car's lane, so there is something to do
+# about it, and a later one that would have been is not. So a run meets as many, from the same sides, and no more of them dead ahead.
+func small_ones(n: int) -> void:
+    for i in range(n):
+        spawn_small += randf_range(0.6, 1.4)
+        var side := _small_side()
+        if side != "F": small_later.append(side)
+        _spawn(false, "F")
+        zs[-1].z -= 13.0 * i
+        if i == 0 and _nearest_lane(zs[-1].x) != _nearest_lane(car_x):
+            zs[-1].x += float(LANES[_nearest_lane(car_x)]) - float(LANES[_nearest_lane(zs[-1].x)])
+            lane_later += 1
+
+func _small_one() -> void:
+    var side := _small_side()
+    if side == "F" and not small_later.is_empty(): side = small_later.pop_front()
+    _spawn(false, side)
+    var lane := _nearest_lane(zs[-1].x)
+    if side == "F" and lane_later > 0 and lane == _nearest_lane(car_x):
+        zs[-1].x += float(LANES[(lane + 2) % LANES.size()]) - float(LANES[lane])
+        lane_later -= 1
+
+func _small_side() -> String:
+    var r := randf()
+    var from: Dictionary = R.small_from
+    var side := "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B"))
+    if side == "B" and road_v() > float(R.run_speed) * 0.8: side = ["L", "R"].pick_random()      # nobody on foot catches a car at speed; they come from behind only when it is slow
+    return side
+
 # How fast the road goes by, metres a second.
 func road_v() -> float:
     return float(Game.CFG.world_speed) * speed
@@ -553,14 +588,11 @@ func _process(dt: float) -> void:
     if over == "" and not calm:
         _danger()
         var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0) * boss.crowd()
+        ramp = director.crowd(ramp, dt)
         spawn_small -= dt * float(C.small_rate) * ramp * threat_n
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
-            var r := randf()
-            var from: Dictionary = R.small_from
-            var side := "L" if r < float(from.L) else ("R" if r < float(from.L) + float(from.R) else ("F" if r < float(from.L) + float(from.R) + float(from.F) else "B"))
-            if side == "B" and v > float(R.run_speed) * 0.8: side = ["L", "R"].pick_random()      # nobody on foot catches a car at speed; they come from behind only when it is slow
-            _spawn(false, side)
+            _small_one()
         spawn_big -= dt * float(C.big_rate) * ramp * threat_n
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
@@ -652,6 +684,7 @@ func _process(dt: float) -> void:
     ramps.tick()
     depots.tick()
     exits.tick(dt)
+    director.tick(dt)
     # ----- how it ends
     if over == "":
         if float(Game.state.health) <= 0.0:
@@ -708,7 +741,9 @@ func _hurt(amount: float, source: String, side: float) -> void:
     feel.hit(source, side)
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     hud_ctl.hit_from("front" if head_on else ("rear" if source == "rear" else ("left" if side < 0.0 else "right")))
+    var had := float(Game.state.health)
     var changes: Array = Game.hit(amount, source, "L" if side < 0.0 else "R")
+    director.hit(source, had - float(Game.state.health))
     if changes.is_empty():
         return
     rig.show_damage(self, float(Game.CFG.world_speed) * speed)

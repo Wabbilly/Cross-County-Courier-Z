@@ -29,6 +29,8 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
 - "120 check": press it, close the app for good and open it again. It plays a few scenes with 120 pictures a second allowed, about a minute and a half, writes
   `fast-<when>.txt`, and the start after that is a normal one again.
 - Results: `Phone logs/` next to the game on the Mac, fetched by the double-click file, or Copy on the phone.
+- `log-runs.txt` among them is about the runs Billy drives himself in the test app (`phone_test/run_log.gd`): quiet stretches, what the road
+  director did (`scripts/run_director.gd`), what hit the car, where and why the run ended. The last 200 runs. Not in the release build.
 - Tested here: `tools/ios/test_phone_sh.sh` plays the script with stand-ins for Apple's tools, also on bash 3.2, the old one
   macOS has, with the real Godot export in the middle. Not tested: the real Xcode, signing, and a phone.
 - To try readout and ride on a computer: `godot --path . -- --phone-test` (and `--ride`). Numbers: `phone_test/phone_cfg.gd`.
@@ -122,10 +124,13 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   - a full-screen ad only when the garage opens at a depot after a run, never during a run
   - a cap: none in the first 3 runs ever, then at most one per 3 runs and never two within 4 minutes (`CFG.store`)
   - no banner ads (none are ever requested)
-  - reward ads only from a button the player presses, offered to everyone, buyers included. There are two:
+  - reward ads only from a button the player presses, offered to everyone, buyers included. There are two, and a third whose rule is in but has no button yet:
     - "x1.5 your take" on the board after a run: everything earned on that run (loads, bounties, races, boss money, pickups) pays half
       again, and never less than $300 or the haul itself if that is smaller. Once per run, no cap (`CFG.store.take`)
     - "Free" beside each row on Service (health, gas, ammo): fills that row. Each row once per visit to a depot, kept in the save
+    - "Save the load" on the board after a wreck (note N43, `scripts/save_load.gd`, `CFG.store.save_load`): everything that was on board
+      comes back for one ad, at 50% condition at most. The car is then towed to the last depot it passed, never forward; the fee stays. Once
+      per wreck. Closing the game there counts as no. It takes the place of the bigger take on that screen
   - after a reward ad no forced ad shows for 4 minutes either
   - Remove ads: one non-consumable purchase that stops the forced ads only
   - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it

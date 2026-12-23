@@ -6,10 +6,11 @@ extends Node
 # --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes the car and its loads and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
-# --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run.
+# --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run, --save=1 saves the load after every wreck.
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
 # --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
+# Every RUN line has "road": the quiet stretches of 3 seconds or more, what the road director brought and when, and its breathers. --set=director.on:0 is a run without it.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
@@ -122,6 +123,7 @@ func _career(n: int) -> void:
             guard += 1
         var hp: float = float(Game.state.health) / Game.max_health()
         var sum: Dictionary = Game.finish_run(run.over, {"driven": run.driven(), "stop": run.exits.taken.get("town", run.run.to), "kills": run.kills, "lost": run.lost, "events": run.events, "cash0": cash0})
+        if arg.has("save") and SaveLoad.take(sum): print("SAVED ", JSON.stringify({"run": i + 1, "at": sum.at, "pay": Game.state.cargo.reduce(func(a, j): return a + float(j.pay), 0.0)}))      # --save=1  watches the ad after every wreck
         run.over = "done"
         var haul := 0.0      # everything earned, as the board after a run counts it
         for d in sum.delivered: haul += float(d.net)
@@ -182,6 +184,15 @@ func _go() -> void:
         if arg.has("raider"):      # --raider=rammer  that raider in every run, a quarter of the way in
             run.raiders.plan = [{"at": run.miles * 0.25, "kind": arg.raider}]
         if arg.play == "gunner": run._swap_seat()
+        var road := {"first": [0.0, ""], "quiet": [], "empty": [], "steps": [], "breathers": 0}      # how the road felt (scripts/run_director.gd)
+        run.director.quiet_ended.connect(func(secs, came):
+            if run.secs - secs < 1.0:      # setting off, before anything can have come
+                road.first = [snappedf(secs, 0.1), came]
+                return
+            if secs >= 3.0: road.quiet.append(snappedf(secs, 0.1))
+            if secs >= 3.0 and came == "": road.empty.append(snappedf(secs, 0.1)))
+        run.director.stepped_in.connect(func(what, secs): road.steps.append([what, snappedf(secs, 0.1), snappedf(run.secs, 0.1)]))
+        run.director.breather_began.connect(func(_lost): road.breathers += 1)
         var guard := 0
         var chase = null
         while run.over == "" and guard < 30 * 600:
@@ -194,7 +205,8 @@ func _go() -> void:
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
             "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": float(Game.CFG.ammo_max) - float(Game.state.ammo) + float(run.taken.ammo),
-            "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0}))
+            "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0,
+            "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame

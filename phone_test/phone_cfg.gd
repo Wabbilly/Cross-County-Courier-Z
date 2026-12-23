@@ -5,6 +5,9 @@ extends RefCounted
 const FEATURE := "phonetest"
 const DIR := "user://perf"       # on the phone: the app's own Documents/perf. The double-click file on the Mac copies it off
 const KEEP_FILES := 12            # older logs are thrown away
+const RUNS_FILE := "log-runs.txt" # what happened in Billy's own runs (run_log.gd): one file that grows, never thrown away
+const RUNS_KEPT := 200            # the last so many runs stay in it
+const QUIET_FROM := 4.0           # quiet stretches of so many seconds are written down
 
 const WORST_SECS := 5.0           # "worst" on the readout looks back this far
 const SHOW_EVERY := 0.25          # seconds between updates of the readout

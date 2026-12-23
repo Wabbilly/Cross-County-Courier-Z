@@ -9,6 +9,7 @@ var secs := 0.0
 var swerve_secs := 0.0
 var fired := 0
 var hits := 0
+var come := {"small": 0, "big": 0, "gas": 0, "ammo": 0, "paint": 0}      # how many of each this run has had
 var tape: Array = []        # tracers, hits and messages since recorder.gd last looked
 var why := ""               # set while a hit is being dealt, so _hurt knows who did it
 
@@ -29,6 +30,10 @@ func _ready() -> void:
 func watch(dt: float) -> void:
     if over != "": return
     secs += dt
+    for it in pickups.items:
+        if it.kind != "" and not it.has("noted"):
+            it.noted = true
+            come[it.kind] += 1
     if absf(car_vx) > float(Game.CFG.swerve_speed): swerve_secs += dt
     for z in zs:
         if not z.has("veh") and z.st in ["grab", "grabT"] and not z.has("noted"):
@@ -37,6 +42,7 @@ func watch(dt: float) -> void:
 
 func _spawn(big: bool, from: String, at_x := 0.0, at_z := 0.0) -> void:
     super(big, from, at_x, at_z)
+    if from != "W": come["big" if big else "small"] += 1
     _note(log_out, "%s %s spawned" % ["W" if from == "W" else from, "big" if big else "small"])
 
 func _tracer(a: Vector3, b: Vector3, color: Color, seen := false, wide := 1.0) -> void:

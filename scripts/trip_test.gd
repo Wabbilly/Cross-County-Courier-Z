@@ -75,6 +75,7 @@ func _go() -> void:
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
+            elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
@@ -132,6 +133,7 @@ func _go() -> void:
     if error == "": error = await _check_losing()
     if error == "": error = await _check_balance()
     if error == "": error = await _check_hints()
+    if error == "": error = await _check_director()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -2401,6 +2403,9 @@ func _check_depot(one := "") -> String:      # the way through a depot: the boar
 
 func _check_hints(one := "") -> String:      # Settings, calling a run off, dropping a load, the words of a run, hints, saving up, the boss checklist, the title screen
     return await load("res://scripts/trip_test_hints.gd").new(self).run(one)
+
+func _check_director(one := "") -> String:      # the road director, its log in the test app, Save the load
+    return await load("res://scripts/trip_test_director.gd").new(self).run(one)
 
 func _check_cargo_care() -> String:
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",

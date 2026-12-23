@@ -43,7 +43,7 @@ const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high"
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai",
     "boss", "boss_road", "boss_exit", "boss_zombies", "boss_bikes", "boss_gunmen", "boss_swing", "boss_mines", "boss_last", "boss_crash", "boss_lost", "boss_busy",
-    "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
+    "look_wreck", "quiet_on", "quiet_off", "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
 
 func go(_to: String) -> void: pass
 
@@ -227,6 +227,26 @@ func _z(big: bool, from: String, x: float, z: float) -> void:
 func _scene() -> int:
     var x: float = run.car_x
     match scene:
+        "look_wreck":      # the road director's burnt car on the shoulder (scripts/run_director.gd)
+            for i in range(400):
+                var at: Dictionary = run.director._shoulder()
+                if not at.is_empty():
+                    run.director._wreck(at)
+                    break
+                run.prog += 10.0 / run.scenery.metres_per_mile
+            run.scenery.jump()
+            run.signs.jump()
+            return 270
+        "quiet_on", "quiet_off":      # the same long lull with the road director and without: nothing is due by itself for eleven seconds, then as usual
+            run.calm = false
+            run.director.C.on = scene == "quiet_on"
+            run.director.C.lets_be = 0.0
+            run.director.quiet = 0.0
+            run.director.rng.seed = 3
+            run.spawn_small = 11.0 * float(Game.CFG.small_rate)
+            run.spawn_big = 1e9
+            run.pickups.timers.gas = 26.0
+            return 540
         "cam_close": run.cam_view = 1
         "cam_high": run.cam_view = 2
         "gunner":

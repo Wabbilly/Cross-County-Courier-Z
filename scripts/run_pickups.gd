@@ -10,6 +10,7 @@ const LOOK := {
 }
 const UP := 0.45        # how high they hang over their ring
 const SIZE := 1.25      # a bit larger than life, so they read from far off
+const LAST := 8.0       # nothing is put down in the last seconds before the end of the run
 static var ring_mesh: TorusMesh
 
 var run: Node
@@ -45,6 +46,12 @@ static func word(text: String) -> Label3D:      # what it is, over it (scripts/r
     l.outline_size = 24
     l.position.y = 1.95
     return l
+
+# For the road director (scripts/run_director.gd): seconds until the next one of a kind (-1 = none), and having it now. The one after it still comes when it would have.
+func due(kind: String) -> float: return -1.0 if kind == "paint" and paint_index < 0 else float(timers[kind])
+func bring(kind: String) -> void:
+    timers[kind] = float(timers[kind]) + _wait(kind)
+    _spawn(kind)
 
 func _spawn(kind: String) -> void:
     var look: Dictionary = LOOK[kind]
@@ -84,7 +91,7 @@ func tick(dt: float, v: float) -> void:
             timers[kind] -= dt * minf(1.0, run.speed)
             if timers[kind] <= 0.0:
                 timers[kind] = _wait(kind)
-                if run.prog < run.miles - run.mi_per_sec * 8.0:      # nothing in the last stretch before the depot
+                if run.prog < run.miles - run.mi_per_sec * LAST:
                     _spawn(kind)
     for it in items:
         var n: Node3D = it.node

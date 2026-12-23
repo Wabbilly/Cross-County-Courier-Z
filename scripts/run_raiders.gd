@@ -82,6 +82,13 @@ func _pick(mile: float) -> String:
 func force(kind: String) -> void:
     plan.push_front({"at": 0.0, "kind": kind})
 
+# The road director (scripts/run_director.gd) may move the next one, never add one: the mile it is due (-1 = none), and the seconds of road it needs.
+func due() -> float: return float(plan[0].at) if not plan.is_empty() else -1.0
+func needs() -> float: return float(C.quiet_end_seconds)
+func bring() -> void: plan[0].at = run.prog
+func put_off(mile: float) -> void:
+    for p in plan: p.at = maxf(float(p.at), mile)
+
 func busy() -> bool:
     return not cars.is_empty()
 

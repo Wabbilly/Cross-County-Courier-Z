@@ -34,6 +34,12 @@ func roll(from: float, to: float) -> void:
     if randf() < float(C.chance):
         at_miles = from + (to - from) * randf_range(float(C.at[0]), float(C.at[1]))
 
+# For the road director (scripts/run_director.gd): the mile it is due (-1 = none), the seconds of road it needs, and moving it.
+func due() -> float: return at_miles if state == "idle" else -1.0
+func needs() -> float: return float(C.warn_seconds) + 10.0
+func bring() -> void: at_miles = run.prog
+func put_off(mile: float) -> void: at_miles = mile
+
 func active() -> bool:
     return state == "warned" or state == "live"
 
@@ -49,7 +55,7 @@ func blocked_lanes() -> Array:
 
 func tick(dt: float, v: float) -> void:
     if state == "idle":
-        var room: bool = run.exits.road_left() > run.mi_per_sec * (float(C.warn_seconds) + 10.0)      # never right on top of the depot
+        var room: bool = run.exits.road_left() > run.mi_per_sec * needs()      # never right on top of the depot
         if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and room:
             state = "warned"
             warn_t = float(C.warn_seconds)

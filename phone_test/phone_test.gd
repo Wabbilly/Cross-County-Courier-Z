@@ -54,6 +54,9 @@ func _ready() -> void:
     end.process_priority = 100000
     add_child(end)
     watch.start(main)
+    var runs: Node = load("res://phone_test/run_log.gd").new()      # the road director's notes about the runs Billy drives himself
+    runs.phone = self
+    add_child(runs)
     RenderingServer.frame_post_draw.connect(_drawn)
     _build()
     if again: start_ride.call_deferred("fast")
@@ -82,7 +85,7 @@ func note(line: String) -> void:
     if log_file: log_file.store_line(line)
 
 func _tidy() -> void:      # the oldest logs go
-    var files := Array(DirAccess.get_files_at(CFG.DIR))
+    var files := Array(DirAccess.get_files_at(CFG.DIR)).filter(func(f): return f != CFG.RUNS_FILE)
     files.sort_custom(func(a, b): return FileAccess.get_modified_time(CFG.DIR.path_join(a)) > FileAccess.get_modified_time(CFG.DIR.path_join(b)))
     for f in files.slice(CFG.KEEP_FILES): DirAccess.remove_absolute(CFG.DIR.path_join(f))
 
