@@ -828,7 +828,7 @@ func _camera(k: float) -> void:
     cam.position = gunview.way(chase_pos, eye[0], view, cabin)
     cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
     cam.fov = lerpf(cams.fov(), float(eye[2]), view)
-    cam.near = float(gunview.now().near) if view >= 0.98 else (0.08 if view < 0.002 else float(Game.CFG.seat_way.near))      # in the seat the roof is right over your eyes, and so is the window frame on the way there
+    cam.near = float(gunview.now().near) if view >= 0.98 else (float(cv.get("near", 0.08)) if view < 0.002 else float(Game.CFG.seat_way.near))      # in the seat the roof is right over your eyes, and so is the window frame on the way there
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     cams.cabin.hang(cam)      # (the driver's mirror)

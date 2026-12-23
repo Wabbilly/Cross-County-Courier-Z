@@ -59,12 +59,22 @@ static func still_eye(c: Dictionary) -> Transform3D:
 # The mirror hangs close to him, so a head that moves a hand's width would see it swing across the screen. It keeps most of its place in his view instead.
 # Called by run.gd once the camera is where it will be drawn from, shake and all.
 func hang(cam: Camera3D) -> void:
-    if not on or mirror == null: return
+    if not on: return
+    _headroom(cam)
+    if mirror == null: return
     var to: Transform3D = (mirror.get_parent() as Node3D).global_transform.orthonormalized().affine_inverse() * cam.global_transform * mirror_seen
     mirror.transform = mirror_rest.interpolate_with(to, float(K.mirror.hold) * (1.0 - smoothstep(0.0, 0.2, run.view)))      # (it stays in the car when you leave his seat)
     var out := -1.0      # a hard swerve throws him so far that it would go through the windscreen: there it stops short of the glass
     for c in back_corners(): out = maxf(out, (glass.affine_inverse() * (mirror.transform * c)).z + float(K.mirror.clear))
     if out > 0.0: mirror.position -= glass.basis.z * out
+
+# A hard hit throws him up in his seat, and the roof is a hand's width over his eyes: the nearer he comes to it the less he still rises, so that the
+# picture is never cut open by the edge of the headliner. (Changing seats, the camera leaves his head and goes its own way.)
+func _headroom(cam: Camera3D) -> void:
+    var car: Transform3D = rig.body.global_transform
+    var up: float = (car.affine_inverse() * cam.global_position).y - float(run.cams.current().at[1])
+    var room: float = float(K.head.room)
+    if up > 0.0: cam.global_position -= car.basis.y * (up - room * (1.0 - exp(-up / room))) * (1.0 - smoothstep(0.0, 0.1, run.view))
 
 # The four corners at the back of the mirror's shell, in its own space.
 func back_corners() -> Array:

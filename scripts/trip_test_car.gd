@@ -9,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_mirror", "_extras", "_trailer", "_guns", "_swap"] if one == "" else ["_" + one]):
+    for check in (["_mirror", "_extras", "_trailer", "_guns", "_swap", "_seat"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"
         var shape := t.get_window().content_scale_aspect
@@ -406,4 +406,54 @@ func _swap() -> String:
     if OS.get_cmdline_user_args().has("--all"): for id in hits: print("SWAP %d times: %s" % hits[id])
     if not hits.is_empty(): return "changing seats the camera %s" % hits.values()[0][1]
     print("TRIP seats: changing them %d times, from every camera to both views and back, the camera goes through nothing of the car" % tried)
+    return ""
+
+# ---------- in his own seat, while he drives: the edge of the roof is right over the driver's eyes, and it used to be cut open in more than half of all pictures.
+# First steering and braking, then his head in every place a hit, a brake and a swerve can throw it, with the hardest shake there is: nothing of the car is in the lens
+func _seat() -> String:
+    var run: Node = await t._stage()
+    run.cam_view = t._cam_named("cabin")
+    for i in range(420):
+        run.car_tx = [0.0, 5.0, -5.0][(i / 40) % 3]
+        run.brake = 1.0 if i in range(130, 160) else 0.0
+        await t._frames(1)
+        var h := _in_the_lens(run) if i > 5 else ""
+        if h != "": return "driving about, the driver's view cuts into %s (picture %d)" % [h, i]
+    var most: Vector3 = Game.CFG.cabin.head.most * 1.2      # (his head swings a little past its limit)
+    var tried := 0
+    for fit in [{}, {"win": 3, "roof": 2}, {"win": 4, "roof": 4}]:
+        _dress(run.rig, fit)
+        for way in [Vector3.ZERO, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+            for i in range(300):
+                run.feel.trauma = 1.0
+                run.feel.clock = i * 0.0371
+                run.cams.cabin.clock = i * 0.0917
+                run.cams.cabin.head = most * way
+                run.cams.cabin.head_v = Vector3.ZERO
+                run._camera(0.0)
+                var h := _in_the_lens(run)
+                if h != "": return "a hard hit throws the driver's view into %s (head %s, shake %d, %s)" % [h, way, i, fit]
+                tried += 1
+    print("TRIP driver's seat: his view stays clear of the car in %d places a hit can throw his head to" % tried)
+    return ""
+
+# What of the car the driver's camera draws and cuts into: anything between its eye and the front of its picture ("" = nothing).
+func _in_the_lens(run: Node) -> String:
+    var cam: Camera3D = run.cam
+    var eye := cam.global_position
+    var size := cam.get_viewport().get_visible_rect().size
+    var near := []
+    for p in [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]: near.append(cam.project_position(p, cam.near * 1.02))
+    var lines := [[near[0], near[2]], [near[1], near[3]]]
+    for i in range(4): lines.append_array([[eye, near[i]], [near[i], near[(i + 1) % 4]]])
+    for m in run.rig.find_children("*", "MeshInstance3D", true, false):
+        if (m.layers & cam.cull_mask & ~1) == 0 or not m.is_visible_in_tree(): continue
+        var id := String(m.name)
+        if id.begins_with("Glass_") or id.begins_with("Crack_") or "Flash" in id: continue
+        var inv: Transform3D = m.global_transform.affine_inverse()
+        var box: AABB = m.get_aabb().grow(0.02)
+        if not box.has_point(inv * eye) and not near.any(func(q): return box.has_point(inv * q)): continue
+        if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
+        for l in lines:
+            if not (_solid[m.mesh] as TriangleMesh).intersect_segment(inv * l[0], inv * l[1]).is_empty(): return id
     return ""

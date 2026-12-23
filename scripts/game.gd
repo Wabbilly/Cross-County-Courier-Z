@@ -179,7 +179,7 @@ var CFG := {
             {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6},
             # jolt: share of a hit's shake that moves the camera from its place (from his seat a full one would put his head through the roof)
             # cabin: how muffled the world outside is (scripts/run_sound.gd)
-            {"name": "Driver", "on_car": "cabin", "at": [0.1, 1.255, -0.4], "look": -12.5, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
+            {"name": "Driver", "on_car": "cabin", "near": 0.03, "at": [0.1, 1.255, -0.4], "look": -12.5, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
         "grip": 85.0, "grip_shoulder": 0.55, "grip_towing": 0.8,      # sideways pull of the tires, m/s2, times what wheels, gloves and stance add; share left on the shoulder and with a trailer
@@ -538,7 +538,7 @@ var CFG := {
     # the cockpit from the driver's seat (scripts/run_cabin.gd)
     "cabin": {
         "head": {"lean": 0.0042, "nod": 0.003, "most": Vector3(0.04, 0.0, 0.06), "stiff": 60.0, "damp": 11.0,      # metres his head is thrown per m/s2, and the limit
-            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun
+            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0, "room": 0.014},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun; metres a hit can lift it before the roof
         "needle": 7.0, "shiver": 0.35, "temp": [0.4, 0.86], "oil": [0.66, 0.2],      # how quickly needles follow, degrees they tremble; temperature and oil: with a whole car and with a wreck
         "revs": {"idle": 0.12, "change_up": 0.66, "change_down": 0.38},      # shares of the tachometer
         # the mirror's picture, drawn every so many frames (0 = plain glass): pixels, degrees across, metres it sees, where it looks from (metres behind the middle of the car), how far it looks down, how bright (over 1 makes up for
