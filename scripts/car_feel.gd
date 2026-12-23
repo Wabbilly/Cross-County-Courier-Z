@@ -163,8 +163,7 @@ func hit(source: String, side: float) -> void:
 # amount 0..1; they add up, to a limit, and die away.
 func shake(amount: float) -> void:
     trauma = minf(1.0, trauma + amount)
-    if amount >= float(F.buzz_from) and bool(Game.state.get("settings", {}).get("vibrate", true)) and OS.has_feature("mobile"):
-        Input.vibrate_handheld(int(40.0 + 160.0 * amount), clampf(amount, 0.2, 1.0))
+    if amount >= float(F.buzz_from): Buzz.go(int(40.0 + 160.0 * amount), clampf(amount, 0.2, 1.0))      # (scripts/buzz.gd: never on the thread that draws)
 
 # ---------- every frame
 func _spring(s: Array, to: float, stiff: float, damp: float, dt: float) -> void:

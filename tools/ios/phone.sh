@@ -159,11 +159,11 @@ fetch() {      # what the app wrote: frame-rate logs and test rides
       [ -n "$f" ] || continue
       cp -p "$f" "$LOGS/" && n=$((n + 1))
     done <<EOF
-$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'log-*' \))
+$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'fast-*' -o -name 'log-*' \))
 EOF
     say "Fetched $n files from the phone into Phone logs."
     [ $n -gt 0 ] || say "There is nothing on the phone yet. Open Courier Z Test and press Test ride first."
-    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt 2>/dev/null | head -1)"
+    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt "$LOGS"/fast-*.txt 2>/dev/null | head -1)"
     [ -n "$newest" ] && { say "Newest result: $(basename "$newest")"; }
   else
     cat "$PHONE/fetch.log"

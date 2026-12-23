@@ -8,13 +8,15 @@ const KEEP_FILES := 12            # older logs are thrown away
 
 const WORST_SECS := 5.0           # "worst" on the readout looks back this far
 const SHOW_EVERY := 0.25          # seconds between updates of the readout
-const SPIKE_MS := 50.0            # a frame longer than this, and than SPIKE_TIMES the frames around it, is written down by itself
-const SPIKE_TIMES := 2.0
+const SPIKE_MS := 25.0            # a frame longer than this is written down with what happened in it (watch.gd) ...
+const SPIKE_TIMES := 1.3          # ... unless every frame around it is about as long: then the scene is slow, and the table says so
 const AWAY_MS := 1500.0           # longer than this is not a slow frame: another app was in front. The scene is played again
-const SPIKES_KEPT := 3            # the longest of a scene
+const SPIKES_KEPT := 6            # the longest of a scene go into the table. The log has them all
 const GOAL_FPS := 60.0            # normal driving
 const FLOOR_FPS := 45.0           # never under this in the worst fight
 const SLACK_MS := 1.5             # a frame may be this much late before it counts as a miss (the display's own jitter)
+
+const LOOK_NODES := 60            # nodes a frame while it looks for surfaces that were not got ready
 
 const SETTLE := 2.0               # seconds at the start of a scene that count as loading, not as driving
 const CAR := 0.5                  # share of every upgrade the test car has, so armor, engine and guns are on it
@@ -27,7 +29,7 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
     {"id": "map", "name": "Map", "screen": "map", "secs": 6.0},
-    {"id": "touch", "name": "Everything once", "road": "PHX:TUS@30", "play": "touch", "secs": 16.0},
+    {"id": "touch", "name": "Everything once", "road": "PHX:TUS@30", "play": "touch", "secs": 17.0},
     {"id": "desert", "name": "Empty road, desert", "road": "PHX:TUS@70", "secs": 10.0},
     {"id": "woods", "name": "Empty road, woods", "road": "BNA:TYS@90", "secs": 10.0},
     {"id": "plains", "name": "Empty road, plains", "road": "DEN:SLN@300", "secs": 10.0},
@@ -64,6 +66,12 @@ const PARTS := [
     {"id": "scale_130", "name": "3D at 130% size", "scale": 1.3},
     {"id": "no_picture", "name": "Nothing drawn at all"},
 ]
+
+# The 120 check: can the phone show more than 60 with this renderer, and what does each kind of scene cost then. Only the time that takes, about a minute and a half.
+const FAST := ["map", "desert", "city", "full", "full_driver", "boss", "parts"]
+const FAST_PARTS := ["as_is", "scale_50", "no_picture"]
+const FAST_SHARE := 0.6           # of every scene's length
+const FAST_FPS := 120.0
 
 # The long drive, for heat and battery: these roads in turn until the time is up.
 const LONG_MINUTES := 10.0

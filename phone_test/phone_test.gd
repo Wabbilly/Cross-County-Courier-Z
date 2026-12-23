@@ -2,13 +2,14 @@ extends Node
 # Only in the test app on the phone (export preset "iOS Test", feature "phonetest") or when asked for on a computer:  -- --phone-test
 # The normal game has no trace of it: scripts/main.gd does not load it without the feature, and the "iOS" export leaves the folder out.
 #   - the readout: frames a second now and the worst lately, frame time, what the renderer draws, memory, the build. A tap hides it, a tap on FPS brings it back
-#   - a log, one line a second, and every long frame by itself: user://perf/log-<when>.csv
+#   - a log, one line a second, and every frame over 25 ms by itself with what happened in it (watch.gd): user://perf/log-<when>.csv
 #   - the test ride (ride.gd), started with a button:  its results go to user://perf/ride-<when>.txt and .json
 # On a computer, to try it:  godot --path . -- --phone-test        the ride straight away:  -- --phone-test --ride [--ride-secs=0.2 --ride-quit --ride-only=full,boss]
 
 const CFG := preload("res://phone_test/phone_cfg.gd")
 
 var main: Node                 # scripts/main.gd: the screens
+var watch := preload("res://phone_test/watch.gd").new()
 var build := "unknown"
 var stamp := ""                # when this session started, for the file names
 var last := 0                  # ticks of the last frame, microseconds
@@ -22,6 +23,7 @@ var t_begin := 0               # this frame: when the game began to work on it
 var t_game := 0                # ... when every script was done with it
 var game_ms := 0.0             # the last frame: the game's own work (scripts, positions, animation)
 var draw_ms := 0.0             # ... and handing the picture to the graphics chip. What is left of the frame is waiting, for the chip or for the display
+var happened := ""             # ... and what happened in it
 var skip := 2                  # frames not to count: after coming back from the background a "frame" is as long as the break was
 var loading := false          # the ride is building a scene in this frame: a long one is no surprise
 var layer: CanvasLayer
@@ -29,6 +31,7 @@ var panel: PanelContainer
 var text: Label
 var dot: Button
 var buttons: HBoxContainer
+var check: Button
 
 func _ready() -> void:
     name = "PhoneTest"
@@ -42,14 +45,18 @@ func _ready() -> void:
     log_file = FileAccess.open("%s/log-%s.csv" % [CFG.DIR, stamp], FileAccess.WRITE)
     note("# build %s" % build)
     for line in phone_lines(): note("# " + line)
+    var again: bool = FrameRate.high_now() and FrameRate.high_next()      # the 120 check was asked for last time
+    if again: FrameRate.ask(false)      # (once only: the start after this one is a normal one)
     note("seconds,screen,fps,avg_ms,worst_ms,game_ms,draw_ms,draw_calls,triangles,memory_mb,video_mb")
     var end := Last.new()
     end.phone = self
     end.process_mode = Node.PROCESS_MODE_ALWAYS
     end.process_priority = 100000
     add_child(end)
+    watch.start(main)
     RenderingServer.frame_post_draw.connect(_drawn)
     _build()
+    if again: start_ride.call_deferred("fast")
     if OS.get_cmdline_user_args().has("--ride"): start_ride.call_deferred("ride")
 
 class Last extends Node:      # runs after every other script
@@ -58,6 +65,8 @@ class Last extends Node:      # runs after every other script
         phone.t_game = Time.get_ticks_usec()
         phone.game_ms = (phone.t_game - phone.t_begin) / 1000.0
         phone.draw_ms = 0.0
+        phone.watch.look()
+        phone.t_game = Time.get_ticks_usec()      # (looking is not the game's work, and not the picture's)
 
 func _drawn() -> void: draw_ms = (Time.get_ticks_usec() - t_game) / 1000.0
 
@@ -66,7 +75,7 @@ func phone_lines() -> Array:
     var size := DisplayServer.window_get_size()
     return ["phone %s, %s %s, %d processors" % [OS.get_model_name(), OS.get_name(), OS.get_version(), OS.get_processor_count()],
         "graphics %s, %s, renderer %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method()],
-        "screen %dx%d at %.0f a second, safe area %s" % [size.x, size.y, DisplayServer.screen_get_refresh_rate(), str(DisplayServer.get_display_safe_area())],
+        "screen %dx%d at %.0f a second, the app asks for %d, safe area %s" % [size.x, size.y, DisplayServer.screen_get_refresh_rate(), 120 if FrameRate.high_now() else 60, str(DisplayServer.get_display_safe_area())],
         "app %s" % ("debug" if OS.is_debug_build() else "release")]
 
 func note(line: String) -> void:
@@ -92,6 +101,11 @@ func where() -> String:
         s += " zombies %d" % r.zs.size()
     return s
 
+func why(ms: float) -> String:      # the last frame: who took the time, and what was going on
+    return "scripts %.0f, drawing %.0f, waiting %.0f. %s" % [game_ms, draw_ms, maxf(0.0, ms - game_ms - draw_ms), happened]
+
+func _exit_tree() -> void: watch.stop()
+
 func long_frame(ms: float) -> bool:      # sticks out from the frames around it
     var sum := 0.0
     for q in recent: sum += float(q[1])
@@ -102,6 +116,7 @@ func _process(_dt: float) -> void:
     var ms := (now - last) / 1000.0
     last = now
     t_begin = now
+    happened = watch.told()
     if ms > CFG.AWAY_MS and last > ms * 1000.0 and not recent.is_empty() and not loading:
         note("# away for %.1f s, %s" % [ms / 1000.0, where()])
         skip = 3
@@ -115,7 +130,7 @@ func _process(_dt: float) -> void:
     recent.append([now, ms])
     while not recent.is_empty() and now - int(recent[0][0]) > CFG.WORST_SECS * 1e6: recent.pop_front()
     if take.is_valid(): take.call(ms)
-    if long_frame(ms): note("# long frame %.0f ms at %.1f s, %s" % [ms, now / 1e6, where()])
+    if long_frame(ms): note("# long frame %.0f ms at %.1f s, %s: %s" % [ms, now / 1e6, where(), why(ms)])
     second.n += 1
     second.ms += ms
     second.game += game_ms      # (of the frame before this one, which is the one ms is about)
@@ -171,6 +186,8 @@ func _build() -> void:
     col.add_child(buttons)
     buttons.add_child(button("Test ride", func(): start_ride("ride")))
     buttons.add_child(button("%d min" % int(CFG.LONG_MINUTES), func(): start_ride("long")))
+    check = button("120 check", _fast)
+    col.add_child(check)
     panel.gui_input.connect(func(ev: InputEvent):
         if ev is InputEventMouseButton and ev.pressed: hide_it(true))
     dot = button("FPS", func(): hide_it(false))
@@ -208,12 +225,19 @@ func start_ride(kind: String) -> void:
     if ride: return
     hide_it(false)
     buttons.visible = false
+    check.visible = false
     ride = load("res://phone_test/ride.gd").new()
     ride.phone = self
     ride.kind = kind
     add_child(ride)
 
+# The phone looks at the frame rate only when the app starts, so the check needs a fresh start.
+func _fast() -> void:
+    FrameRate.ask(true)
+    check.text = "Now close the app for good\n(swipe it away) and open it\nagain: the check starts by itself"
+
 func ride_over() -> void:
+    check.visible = true
     ride = null
     take = Callable()
     buttons.visible = true

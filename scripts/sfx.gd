@@ -14,6 +14,7 @@ const DIR := "res://assets/audio/"
 const OLD := {"glass": "glass_shatter", "screech": "skid"}      # names from before the recordings; "engine" and "mg" follow what is fitted
 
 var files := {}            # id -> Array of AudioStream
+var ahead := []            # names still to be read from the phone's storage: one a frame while the menus are up, so none is read in the middle of a run
 var last_pick := {}        # id -> index played last, so the same take never comes twice in a row
 var last_played := {}      # id -> when, so a burst of the same sound does not pile up
 var shots := []            # one-shot voices: {flat, near, p, id, pri, t, live}
@@ -34,6 +35,7 @@ var peak_voices := 0       # most voices ever running at once (read by the trip 
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
+    ahead = Game.SOUND.keys()
     var M: Dictionary = Game.SOUND_MIX
     world_bus = AudioServer.bus_count
     AudioServer.add_bus(world_bus)
@@ -89,6 +91,9 @@ func takes(id: String) -> Array:      # every recording of a sound, loaded the f
     if out.is_empty(): missing[id] = true
     files[id] = out
     return out
+
+func get_all() -> void:      # a run starts: what the menus had no time for, now
+    while not ahead.is_empty(): takes(ahead.pop_back())
 
 func is_loop(id: String) -> bool:
     return id in Game.SOUND_MIX.looped
@@ -227,6 +232,7 @@ func _let_go(key: String) -> void:
 
 func _process(dt: float) -> void:
     clock += dt
+    if not ahead.is_empty(): takes(ahead.pop_back())
     var M: Dictionary = Game.SOUND_MIX
     var quiet := get_tree().paused
     if quiet != held:

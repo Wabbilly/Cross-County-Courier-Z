@@ -301,7 +301,10 @@ var CFG := {
     "quality": {"levels": [{"scale": 1.0, "smooth": true}, {"scale": 0.85, "smooth": true}, {"scale": 0.7, "smooth": true}, {"scale": 0.6, "smooth": true}, {"scale": 0.5, "smooth": true}, {"scale": 0.5, "smooth": false}],
         "guess": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]], "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "try_up_after": 8},
     # getting every kind of surface ready while a run loads (scripts/run_warm.gd): frames they are drawn behind the cover, its colour, and files that only load when something happens
-    "warm": {"frames": 3, "cover": "121315", "buzz": [1, 0.01], "files": ["res://assets/enemies/raider_props.glb", "res://assets/vehicles/roadster.glb"],
+    "warm": {"frames": 3, "cover": "121315", "buzz": [1, 0.01],
+        # read before the first run (scripts/read_ahead.gd). pics: at the launch. The rest in the menus: seconds until it starts, between two files, and after a finger was on the screen
+        "ahead": {"first": 1.0, "every": 0.12, "quiet": 0.5, "pics": ["ground", "road", "clouds", "far", "solid", "leaf"]},
+        "files": ["res://assets/enemies/raider_props.glb", "res://assets/vehicles/roadster.glb"],
         "props": ["pick_gas", "pick_ammo", "pick_paint", "burn_barrel", "fuel_drums", "finish"]},
     "shots": {"puffs": 90, "brass": {"count": 40, "size": 1.35},
         "glow_from": 0.55,             # the barrel starts to glow at this share of the belt

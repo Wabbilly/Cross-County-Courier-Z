@@ -11,6 +11,7 @@ extends Node
 static var kept := {}           # kind of surface -> its material, for the whole session
 static var kinds := {}          # the kinds of material among them
 static var switches: Array = []      # the on and off settings of a standard material
+static var letters := {}        # kind of words in the road -> the letters painted so far
 static var models: Array = []   # the raiders' files stay loaded
 static var told := {"kinds": 0, "ms": 0}      # tests and the phone test's log
 
@@ -37,15 +38,31 @@ static func missing(r: Node) -> Array:
     w.free()
     return out
 
+# The same a few nodes at a time, so that looking does not cost a frame of its own (the test ride). todo is the list to work off: start it with [run].
+static func missing_in(r: Node, todo: Array, most: int) -> Array:
+    var w := RunWarm.new()
+    w.run = r
+    w.dry = true
+    for i in range(most):
+        if todo.is_empty(): break
+        var n = todo.pop_back()
+        if not is_instance_valid(n) or n is RunWarm: continue
+        w._surfaces(n)
+        todo.append_array(n.get_children())
+    var out := w.listing
+    w.free()
+    return out
+
 func _ready() -> void:
     var t0 := Time.get_ticks_msec()
     process_mode = Node.PROCESS_MODE_ALWAYS
     process_priority = 1000
     stage = Node3D.new()
     add_child(stage)
+    _later()
     _look(run)
     if models.is_empty():      # (the first run) the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
-        if OS.has_feature("mobile") and bool(Game.state.settings.vibrate): Input.vibrate_handheld(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
+        Buzz.go(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
         _others()
     told.kinds = kept.size()
     told.ms = Time.get_ticks_msec() - t0
@@ -64,15 +81,30 @@ func _process(_dt: float) -> void:
     left -= 1
     if left <= 0: queue_free()
 
+# What a run makes for itself the first time something happens. Made now instead, on every run, so it is there when it is needed.
+# The blood on the windscreen (P2, Dec 22): only made when something was run over while the Driver camera was on and the glass was whole, so a test
+# ride met it once and then not again.
+func _later() -> void:
+    var cabin: RunCabin = run.cams.cabin
+    if cabin.mirror and cabin.blood == null:
+        cabin._blood()
+        cabin.blood.visible = false
+    for r in run.ramps.list:      # the blockades of this trip's closed exits: read now, not when one comes into view
+        var shut := RunBlocks.mark(r)
+        if shut.has("kind"): RunBlocks.mesh(shut.kind)
+    Sfx.get_all()
+
+# The files of everyone and everything that only comes into a run later.
+static func paths() -> Array:
+    var out := []
+    for kind in EnemyRig.rig_data():
+        if typeof(EnemyRig.rig_data()[kind]) == TYPE_DICTIONARY and EnemyRig.rig_data()[kind].has("file"): out.append("res://assets/enemies/%s" % String(EnemyRig.rig_data()[kind].file))
+    return (out + Game.CFG.warm.files).filter(func(p): return ResourceLoader.exists(p))
+
 # What is not in the run yet: raiders, the rival, and the effects that are made when something happens.
 func _others() -> void:
     var away := Node3D.new()      # (never in the tree: nothing on it starts to live)
-    for kind in EnemyRig.rig_data():
-        if typeof(EnemyRig.rig_data()[kind]) != TYPE_DICTIONARY or not EnemyRig.rig_data()[kind].has("file"): continue
-        var path := "res://assets/enemies/%s" % String(EnemyRig.rig_data()[kind].file)
-        if ResourceLoader.exists(path): models.append(load(path))
-    for path in Game.CFG.warm.files:
-        if ResourceLoader.exists(path): models.append(load(path))
+    for path in paths(): models.append(load(path))      # (as a rule already read: scripts/read_ahead.gd)
     for m in models:
         if m is PackedScene: away.add_child(m.instantiate())
     Fx.smoke(away, Vector3.ZERO)
@@ -80,6 +112,9 @@ func _others() -> void:
     Fx.scrape(away)
     for glow in [false, true]: run._box(away, Vector3.ONE, Vector3.ZERO, Color.WHITE, glow)
     for id in Game.CFG.warm.props: away.add_child(RoadProp.make(id))
+    var words := ""      # over what lies on the road: a font's letters are painted one by one the first time they are asked for
+    for kind in RunPickups.LOOK: words += String(RunPickups.LOOK[kind].label)
+    away.add_child(RunPickups.word(words))
     var bare := SurfaceTool.new()      # a shape that has nothing but corners, like the ring where a mine will lie
     bare.begin(Mesh.PRIMITIVE_TRIANGLES)
     for q in [Vector3.ZERO, Vector3.RIGHT, Vector3.BACK]: bare.add_vertex(q)
@@ -103,6 +138,10 @@ func _others() -> void:
 
 func _look(n: Node) -> void:
     if n is RunWarm: return
+    _surfaces(n)
+    for c in n.get_children(): _look(c)
+
+func _surfaces(n: Node) -> void:
     if n is MeshInstance3D and n.mesh:
         for i in range(n.mesh.get_surface_count()):
             var m: Material = n.material_override if n.material_override else n.get_surface_override_material(i)
@@ -112,7 +151,7 @@ func _look(n: Node) -> void:
             _add(n.material_override if n.material_override else n.multimesh.mesh.surface_get_material(i), n.multimesh.mesh, i, n, 1 + int(n.multimesh.use_colors) * 2 + int(n.multimesh.use_custom_data) * 4)
     elif n is CPUParticles3D and n.mesh:
         _add(n.material_override if n.material_override else n.mesh.surface_get_material(0), n.mesh, 0, n, 7)
-    for c in n.get_children(): _look(c)
+    elif n is Label3D: _letters(n)
 
 # Two materials with the same switches share one shader, whatever their colours and pictures.
 func _kind(m: Material) -> String:
@@ -124,6 +163,25 @@ func _kind(m: Material) -> String:
     var bits := []
     for q in switches: bits.append(int(m.get(q)))
     return m.get_class() + str(bits)
+
+# Words that stand in the road: their own kind of surface, and a picture of every letter in that size.
+func _letters(l: Label3D) -> void:
+    var kind := "Label3D %d %d %d %d %s" % [l.font_size, l.outline_size, l.billboard, l.alpha_cut, l.font.resource_path if l.font else ""]
+    var have: Dictionary = letters.get(kind, {})
+    var new := false
+    for c in l.text:
+        if have.has(c) or c == " ": continue
+        new = true
+        if not dry: have[c] = true
+    if not new: return
+    if dry:
+        listing.append(["%s: %s" % [kind, l.text], str(run.get_path_to(l)) if l.is_inside_tree() else String(l.name)])
+        return
+    letters[kind] = have
+    kinds[kind] = true
+    var speck: Label3D = l.duplicate()
+    speck.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
+    stage.add_child(speck)
 
 func _add(m: Material, mesh: Mesh, surface: int, from: GeometryInstance3D, many: int) -> void:
     if m == null: return

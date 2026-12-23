@@ -36,6 +36,16 @@ func _free_lane() -> float:
             lanes.erase(run.LANES[run._nearest_lane(it.node.position.x)])
     return float(lanes.pick_random() if not lanes.is_empty() else run.LANES.pick_random())
 
+static func word(text: String) -> Label3D:      # what it is, over it (scripts/run_warm.gd makes one ahead of time)
+    var l := Label3D.new()
+    l.text = text
+    l.font_size = 96
+    l.pixel_size = 0.009
+    l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    l.outline_size = 24
+    l.position.y = 1.95
+    return l
+
 func _spawn(kind: String) -> void:
     var look: Dictionary = LOOK[kind]
     var n := Node3D.new()
@@ -62,14 +72,7 @@ func _spawn(kind: String) -> void:
     ring.position.y = 0.03
     ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     n.add_child(ring)
-    var l := Label3D.new()
-    l.text = look.label
-    l.font_size = 96
-    l.pixel_size = 0.009
-    l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    l.outline_size = 24
-    l.position.y = 1.95
-    n.add_child(l)
+    n.add_child(word(look.label))
     items.append({"kind": kind, "node": n, "body": body})
 
 func tick(dt: float, v: float) -> void:

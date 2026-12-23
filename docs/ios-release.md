@@ -24,6 +24,10 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   and of drawing, draw calls, triangles, memory, build stamp). A tap hides it. "Test ride" plays 18 scenes by itself and then
   leaves out one thing at a time (shadows, dash, scenery ...) to see what costs what, about five minutes in all. "10 min"
   drives for ten minutes and writes a line for every 45 seconds, for heat and battery. The player's game is not touched.
+- Since Dec 22 the log and the table also hold every frame over 25 ms, with what happened in it (`phone_test/watch.gd`: buttons, sounds, buzzes, what was
+  built or read) and who took the time: scripts, drawing, or waiting. The loading times are the game's own; what the ride needs to set a scene up stands beside them.
+- "120 check": press it, close the app for good and open it again. It plays a few scenes with 120 pictures a second allowed, about a minute and a half, writes
+  `fast-<when>.txt`, and the start after that is a normal one again.
 - Results: `Phone logs/` next to the game on the Mac, fetched by the double-click file, or Copy on the phone.
 - Tested here: `tools/ios/test_phone_sh.sh` plays the script with stand-ins for Apple's tools, also on bash 3.2, the old one
   macOS has, with the real Godot export in the middle. Not tested: the real Xcode, signing, and a phone.
@@ -52,6 +56,20 @@ Rides 1 and 2 had Low Power Mode on, which slows the phone and its screen. Finge
 - `scripts/quality.gd` draws the 3D picture less fine on a phone that cannot keep up, by itself. Levels and first guesses per model: `CFG.quality`.
   Not tried on an older phone yet.
 - Battery: less than 1% in a ride of five minutes. Heat not noted.
+
+## Long frames and loading (Dec 22, 2026)
+
+From three test rides of build 2026-12-20.075448, two in Low Power Mode. From now on every phone check runs twice: normal, and in Low Power Mode as the worst case.
+- The 67 ms frame at Phoenix to Tucson, mile 38, in "Everything once": the first boost there. It is the first knock hard enough to buzz the phone. Godot lets the
+  iPhone's haptic engine switch itself off when nothing has buzzed for a while, and the next buzz woke it on the thread that draws. Every buzz now goes through
+  `scripts/buzz.gd`, beside the game. Found by ruling out the rest on Linux (no script over 8 ms, nothing compiled, read or sent to the graphics chip in that
+  second) and in Godot's source. Not yet seen on the phone: the log's "buzz sent off in N ms" shows how long the phone takes.
+- Also made or read at first sight until now, and ready before a run since: the blood on the windscreen (the surface test ride 2 caught: it only existed once something had been
+  run over in the Driver camera), the words over pickups (5 shaders and 24 MB of letters sent one by one), every sound, the blockades of the trip's closed exits.
+- The boss's loading time was mostly the test ride's own: it tried the way to him from every depot to find a good place to start. Here on Linux 785 of 1,120 ms.
+  His road takes no longer to load than another. What the first run of a session has to read is now read at the launch and in the menus (`scripts/read_ahead.gd`).
+- 120 pictures a second: not settled whether this renderer can show them on an iPhone. The app of Dec 19 was allowed 120 and stayed at exactly 60 in every scene that drew
+  something, the flat map and the 3D at half size included; with nothing drawn it ran at 120. The "120 check" is there to find out.
 
 ## Five-minute check on the phone
 

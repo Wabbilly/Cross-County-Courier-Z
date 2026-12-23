@@ -9,10 +9,21 @@ func _init(test: Node) -> void: t = test
 func run() -> String:
     var main: Node = t.main
     if not OS.has_feature("phonetest") and not OS.get_cmdline_user_args().has("--phone-test") and main.has_node("PhoneTest"): return "the frame-rate readout is in the normal game"
+    if FrameRate.high_now() or FrameRate.high_next(): return "the game asks for 120 pictures a second without having been told to"
+    FrameRate.ask(true)      # (counts from the next start on: the project names the file as its settings override)
+    if not FrameRate.high_next() or ProjectSettings.get_setting("application/config/project_settings_override", "") != FrameRate.FILE: return "120 cannot be asked for"
+    FrameRate.ask(false)
+    if FrameRate.high_next() or FileAccess.file_exists(FrameRate.FILE): return "120 cannot be taken back"
     if FileAccess.file_exists("res://export_presets.cfg"):      # (only next to the source: a pack does not carry it)
         var bad := _presets()
         if bad != "": return bad
     var why: String = await _quality()
+    if why != "": return why
+    why = await _ahead()
+    if why != "": return why
+    why = await _smooth()
+    Buzz.done()
+    Buzz.stand_in = Callable()
     if why != "": return why
     why = await _hand()
     UI.pretend_edges = Vector2(-1, -1)
@@ -126,6 +137,122 @@ func _quality() -> String:
     q.free()
     DirAccess.remove_absolute(Quality.FILE)
     if JSON.stringify(Game.state).contains("quality"): return "the picture level is in the player's save"
+    return ""
+
+# What the first run needs is read in the menus, one file at a time and never under a finger, and the boss's road loads like any other (P3, Dec 22).
+func _ahead() -> String:
+    t.main.go("garage")
+    await t._frames(3)
+    ReadAhead.todo = ReadAhead.steps()
+    var all := ReadAhead.todo.size()
+    var r := ReadAhead.new()
+    t.main.add_child(r)
+    var W: Dictionary = Game.CFG.warm.ahead
+    r.wait = 0.0
+    for i in range(20):      # a thumb turns the car all the while
+        var ev := InputEventScreenDrag.new()
+        r._input(ev)
+        r._process(float(W.quiet) * 0.5)
+    if ReadAhead.todo.size() != all: return "files are read while a finger is on the screen"
+    var n := 0
+    while not ReadAhead.todo.is_empty() and n < all + 5:
+        var left := ReadAhead.todo.size()
+        r._process(maxf(float(W.quiet), float(W.every)) + 0.01)
+        n += 1
+        if left - ReadAhead.todo.size() > 1: return "more than one file is read in one frame"
+    r.queue_free()
+    if not ReadAhead.todo.is_empty(): return "not everything is read ahead"
+    for path in RunWarm.paths(): if not ResourceLoader.has_cached(path): return "%s is not read ahead of the first run" % path
+    for i in range(Game.SOUND.size() + 5): await t._frames(1)      # (one a frame)
+    if not Sfx.ahead.is_empty() or Sfx.files.size() < Game.SOUND.size(): return "not every sound is read ahead"
+    var before: Dictionary = Game.state.duplicate(true)
+    var ms := {}
+    for what in ["road", "boss"]:      # each once to get everything in, then the time
+        for again in range(3):
+            Game.new_game("FLG")
+            Game.pending_run = BossBot.stage("heartland") if what == "boss" else Game.route("HOU", "ABQ")
+            var t0 := Time.get_ticks_usec()
+            t.main.go("run")
+            if again > 0: ms[what] = minf(float(ms.get(what, INF)), (Time.get_ticks_usec() - t0) / 1000.0)
+            if what == "boss" and t.main.current.boss.state != "ahead": return "the boss is not on his road"
+            await t._frames(3)
+    Game.state = before
+    Game.gates_changed()
+    if ms.boss > ms.road * 2.0 + 60.0: return "the boss's road takes %d ms to load, a long ordinary one %d" % [int(ms.boss), int(ms.road)]
+    print("TRIP phone: %d files read ahead in the menus, none under a finger; loading takes %d ms for a long road and %d for the boss's" % [all, int(ms.road), int(ms.boss)])
+    return ""
+
+# Nothing stops the picture in the middle of a run (P1 and P2, Dec 22). Phoenix to Tucson at mile 38 is where the first boost of the test ride buzzed a phone whose
+# buzzer had gone to sleep: 67 ms. The same drive here, with a buzzer that takes 300 ms to wake, then what else a run used to make or read at first sight.
+const SLOW_BUZZ := 300
+const LONGEST := 120.0      # ms. Headless frames here take 2 to 20; this leaves room for a busy computer and none for the buzzer
+func _smooth() -> String:
+    for f in DirAccess.get_files_at("res://scripts"):
+        if f.ends_with(".gd") and f != "buzz.gd" and not f.begins_with("trip_test") and FileAccess.get_file_as_string("res://scripts/" + f).contains("vibrate_handheld"): return "%s buzzes the phone by itself: that stops the picture, use Buzz.go()" % f
+    var before: Dictionary = Game.state.duplicate(true)
+    var travel: RefCounted = load("res://scripts/trip_test_travel.gd").new(t)
+    var why := ""
+    for again in range(2):      # (another program can hold up one frame: twice in a row it is ours)
+        why = await _over_mile_38(travel)
+        if not why.begins_with("a frame"): break
+    Game.state = before
+    return why
+
+func _over_mile_38(travel: RefCounted) -> String:
+    var run: Node = await travel._set_out("PHX", "TUS", ["TUS"])
+    if run == null: return "no run from Phoenix to Tucson"
+    Game.state.cash = 99999.0
+    Game.buy_part("boost", 1)
+    Game.state.settings.vibrate = true
+    run.calm = true
+    run.raiders.plan.clear()
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    for k in run.pickups.timers: run.pickups.timers[k] = 1e9
+    run.prog = 36.0
+    for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
+    run.speed = Game.top_speed()
+    await t._frames(10)
+    var buzzed := [0]
+    Buzz.done()
+    Buzz.stand_in = func(_ms, _k):
+        OS.delay_msec(SLOW_BUZZ)
+        buzzed[0] += 1
+    var sounds := Sfx.files.size()
+    var steps := {37.5: "boost", 38.5: "driver", 39.0: "splat", 39.5: "pickups", 40.5: "chase"}
+    var longest := 0.0
+    var where := ""
+    var doing := "driving"
+    var last := Time.get_ticks_usec()
+    for i in range(4000):
+        for m in steps.keys():
+            if run.prog < m: continue
+            doing = steps[m]
+            steps.erase(m)
+            match doing:
+                "boost": run._boost()
+                "driver": run.cam_view = 4
+                "splat": run.cams.ran_down(true)
+                "pickups": for k in ["gas", "ammo", "paint"]: if k != "paint" or run.pickups.paint_index >= 0: run.pickups._spawn(k)
+                "chase": run.cam_view = 0
+        await t.get_tree().process_frame
+        var now := Time.get_ticks_usec()
+        if (now - last) / 1000.0 > longest:
+            longest = (now - last) / 1000.0
+            where = "mile %.1f, %s" % [run.prog, doing]
+        last = now
+        if run.prog > 41.0 or run.over != "": break
+    if run.prog <= 41.0: return "the drive over mile 38 stopped at mile %.1f" % run.prog
+    if Buzz.asked == 0: return "the boost does not buzz the phone"
+    if longest > LONGEST: return "a frame of %d ms at %s, on the road from Phoenix to Tucson" % [int(longest), where]
+    Buzz.done()
+    if buzzed[0] == 0: return "a buzz was asked for and never sent"
+    if Sfx.files.size() != sounds: return "sounds are read from storage in the middle of a run: %s" % str(Sfx.files.keys().slice(sounds))
+    var blood = run.cams.cabin.blood
+    if blood == null: return "nothing bursts on the windscreen any more: the check for its surface means nothing"
+    var late := RunWarm.missing(run)
+    if not late.is_empty(): return "first seen in the middle of a run, so a phone would stop for it (add it to scripts/run_warm.gd): %s" % str(late)
+    print("TRIP phone: Phoenix to Tucson over mile 38 with a buzzer that sleeps %d ms, the longest frame took %d ms; blood on the windscreen, words over pickups and every sound were ready" % [SLOW_BUZZ, int(ceilf(longest))])
     return ""
 
 # In a hand: everything to touch and read keeps clear of the notch and the home bar, nothing stays pressed after a pause, a second finger can answer
