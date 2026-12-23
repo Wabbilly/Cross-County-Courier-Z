@@ -104,6 +104,7 @@ func tick(dt: float) -> void:
     else: quiet += dt
     if hands_off(): return
     _breathe()
+    if run.hud.hints.id != "": return      # a first-time hint is up (scripts/run_hints.gd): let it be read, above all the one about the roadblock ahead
     if quiet >= float(C.least) and quiet + ahead() >= enough: _step_in()
 
 # ---------- too quiet

@@ -93,6 +93,10 @@ func _rules() -> String:
     r.raiders.cars.append(RaiderBike.new())
     if _tries(r) > 0: return "it steps in while a raider is on the road"
     r.raiders.cars.clear()
+    fill.call()
+    r.hud.hints.id = "roadblock"
+    if _tries(r) > 0: return "it steps in while a first-time hint is being read"
+    r.hud.hints.id = ""
     var was: float = r.prog
     for secs in [1.0, 8.0, 15.0, 19.0]:      # before the depot's lane opens
         fill.call()
