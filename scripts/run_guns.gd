@@ -186,7 +186,7 @@ func _main_gun(dt: float, firing: bool) -> void:
     var slide_to: float = -run._rail() if (deployed and not out_of_ammo) else run.carriage_x
     if out_of_ammo and run.mode == "gun": slide_to = -0.95 if parked_back else 0.6
     if carriage: carriage.position.x = lerpf(carriage.position.x, slide_to, minf(1.0, dt * (40.0 if run.mode == "gun" and not out_of_ammo else 6.0)))      # in your hands it keeps up with your aim, so the view never drifts behind the window posts
-    if run.win: run.win.position.y = lerpf(run.win.position.y, run.win_y - (float(C.rig.window_drop) if deployed else 0.0), minf(1.0, dt * 6.0))
+    if run.win: run.win.position.y = lerpf(run.win.position.y, run.win_y - (float(C.rig.window_drop) if deployed or run.view > 0.05 else 0.0), minf(1.0, dt * 6.0))
 
 # What the AI gunner turns to: the nearest on the gun side. With headlight guns fitted, also what chases the car from behind.
 func _side_target(from_x: float):

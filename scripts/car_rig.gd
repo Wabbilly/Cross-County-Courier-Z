@@ -25,7 +25,9 @@ const ON_EYE := 16         # not the car: raiders that the driver sees but his m
 const ON_MIRROR := 32
 const ON_SHOULDER := 64    # the gunner's two views (RunGunView)
 const ON_SEAT := 128
-const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN | ON_EYE, "shoulder": 1 | ON_SHOULDER, "seat": 1 | ON_SEAT}      # view -> cull mask (1 is the world)
+const ON_CROSS := 256      # what the driver never sees from his seat, but the camera does when it goes across the cabin to the gun
+const CROSS_PARTS := ["Door_R", "DoorHole_R", "Gun_"]
+const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN | ON_EYE, "cross": 1 | ON_CABIN | ON_EYE | ON_CROSS, "shoulder": 1 | ON_SHOULDER, "seat": 1 | ON_SEAT}      # view -> cull mask (1 is the world)
 const NOSE_PARTS := ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"]
 # From the driver's seat: what is left out because his own head is there, because it is behind him, or because the cockpit has its own version of it
 # (the windscreen's glass and its crack, and the shutters, which are louvres he can see through). What is not listed is drawn if it is in the picture.
@@ -76,6 +78,11 @@ var hood_open := 0.0
 # headlight guns: set nose_out and they run out or back in by themselves; nose_k is how far they are (1 = out, ready to fire)
 const NOSE_RUN := 0.31          # how far the barrels slide, as exported (shut) to out
 const NOSE_TIP := [0.0, 0.19, 0.225, 0.265, 0.275]      # each tier's muzzle ahead of the gun's own pivot
+# the machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.
+# Its muzzle ahead of the pitch pivot, and where its barrel glows: middle, and how much thicker than the glow was made (a 0.64 m tube, 0.02 thin)
+const MG_TIP := [0.0, 0.8, 0.88, 1.06, 0.96]
+const MG_HOT := [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]]
+const MG_FLASH := 0.12          # the flash's middle, ahead of the muzzle
 const NOSE_TWIN := 0.027        # half the gap between T4's two barrels
 var nose_out := false
 var nose_k := 0.0
@@ -127,6 +134,7 @@ func _layers(n: Node, path: Array) -> void:
         if path.any(func(id): return NOSE_PARTS.any(func(p): return id.begins_with(p))): n.layers |= ON_NOSE
         if path.any(func(id): return id.begins_with("Cabin_")): n.layers = ON_CABIN      # the cockpit: nobody else ever draws it
         elif not path.any(func(id): return CABIN_HIDES.any(func(p): return id.begins_with(p))): n.layers |= ON_CABIN
+        if path.any(func(id): return CROSS_PARTS.any(func(p): return id.begins_with(p))): n.layers |= ON_CROSS
         for id in GUN_HIDES:
             if not path.any(func(q): return (String(q).begins_with("Cabin_") and not (id == "seat" and String(q) == "Cabin_Detail")) or (FAR_SIDE + GUN_HIDES[id]).any(func(p): return String(q).begins_with(p))): n.layers |= ON_SHOULDER if id == "shoulder" else ON_SEAT
     if String(n.name).begins_with("Cabin_"): n.visible = true      # (exported hidden)
@@ -200,6 +208,8 @@ func apply(new_look: Dictionary = {}) -> void:
             show = 1 if (id == f or id.begins_with(f + "_")) else 0
         elif id.begins_with("Rim") and id.length() > 4 and id[4] == "_":
             show = 1 if id.begins_with("Rim%d_" % int(look.get("rim", 1))) else 0
+        elif id.begins_with("Gun_T"):
+            show = 1 if id == "Gun_T%d" % mg_tier() or id == "Gun_T%d_Cover" % mg_tier() else 0
         elif id in ["HeadlightGun_L", "HeadlightGun_R"]:
             show = 1 if int(look.get("headgun", 0)) > 0 else 0
         elif id.begins_with("HeadlightGun_T"):
@@ -224,12 +234,20 @@ func apply(new_look: Dictionary = {}) -> void:
             for n in by_name[id]:
                 if n is Node3D:
                     n.visible = show == 1
+    var hot := part("FX_BarrelGlow")
+    if hot:
+        hot.position.x = MG_HOT[mg_tier()][0]
+        hot.scale = Vector3(MG_TIP[mg_tier()] / MG_TIP[2], MG_HOT[mg_tier()][1], MG_HOT[mg_tier()][1])
+    if part("Flash_Gun"): part("Flash_Gun").position.x = mg_reach() + MG_FLASH
     CarExtras.fit(self, look.get("extras", []))      # what only one region sells (scripts/car_extras.gd)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))
     engine_bay(bay_open)
     shown_dmg = {}
     show_damage(null)
+
+func mg_tier() -> int: return clampi(int(look.get("gun", 1)), 1, 4)
+func mg_reach() -> float: return MG_TIP[mg_tier()]
 
 # Testing: take the roof and the glass off so the crew can be seen (the Dev Tool's Cutaway).
 func cutaway() -> void:

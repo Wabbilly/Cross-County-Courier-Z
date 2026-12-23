@@ -26,7 +26,7 @@ const VIEWS := {
     "custom": [2.62, 0.14, 6.9, Vector3(0.15, 0.62, -0.4)],
     "service": [2.62, 0.2, 8.0, Vector3(0.15, 0.62, -0.4)],
     "front": [2.62, 0.157, 7.2, Vector3(0.15, 0.62, -0.4)], "plate": [-1.95, 0.16, 7.4, Vector3(0, 0.7, 0.1)], "win": [-1.95, 0.2, 6.4, Vector3(0, 0.95, 0.1)],
-    "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.15, 0.22, 6.6, Vector3(0.2, 0.9, -0.2)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
+    "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.02, 0.3, 3.7, Vector3(0.9, 1.0, -0.72)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
     "wheels": [2.2, 0.12, 6.6, Vector3(0.1, 0.6, -0.5)], "tank": [0.75, 0.24, 7.0, Vector3(0, 0.75, 1.2)], "paint": [2.45, 0.22, 7.8, Vector3(0, 0.7, 0.0)],
     "headgun": [2.72, 0.08, 3.3, Vector3(0.1, 0.72, -2.2)],
     "tail": [0.42, 0.3, 5.6, Vector3(0.0, 0.75, 1.7)], "nose": [2.75, 0.24, 5.4, Vector3(0.1, 0.75, -1.6)], "flank": [0.95, 0.1, 6.8, Vector3(0.1, 0.55, 0.2)],      # the extras
@@ -168,7 +168,7 @@ func _show_car() -> void:
             match slot:
                 "tank": look.fuel = i
                 "wheels": look.rim = i
-                "engine": look.engine = i + 1
+                "engine", "gun": look[slot] = i + 1
                 "handgun": look.driver_handgun = i == 1
                 "gloves", "shades": look[slot] = i == 1
                 _:

@@ -9,6 +9,7 @@ extends RefCounted
 
 var run: Node
 var mix := 0.0                  # 0 = the first view, 1 = the second; slides when you change
+var gone := 0.0                 # how far the camera is between the seats, before it is eased
 var gx := 0.0                   # where along the car the gun is, for the camera
 var dry := 0.0                  # 0..1: out of belt ammo, his handgun is up instead
 var liner: MeshInstance3D       # the cloth under the roof
@@ -27,7 +28,7 @@ func setup(r: Node) -> void:
     liner.layers = CarRig.ON_SEAT
     run.rig.body.add_child(liner)
     _headliner(float(Game.CFG.headliner.y))
-    for id in ["Gun_Pitch", "Gun_FeedCover", "Gun_ChargeHandle"]:      # this close, the low sun turned the top of the gun into a white mirror
+    for id in ["Gun_Pitch", "Gun_ChargeHandle"] + range(1, 5).map(func(i): return "Gun_T%d" % i) + range(1, 5).map(func(i): return "Gun_T%d_Cover" % i):      # this close, the low sun turned the top of the gun into a white mirror
         var n = run.rig.part(id)
         if not (n is MeshInstance3D): continue
         for i in range(n.mesh.get_surface_count()):
@@ -128,8 +129,47 @@ func spot(dt: float) -> Array:
     at.z += 0.55 * sin(k * PI) * (1.0 - absf(sin(run.aim.x)))      # in and out through the window, not through the roof
     return [run.rig.body.global_transform * at, (a[1] as Vector3).lerp(b[1], k), lerpf(float(cams()[0].fov), float(cams()[1].fov), k)]
 
+# ---------- changing seats: the camera's way there and back, through nothing of the car (trip test: --only=car_swap). Numbers: CFG.seat_way.
+# The share of the way it takes to be out of the driver's own seat (until then the cockpit is what is drawn).
+func leaves(cabin: bool) -> float: return lerpf(float(Game.CFG.seat_way.leaves[0]), float(Game.CFG.seat_way.leaves[1]), smoothstep(0.0, 1.0, mix)) if cabin else 0.5
+
+# How far along it is this frame. k = how much of what is left a camera outside the car makes up in this one.
+func step(view: float, goal: float, k: float, cabin: bool) -> float:
+    if not cabin or k >= 1.0:
+        view = lerpf(view, goal, minf(1.0, k * 1.6))
+        gone = view
+        return view
+    gone = move_toward(gone, goal, run.get_process_delta_time() / float(Game.CFG.seat_way.secs))
+    return smoothstep(0.0, 1.0, gone)
+
+func way(from: Vector3, to: Vector3, view: float, cabin: bool) -> Vector3:
+    if view <= 0.0: return from
+    if view >= 1.0: return to
+    var W: Dictionary = Game.CFG.seat_way
+    var car: Transform3D = run.rig.body.global_transform
+    var a := car.affine_inverse() * from
+    var b := car.affine_inverse() * to
+    var seat := smoothstep(0.0, 1.0, mix)      # 1 = to his eyes, 0 = to over his shoulder
+    var along := smoothstep(0.45, 0.9, absf(sin(run.aim.x)))      # 1 = the gun points along the car
+    var p: Vector3
+    if cabin:      # across the cabin first, then on from there: to his eyes, or out of the window and up
+        var out := _at(W.via[0]).lerp(_at(W.via[1]), smoothstep(-0.2, -0.7, sin(run.aim.x)))
+        var via := out.lerp(_at(W.across), seat)
+        var cut := lerpf(float(W.turn[0]), float(W.turn[1]), seat)
+        p = a.lerp(via, view / cut) if view < cut else via.lerp(b, (view - cut) / (1.0 - cut))
+    else:      # round outside the gun side instead of through the roof. It is level with the window before it goes in, so it comes between his arms;
+        # with the gun along the car his arms are in front of the window, so there it comes down from above
+        p.x = lerpf(a.x, b.x, smoothstep(0.0, float(W.level), view))
+        p.y = lerpf(a.y, b.y, smoothstep(0.0, float(W.down), view)) + along * seat * float(W.over) * (smoothstep(0.2, 0.7, view) - smoothstep(float(W.down), 1.0, view))
+        p.z = lerpf(a.z, b.z, smoothstep(0.0, float(W.level), view)) + float(W.round) * sin(PI * minf(1.0, view / lerpf(1.0, float(W.down), along * seat)))
+    var near_frame := 1.0 - smoothstep(0.5, 1.0, absf(p.z - float(W.frame[0])) / float(W.frame[1]))
+    if p.y < 1.4: p.y = lerpf(p.y, minf(p.y, float(W.sill)), near_frame * minf(1.0, (1.0 - view) * 50.0))
+    return car * p
+
+static func _at(v: Array) -> Vector3: return Vector3(v[0], v[1], v[2])
+
 # Which set of parts the camera draws ("" while it is still outside on its way from the driver's seat), and how the gunner sits for it.
-func tick(view: float) -> String:
+func tick(view: float, cabin := false) -> String:
     var crew: CrewRig = run.rig.crew
     crew.lean_k = smoothstep(0.3, 1.0, view)
     if view < 0.3: crew.eye = Vector3.INF
@@ -145,7 +185,7 @@ func tick(view: float) -> String:
         var y := _under_roof()
         if not is_equal_approx(y, liner_y): _headliner(y)
         duck = maxf(0.0, float(Game.CFG.headliner.y) - y - 0.012)
-    return String(cams()[0 if mix < 0.5 else 1].id) if view > 0.8 else ""
+    return String(cams()[0 if mix < 0.5 else 1].id) if view > 0.8 or cabin else ""
 
 # For the tests: which parts of his arms are inside the gun-side doors, the rail, the front pillar or his own head, and how deep in metres: [[part, depth, where in car space]].
 static var _tops := {}      # the height of the doors' top over a grid of x and z

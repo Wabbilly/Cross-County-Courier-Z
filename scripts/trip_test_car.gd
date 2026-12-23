@@ -9,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_mirror", "_extras", "_trailer"] if one == "" else ["_" + one]):
+    for check in (["_mirror", "_extras", "_trailer", "_guns", "_swap"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"
         var shape := t.get_window().content_scale_aspect
@@ -272,4 +272,138 @@ func _trailer() -> String:
     await t._frames(2)
     if t.main.current.room.trailer != null: return "trailer: it is still there with nothing to tow"
     print("TRIP car: the garage shows the trailer you will tow, %d trailers and loads" % seen)
+    return ""
+
+# ---------- the audit's four machine guns: each tier has a model of its own and only that one is drawn; its muzzle is where the rounds, the flash and the glow are; it costs about
+# what the one gun did; grips, handle and hinge are shared, so his hands fit them all; none touches the car, whatever armor is on, however it points; and the garage shows the one tried on
+const GUN_TRIS := 1850      # (the one gun they all shared had 1,329 in 7 surfaces, without its charging handle)
+const GUN_CALLS := 7
+func _guns() -> String:
+    var run: Node = await t._stage()
+    var rig: CarRig = run.rig
+    var sizes := []
+    for g in range(4):
+        _dress(rig, {"gun": g})
+        await t._frames(2)
+        var wrong := _gun_shown(rig, g + 1)
+        if wrong != "": return wrong
+        for id in ["Gun_Pitch", "Gun_FeedCover", "Gun_ChargeHandle"]: if rig.part(id) == null or not rig.part(id).is_visible_in_tree(): return "machine gun %d has no %s" % [g + 1, id]
+        var tris := 0
+        var calls := 0
+        var ahead := 0.0
+        var pivot: MeshInstance3D = rig.part("Gun_Pitch")
+        for n in [pivot, rig.part("Gun_T%d" % (g + 1)), rig.part("Gun_T%d_Cover" % (g + 1))]:
+            tris += n.mesh.get_faces().size() / 3
+            calls += n.mesh.get_surface_count()
+            if n != pivot: ahead = maxf(ahead, (pivot.global_transform.affine_inverse() * n.global_transform * n.get_aabb()).end.x)
+        if tris > GUN_TRIS or calls > GUN_CALLS: return "machine gun %d has %d triangles in %d surfaces" % [g + 1, tris, calls]
+        if absf(ahead - rig.mg_reach()) > 0.006: return "machine gun %d ends %.3f m ahead of its pivot, but its rounds leave at %.3f" % [g + 1, ahead, rig.mg_reach()]
+        if rig.crew.mg_tip().distance_to(pivot.global_transform * Vector3(ahead, 0, 0)) > 0.01: return "machine gun %d: the tracers do not start at its muzzle" % (g + 1)
+        if rig.part("Flash_Gun").position.x < ahead: return "machine gun %d: its flash is inside the barrel" % (g + 1)
+        sizes.append([tris, calls, snappedf(ahead, 0.01)])
+    for a in range(4): for b in range(a): if absf(sizes[a][2] - sizes[b][2]) < 0.05: return "machine guns %d and %d are the same length" % [b + 1, a + 1]
+    # clear of the car: every edge of the gun against every panel near it. Stowed, and swung round as far as it goes at both ends of its rail, level and aimed up (where CrewRig
+    # lifts it off his hands). Aimed down it sinks on purpose, out of his eyes' way, so that is not looked at. The rail's own clamps run in the slot of the carriage under it.
+    run.process_mode = Node.PROCESS_MODE_DISABLED
+    var tried := 0
+    var poses := [[0.5, 0.0, 0.0], [0.35, -0.1, 0.3], [0.0, -PI / 2.0, 0.3], [-0.72, -2.9, 0.3]]
+    for i in range(7): poses.append([clampf(sin(PI / 2.0 - PI * i / 6.0) * 0.75, -1.0, 0.35), -PI * i / 6.0, 0.0])
+    for armor in range(5):
+        _dress(rig, {"win": armor, "plate": armor, "roof": armor, "front": armor, "gun": 0})
+        var car := []
+        for m in rig.find_children("*", "MeshInstance3D", true, false):
+            var path := String(rig.get_path_to(m))
+            if m.is_visible_in_tree() and (m.layers & CarRig.ON_CAR) and not ["Gun_", "Crew_", "Flash", "FX_", "Seat_", "Gunner_", "Driver_", "Wheel", "Crack"].any(func(w): return w in path): car.append([m, m.mesh.generate_triangle_mesh()])
+        for g in range(4):
+            Game.state.fit.gun = g
+            rig.apply()
+            for pose in poses:
+                rig.part("Gun_Carriage").position.x = pose[0]
+                run.win.position.y = run.win_y - (0.0 if pose == poses[0] else float(Game.CFG.rig.window_drop))      # (the window comes down before the gun swings out)
+                rig.part("Gun_Yaw").rotation.y = pose[1]
+                rig.part("Gun_Pitch").rotation.z = pose[2]
+                rig.part("Gun_Pitch").position.y = maxf(0.0, CrewRig.GRIPS_OVER + 0.305 * sin(pose[2]))
+                tried += 1
+                for id in ["Gun_T%d" % (g + 1), "Gun_T%d_Cover" % (g + 1)]:
+                    var n: MeshInstance3D = rig.part(id)
+                    var faces: PackedVector3Array = n.mesh.get_faces()
+                    for c in car:
+                        var x: Transform3D = c[0].global_transform.affine_inverse() * n.global_transform
+                        if not (x * n.get_aabb()).intersects(c[0].get_aabb()): continue
+                        for i in range(faces.size()):
+                            var hit: Dictionary = c[1].intersect_segment(x * faces[i], x * faces[i + 1 if i % 3 < 2 else i - 2])
+                            if hit.is_empty(): continue
+                            if c[0].name == "Body" and absf((rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).z - CrewRig.RAIL.y) < 0.037: continue
+                            var told := "machine gun %d is in the car's %s at %s (armor %d, rail %.2f, swing %.0f, tilt %.2f)" % [g + 1, c[0].name, (rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).snapped(Vector3.ONE * 0.001), armor, pose[0], rad_to_deg(pose[1]), pose[2]]
+                            if not OS.get_cmdline_user_args().has("--all"): return told
+                            print("GUNS ", told)
+                            break
+    # tried on in the garage, without buying it
+    t.main.go("garage", {"tab": "custom", "part": {"gid": "gun", "slot": "gun", "i": 1}})
+    await t._frames(3)
+    var garage: Node = t.main.current
+    for g in range(4):
+        garage.trying = true
+        garage.choice["gun"] = g
+        garage._show_car()
+        var wrong := _gun_shown(garage.rig, g + 1)
+        if wrong != "": return "garage: " + wrong
+        if GarageParts.picture("gun", g) == null: return "garage: no picture of machine gun %d" % (g + 1)
+    print("TRIP machine guns: four models, [triangles, surfaces, muzzle] %s; clear of the car in %d poses with every armor; the garage shows the one you try on" % [sizes, tried])
+    return ""
+
+func _gun_shown(rig: CarRig, tier: int) -> String:
+    var names := rig.find_children("Gun_T*", "MeshInstance3D", true, false).filter(func(n): return n.is_visible_in_tree()).map(func(n): return String(n.name))
+    names.sort()
+    return "" if names == ["Gun_T%d" % tier, "Gun_T%d_Cover" % tier] else "the car shows %s with machine gun %d on" % [names, tier]
+
+# ---------- the audit's U9: changing seats, the camera goes through nothing of the car, there and back, from every driving camera to both of the gunner's views, wherever the
+# gun points. Two things count: a part between where it was and where it is a frame later, and a part inside its near edge (cut open, with a look into it).
+func _swap() -> String:
+    var hits := {}      # part -> [how often, the first time]
+    var tried := 0
+    for fit in [{}, {"win": 4, "roof": 4, "plate": 4, "gun": 3}, {"win": 3, "roof": 3, "gun": 2}]:
+        var run: Node = await t._stage()
+        run.bend.flat = true
+        _dress(run.rig, fit)
+        await t._frames(5)
+        var solid := []      # [mesh, triangles]
+        for m in run.rig.find_children("*", "MeshInstance3D", true, false):
+            if m.layers & ~1 and m.is_visible_in_tree() and not "Flash" in m.name and not String(m.name).begins_with("Crack_") and not String(m.name).begins_with("FX_") and m.mesh: solid.append([m, m.mesh.generate_triangle_mesh()])
+        for c in range(Game.CFG.run.cams.size()):
+            for g in range(RunGunView.cams().size()):
+                for a in ([Vector2(0.0, -0.03), Vector2(1.4, -0.03), Vector2(-1.2, -0.03)] if fit.is_empty() else [Vector2(0.3, -0.03)]):
+                    run.cam_view = c
+                    run.gun_view = g
+                    run.gunview.mix = float(g)
+                    for i in range(25):
+                        run.zs.clear()
+                        await t._frames(1)
+                    for way in ["in", "out"]:
+                        run._swap_seat()
+                        tried += 1
+                        var was := Vector3.INF
+                        for i in range(26):
+                            run.zs.clear()
+                            run.aim = a
+                            await t._frames(1)
+                            var at: Vector3 = run.cam.global_position
+                            var size: Vector2 = run.cam.get_viewport().get_visible_rect().size
+                            var ends := [run.cam.project_position(size * 0.5, run.cam.near)]
+                            for q in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]: ends.append(run.cam.project_position(size * q, run.cam.near))
+                            for p in (solid if run.view > 0.005 and run.view < 0.995 else []):      # (on its way: what the two seats themselves show is looked at elsewhere)
+                                if (p[0].layers & run.cam.cull_mask & ~1) == 0 or not p[0].is_visible_in_tree(): continue
+                                var inv: Transform3D = p[0].global_transform.affine_inverse()
+                                var how := ""
+                                if was != Vector3.INF and not p[1].intersect_segment(inv * run.rig.body.global_transform * was, inv * at).is_empty(): how = "goes through"
+                                elif ends.any(func(e): return not p[1].intersect_segment(inv * at, inv * e).is_empty()): how = "cuts into"
+                                if OS.get_cmdline_user_args().has("--where") and how != "": print("SWAP where %s %s %s view %.3f near %.2f: %s" % [String(p[0].name), way, i, run.view, run.cam.near, ends.map(func(e): return "" if p[1].intersect_segment(inv * at, inv * e).is_empty() else str((run.rig.body.global_transform.affine_inverse() * p[0].global_transform * p[1].intersect_segment(inv * at, inv * e).position).snapped(Vector3.ONE * 0.001)))])
+                                if how == "": continue
+                                var id := String(p[0].name)
+                                if not hits.has(id): hits[id] = [0, "%s %s, %s, from %s to %s, aim %s, frame %d at %s, parts %s" % [how, id, way, Game.CFG.run.cams[c].name, RunGunView.cams()[g].name, a, i, (run.rig.body.global_transform.affine_inverse() * at).snapped(Vector3.ONE * 0.01), fit]]
+                                hits[id][0] += 1
+                            was = run.rig.body.global_transform.affine_inverse() * at
+    if OS.get_cmdline_user_args().has("--all"): for id in hits: print("SWAP %d times: %s" % hits[id])
+    if not hits.is_empty(): return "changing seats the camera %s" % hits.values()[0][1]
+    print("TRIP seats: changing them %d times, from every camera to both views and back, the camera goes through nothing of the car" % tried)
     return ""

@@ -261,6 +261,12 @@ var CFG := {
         {"id": "seat", "name": "In the seat", "back": 0.54, "y": 1.25, "z": [0.56, 0.95], "look": -0.05, "fov": 80.0, "near": 0.04, "brass": 0.5,
             "lean": {"push": 0.14, "behind": 0.34, "y": 0.91, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
     "headliner": {"x": [-1.02, 0.2], "y": 1.333, "least": 1.27, "z": 0.742, "panels": 5, "cloth": "c2a982", "seam": "5a4c39", "seal": "1a1715", "trim": [[0.19, 1.368, 0.779, 0.93, 1.016, 0.779, 0.009], [0.176, 1.366, 0.792, 0.214, 1.36, 0.792, 0.013], [0.19, 1.33, 0.738, 0.925, 0.985, 0.738, 0.013]]},      # the cloth under the roof, seen from the seat
+    # changing seats: the camera's way between the driver's camera and the gunner's (RunGunView.way). Car space, metres, as [front, height, out to the gun side]; shares of the way.
+    #   from outside the car: it swings this far "round" the gun side, is "level" with the window by then and at its height by "down"; "over" = how far above his arms it comes in when the gun points along the car
+    #   from the driver's own eyes: "via" = out of the open window behind the gunner (ahead of him when he aims back), then up over his shoulder; "across" = to his eyes. "turn" = when it gets there, over the shoulder and
+    #   in the seat; "leaves" = until when the cockpit is what is drawn. "secs" = how long the whole way takes, so the window is down first
+    #   "sill" = the height it goes through the window at, between its frame and the door; "frame" = where the window is, and how far to either side that counts
+    "seat_way": {"round": 2.6, "level": 0.75, "down": 0.85, "over": 0.5, "via": [[-0.55, 1.3, 1.2], [0.3, 1.3, 1.2]], "across": [-0.25, 1.19, 0.5], "turn": [0.55, 0.7], "leaves": [0.55, 0.94], "secs": 0.45, "sill": 1.23, "frame": [0.76, 0.2], "near": 0.03},
     "gun_cam_change": 0.3,             # seconds from one to the other
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
@@ -1128,7 +1134,7 @@ func look() -> Dictionary:
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
-        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun")}
+        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1}
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)

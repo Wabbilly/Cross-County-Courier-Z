@@ -5,6 +5,7 @@ extends Node
 #   --sets=     which of SETS below (default: all)      --only=win:3,engine:4+roof:2   your own states instead, "+" joins parts
 #   --views=    driver (default), chase, close, high, bumper, gunner, or cam=x;y;z;lx;ly;lz for a fixed camera beside the car
 #   --behind=   bike:25,rammer:40,...   what is on the road behind, and how far behind the bumper, held there: for the mirror. One picture each
+#   --aside=4.7  whatever is "behind" stands that far out to the gun side instead of in line (with technical:-3.5 it is right beside the car, and the gunner swings the gun out)
 #   --road=A:B@miles     --late   the sun as low as it gets, for the shadows
 
 const SETS := {
@@ -21,6 +22,7 @@ var views := ["driver"]
 var behind := []
 var road := "FLG:ABQ"
 var at := 60.0
+var aside := 0.0
 var run
 
 func go(_to: String) -> void: pass
@@ -32,6 +34,7 @@ func _ready() -> void:
         if a.begins_with("--only="): states = Array(a.trim_prefix("--only=").split(","))
         if a.begins_with("--views="): views = Array(a.trim_prefix("--views=").split(","))
         if a.begins_with("--behind="): behind = Array(a.trim_prefix("--behind=").split(","))
+        if a.begins_with("--aside="): aside = float(a.trim_prefix("--aside="))
         if a.begins_with("--road="):
             road = a.trim_prefix("--road=").get_slice("@", 0)
             at = float(a.get_slice("@", 1))
@@ -103,7 +106,7 @@ func _go() -> void:
                     rig.free()
                     continue
                 if kind.begins_with("bike"): run.raiders.spawn_pack(n, {"quiet": true, "kinds": range(n).map(func(_i): return kind)})
-                await _take(state, v + "_" + b.replace(":", "_"), 14, float(b.get_slice(":", 1)))
+                await _take(state, v + "_" + b.replace(":", "_"), 14 if aside == 0.0 else 60, float(b.get_slice(":", 1)))
                 for r in run.raiders.cars: if is_instance_valid(r.rig): r.rig.queue_free()
                 run.raiders.cars.clear()
                 run.raiders.event.clear()
@@ -115,12 +118,12 @@ func _go() -> void:
 func _take(state: String, v: String, frames: int, hold := -1.0) -> void:
     for i in range(frames):
         RenderingServer.render_loop_enabled = i > frames - 5
-        if hold >= 0.0:
+        if hold >= 0.0 or aside != 0.0:
             var n: int = run.raiders.cars.size()
             for k in range(n):
                 var r = run.raiders.cars[k]
                 r.z = hold + 2.9 + k * 3.0
-                r.x = run.car_x + (k - (n - 1) / 2.0) * 2.2
+                r.x = run.car_x + (k - (n - 1) / 2.0) * 2.2 + aside
                 r.rig.face(true)
                 r.node.visible = true
         Game.state.health = maxf(float(Game.state.health), 5.0)

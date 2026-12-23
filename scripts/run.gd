@@ -801,7 +801,7 @@ func _camera(k: float) -> void:
         cams.outside()
         takeover.call(cam, k)
         return
-    view = lerpf(view, 1.0 if mode == "gun" else 0.0, minf(1.0, k * 1.6))
+    view = gunview.step(view, 1.0 if mode == "gun" else 0.0, k, String(R.cams[cam_view].get("on_car", "")) == "cabin")
     var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
     if trailer: room.y = maxf(room.y, float(R.tow_camera))
     room = boss.camera(room)
@@ -818,15 +818,17 @@ func _camera(k: float) -> void:
     else:
         chase_pos = Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
         chase_look = Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
-    cams._show(cams.riding() if view < 0.5 else "")
-    var seen := gunview.tick(view)
+    var cabin: bool = cv.get("on_car", "") == "cabin"
+    var leaves := gunview.leaves(cabin)      # how far on its way to the gun the camera is when it is out of the driver's seat
+    cams._show(cams.riding() if view < leaves else "")
+    var seen := gunview.tick(view, cabin)
     var eye := gunview.spot(get_process_delta_time())
-    if view >= 0.5: cam.cull_mask = CarRig.SEEN[seen]
-    cam.position = chase_pos.lerp(eye[0], view) + Vector3(2.6, 0.0, 0.0) * sin(view * PI) * (0.0 if cv.get("on_car", "") == "cabin" else 1.0)      # changing seats, it swings round outside the gun side instead of through the roof
-    cam.position.y = lerpf(chase_pos.y, (eye[0] as Vector3).y, smoothstep(0.0, 0.85, view))      # and is down at the window before it goes in
+    if view >= leaves: cam.cull_mask = CarRig.SEEN[seen]
+    elif cabin: cam.cull_mask = CarRig.SEEN["cross" if view > 0.0 else "cabin"]
+    cam.position = gunview.way(chase_pos, eye[0], view, cabin)
     cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
     cam.fov = lerpf(cams.fov(), float(eye[2]), view)
-    cam.near = float(gunview.now().near) if view >= 0.5 else 0.08      # in the seat the roof is right over your eyes
+    cam.near = float(gunview.now().near) if view >= 0.98 else (0.08 if view < 0.002 else float(Game.CFG.seat_way.near))      # in the seat the roof is right over your eyes, and so is the window frame on the way there
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     cams.cabin.hang(cam)      # (the driver's mirror)

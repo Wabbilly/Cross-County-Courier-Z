@@ -9,13 +9,15 @@ PREP = r"""
  const namedAnc=o=>{for(let p=o.parent;p;p=p.parent)if(p.name)return p;return null};
  // ---- neutral state: stock everything, gun stowed, nothing broken
  R.startClip && R.startClip('none');
- Object.assign(R.state,{front:0,plate:0,win:0,roof:0,engine:0,rim:1,stance:1,livery:0,tank:0,trunk:0,back:0,handgun:1,headgun:0,noseOut:false,hood:false,trunkOpen:false,off:[],anim:'none',deployed:false,wear:0});
+ Object.assign(R.state,{front:0,plate:0,win:0,roof:0,engine:0,rim:1,stance:1,livery:0,tank:0,trunk:0,back:0,handgun:1,headgun:0,mg:0,noseOut:false,hood:false,trunkOpen:false,off:[],anim:'none',deployed:false,wear:0});
  for(const k in R.state) if(/^[dg]_/.test(k)) R.state[k]=0;
  R.apply();
  for(const b of [2,3,0]){R.state.back=b;R.apply();for(let i=0;i<60;i++)R.frame(.05,true)}
  R.state.handgun=0;R.apply();for(let i=0;i<80;i++)R.frame(.05,true);
  // ---- names for everything the game shows, hides or moves
  for(const k in I.M) I.M[k].name=k;
+ // the machine guns' paint is stored the way it should look: the game's renderer shows vertex colours as they are stored (see README, crew_flat)
+ for(const k of ['mgTan','mgBand','mgDark','mgRed']) I.M[k].color.convertLinearToSRGB();
  I.parts.win.forEach((list,t)=>list.forEach((o,i)=>{o.name='Win_T'+t+'_'+i}));
  I.stripeSets.forEach((g,i)=>{g.name=i<4?'Stripes_Hood_T'+(i+1):'Stripes_TrunkLid'});
  const dn=['DoorFR','DoorRR','DoorFL','DoorRL'];

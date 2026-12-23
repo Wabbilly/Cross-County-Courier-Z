@@ -61,7 +61,7 @@ static func still_eye(c: Dictionary) -> Transform3D:
 func hang(cam: Camera3D) -> void:
     if not on or mirror == null: return
     var to: Transform3D = (mirror.get_parent() as Node3D).global_transform.orthonormalized().affine_inverse() * cam.global_transform * mirror_seen
-    mirror.transform = mirror_rest.interpolate_with(to, float(K.mirror.hold))
+    mirror.transform = mirror_rest.interpolate_with(to, float(K.mirror.hold) * (1.0 - smoothstep(0.0, 0.2, run.view)))      # (it stays in the car when you leave his seat)
     var out := -1.0      # a hard swerve throws him so far that it would go through the windscreen: there it stops short of the glass
     for c in back_corners(): out = maxf(out, (glass.affine_inverse() * (mirror.transform * c)).z + float(K.mirror.clear))
     if out > 0.0: mirror.position -= glass.basis.z * out

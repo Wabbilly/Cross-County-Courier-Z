@@ -129,12 +129,12 @@ func _shots() -> String:
     return ""
 
 # ----- what you see from the gunner's seat (RunGunView), in both views: whatever the gun points at is in the picture, clear of the buttons,
-# and no part of the car or of himself is in front of it, through the whole swing and with every tier of guards and roofs; the choice is kept
+# and no part of the car or of himself is in front of it, through the whole swing and with every tier of guards, roofs and machine guns; the choice is kept
 # in the save, and an older or a broken save gets the first view
 const SWING := 29
 func _views() -> String:
-    for fit in [{}, {"front": 4, "win": 4, "roof": 4, "plate": 4}, {"win": 3, "roof": 3, "plate": 3}, {"win": 1, "roof": 1}, {"win": 2, "roof": 2}]:
-        for slot in ["front", "win", "roof", "plate"]: Game.state.fit[slot] = int(fit.get(slot, 0))
+    for fit in [{}, {"front": 4, "win": 4, "roof": 4, "plate": 4, "gun": 3}, {"win": 3, "roof": 3, "plate": 3, "gun": 2}, {"win": 1, "roof": 1, "gun": 1}, {"win": 2, "roof": 2, "gun": 3}]:
+        for slot in ["front", "win", "roof", "plate", "gun"]: Game.state.fit[slot] = int(fit.get(slot, 0))
         Game.state.settings.gun_cam = 0
         var r: Node = await _gunner()
         for k in range(RunGunView.cams().size()):
@@ -170,7 +170,7 @@ func _views() -> String:
             r.next_view()
             if int(Game.state.settings.gun_cam) != r.gun_view: return "the eye button does not keep the view in the save"
         if r.gun_view != 0: return "the eye button does not come back to the first view"
-    for slot in ["front", "win", "roof", "plate"]: Game.state.fit[slot] = 0
+    for slot in ["front", "win", "roof", "plate", "gun"]: Game.state.fit[slot] = 0
     # the save
     Game.state.settings.gun_cam = 1
     Game.save_game()
@@ -185,7 +185,7 @@ func _views() -> String:
         var got: int = (await _gunner()).gun_view
         if got < 0 or got > 1: return "a gunner's view of %s in the save is taken as it is" % str(bad)
     Game.state.settings.gun_cam = 0
-    print("TRIP gunner's views: over the shoulder and in the seat keep the target in the picture and clear of the car through the whole swing, with every tier of guards and roofs; the choice is kept in the save")
+    print("TRIP gunner's views: over the shoulder and in the seat keep the target in the picture and clear of the car through the whole swing, with every tier of guards, roofs and machine guns; the choice is kept in the save")
     return ""
 
 # ----- the race: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner

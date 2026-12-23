@@ -840,7 +840,7 @@ func roll(metres: float) -> void:
 
 # Where a handgun's muzzle is in the world (for tracers).
 func mg_tip() -> Vector3:      # the end of the machine gun's barrel
-    return pitch.global_transform * Vector3(0.88, 0.0, 0.0)
+    return pitch.global_transform * Vector3(rig.mg_reach() if rig is CarRig else 0.88, 0.0, 0.0)
 
 func muzzle(who: String) -> Vector3:
     var gun = guns.get(who)

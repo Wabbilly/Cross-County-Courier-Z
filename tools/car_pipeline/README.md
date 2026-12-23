@@ -53,6 +53,11 @@ Headlight guns: `HeadlightGun_L` and `_R` each hold `_Cover` (the door, hinge al
 `Flash_HeadlightGun_L`. Nothing in `Front_T1` to `Front_T4` may stand ahead of z 0.34 to 0.47, y 0.67 to 0.80 (both sides): the trip test checks it.
 The pegboard pictures of these guns and of the front ends come from `tools/menu_art/part_pictures.gd`.
 
+Machine guns: one model a tier, `Gun_T1` to `Gun_T4` on `Gun_Pitch` and their covers `Gun_T1_Cover` to `Gun_T4_Cover` on `Gun_FeedCover`. `Gun_Pitch` itself has only what they share:
+the two grips, the bar between them and the cradle. Ammo boxes hang ahead of x 0.035 and above y -0.034, or they sink into the rail and the door when the gun swings round; tops stay under y 0.09,
+out of the gunner's eyes' way. Each muzzle (`MGTIP` in the page) is also `CarRig.MG_TIP`. The trip test (`--only=car_guns`, `--only=fight_views`) checks all of it. Their paint (`mgTan`, `mgBand`,
+`mgDark`, `mgRed`) is stored the way it should look, like the crew's. Pegboard pictures: `tools/menu_art/part_pictures.gd`.
+
 The cockpit (`Cabin_*`) is exported hidden and switched on by `scripts/car_rig.gd` on the driver's render layer. The gauge faces are one
 picture on the material `cabFace`; materials listed in `AUTHORED` in `optimize_car.py` keep the texture layout they were built with, and a
 new textured part that is not a plain surface has to be added there. The mirror glass gets its picture in the game.
