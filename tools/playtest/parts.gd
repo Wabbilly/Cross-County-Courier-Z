@@ -133,5 +133,11 @@ func _take(state: String, v: String, frames: int, hold := -1.0) -> void:
     if run.cams.on == "cabin" and run.cams.cabin.get("eye_in"):
         for k in range(2): mirror[k] = RenderingServer.viewport_get_render_info(run.cams.cabin.eye_in.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, [RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME][k])
     if mirror[0] > 0: print("PART the mirror draws %d calls, %d triangles" % mirror)
-    print("PART %s %s: %d draw calls, %d triangles" % [state, v, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-    get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, state.replace(":", "").replace("+", "-"), v if not v.begins_with("cam=") else "cam%d" % views.find(v)])
+    var cost := [0, 0]      # of two frames, the dearer one: the driver's mirror is only drawn every second frame
+    var shot := get_viewport().get_texture().get_image()
+    for i in range(2):
+        if RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME) > cost[0]: cost = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+        await get_tree().process_frame
+        await RenderingServer.frame_post_draw
+    print("PART %s %s: %d draw calls, %d triangles" % ([state, v] + cost))
+    shot.save_png("%s/%s_%s.png" % [out, state.replace(":", "").replace("+", "-"), v if not v.begins_with("cam=") else "cam%d" % views.find(v)])
