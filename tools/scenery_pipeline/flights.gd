@@ -5,9 +5,18 @@ extends Node
 const VERGE := ["grass_dry", "grass_green", "weeds", "litter"]
 # Pictures of the same places before and after the far country was mended (note N44), shown on the page: scenery/far/*.jpg, old on the left (tools/playtest/far.tscn -- --film)
 const PICS := [
-    {"view": "Chase", "file": "rockies_chase.jpg", "say": "Vail Pass, Colorado"}, {"view": "Chase", "file": "redrock_chase.jpg", "say": "Coming down to Albuquerque"}, {"view": "Chase", "file": "city_chase.jpg", "say": "Leaving Phoenix"},
-    {"view": "High", "file": "rockies_high.jpg", "say": "Vail Pass, Colorado"}, {"view": "High", "file": "redrock_high.jpg", "say": "Coming down to Albuquerque"}, {"view": "High", "file": "mesa_high.jpg", "say": "A real mesa in Utah"}, {"view": "High", "file": "plains_high.jpg", "say": "Kansas"},
-    {"view": "Driver", "file": "rockies_driver.jpg", "say": "Vail Pass, Colorado"}, {"view": "Driver", "file": "redrock_driver.jpg", "say": "Coming down to Albuquerque"}]
+    {"view": "Chase", "file": "rockies_chase.jpg", "say": "Near Vail, Colorado"},
+    {"view": "Chase", "file": "redrock_chase.jpg", "say": "New Mexico, on the way to Albuquerque"},
+    {"view": "Chase", "file": "city_chase.jpg", "say": "Leaving Phoenix"},
+    {"view": "Chase", "file": "utah_chase.jpg", "say": "Utah, past Salina"},
+    {"view": "High", "file": "rockies_high.jpg", "say": "Near Vail, Colorado"},
+    {"view": "High", "file": "redrock_high.jpg", "say": "New Mexico, on the way to Albuquerque"},
+    {"view": "High", "file": "city_high.jpg", "say": "Leaving Phoenix"},
+    {"view": "High", "file": "utah_high.jpg", "say": "Utah, past Salina"},
+    {"view": "Driver", "file": "rockies_driver.jpg", "say": "Near Vail, Colorado"},
+    {"view": "Driver", "file": "redrock_driver.jpg", "say": "New Mexico, on the way to Albuquerque"},
+    {"view": "Driver", "file": "city_driver.jpg", "say": "Leaving Phoenix"},
+    {"view": "Driver", "file": "utah_driver.jpg", "say": "Utah, past Salina"}]
 var out := "/tmp/flights"
 var only := []
 func go(_to: String) -> void: pass
@@ -40,6 +49,8 @@ func _go() -> void:
         if not only.is_empty() and not only.has("%s:%s" % [r.a, r.b]): continue
         Game.new_game(r.a)
         Game.state.at = r.a
+        Game.state.gates = Game.regions.guarded()      # every road open
+        Game.gates_changed()
         Game.pending_run = Game.route(r.a, r.b)
         if Game.pending_run.legs.size() != 1: continue
         var run = load("res://tools/playtest/probe_run.gd").new()
