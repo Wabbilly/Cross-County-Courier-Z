@@ -18,7 +18,8 @@ static func odds(region: String) -> float:
     var B: Dictionary = Game.CFG.boss
     var tier := clampi(int(Game.regions.by_id[region].tier), 1, 4) - 1
     var his := float(B.tier.tough[tier]) * lerpf(float(B.with_car[0]), float(B.with_car[1]), Game.upgrade_share())
-    return guns() / his * pow(armor() / float(B.tier.hurt[tier]), float(B.odds.armor)) / float(B.odds.one[tier])
+    var kill := guns() / his
+    return minf(kill * armor() / float(B.tier.hurt[tier]) / 100.0 / float(B.odds.one[tier]), kill / float(B.odds.kill))
 
 # How far along the car is, for the bar: 0 = a new car (or one that is no better in a fight), 1 = it should win.
 static func share(region: String) -> float:
