@@ -69,6 +69,7 @@ func _scene() -> void:
     run.add_child(room)
     room.set_town(String(Game.towns[sum.at].name))
     var rig := CarRig.new()
+    rig.close_up = true
     room.add_child(rig)
     for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # see scripts/garage.gd
         if rig.part(id): rig.part(id).position = Vector3.ZERO

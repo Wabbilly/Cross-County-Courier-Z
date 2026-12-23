@@ -496,6 +496,13 @@ var CFG := {
         "plated": ["fenL", "fenR", "dFL", "dRL", "dFR", "dRR", "qL", "qR"],
         "wear_light": 0.75, "wear_heavy": 0.4,      # health share below which the car looks lightly / heavily worn (holes, soot, smoke)
         "soot": [0.0, 0.14, 0.34],                  # how far the paint darkens at each wear level
+        # the same damage from close by, in the garage and after a run (note N46, scripts/car_wear.gd). A run does not read this.
+        "close": {"scuff_at": 0.12,                 # a zone hit this much has scraped paint, long before it dents
+            "scuff": [0.8, 1.15], "lift": 0.0025,   # how big a scrape is next to its dent, and how far it stands off the paint (metres)
+            "grid": [0.09, 0.2], "shade": 1.6,    # the longest edge left round a dent, and under a scrape (metres); how much stronger than real its light and shade are
+            "grime": 0.85, "grime_size": 0.75,      # the most dirt there can be, and how often its picture repeats in a metre
+            "smoke": "8c8a86a0", "tap": 46.0},      # the engine's smoke against a dark wall; how near a damaged spot a tap has to be (pixels) to open Service
+        "mend": {"secs": 0.24, "gap": 0.09, "from": 0.6},      # torn parts going back on after a repair: seconds each, seconds apart, from how far off (metres)
         "wreck": {"zones": {"hood": 1.0, "bumpF": 1.0, "fenL": 0.7, "dFL": 0.7, "dFR": 0.6, "qR": 0.5, "lid": 0.5}, "glass": {"ws": 1.0, "dw": 0.6, "gw": 0.6, "rw": 0.5}}},
     # the look of the car (names and numbers match the Dev Tool garage)
     # paint: 3 cans of a colour unlock it for good. cans turn up on roads of the colour's region. "starter" colours are owned from day one.

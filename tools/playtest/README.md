@@ -63,3 +63,7 @@ reads "ready". The line in `CFG.boss.odds` was set with these: when a part, a gu
 
 The HUD: `hud.tscn` takes a picture of a run with everything on the glass in the same made-up moments every time (`--only=busy,hint,grab,roadblock,offer,race,exit,boss,pause --views=0,4,gun,seat --notch=55,30 --list`),
 with the draw calls. `hint` is the fullest: three messages, a hint, a raider bar and three badges. Run it before and after a change to the HUD, the hints or the messages.
+
+The garage: `garage_damage.tscn` takes a picture of the car in the depot garage per state of its damage (new, hurt, bad, wreck, partial, full, or your own like `dmg.hood:2+health:0.3`), camera
+(`--views=service,jobs,trailer,engine/engine,armor/front`) and set of parts (`--fit=front:4+engine:3`), with draw calls and triangles. `--film=repair` takes every frame of a full repair. The scrapes and the
+dirt it shows are drawn by `python3 tools/car_wear/make_wear.py assets/garage`.

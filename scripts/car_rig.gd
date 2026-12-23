@@ -73,8 +73,16 @@ var rest := {}           # name -> the transform the node was exported with
 var shown_dmg := {}      # zone -> state currently drawn
 var mesh0 := {}          # node -> its undamaged mesh
 var dent_cache := {}     # "node id:level" -> dented mesh
+var close_up := false    # set before it is added: the garage and the screens after a run, where damage is seen from a few steps away (scripts/car_wear.gd)
+var whole := []          # zones drawn as if nothing had hit them: the panel that carries a part which is only being tried on
+var bolting := []        # torn parts on their way back: [{node, to, off, at}] (bolt_on)
+var bolt_time := 0.0
+var dirt := -1.0         # how much of it is on the car (CarWear.soil), and the picture that says so to every material
+var dirt_mask: ImageTexture
 var smoke: CPUParticles3D
-var hood_open := 0.0
+var hood_open := 0.0     # how far open_part() was asked to open them, without what a dent adds
+var lid_open := 0.0
+var lid_tween := {}
 # headlight guns: set nose_out and they run out or back in by themselves; nose_k is how far they are (1 = out, ready to fire)
 const NOSE_RUN := 0.31          # how far the barrels slide, as exported (shut) to out
 const NOSE_TIP := [0.0, 0.19, 0.225, 0.265, 0.275]      # each tier's muzzle ahead of the gun's own pivot
@@ -111,6 +119,7 @@ func _ready() -> void:
     _layers(model, [])
     for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # the car file puts the side windows a metre too low
         if part(id): part(id).position = Vector3.ZERO
+    if close_up: CarWear.dress(self)
     crew = CrewRig.new()
     if not crew.setup(self, part):
         push_warning("the car model has no crew rig; the crew will not be animated")
@@ -147,6 +156,7 @@ func _process(dt: float) -> void:
     crew.has_shades = bool(look.get("shades", false))
     crew.update(dt)
     _nose(dt)
+    if not bolting.is_empty(): _bolt(dt)
 
 func _index(n: Node) -> void:
     var id := String(n.name)
@@ -189,6 +199,7 @@ static func tier_name(t: int) -> String:
 # stance, paint, livery and what is riding in the trunk and on the back seat.
 func apply(new_look: Dictionary = {}) -> void:
     look = Game.look() if new_look.is_empty() else new_look
+    finish_bolts()
     var livery := "Livery_" + String(look.get("livery", ""))
     var seat: Array = SEAT_SHOW.get(String(look.get("seat", "")), [])
     for id in by_name:
@@ -261,6 +272,7 @@ func _paint(c: Color) -> void:
     for id in PAINT_MATS:
         if mats.has(id):
             mats[id].albedo_color = c
+    if close_up: CarWear.soil(self)
     var stripe := Color("e9e8e3") if c.get_luminance() < 0.12 else Color("101112")
     if String(look.get("stripe", "")) != "": stripe = Color(String(look.stripe))      # a livery with its own colour
     for id in STRIPE_MATS:
@@ -298,16 +310,19 @@ func open_part(id: String, angle: float) -> void:
     var n := part(id)
     if not n:
         return
-    if (id == "Hood" and Game.zone_state("hood") > 0) or (id == "TrunkLid" and Game.zone_state("lid") > 0):
-        angle += ZONE_NODES["hood" if id == "Hood" else "lid"].ajar.z      # a dented lid never quite shuts
     if id == "Hood":
         hood_open = angle
-    if id == "Hood" and angle != 0.0:
-        engine_bay(true)
+        if angle != 0.0: engine_bay(true)
+    else: lid_open = angle
+    var shut := angle == 0.0
+    if state_of("hood" if id == "Hood" else "lid") > 0:
+        angle += ZONE_NODES["hood" if id == "Hood" else "lid"].ajar.z      # a dented lid never quite shuts
+    if lid_tween.has(id) and lid_tween[id].is_valid(): lid_tween[id].kill()
     var tw := create_tween()
+    lid_tween[id] = tw
     tw.tween_property(n, "rotation:z", angle, 0.45).set_trans(Tween.TRANS_SINE)
-    if id == "Hood" and angle == 0.0:
-        tw.tween_callback(engine_bay.bind(false))
+    if id == "Hood" and shut:
+        tw.tween_callback(func(): engine_bay(gone("hood")))      # (a torn-off hood shows the engine for good)
 
 
 # ---------- headlight guns: the door in the grille folds down, then the barrel slides out. They sit in the headlights, so a torn-off bumper does not touch them.
@@ -388,13 +403,17 @@ func _zone_skin(zone: String) -> MeshInstance3D:
         id = id % int(look.get("engine", 1))
     return part(id) as MeshInstance3D
 
+func state_of(zone: String) -> int: return 0 if whole.has(zone) else Game.zone_state(zone)      # what is drawn of a zone
+func gone(zone: String) -> bool: return not whole.has(zone) and Game.zone_torn(zone)
+
 # Draw the damage in Game.state on the car. Pass the node that should own flying debris (the run) to throw
 # parts that have just torn off; pass null to simply show the car as it stands (garage, start of a run).
+# apply() ends with that, so whoever puts a look on the car gets the damage with it.
 func show_damage(debris_parent: Node, drift := 0.0) -> void:
     for zone in ZONE_NODES:
-        var st: int = Game.zone_state(zone)
-        var torn: bool = Game.zone_torn(zone)
-        if shown_dmg.get(zone, -1) == st:
+        var st: int = state_of(zone)
+        var torn: bool = gone(zone)
+        if shown_dmg.get(zone, -1) == st and not close_up:
             continue
         var was: int = shown_dmg.get(zone, 0)
         shown_dmg[zone] = st
@@ -410,13 +429,14 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
         var skin := _zone_skin(zone)
         if skin:
             var dents := _dent_list(skin, zone, st)
-            _set_dented(skin, dents, "%s:%d" % [zone, st])
+            if close_up: _set_worn(skin, zone, st)
+            else: _set_dented(skin, dents, "%s:%d:%s" % [zone, st, skin.name])      # (each engine tier has a hood of its own)
             for h in skin.get_parent().get_children():
                 if h is MeshInstance3D and String(h.name).begins_with("Holes_L"):
                     _set_dented(h, dents, "%s:%d:%s" % [zone, st, h.name])
         if def.has("ajar"):
             var p := part(def.pivot)
-            if p and not (zone == "hood" and hood_open != 0.0):
+            if p and not (zone == "hood" and hood_open != 0.0) and not (zone == "lid" and lid_open != 0.0):
                 p.rotation = def.ajar if st > 0 else Vector3.ZERO
         if def.has("sag"):
             for n in pivots:
@@ -424,7 +444,8 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
                     rest[n] = n.transform
                 var at: Vector3 = def.sag_at
                 n.transform = rest[n] * (Transform3D(Basis(), at) * Transform3D(Basis(Vector3.RIGHT, float(def.sag)), Vector3.ZERO) * Transform3D(Basis(), -at)) if st > 0 else rest[n]
-    if Game.zone_torn("hood"):
+    if close_up: _set_worn_front()
+    if gone("hood"):
         engine_bay(true)
     elif hood_open == 0.0:
         engine_bay(false)
@@ -441,11 +462,13 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
         for n in all("Holes_L%d" % lvl):
             n.visible = wear >= lvl or _ripped_owner(n)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
-    _smoke(wear == 2 or (Game.zone_state("hood") > 0 and wear > 0))
+    _smoke(wear == 2 or (state_of("hood") > 0 and wear > 0))
+    if close_up and gone("fenL"):      # the train horn stands on that fender
+        for n in all("Extra_airhorn"): n.visible = false
 
 func _ripped_owner(holes: Node) -> bool:
     for zone in ZONE_NODES:
-        if Game.zone_state(zone) == 2 and not Game.zone_torn(zone):
+        if state_of(zone) == 2 and not gone(zone):
             var skin := _zone_skin(zone)
             if skin and skin.get_parent() == holes.get_parent():
                 return true
@@ -477,6 +500,96 @@ func _set_dented(n: MeshInstance3D, dents: Array, key: String) -> void:
     if not dent_cache.has(key):
         dent_cache[key] = _dented(mesh0[n], dents)
     n.mesh = dent_cache[key]
+
+# The same from close by (scripts/car_wear.gd): "" leaves the mesh as it was exported.
+func _set_worn(n: MeshInstance3D, zone: String, st: int) -> void:
+    var at := [] if whole.has(zone) else CarWear.spots(self, n, zone, st)
+    var key := "%s:%d:%s:%d" % [zone, st, n.name, at.size()]
+    _wear_mesh(n, at, key, zone)
+    var plate := "Plate_T%d_" % int(look.get("plate", 0))
+    for p in n.get_parent().get_children():      # the plating over it takes the scrapes, but nothing dents that
+        if p is MeshInstance3D and p.mesh and String(p.name).begins_with(plate):
+            var hits := [] if whole.has(zone) else CarWear.spots(self, p, zone, st)
+            hits = hits.slice(0, ceili(hits.size() * 0.5)).map(func(s): return {"c": s.c, "d": s.d, "r": s.r, "h": 0.0})
+            _wear_mesh(p, hits, key + " " + p.name, zone)
+    var behind := part(String(n.name).replace("Door_", "DoorHole_").trim_suffix("_Skin")) as MeshInstance3D if zone.begins_with("d") else null
+    if behind:      # the body's own skin is 5 mm behind a door's: it goes in as well, or it would hide the dent
+        var off := -behind.position      # (from the door's own space to that of the body, as if it were shut)
+        var up: Node = n
+        while up is Node3D and up != behind.get_parent():
+            off += up.position
+            up = up.get_parent()
+        _wear_mesh(behind, at.filter(func(s): return s.h > 0.0).map(func(s): return {"c": s.c + off, "d": s.d, "r": s.r * 1.15, "h": s.h + 0.012}), key + " behind", "")
+
+func _wear_mesh(n: MeshInstance3D, at: Array, key: String, zone: String) -> void:
+    if not mesh0.has(n): mesh0[n] = n.mesh
+    if at.is_empty():
+        n.mesh = mesh0[n]
+        return
+    if not CarWear.made.has(key): CarWear.made[key] = CarWear.panel(mesh0[n], at, zone)
+    n.mesh = CarWear.made[key]
+
+func _set_worn_front() -> void:      # the front end has no panel that dents, it sags; its biggest piece gets the scrapes
+    if gone("bumpF"): return
+    var big: MeshInstance3D = null
+    for n in _zone_pivots("bumpF"):
+        if n is MeshInstance3D and n.mesh and (big == null or n.mesh.get_aabb().get_volume() > big.mesh.get_aabb().get_volume()): big = n
+    if big: _set_worn(big, "bumpF", state_of("bumpF"))
+
+# Where each zone and pane is on the car (car space) and which way it looks: a tap on a damaged one opens Service in the garage.
+const PLACE := {"hood": [Vector3(1.8, 0.98, 0), Vector3(0.2, 1, 0)], "lid": [Vector3(-2.15, 1.0, 0), Vector3(-0.2, 1, 0)], "roof": [Vector3(-0.4, 1.4, 0), Vector3.UP],
+    "bumpF": [Vector3(2.85, 0.5, 0), Vector3.RIGHT], "bumpR": [Vector3(-2.85, 0.5, 0), Vector3.LEFT], "fenL": [Vector3(1.75, 0.75, -0.95), Vector3.FORWARD], "fenR": [Vector3(1.75, 0.75, 0.95), Vector3.BACK],
+    "dFL": [Vector3(0.35, 0.68, -1.0), Vector3.FORWARD], "dRL": [Vector3(-0.6, 0.68, -1.0), Vector3.FORWARD], "dFR": [Vector3(0.35, 0.68, 1.0), Vector3.BACK], "dRR": [Vector3(-0.6, 0.68, 1.0), Vector3.BACK],
+    "qL": [Vector3(-1.85, 0.78, -0.95), Vector3.FORWARD], "qR": [Vector3(-1.85, 0.78, 0.95), Vector3.BACK],
+    "ws": [Vector3(0.7, 1.2, 0), Vector3(1, 0.7, 0)], "rw": [Vector3(-1.2, 1.2, 0), Vector3(-1, 0.7, 0)], "dw": [Vector3(-0.2, 1.2, -0.78), Vector3.FORWARD], "gw": [Vector3(-0.2, 1.2, 0.78), Vector3.BACK]}
+
+# The damaged places this camera can see, in the world: {zone or pane: point}.
+func hurt_places(eye: Vector3) -> Dictionary:
+    var out := {}
+    for id in PLACE:
+        var hurt: bool = Game.glass_state(id) > 0 if GLASS_NODES.has(id) else float(Game.state.dmg.get(id, 0.0)) >= float(Game.CFG.damage.close.scuff_at)
+        var p := at(PLACE[id][0])
+        if hurt and (model.global_transform.basis * PLACE[id][1]).dot(eye - p) > 0.0: out[id] = p
+    return out
+
+# Torn parts come back on, one after the other: each slides in from where it was thrown to and lands in its place. finish_bolts() puts them there at once.
+func bolt_on(zones: Array) -> void:
+    finish_bolts()
+    bolt_time = 0.0
+    var M: Dictionary = Game.CFG.damage.mend
+    var k := 0
+    for zone in zones:
+        var pivots := _zone_pivots(zone).filter(func(n): return n.visible)
+        var throw: Vector3 = ZONE_NODES[zone].throw
+        for n in pivots:
+            if pivots.has(n.get_parent()): continue      # (it rides on the one before)
+            bolting.append({"node": n, "to": n.position, "off": throw.normalized() * float(M.from), "at": k * float(M.gap)})
+        k += 1
+    if zones.has("hood"): engine_bay(true)      # seen until the hood is over it
+    _bolt(0.0)
+
+func _bolt(dt: float) -> void:
+    bolt_time += dt
+    var M: Dictionary = Game.CFG.damage.mend
+    var landed := false
+    for b in bolting:
+        var t := clampf((bolt_time - float(b.at)) / float(M.secs), 0.0, 1.0)
+        b.node.visible = t > 0.0
+        b.node.position = b.to + b.off * (1.0 - t * t)
+        if t >= 1.0:
+            b.done = true
+            landed = true
+    if landed:
+        bolting = bolting.filter(func(b): return not b.has("done"))
+        if bolting.is_empty(): engine_bay(hood_open != 0.0 or gone("hood"))
+        Sfx.play("fit", 0.08, 0.05)
+
+func finish_bolts() -> void:
+    for b in bolting:
+        b.node.position = b.to
+        b.node.visible = true
+    if not bolting.is_empty(): engine_bay(hood_open != 0.0 or gone("hood"))
+    bolting = []
 
 func _dented(src: Mesh, dents: Array) -> ArrayMesh:
     var out := ArrayMesh.new()
@@ -545,4 +658,5 @@ func _smoke(on: bool) -> void:
         if not on:
             return
         smoke = Fx.smoke(body, Vector3(1.75, 1.02, 0.0))      # over the engine, car space; in a run the air carries it back over the roof
+        if close_up: CarWear.pale(smoke)
     smoke.emitting = on

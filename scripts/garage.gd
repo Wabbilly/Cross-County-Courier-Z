@@ -66,12 +66,15 @@ var settings := SettingsSheet.new()
 var hint := {}                # the first-time hint on this page (Hints.strip)
 var drop_armed := false       # dropping a load for good needs a second tap
 var scroll_at := 0.0
+var were_off := []            # the parts that were torn off when the car was last drawn: what is no longer among them has just been bolted back on
+var press := Vector2.INF      # where a finger went down on the room, until it moves
 
 func _ready() -> void:
     room = GarageRoom.new()
     add_child(room)
     room.set_town(String(Game.towns[Game.state.at].name))
     rig = CarRig.new()
+    rig.close_up = true
     add_child(rig)
     for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # the car file puts the side windows and their guards a metre too low
         if rig.part(id): rig.part(id).position = Vector3.ZERO
@@ -182,7 +185,12 @@ func _show_car() -> void:
     elif sel == "extras" and trying and not _picked_extra().is_empty():
         var id := String(_picked_extra()[1])
         if not look.extras.has(id): look.extras.append(id)
+    rig.whole = _under_new_part()
     rig.apply(look)
+    var off: Array = Game.CFG.damage.zones.keys().filter(func(z): return Game.zone_torn(z))
+    var back := were_off.filter(func(z): return not off.has(z))
+    were_off = off
+    if not back.is_empty(): rig.bolt_on(back)
     rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
         var c := rig.part(id)
@@ -194,6 +202,24 @@ func _show_car() -> void:
     if sel == "crew": view = "crew"
     elif sel == "armor" and _open_slot("armor") in ["plate", "win"]: view = "clear"      # seen from the side where they would stand
     room.place(view, look)
+
+# Parts are tried on the car as it stands, damage and all (note N46). Only a panel that has been torn off and carries the part being tried is there again for as
+# long as that lasts, or there would be nothing to see. With the switch on "Yours", and once the part is bought, it is the real car again.
+func _under_new_part() -> Array:
+    if not trying: return []
+    var out := []
+    match sel:
+        "armor":
+            var slot := _open_slot("armor")
+            if _picked(slot) != Game.fitted(slot): out = {"front": ["bumpF"], "plate": ["fenL", "fenR"]}.get(slot, [])
+        "engine":
+            if _open_slot("engine") == "engine" and _picked("engine") != Game.fitted("engine"): out = ["hood"]
+        "paint":
+            if paint_page != "color" and _picked_livery() != String(Game.state.livery): out = ["hood", "lid", "fenL", "fenR"]
+        "extras":
+            var e := _picked_extra()
+            if not e.is_empty() and not _extra_on("part", e[1]): out = ["lid"] if CarExtras.LID.has(e[1]) else (["fenL"] if e[1] == "airhorn" else [])
+    return out.filter(func(z): return Game.zone_torn(z))
 
 func _button_row(title: String, right: Control = null) -> void:      # the line on top of the drawer: what this is, and the settings gear
     var row := UI.hbox(6)
@@ -453,7 +479,7 @@ func _side_scroll(inner: Control, h: float) -> ScrollContainer:
     s.add_child(inner)
     s.get_h_scroll_bar().value_changed.connect(func(v): scroll_at = v)
     var back := scroll_at
-    (func(): s.scroll_horizontal = int(back)).call_deferred()
+    s.set_deferred("scroll_horizontal", int(back))
     return s
 
 # A job as a steel tag on a hook: what it pays, what it is, where it goes, and what it takes.
@@ -786,8 +812,8 @@ func _group_sheet(gid: String) -> void:
     var tiles := []
     for i in range(parts.size()):
         var st: String = Game.part_state(slot, i)
-        var note: String = {"fitted": "worn" if gid == "crew" else "on the car", "owned": "yours", "buy": UI.money(parts[i].cost), "short": UI.money(parts[i].cost), "locked": "locked"}[st]
-        tiles.append(_part_tile(slot, i, i == at, GarageParts.short(slot, i), note, {"fitted": UI.GOOD, "owned": UI.GOOD, "buy": UI.WARN}.get(st, UI.MUT), func():
+        var note: String = {"fitted": "worn" if gid == "crew" else ("torn off" if slot == "front" and Game.zone_torn("bumpF") else "on the car"), "owned": "yours", "buy": UI.money(parts[i].cost), "short": UI.money(parts[i].cost), "locked": "locked"}[st]
+        tiles.append(_part_tile(slot, i, i == at, GarageParts.short(slot, i), note, {"fitted": UI.GOOD if note != "torn off" else UI.BAD, "owned": UI.GOOD, "buy": UI.WARN}.get(st, UI.MUT), func():
             choice[slot] = i
             trying = true
             refresh()))
@@ -816,6 +842,7 @@ func _group_sheet(gid: String) -> void:
             refresh())
         "short": _go("%s short" % UI.money(cost - cash), "costs %s" % UI.money(cost), func(): pass, false)
         "locked": _go("Locked", "get the %s first" % GarageParts.short(slot, at - 1).to_lower(), func(): pass, false)
+        _ when slot == "front" and Game.zone_torn("bumpF"): _go("Put it back on", "Service, %s" % UI.money(Depot.rows()[0].cost), open_tab.bind("service"))
         _: _go("Back to the car", "", _pick.bind(""))
     if not Game.owns(slot, at): pin_beside(sheet.get_child(-1), {"slot": slot, "i": at})
 
@@ -1210,13 +1237,31 @@ func _process(dt: float) -> void:
     _place_tags()
 
 func _unhandled_input(ev: InputEvent) -> void:
+    if ev is InputEventScreenTouch:
+        if ev.pressed:
+            if not rig.bolting.is_empty(): rig.finish_bolts()      # a tap skips it
+            else: press = ev.position
+        elif press != Vector2.INF:
+            press = Vector2.INF
+            _tap(ev.position)
     if ev is InputEventScreenDrag:
+        if press != Vector2.INF and ev.position.distance_to(press) > 12.0: press = Vector2.INF
         goal.yaw -= ev.relative.x * 0.008
         goal.pitch = clampf(goal.pitch + ev.relative.y * 0.005, 0.05, 1.2)
     elif ev is InputEventMagnifyGesture:
         goal.dist = clampf(goal.dist / ev.factor, 4.5, 12.0)
     elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
         goal.dist = clampf(goal.dist * (0.92 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1.08), 4.5, 12.0)
+
+# A tap on a damaged spot of the car opens Service (note N46). The placards and the drawer take their own taps, and on a part's page the car is only looked at.
+func _tap(p: Vector2) -> void:
+    if sel != "" or tab == "service": return
+    var places := rig.hurt_places(cam.global_position)
+    for id in places:
+        if _on_screen(places[id]).distance_to(p) > float(Game.CFG.damage.close.tap): continue
+        Sfx.play("click", 0.05, 0.03)
+        open_tab("service")
+        return
 
 func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist --focus=x,y,z --noui --cutaway --look={"front":3}
     for a in OS.get_cmdline_user_args():
