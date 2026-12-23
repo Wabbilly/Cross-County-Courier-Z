@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The far country round the horizon and the clouds.   python3 far.py <source folder> <repo folder>
 far.webp: one strip per kind, 2048 x 128, half the circle, from 1.5 degrees under the horizon to 11.3 over it. Clear where the sky shows; haze is clearness too, so it
-takes on the colour of the air. Made by walking outwards over a small made-up landscape. clouds.webp: brightness (R) and cover (G), 1024 x 256, the whole sky."""
+takes on the colour of the air. (python3 far.py - <repo folder> makes only far.webp, which needs no sources.) Made by walking outwards over a small made-up landscape. clouds.webp: brightness (R) and cover (G), 1024 x 256, the whole sky."""
 import sys, os, json, math, numpy as np, cv2
 from PIL import Image
 SRC, REPO = sys.argv[1:3]; OUT = REPO + "/assets/scenery"; HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,9 +14,10 @@ def fbm(n, cells, octv, seed, ridged=False, gain=.5):
         if ridged: k = 1 - np.abs(k * 2 - 1); k = k * k
         o += a * k; t += a; a *= gain
     return o / t
-def walk(hf, size, paint, eye=.004, r0=.6, r1=30.0, steps=900, haze=14.0, near=(0, .001), zoom=1.0, sun=(-.55, .62, -.56)):
+def walk(hf, size, paint, eye=.004, r0=.6, r1=30.0, steps=900, haze=14.0, near=(0, .001), zoom=1.0, sun=(-.55, .62, -.56), ss=3):
     """hf: heights (km) over a tile of size km. Walks out from the middle in every direction and paints what rises above what came before."""
     n = hf.shape[0]; gy, gx = np.gradient(hf, size / n); L = np.array(sun) / np.linalg.norm(sun); N = np.dstack([-gx, np.ones_like(hf), -gy]); N /= np.linalg.norm(N, axis=2, keepdims=True); lit = np.clip(N @ L, 0, 1)
+    W, H = globals()["W"] * ss, globals()["H"] * ss      # painted ss times as fine and brought down, so that the edges are smooth: on a phone one point of this picture is three on the screen
     az = (np.arange(W) + .5) / W * math.pi; img = np.zeros((H, W, 3), np.float32); al = np.zeros((H, W), np.float32); top = np.full(W, LO, np.float32); el = HI - (np.arange(H) + .5) / H * (HI - LO)
     rs = r0 * (r1 / r0) ** (np.arange(steps) / (steps - 1))
     for r in rs:
@@ -27,7 +28,8 @@ def walk(hf, size, paint, eye=.004, r0=.6, r1=30.0, steps=900, haze=14.0, near=(
         if not new.any(): continue
         c = paint(h, s(lit), s(N[:, :, 1]), az, r); hz = 1 - math.exp(-r / haze)
         m = (el[:, None] <= e[None]) & (el[:, None] > top[None]) & new[None]; img = np.where(m[..., None], c[None], img); al = np.where(m, 1 - hz, al); top = np.where(new, e, top)
-    return img, al
+    w, h = W // ss, H // ss; a = cv2.resize(al, (w, h), interpolation=cv2.INTER_AREA); c = cv2.resize(img * al[..., None], (w, h), interpolation=cv2.INTER_AREA) / np.maximum(a, 1e-4)[..., None]
+    return c, a
 def mixc(a, b, t): t = np.asarray(t)[..., None]; return np.array(a, np.float32) * (1 - t) + np.array(b, np.float32) * t
 def ramp(x, a, b): return np.clip((x - a) / (b - a), 0, 1)
 def strip(kind):
@@ -99,4 +101,5 @@ def clouds():
         roll = int(w * .5 + w * .087 * 0) - x; cov, sh = np.roll(cov, roll, 1), np.roll(sh, roll, 1); s.append(cv2.resize(np.dstack([sh, cov, cov * 0]), (1024, 256), interpolation=cv2.INTER_AREA))
     im = Image.fromarray((np.clip(np.vstack(s), 0, 1) * 255 + .5).astype(np.uint8)); im.save(OUT + "/clouds.webp", quality=90, method=5); print("clouds", im.size, os.path.getsize(OUT + "/clouds.webp") // 1024, "KB")
 L = json.load(open(HERE + "/layers.json")); L["far"] = KINDS; L["clouds"] = ["scattered", "streaks", "overcast", "evening"]; json.dump(L, open(HERE + "/layers.json", "w"))
-far(); clouds()
+far()
+if SRC != "-": clouds()

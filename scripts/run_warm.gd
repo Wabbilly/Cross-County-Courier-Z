@@ -126,7 +126,7 @@ func _others() -> void:
     flare.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
     var leaves: String = RunScenery.models().keys().filter(func(id): return bool(RunScenery.models()[id].get("leaf", false)))[0]
     for pair in [[RunBend.strip(1.0, 8.0), RunBend.paint(Color(1, 0, 0, 0.5), true, true)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED, false, true)],
-            [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)], [shape, RunBlocks.lamp_material()],
+            [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunScenery.mesh("towers"), RunScenery.material(false, false, 0.0, 45.0, 0, 0.0, 0.0, false, true)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)], [shape, RunBlocks.lamp_material()],
             [shape, RunExits.glow()], [shape, RunShapes.material()], [QuadMesh.new(), lit], [PlaneMesh.new(), flare], [bare.commit(), lit]]:
         var n := MeshInstance3D.new()
         n.mesh = pair[0]

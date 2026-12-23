@@ -1,0 +1,121 @@
+extends RefCounted
+# The trip test's checks for the far country (note N44; called from scripts/trip_test.gd, alone with --only=far). Each returns "" or what is wrong.
+# The whole country at once: godot --headless --path . res://tools/playtest/far.tscn -- --measure   (about four minutes)
+
+const ROADS := [["CVF", "GJT"], ["GJT", "DEN"], ["GAL", "ABQ"], ["BNA", "TYS"], ["CHI", "TOL"], ["PDX", "SEA"]]      # mesas, passes, red rock, wooded hills, towers, forest
+const FLOATS := 0.35           # metres of daylight that may show under a corner of something big ...
+const DRAPED := 2.6            # ... and under the low side of a wall of trees, between two of its corners
+const NEAR := {"Chase": 0.5, "Close": 0.4, "High": 0.5, "Bumper": 0.2, "Driver": 0.08}      # further out than this and something of the car is cut open (measured with every front end, engine and roof)
+
+var t: Node          # the trip test
+var S: Dictionary = Game.CFG.scenery
+func _init(test: Node) -> void: t = test
+
+func run() -> String:
+    var at: String = Game.state.at
+    for check in [standing, horizon, lenses]:
+        var why: String = await check.call()
+        if why != "": return why
+    Game.state.at = at
+    t.main.go("garage")
+    await t._frames(2)
+    return ""
+
+func _start(a: String, b: String) -> Node:
+    Game.state.at = a
+    Game.pending_run = Game.route(a, b)
+    t.main.go("run")
+    await t._frames(2)
+    t.main.current.calm = true
+    t.main.current.set_process(false)
+    return t.main.current
+
+func _to(run: Node, d: float) -> void:
+    run.prog = d / run.scenery.metres_per_mile
+    run.bend.tick(d)
+    run.scenery.tick(0.0)
+
+# Nothing big floats over the ground or is lost in it, and what changes from its far to its near version is always there in one of them.
+func standing() -> String:
+    var roads := ROADS.duplicate()
+    for k in range(4):      # and four others, not the same ones for every seed
+        var r: Dictionary = Game.roads.pick_random()
+        if not roads.has([r.a, r.b]): roads.append([r.a, r.b])
+    var seen := 0
+    var most := 0.0
+    var trees := 0.0
+    for ends in roads:
+        var run: Node = await _start(ends[0], ends[1])
+        var sc: Node = run.scenery
+        sc.note = []
+        run.prog = 0.0
+        sc.jump()
+        var length: float = run.miles * sc.metres_per_mile
+        var d := 0.0
+        while d < length:
+            for k in range(5, -1, -1): _to(run, maxf(0.0, d - k * 30.0))
+            var where := "%s to %s, seen from mile %d" % [ends[0], ends[1], int(run.prog)]
+            if sc.land.first % 2 != 0: return "the land moved on by one row, so all its triangles turned over (%s)" % where
+            for p in FarCheck.pieces(run, sc.note.filter(func(n): return -n[2].origin.z > d + 30.0 and -n[2].origin.z < d + 560.0)):
+                seen += 1
+                if p.drape: trees = maxf(trees, p.float)
+                else: most = maxf(most, p.float)
+                if p.float > (DRAPED if p.drape else FLOATS): return "a %s floats %.1f m over the ground at mile %.1f (%s)" % [p.shape, p.float, p.d / sc.metres_per_mile, where]
+                if p.sunk > float(S.bury) * p.tall + 3.0: return "a %s is %.1f m in the ground at mile %.1f (%s)" % [p.shape, p.sunk, p.d / sc.metres_per_mile, where]
+            for shape in sc.pools:
+                var pool: Dictionary = sc.pools[shape]
+                if not pool.has("thin"): continue
+                for w in pool.wait:
+                    if float(w[0]) < d + float(S.swap[1]): return "a %s %d m off is still only there in its simple form (%s)" % [shape, int(float(w[0]) - d), where]
+                for w in pool.melt:
+                    if float(w[0]) > d + float(S.swap[0]) and absf(pool.thin.until[w[1]] - float(w[0])) > 0.1: return "a %s changes over with nothing to change from (%s)" % [shape, where]
+            sc.note = sc.note.filter(func(n): return -n[2].origin.z > d)
+            d += 180.0
+    print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees" % [seen, roads.size(), most, trees])
+    return ""
+
+# The land ends inside the haze, the sky has the haze's colour there, and the painted country stands on the end of the land and turns with the road.
+func horizon() -> String:
+    var tipped := 0.0
+    var turned := 0.0
+    for ends in [["GJT", "DEN"], ["TYS", "GSO"], ["PHX", "TUS"]]:
+        var run: Node = await _start(ends[0], ends[1])
+        var sc: Node = run.scenery
+        var length: float = run.miles * sc.metres_per_mile
+        var ahead := float(S.see_ahead)
+        for k in range(12):
+            var d := length * k / 12.0
+            _to(run, d)
+            var where := "%s to %s, mile %d" % [ends[0], ends[1], int(run.prog)]
+            if sc.haze_share(ahead - 10.0) < 0.99: return "the land ends in plain view: the haze there is %.2f (%s)" % [sc.haze_share(ahead - 10.0), where]
+            if sc.haze_share(120.0) > 0.35: return "the haze is %.2f thick only 120 m off (%s)" % [sc.haze_share(120.0), where]
+            var air: Color = sc.sky.get_shader_parameter("air")
+            if absf(air.r - sc.env.fog_light_color.r) + absf(air.g - sc.env.fog_light_color.g) + absf(air.b - sc.env.fog_light_color.b) > 0.12: return "the sky at the horizon has another colour than the haze (%s)" % where
+            # where a point on the painted horizon, straight down the road, is seen: up or down, and which way round the country it lies
+            var look := Basis.from_euler(sc.env.sky_rotation).inverse() * Vector3.FORWARD
+            var up := rad_to_deg(asin(look.y))
+            var land := rad_to_deg(atan2(run.bend.at(-ahead).y, ahead))
+            if absf(-up - land) > 0.3: return "the painted horizon is %.1f degrees up and the land ends at %.1f (%s)" % [-up, land, where]
+            var round := atan2(look.x, -look.z)
+            if absf(angle_difference(round, run.bend.heading)) > 0.01: return "the road has turned %.2f and the painted country %.2f (%s)" % [run.bend.heading, round, where]
+            tipped = maxf(tipped, absf(land))
+            turned = maxf(turned, absf(run.bend.heading))
+    if tipped < 1.0 or turned < 0.1: return "the road hardly tipped (%.1f degrees) or turned (%.2f): nothing was tested" % [tipped, turned]
+    print("TRIP horizon: the painted country stands on the end of the land, tipped by up to %.1f degrees and turned by up to %.2f, and the land ends inside the haze" % [tipped, turned])
+    return ""
+
+# Every view begins as far out as it can and no further, and sees as far as the haze.
+func lenses() -> String:
+    var run: Node = await _start("GAL", "ABQ")
+    run.set_process(true)
+    if float(Game.CFG.run.cam_far) < Vector2(float(S.see_ahead), 0.0).length() + 15.0: return "the picture ends %d m off, before the haze is complete" % int(Game.CFG.run.cam_far)
+    for i in range(Game.CFG.run.cams.size()):
+        var c: Dictionary = Game.CFG.run.cams[i]
+        if not NEAR.has(c.name): return "nobody has measured how close the view %s may cut" % c.name
+        if float(c.near) > float(NEAR[c.name]): return "the view %s begins %.2f m off: more than %.2f cuts into the car" % [c.name, c.near, NEAR[c.name]]
+        run.cam_view = i
+        await t._frames(3)
+        if absf(run.cam.near - float(c.near)) > 0.001 or absf(run.cam.far - float(Game.CFG.run.cam_far)) > 0.5: return "the view %s does not use its own near and far" % c.name
+    run.cam_view = 0
+    print("TRIP lenses: %s; all see %d m" % [", ".join(Game.CFG.run.cams.map(func(c): return "%s from %.2f m" % [c.name, c.near])), int(Game.CFG.run.cam_far)])
+    return ""

@@ -49,13 +49,25 @@ static var DATA := {
     "metro_middle": 0.55,
     "blend_metres": 90.0,        # a change of look is spread over this much road, centred on the line (about 3 seconds at full speed)
     "sky_steps": 12,             # the sky is repainted this many times during a change (ground, fog and sun change smoothly)
-    "see_ahead": 780.0,          # metres of land, towers and buildings kept built ahead of the car (the haze hides where it ends)
+    "see_ahead": 700.0,          # metres of land, towers and buildings kept built ahead of the car (the haze hides where it ends)
+    "haze_end": 12.0,            # the haze is complete this many metres before that
+    "haze_at": 300.0,            # and this far off it is as thick as the look's fog_density says
     "see_ahead_near": 400.0,     # the same for bushes, trees and wrecks
     "see_ahead_verge": 130.0,    # and for the small things at the road's edge
     "see_behind": 40.0,
     "keep_behind": 70.0,         # what has been passed stays standing this far back (the gunner's view and the mirror look back)
     "mirror_from": 1.6,      # metres: anything lower is left out of the driver's mirror (too small to see there)
-    "thin_from": 120.0,          # heavy models are drawn in their simple version beyond this
+    "thin_from": 120.0,          # heavy models are drawn in their simple version beyond this ...
+    "swap": [106.0, 134.0],      # ... and change over between these two distances, both drawn, one melting into the other
+    "rise": [45.0, 110.0, 30.0], # over how many metres things come up out of the ground at the end of their layer: at the road's edge, near, far (there the haze hides it)
+    # Big things reach into the ground: a skirt of this share of their height (metres at most), for whatever is taller than "from". Not what stands on the road's own level.
+    "skirt": {"share": 0.1, "most": 5.0, "from": 12.0, "never": ["overpass", "truss", "arch", "suspension", "deck", "legs", "deck_twin", "pylon", "pole"]},
+    # Tall far things (taller than that): only their foot is in the haze of the land, up to "clear" metres, and they dissolve this many metres before the land ends.
+    "clear": 16.0, "dissolve": [150.0, 15.0],
+    "seat": [2.5, 8.0],          # things wider than this (half their size, metres) are put on the lowest ground under them, looked up every so many metres
+    "drape": ["grove", "pinewall"],      # walls of trees, 60 m long: every corner of them is laid on the ground by itself
+    "drape_down": 1.0,           # and this many metres into it, for what the ground does between two corners
+    "bury": 0.25,                # where that would take them down by more than this share of their height, they are left out
     "most_triangles": 70000,    # nor more triangles than this, all models together (also checked)
     "most_drawn": 36,            # no more models than this are ever in view at once (the trip test checks it)
     "level_rows": ["orchard", "vines", "corn", "wheat_field", "houses", "rowhouses", "soundwall", "palm_fan", "palm"],      # rows of these are left out where the land is not level

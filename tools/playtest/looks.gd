@@ -52,6 +52,8 @@ func _marks() -> void:
         if r.get("landmarks", []).is_empty(): continue
         for ends in [[r.a, r.b], [r.b, r.a]]:
             Game.new_game(ends[0])
+            Game.state.gates = Game.regions.guarded()
+            Game.gates_changed()
             Game.pending_run = Game.route(ends[0], ends[1])
             if Game.pending_run.legs.size() != 1: continue
             var run = load("res://tools/playtest/probe_run.gd").new()
@@ -79,6 +81,8 @@ func _go() -> void:
         var road: PackedStringArray = String(spots[id]).get_slice("@", 0).split(":")
         seed(7)
         Game.new_game(road[0])
+        Game.state.gates = Game.regions.guarded()      # (every boss beaten: the pictures may go anywhere)
+        Game.gates_changed()
         Game.state.gas = Game.tank_gal()
         Game.state.at = road[0]
         Game.pending_run = Game.route(road[0], road[1])

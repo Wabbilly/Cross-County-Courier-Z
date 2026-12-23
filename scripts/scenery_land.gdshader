@@ -10,7 +10,8 @@ uniform sampler2D kinds : filter_nearest, repeat_disable;       // shares of san
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tarmac : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform int first = 0;             // the picture's row that is nearest behind the car
-uniform int rows = 110;
+uniform int rows = 110;            // rows of the grid
+uniform int tall = 113;            // rows of the pictures: the next few are written before the grid moves on
 uniform float z0 = 0.0;            // where that row stands
 uniform float s0 = 0.0;            // and its metre along the road, round and round at 1600
 uniform float row = 8.0;
@@ -25,14 +26,14 @@ varying vec3 road;                 // metres across, along, up
 varying vec2 extra;                // the other roadway, water
 
 vec3 place(int c, int r) {
-    vec4 s = texelFetch(shape, ivec2(c, (r + first) % rows), 0);
+    vec4 s = texelFetch(shape, ivec2(c, (r + first) % tall), 0);
     return vec3(s.x, s.y, z0 - float(r) * row);
 }
 
 void vertex() {
     int c = int(VERTEX.x + 0.5);
     int r = int(VERTEX.z + 0.5);
-    ivec2 at = ivec2(c, (r + first) % rows);
+    ivec2 at = ivec2(c, (r + first) % tall);
     vec4 s = texelFetch(shape, at, 0);
     vec3 p = vec3(s.x, s.y, z0 - float(r) * row);
     vec3 dx = place(min(c + 1, int(UV.x)), r) - place(max(c - 1, 0), r);

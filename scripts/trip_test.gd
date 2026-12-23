@@ -129,6 +129,7 @@ func _go() -> void:
     if error == "": error = await _check_depot()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
+    if error == "": error = await _check_far()
     if error == "": error = await _check_terms()
     if error == "": error = await _check_losing()
     if error == "": error = await _check_balance()
@@ -2176,6 +2177,8 @@ func _check_run_end() -> String:
 func _near(c: Color, hex: String) -> bool:
     var h := Color(hex)
     return absf(c.r - h.r) + absf(c.g - h.g) + absf(c.b - h.b) < 0.03
+
+func _check_far() -> String: return await load("res://scripts/trip_test_far.gd").new(self).run()      # what is far off: nothing floats, the painted country stands on the land
 
 func _check_scenery() -> String: return await load("res://scripts/trip_test_scenery.gd").new(self).run()
 

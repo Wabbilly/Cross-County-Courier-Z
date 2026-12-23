@@ -170,13 +170,14 @@ var CFG := {
         "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
         "brake_min": 0.45, "brake_rate": 1.6,      # the wheel pulled all the way back: share of speed held, and speed lost per second getting there
         # chase cameras the eye button steps through: height, how far behind, where it looks (height, distance ahead), field of view
-        "cams": [
-            {"name": "Chase", "y": 5.4, "back": 10.5, "look_y": -2.4, "look_z": -16.0, "fov": 54.0},
-            {"name": "Close", "y": 3.3, "back": 7.4, "look_y": -1.4, "look_z": -16.0, "fov": 58.0},
-            {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0},
+        "cam_far": 760.0,              # metres: nothing is drawn beyond this (the haze is complete before it, CFG.scenery.see_ahead)
+        "cams": [      # near: metres in front of the lens where the picture begins
+            {"name": "Chase", "y": 5.4, "back": 10.5, "look_y": -2.4, "look_z": -16.0, "fov": 54.0, "near": 0.5},
+            {"name": "Close", "y": 3.3, "back": 7.4, "look_y": -1.4, "look_z": -16.0, "fov": 58.0, "near": 0.4},
+            {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0, "near": 0.5},
             # cameras that ride on the car (scripts/run_cams.gd). New ones go at the end: the save remembers the number.
             # at: car space, metres (forward, up, toward the gun side). look: degrees up. sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
-            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "sway": 0.7, "into": 0.6},
+            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "near": 0.15, "sway": 0.7, "into": 0.6},
             # jolt: share of a hit's shake that moves the camera from its place (from his seat a full one would put his head through the roof)
             # cabin: how muffled the world outside is (scripts/run_sound.gd)
             {"name": "Driver", "on_car": "cabin", "near": 0.03, "at": [0.1, 1.255, -0.4], "look": -12.5, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],

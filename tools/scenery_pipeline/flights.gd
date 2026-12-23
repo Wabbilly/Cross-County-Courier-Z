@@ -50,7 +50,7 @@ func _go() -> void:
         var upto := 0.0
         while done < rows:      # the car drives on, and every row of land is written down once it is laid
             while done < sc.land.laid and done < rows:
-                var slot := done % sc.land.rows
+                var slot := done % sc.land.tall
                 for q in range(cols):
                     var a: Color = sc.land.shape.get_pixel(q, slot)
                     var b: Color = sc.land.paint.get_pixel(q, slot)

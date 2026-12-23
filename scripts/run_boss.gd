@@ -166,6 +166,7 @@ func cut() -> void:
     for list in ["rivers", "over"]:
         sc.land.set(list, sc.land.get(list).filter(func(w): return float(w.at) < from or float(w.at) > from + by))
         near.call(sc.land.get(list), ["at"], 1.0)
+    sc.land.lines.clear()      # (what the ground further on is like is worked out afresh)
     sc.land.pads = sc.land.pads.filter(func(w): return float(w.d) < from or float(w.d) > from + by)
     near.call(sc.land.pads, ["d"], 1.0)
 

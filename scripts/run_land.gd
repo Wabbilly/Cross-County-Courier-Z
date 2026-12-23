@@ -5,12 +5,15 @@ extends Node3D
 #
 # One grid of corners follows the car. Where each corner is and what colour it has stands in three small pictures (scripts/scenery_land.gdshader reads them);
 # only the row that comes into view is written. So all of this is one draw call, and the road surface is another.
+# The grid is coarse far out (8 m along the road, up to 100 m across), so whatever stands there is put on the grid as it is drawn (drawn()), not on the
+# hills it was made from (_high()): they can lie many metres apart. The grid moves on two rows at a time: its triangles lean left and right by turns, and
+# after one row they would all lean the other way, which showed as a flicker in the far hills.
 # The rules of a run are flat: within FLAT metres of the middle the land is always level, so nothing that walks or drives there can sink or float.
 
 const FLAT := 15.5
 const LEVEL := -0.07           # the land lies this much under the road; the gravel beside the asphalt a little higher (the ramps meet both)
 const GRAVEL := -0.03
-const HALF := [7.3, 8.9, 9.4, 11.5, 13.5, 15.5, 16.4, 18.0, 20.0, 22.4, 25.0, 28.0, 31.5, 35.5, 40.0, 45.0, 51.0, 58.0, 66.0, 75.0, 85.0, 96.0, 108.0, 121.0, 136.0, 160.0, 200.0, 260.0, 340.0, 450.0]
+const HALF := [7.3, 8.9, 9.4, 11.5, 13.5, 15.5, 16.4, 18.0, 20.0, 22.4, 25.0, 28.0, 31.5, 35.5, 40.0, 45.0, 51.0, 58.0, 66.0, 75.0, 85.0, 96.0, 108.0, 121.0, 136.0, 162.0, 200.0, 250.0, 320.0, 440.0, 700.0]      # (the last one lies past the end of the haze, so the land has no edge to the sides either)
 const TWIN := -30.0            # the middle of the other roadway
 const TWIN_HALF := 6.6
 const TWIN_OUT := 38.5         # on that side the land stays level this far out where the other roadway runs
@@ -19,9 +22,13 @@ var run: Node
 var S: Dictionary = Game.CFG.scenery
 var sc: Node                   # scripts/run_scenery.gd: which look is where
 var cols := PackedFloat32Array()
-var rows := 0
+var rows := 0                  # rows of the grid, and of the pictures (a few more: the next ones are written before they are needed)
+var tall := 0
 var row := 8.0
 var laid := 0                  # rows written so far
+var first := 0                 # the first of them the grid shows, always an even one
+var on_it := []                # materials of what is draped over the land (lay_under)
+var lines := {}                # row -> what it is like, for whoever stands on it (_line)
 var row0 := 0.0
 var shape: Image
 var paint: Image
@@ -63,16 +70,17 @@ func setup(r: Node, s: Node) -> void:
     fine.fractal_octaves = 2
     for i in range(HALF.size() - 1, -1, -1): cols.append(-HALF[i])
     for x in HALF: cols.append(x)
-    rows = int(ceil((float(S.see_ahead) + float(S.see_behind)) / row)) + 4
-    shape = Image.create(cols.size(), rows, false, Image.FORMAT_RGBAF)
-    paint = Image.create(cols.size(), rows, false, Image.FORMAT_RGBA8)
-    kinds = Image.create(cols.size(), rows, false, Image.FORMAT_RGBA8)
+    rows = int(ceil((float(S.see_ahead) + float(S.see_behind)) / row)) + 5
+    tall = rows + 3
+    shape = Image.create(cols.size(), tall, false, Image.FORMAT_RGBAF)
+    paint = Image.create(cols.size(), tall, false, Image.FORMAT_RGBA8)
+    kinds = Image.create(cols.size(), tall, false, Image.FORMAT_RGBA8)
     shape_t = ImageTexture.create_from_image(shape)
     paint_t = ImageTexture.create_from_image(paint)
     kinds_t = ImageTexture.create_from_image(kinds)
     mat = ShaderMaterial.new()
     mat.shader = preload("res://scripts/scenery_land.gdshader")
-    var set_up := {"bend_map": RunBend.texture(), "shape": shape_t, "paint": paint_t, "kinds": kinds_t, "detail": pic("ground"), "tarmac": pic("road"), "rows": rows, "row": row,
+    var set_up := {"bend_map": RunBend.texture(), "shape": shape_t, "paint": paint_t, "kinds": kinds_t, "detail": pic("ground"), "tarmac": pic("road"), "rows": rows, "tall": tall, "row": row,
         "relief": float(S.relief), "twin": Vector4(TWIN, TWIN_HALF, 0, 0)}
     for k in set_up: mat.set_shader_parameter(k, set_up[k])
     _show(_grid(), mat)
@@ -88,7 +96,7 @@ func _show(m: Mesh, with: Material) -> MeshInstance3D:
     var mi := MeshInstance3D.new()
     mi.mesh = m
     mi.material_override = with
-    mi.custom_aabb = AABB(Vector3(-460, -200, -900), Vector3(920, 500, 1300))
+    mi.custom_aabb = AABB(Vector3(-720, -200, -900), Vector3(1440, 500, 1300))
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(mi)
     return mi
@@ -276,7 +284,40 @@ func _high(x: float, d: float, c: Dictionary) -> float:      # the bare ground, 
 # How high the land is beside the road, for whoever wants to stand on it.
 func height(x: float, d: float) -> float:
     if absf(x) < FLAT and _at(d).river <= 0.0: return LEVEL
-    return maxf(_high(x, d, _at(d)), float(_at(d).water))
+    return drawn(x, d)
+
+# One row of the grid before a ramp cuts into it: [heights, the same with any water filled in].
+func _line(i: int) -> Array:
+    if not lines.has(i):
+        var d := row0 + (i + 0.5) * row
+        var c := _at(d)
+        var bare := PackedFloat32Array()
+        bare.resize(cols.size())
+        for q in range(cols.size()):
+            bare[q] = _high(cols[q], d, c)
+            if float(c.river) <= 0.0 and absf(cols[q]) < 9.0: bare[q] = GRAVEL if absf(cols[q]) > 7.5 else -0.1
+        var full := bare
+        if float(c.water) > -INF:
+            full = bare.duplicate()
+            for q in range(cols.size()): full[q] = maxf(full[q], float(c.water))
+        lines[i] = [bare, full]
+    return lines[i]
+
+# How high the ground is as it is drawn: on the very triangle of the grid that is seen there.
+func drawn(x: float, d: float) -> float:
+    var f := (d - row0) / row - 0.5
+    var i := int(floor(f))
+    var t := f - i
+    var q := clampi(cols.bsearch(x, false) - 1, 0, cols.size() - 2)
+    var u := clampf((x - cols[q]) / (cols[q + 1] - cols[q]), 0.0, 1.0)
+    var near: PackedFloat32Array = _line(i)[1]
+    var on: PackedFloat32Array = _line(i + 1)[1]
+    var a := near[q]
+    var b := near[q + 1]
+    var c := on[q]
+    var e := on[q + 1]
+    if posmod(i + q, 2) == 0: return a + u * (b - a) + t * (c - a) if u + t <= 1.0 else e + (1.0 - u) * (c - e) + (1.0 - t) * (b - e)
+    return a + t * (c - a) + u * (e - c) if t >= u else a + u * (b - a) + t * (e - b)
 
 func wet(x: float, d: float) -> bool:      # open water here
     var c := _at(d)
@@ -315,16 +356,10 @@ func _lay(i: int) -> void:
     var d := row0 + (i + 0.5) * row
     var c := _at(d)
     var m: Array = c.m
-    var slot := i % rows
+    var slot := i % tall
     var n := cols.size()
-    var xs := PackedFloat32Array()
-    var ys := PackedFloat32Array()
-    xs.resize(n)
-    ys.resize(n)
-    for q in range(n):
-        xs[q] = cols[q]
-        ys[q] = _high(cols[q], d, c)
-        if float(c.river) <= 0.0 and absf(cols[q]) < 9.0: ys[q] = GRAVEL if absf(cols[q]) > 7.5 else -0.1
+    var xs := cols.duplicate()
+    var ys: PackedFloat32Array = _line(i)[0].duplicate()
     var cut: Vector2 = run.ramps.cut(d - row / 2.0, d + row / 2.0) if float(c.sea) <= 0.0 or float(c.sea_look.side) < 0.0 else Vector2.ZERO
     if cut != Vector2.ZERO:      # a ramp drops away here: the land stops at the edges of its cut
         var a := n - 1
@@ -374,23 +409,34 @@ func _lay(i: int) -> void:
 # ---------- every frame
 func tick(car: float) -> void:
     var before := laid
-    laid = maxi(laid, int(floor((car - float(S.see_behind) - row0) / row)) - 1)      # after a jump, start again where the car is
-    while row0 + (laid + 0.5) * row < car + float(S.see_ahead) + row:
+    first = maxi(0, int(floor((car - float(S.see_behind) - row0) / row)) - 1)
+    first -= first % 2
+    laid = maxi(laid, first)      # after a jump, start again where the car is
+    while laid < first + rows or (laid < first + tall and row0 + (laid + 0.5) * row < car + float(S.see_ahead) + row * 1.75):
         _lay(laid)
         laid += 1
+        lines.erase(laid - tall)
     if laid != before:
         shape_t.update(shape)
         paint_t.update(paint)
         kinds_t.update(kinds)
-    var first := maxi(0, laid - rows)
-    mat.set_shader_parameter("first", first % rows)
     var at := row0 + (first + 0.5) * row
-    mat.set_shader_parameter("z0", car - at)
+    for m in [mat] + on_it:
+        m.set_shader_parameter("first", first % tall)
+        m.set_shader_parameter("z0", car - at)
     mat.set_shader_parameter("s0", fposmod(at, 1600.0))
+
+# A material whose things lie on the land, corner by corner: it reads the same picture (scripts/scenery_prop.gdshader, "drape").
+func lay_under(m: ShaderMaterial) -> void:
+    if on_it.has(m): return
+    var with := {"shape": shape_t, "rows": rows, "tall": tall, "row": row, "cols": PackedFloat32Array(HALF)}
+    for k in with: m.set_shader_parameter(k, with[k])
+    on_it.append(m)
 
 func jump() -> void:
     row0 = -float(S.see_behind) - row * 2.0
     laid = 0
+    lines.clear()
     _ctx_d = -1e9
 
 func rain(much: float) -> void:

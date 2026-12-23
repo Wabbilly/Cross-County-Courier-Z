@@ -16,7 +16,12 @@ extends Node3D
 #     each thing (all patches are one more draw call);
 #   - all models share one picture sheet and a few materials; a model can hold several variants and one is shown per instance (scripts/scenery_prop.gdshader);
 #   - nothing is moved one by one: the roadside hangs under one node that slides past, and a prop is written once, when the road ahead is built;
-#   - heavy models have a simple far version ("thin" in data/scenery_models.json).
+#   - heavy models have a simple far version ("thin" in data/scenery_models.json); the two melt into one another ("swap").
+#
+# How the far country holds together (note N44):
+#   - the haze is complete where the land ends, and the sky at the horizon has its colour, so nothing is ever seen to begin or end ("haze_end");
+#   - the sky tips and turns with the road (Environment.sky_rotation), so the painted mountains stand on the end of the land on every rise and in every bend;
+#   - whatever is big stands on the lowest bit of ground under it, as that ground is drawn, and has a skirt that reaches further down (_seat, "skirt").
 
 const ROAD_HALF := 7.4          # half the width of the asphalt, the same as in run.gd
 
@@ -39,7 +44,8 @@ var sun: DirectionalLight3D
 var sky_key := ""
 var note = null                 # an array here gets everything that is put down (tools/scenery_pipeline/flights.gd writes the Dev Tool's roads with it)
 var building := 0               # which layer is being built
-var sky_at := INF
+var sun_at := Vector3.INF
+var air_now := []
 var hour := {}                  # the time of day of this trip (CFG.scenery.hours)
 var hour_tone := Color.WHITE
 var planned := false
@@ -47,6 +53,7 @@ var weather: RunWeather
 
 static var _index := {}         # data/scenery_models.json
 static var _mats := {}
+static var _far: Array = []     # the materials of tall far things: the air of the moment goes to them too
 static var _meshes := {}
 
 static func models() -> Dictionary:
@@ -58,14 +65,15 @@ static func mesh(id: String) -> Mesh:
         _meshes[id] = load("res://assets/scenery/models/%s.res" % id)
     return _meshes[id]
 
-static func material(leaf: bool, rigid: bool, ahead: float) -> ShaderMaterial:
-    var key := "%s %s %s" % [leaf, rigid, ahead]
+# far: a tall thing seen from far off, with a haze of its own. swap: 0 = it has no far version, 1 = the full model, 2 = its far version. skirt: metres its lowest corners reach further down.
+static func material(leaf: bool, rigid: bool, ahead: float, rise := 45.0, swap := 0, skirt := 0.0, low := 0.0, drape := false, far := false) -> ShaderMaterial:
+    var key := "%s %s %s %s %s %s %s %s %s" % [leaf, rigid, ahead, rise, swap, skirt, low if skirt > 0.0 else 0.0, drape, far]
     if not _mats.has(key):
-        var kind := "shader %s" % leaf
+        var kind := "shader %s %s" % [leaf, far]
         if not _mats.has(kind):
             var sh := Shader.new()
             var code: String = load("res://scripts/scenery_prop.gdshader").code
-            sh.code = code.replace("//LEAF//", "#define LEAF") if leaf else code
+            sh.code = code.replace("//LEAF//", "#define LEAF") if leaf else (code.replace("//LEAF//", "#define FAR") if far else code)
             _mats[kind] = sh
         var m := ShaderMaterial.new()
         m.shader = _mats[kind]
@@ -74,6 +82,15 @@ static func material(leaf: bool, rigid: bool, ahead: float) -> ShaderMaterial:
         if leaf: m.set_shader_parameter("leaf", RunLand.pic("leaf"))
         m.set_shader_parameter("rigid", 1.0 if rigid else 0.0)
         m.set_shader_parameter("ahead", ahead)
+        m.set_shader_parameter("rise", rise)
+        m.set_shader_parameter("skirt", Vector2(skirt, low))
+        var melt: Array = Game.CFG.scenery.swap
+        if leaf: m.set_shader_parameter("swap", Vector3(float(melt[0]), float(melt[1]), swap))
+        if leaf: m.set_shader_parameter("drape", 1.0 if drape else 0.0)
+        if far:
+            m.set_shader_parameter("gone", Vector2(ahead - float(Game.CFG.scenery.dissolve[0]), ahead - float(Game.CFG.scenery.dissolve[1])))
+            m.set_shader_parameter("clear", float(Game.CFG.scenery.clear))
+            _far.append(m)
         _mats[key] = m
     return _mats[key]
 
@@ -154,6 +171,9 @@ func _build_sky() -> void:
     env.tonemap_white = float(S.white)
     env.tonemap_exposure = float(S.exposure)
     env.fog_enabled = true
+    env.fog_mode = Environment.FOG_MODE_DEPTH
+    env.fog_density = 1.0
+    env.fog_depth_begin = 0.0
     env.fog_sky_affect = 0.0
     var we := WorldEnvironment.new()
     we.environment = env
@@ -170,16 +190,26 @@ func _air() -> void:
     var m := mix_at(run.prog)
     var wet := weather.amount("rain")
     env.fog_light_color = _blend(m, "fog").lerp(hour_tone, float(hour.warm) * 0.4)
-    env.fog_density = _blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze))
+    var haze := haze_of(_blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze)))
+    env.fog_depth_end = haze.x
+    env.fog_depth_curve = haze.y
+    var now := [env.fog_light_color, Vector3(haze.x, haze.y, _blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze)))]
+    if now != air_now:
+        air_now = now
+        for f in _far:
+            f.set_shader_parameter("air", now[0])
+            f.set_shader_parameter("fog_ends", now[1])
     env.ambient_light_color = _blend(m, "shade", "sky_top")
     env.ambient_light_energy = _blend_num(m, "ambient")
     sun.rotation = Vector3(-_blend_num(m, "sun_high", -float(S.sun_angle[0])) * float(hour.sun), float(S.sun_angle[1]) + run.bend.heading, 0)
     sun.light_color = _blend(m, "sun").lerp(hour_tone, float(hour.warm) * 0.6)
     sun.light_energy = _blend_num(m, "sun_energy") * (1.0 - wet * float(S.air.dims))
     land.rain(wet * float(S.air.wets))
-    if absf(float(run.bend.heading) - sky_at) > 0.0015:      # (every change of the sky is work for the phone: none on a straight)
-        sky_at = run.bend.heading
-        sky.set_shader_parameter("around", sky_at)
+    env.sky_rotation = tilt(run.bend.heading, horizon())      # (turning it is free; every change inside it is work for the phone)
+    var to_sun := Basis.from_euler(Vector3(sun.rotation.x, float(S.sun_angle[1]), 0.0)).z
+    if to_sun.distance_squared_to(sun_at) > 0.0001:
+        sun_at = to_sun
+        sky.set_shader_parameter("to_sun", to_sun)
     var steps := maxf(1.0, float(S.sky_steps))      # the rest of the sky changes in a few steps, not every frame
     var stepped := [m[0], m[1], roundf(float(m[2]) * steps) / steps]
     var key := "%s>%s:%.3f" % stepped
@@ -194,6 +224,8 @@ func _air() -> void:
     sky.set_shader_parameter("middle", _blend(stepped, "sky_middle", "sky_top").lerp(hour_tone, float(hour.warm) * 0.4))
     sky.set_shader_parameter("low", _blend(stepped, "sky_horizon").lerp(hour_tone, float(hour.warm)))
     sky.set_shader_parameter("under", _blend(stepped, "ground"))
+    sky.set_shader_parameter("air", _blend(stepped, "fog").lerp(hour_tone, float(hour.warm) * 0.4))
+    sky.set_shader_parameter("fog_ends", haze_of(_blend_num(stepped, "fog_density")))
     sky.set_shader_parameter("glow", _blend(stepped, "sun"))
     sky.set_shader_parameter("glow_size", _blend_num(stepped, "glow", 0.3))
     sky.set_shader_parameter("cloud_light", _blend(stepped, "cloud_light", "sun").lerp(hour_tone, float(hour.warm)))
@@ -208,6 +240,23 @@ func _air() -> void:
         sky.set_shader_parameter(["tint_a", "tint_b"][i], Vector3(t.r, t.g, t.b))
     sky.set_shader_parameter("turn", float(stepped[2]))
     land.dress(stepped, _blend(stepped, "sky_horizon").lerp(_blend(stepped, "sky_top"), 0.35))
+
+# The haze: from nothing at the camera to all of it a little before the land ends. A look's fog_density says how thick it is on the way there: at "haze_at" metres
+# it is what that density gives in plain fog. Returns [where it is complete, the bend of the curve].
+func haze_of(density: float) -> Vector2:
+    var to := float(S.see_ahead) - float(S.haze_end)
+    var at := float(S.haze_at)
+    return Vector2(to, clampf(log(1.0 - exp(-density * at)) / log(smoothstep(0.0, to, at)), 0.3, 3.0))
+
+func haze_share(dist: float) -> float: return pow(smoothstep(env.fog_depth_begin, env.fog_depth_end, dist), env.fog_depth_curve)
+
+# Where the painted country stands, as a slope up or down from straight ahead: level with the road where the laid land ends. (Not with the real horizon: on a long
+# way down that lies up to five degrees higher than the end of the land, and the mountains would hang over a band of haze.)
+func horizon() -> float: return run.bend.at(-float(S.see_ahead)).y / float(S.see_ahead)
+
+# How the sky is turned over a road that points this way, with its horizon that far up.
+static func tilt(heading: float, up: float) -> Vector3:
+    return (Basis(Vector3.UP, -heading) * Basis(Vector3.RIGHT, -atan(up))).inverse().get_euler()      # (the engine turns the sky, this turns the way you look)
 
 # ---------- laying the trip out, once (the ramps have to be known first)
 func _plan() -> void:
@@ -331,7 +380,11 @@ func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") ->
     var box := _bounds(String(c.shape))
     var deep: float = (box[1].x - box[0].x) / 2.0 * size      # away from the road, and along it
     var long: float = (box[1].z - box[0].z) / 2.0 * size
-    if bool(c.get("any_turn", false)): deep = maxf(deep, long); long = deep
+    var off: float = (box[0].x + box[1].x) / 2.0 * size      # many models begin at their front: how far behind that their middle is
+    if bool(c.get("any_turn", false)):
+        deep = maxf(deep, long) + absf(off)
+        long = deep
+        off = 0.0
     var x := 0.0
     var across := bool(c.get("across", false))
     if not across:
@@ -341,25 +394,28 @@ func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") ->
         else:
             var out := rng.randf_range(float(c.x[0]), float(c.x[1])) if c.has("x") else rng.randf_range(0.0, 8.0)
             x = side * (edge + out - box[0].x * size) if not c.has("middle") else side * maxf(float(c.middle), edge + deep)
+    var mid: float = x + (off if x >= 0.0 else -off)
     var clear: float = long + float(c.get("clear", 6.0))
     if land.busy(d - long, d + long) and not bool(c.get("on_water", false)): return false
     for q in spots:
         if called != "" and q.name == called: continue      # parts of one landmark may touch
         if (q.across and across) or signf(float(q.x)) == signf(x) or across or q.across:
-            if absf(float(q.d) - d) < clear + float(q.long) and (across == bool(q.across) or absf(x) < 45.0) and (across or q.across or absf(absf(float(q.x)) - absf(x)) < deep + float(q.deep) + 4.0): return false
+            if absf(float(q.d) - d) < clear + float(q.long) and (across == bool(q.across) or absf(x) < 45.0) and (across or q.across or absf(absf(float(q.mid)) - absf(mid)) < deep + float(q.deep) + 4.0): return false
     var taken := false
     for i in range(-2, 3):
         if across:
             if run.ramps.takes(d + i * long / 2.0, 12.0, 10.0): taken = true
-        elif x > 0.0 and (run.ramps.takes(d + i * long / 2.0, x - deep, 4.0) or run.ramps.takes(d + i * long / 2.0, x + deep, 4.0) or run.ramps.takes(d + i * long / 2.0, x, 4.0)): taken = true
+        elif x > 0.0:
+            var n := maxi(2, int(ceil(deep / 4.0)))      # (every 8 m at least: a ramp must not slip through between two of them)
+            for k in range(n + 1): taken = taken or run.ramps.takes(d + i * long / 2.0, mid + deep * (k * 2.0 / n - 1.0), 4.0)
     if taken: return false
     var face := bool(c.get("face", true))
     var yaw := (0.0 if x >= 0.0 else PI) if face else 0.0
     if c.has("turn"): yaw += deg_to_rad(rng.randf_range(-float(c.turn), float(c.turn)))
     if bool(c.get("any_turn", false)): yaw = rng.randf() * TAU
     var tints: Array = c.get("tint", ["ffffff"])
-    spots.append({"d": d, "x": x, "across": across, "long": clear, "deep": deep, "shape": String(c.shape), "size": size, "yaw": yaw, "tint": String(tints[rng.randi() % tints.size()]), "name": called, "art": int(c.get("art", -1)), "lift": float(c.get("lift", 0.0)), "mark": sure})
-    if not bool(c.get("verge", false)) and not across and not bool(c.get("no_pad", false)): land.pads.append({"d": d, "x": x, "rd": long + 2.0, "rx": deep + 2.0})
+    spots.append({"d": d, "x": x, "mid": mid, "across": across, "long": clear, "deep": deep, "shape": String(c.shape), "size": size, "yaw": yaw, "tint": String(tints[rng.randi() % tints.size()]), "name": called, "art": int(c.get("art", -1)), "lift": float(c.get("lift", 0.0)), "mark": sure})
+    if not bool(c.get("verge", false)) and not across and not bool(c.get("no_pad", false)): land.pads.append({"d": d, "x": mid, "rd": long + 2.0, "rx": deep + 2.0})
     return true
 
 func _bounds(id: String) -> Array:
@@ -371,7 +427,7 @@ func _clear(x: float, d: float, room: float) -> bool:      # no big thing stands
     for q in spots:
         if absf(float(q.d) - d) > 90.0: continue
         if bool(q.across): continue
-        if absf(float(q.d) - d) < float(q.long) - 2.0 + room and absf(float(q.x) - x) < float(q.deep) + 2.0 + room: return false
+        if absf(float(q.d) - d) < float(q.long) - 2.0 + room and absf(float(q.mid) - x) < float(q.deep) + 2.0 + room: return false
     return true
 
 # ---------- the pools: one MultiMesh per model this trip can meet
@@ -484,18 +540,27 @@ const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZE
 func _pool(shape: String, cap: int, layer: int) -> void:
     var info: Dictionary = models().get(shape, {})
     var thins: bool = info.has("thin") and float(layers[layer].ahead) > float(S.thin_from)
-    var near_by := (float(S.thin_from) + float(S.see_behind) + 20.0) / (float(layers[layer].ahead) + float(S.see_behind))      # only the ones close by need the full model
-    var p := _multi(mesh(shape), int(ceil(cap * near_by * 1.5)) + 4 if thins else cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), float(layers[layer].ahead)))
+    var near_by := (float(S.swap[1]) + float(S.see_behind) + 40.0) / (float(layers[layer].ahead) + float(S.see_behind))      # only the ones close by need the full model
+    var box := _bounds(shape)
+    var ahead := float(layers[layer].ahead)
+    var rise := float(S.rise[layer])
+    var skirt := 0.0      # rock, towers and big buildings reach into the ground
+    if box[1].y > float(S.skirt.from) and not bool(info.get("leaf", false)) and not S.skirt.never.has(shape): skirt = minf(float(S.skirt.most), box[1].y * float(S.skirt.share))
+    var p := _multi(mesh(shape), int(ceil(cap * near_by * 1.5)) + 4 if thins else cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), ahead, rise, 1 if thins else 0, skirt, box[0].y, S.drape.has(shape), layer == 2 and box[1].y > float(S.skirt.from) and not bool(info.get("leaf", false))))
+    p.drape = S.drape.has(shape)
+    if p.drape: land.lay_under(p.node.material_override)
+    p.skirt = skirt
     p.info = info
-    p.box = _bounds(shape)
+    p.box = box
     p.variants = int(info.get("variants", 1))
     p.foot = Vector2(p.box[1].x - p.box[0].x, p.box[1].z - p.box[0].z) / 2.0
     if p.box[1].y < float(S.mirror_from): p.node.layers = NOT_MIRROR
     if thins:      # far off, a simpler one takes its place
         var t: Dictionary = models().get(info.thin, {})
-        p.thin = _multi(mesh(String(info.thin)), cap, material(bool(t.get("leaf", false)), bool(t.get("rigid", false)), float(layers[layer].ahead)))
+        p.thin = _multi(mesh(String(info.thin)), cap, material(bool(t.get("leaf", false)), bool(t.get("rigid", false)), ahead, rise, 2))
         p.thin.node.layers = NOT_MIRROR      # (always well ahead of the car)
-        p.wait = []
+        p.wait = []      # those still far off, and those of which both are drawn while they change over
+        p.melt = []
     pools[shape] = p
 
 # ---------- putting one thing down
@@ -510,7 +575,7 @@ func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d
         var k := _slot(p.thin, d)
         p.thin.mm.set_instance_transform(k, at)
         p.thin.mm.set_instance_custom_data(k, data)
-        p.wait.append([d, k, at, data])
+        p.wait.insert(p.wait.bsearch_custom([d], func(a, b): return float(a[0]) < float(b[0]), false), [d, k, at, data])      # in the order they are met: the near and the far layer both add to it
         p.thin.live_to = maxf(float(p.thin.live_to), d)
     else:
         var i := _slot(p, d)
@@ -523,6 +588,9 @@ func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d
         shade.live_to = maxf(float(shade.live_to), d)
         var mid := at * Vector3((p.box[0].x + p.box[1].x) / 2.0, 0, (p.box[0].z + p.box[1].z) / 2.0)
         var b := at.basis.orthonormalized()
+        if absf(mid.x) > RunLand.FLAT and not land.bridge(-mid.z):      # it lies on the slope that is there
+            mid.y = land.drawn(mid.x, -mid.z)
+            b = _slope(mid.x, -mid.z, maxf(1.0, minf(r.x, r.y))) * Basis(Vector3.UP, atan2(-b.x.z, b.x.x))
         var tall := minf(6.0, (p.box[1].y) * 0.25)
         shade.mm.set_instance_transform(k, Transform3D(Basis(b.x * (r.x * 1.25 + 0.35), b.y, b.z * (r.y * 1.25 + 0.35)), mid + Vector3(-0.25 * tall, 0.05, -0.2 * tall)))
 
@@ -546,11 +614,11 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     var twin := float(look.get("land", {}).get("twin", 0.0)) > 0.2
     if twin and x < -19.5 and x > -RunLand.TWIN_OUT and not bool(p.get("on_road", false)): return      # the other roadway is here
     if run.ramps.takes(d, x): return      # keep the ramps clear (scripts/run_ramps.gd)
+    var half: float = pools[p.shape].foot.length() * float(p.size[1])
+    if x > 0.0 and half > float(S.seat[0]) and [-half, half].any(func(m): return run.ramps.takes(d + m, x - half) or run.ramps.takes(d + m, x) or run.ramps.takes(d + m, x + half)): return
     if not _clear(x, d, 0.5): return
     if not bool(p.get("in_water", false)) and land.wet(x, d): return
     if land.bridge(d) and (absf(x) < 24.0 or not bool(p.get("in_water", false))): return
-    var y := land.height(x, d)
-    if bool(p.get("in_water", false)) and land.wet(x, d): y -= float(p.get("sink", 0.2))
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
     var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
     if bool(p.get("face", false)): yaw = (0.0 if x > 0.0 else PI) + (deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else 0.0)      # its front (the model's -x side) looks at the road
@@ -559,13 +627,30 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     elif absf(x) > RunLand.FLAT and bool(p.get("lie", false)): stand = _slope(x, d) * stand
     stand = stand * Basis.from_scale(Vector3(size, size * rng.randf_range(0.88, 1.12), size))
     var pool: Dictionary = pools[p.shape]
+    var y := _seat(pool, stand, x, d)
+    if y < land.height(x, d) - float(S.bury) * pool.box[1].y * size: return      # too steep here to build on
+    if bool(p.get("in_water", false)) and land.wet(x, d): y -= float(p.get("sink", 0.2))
     var arts: Array = look.boards if look.has("boards") and p.has("art") else p.get("art", [0])      # each region has billboards of its own
     var art := int(arts[rng.randi() % arts.size()])
     _put(p.shape, Transform3D(stand, Vector3(x, y - float(p.get("sink", 0.0)) * size, -d)), _tint(p.tint), 1 + rng.randi() % int(pool.variants), art, d, not bool(p.get("no_shade", false)))
 
-func _slope(x: float, d: float) -> Basis:
-    var dx := (land.height(x + 1.0, d) - land.height(x - 1.0, d)) / 2.0
-    var dz := (land.height(x, d + 1.0) - land.height(x, d - 1.0)) / 2.0
+# The height something is put at: that of the ground in its middle, but never so high that the lowest ground under it is out of reach of its foot.
+func _seat(pool: Dictionary, stand: Basis, x: float, d: float) -> float:
+    var y: float = land.height(x, d)
+    var size := stand.get_scale()
+    if maxf(pool.foot.x * size.x, pool.foot.y * size.z) < float(S.seat[0]): return y
+    var nx := clampi(int(ceil(pool.foot.x * 2.0 * size.x / float(S.seat[1]))), 1, 12)
+    var nz := clampi(int(ceil(pool.foot.y * 2.0 * size.z / float(S.seat[1]))), 1, 30)
+    var low := y
+    for i in range(nx + 1):
+        for k in range(nz + 1):
+            var c := stand * Vector3(lerpf(pool.box[0].x, pool.box[1].x, float(i) / nx), 0.0, lerpf(pool.box[0].z, pool.box[1].z, float(k) / nz))
+            low = minf(low, land.height(x + c.x, d - c.z) - c.y)
+    return minf(y, low + float(pool.skirt) + maxf(0.0, -float(pool.box[0].y)) * size.y - 0.1)
+
+func _slope(x: float, d: float, by := 1.0) -> Basis:
+    var dx := (land.height(x + by, d) - land.height(x - by, d)) / (2.0 * by)
+    var dz := (land.height(x, d + by) - land.height(x, d - by)) / (2.0 * by)
     var up := Vector3(-dx, 1.0, dz).normalized()
     return Basis(Quaternion(Vector3.UP, up)) if up.y < 0.9999 else Basis.IDENTITY
 
@@ -582,6 +667,9 @@ func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
         if side < 0.0 and float(look.get("land", {}).get("twin", 0.0)) > 0.2 and p.has("x_twin"): x = side * float(p.x_twin)
         var half := float(p.every) / 2.0
         if run.ramps.takes(d - half, x, 1.0) or run.ramps.takes(d, x, 1.0) or run.ramps.takes(d + half, x, 1.0): continue
+        var wide: float = pools[p.shape].foot.x
+        if x > 0.0 and wide > float(S.seat[0]) and range(-4, 5).any(func(k): return run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[0].x, 3.0) or run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[1].x, 3.0)): continue
+        if bool(pools[p.shape].drape) and land.over.any(func(o): return absf(d - float(o.at)) < half + 27.0): continue      # not over the bank of a road that crosses
         if land.bridge(d) or land.bridge(d - half) or land.bridge(d + half) or land.wet(x, d): continue
         if not _clear(x, d, 1.0): continue
         if S.level_rows.has(p.shape) and absf(land.height(x, d) - RunLand.LEVEL) > 1.4: continue
@@ -590,14 +678,36 @@ func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
 func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumberGenerator) -> void:
     var pool: Dictionary = pools[p.shape]
     var half := float(p.every) / 2.0
-    var y0 := land.height(x, d - half) if absf(x) > 9.0 else 0.0
-    var y1 := land.height(x, d + half) if absf(x) > 9.0 else 0.0
+    if bool(pool.drape):      # the shader lays it over the ground (scripts/scenery_prop.gdshader)
+        var turn := Basis.IDENTITY if side > 0.0 or bool(p.get("same_way", false)) else Basis(Vector3.UP, PI)
+        var paint: Array = p.get("tint", ["ffffff"])
+        return _put(p.shape, Transform3D(turn, Vector3(x, -float(S.drape_down), -d)), Color(String(paint[here.randi() % paint.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
+    var post: float = half if pool.box[0].z > -0.2 * pool.box[1].z else 0.0      # poles stand at one end of their piece, the wires hang from there to the one before: the ground counts at the two poles
+    var y0 := land.height(x, d - half - post) if absf(x) > 9.0 else 0.0
+    var y1 := land.height(x, d + half - post) if absf(x) > 9.0 else 0.0
+    var wide: float = pool.foot.x
+    if wide > float(S.seat[0]) and post > 0.0:
+        for q in [[-wide, -wide / 2.0], [-wide, wide / 2.0], [wide, -wide / 2.0], [wide, wide / 2.0]]:      # a pylon has four feet
+            y0 = minf(y0, land.height(x + q[0], d - half - post + q[1]))
+            y1 = minf(y1, land.height(x + q[0], d + q[1]))
+    elif wide > float(S.seat[0]) and absf(x) > RunLand.FLAT:      # a row of houses is wide too: down to the lowest ground under it
+        var reach := maxf(0.0, -float(pool.box[0].y)) + float(pool.skirt) - 0.1
+        var way := 1.0 if side > 0.0 or bool(p.get("same_way", false)) else -1.0
+        var front: float = x + way * pool.box[0].x
+        var back: float = x + way * pool.box[1].x
+        var under := func(k: float) -> float: return minf(minf(land.height(front, d + half * k), land.height(back, d + half * k)), land.height(x, d + half * k)) + reach
+        y0 = minf(y0, under.call(-1.0))
+        y1 = minf(y1, under.call(1.0))
+        var dip := 0.0
+        for k in range(-7, 8): dip = minf(dip, float(under.call(k / 8.0)) - lerpf(y0, y1, k / 16.0 + 0.5))
+        y0 += dip
+        y1 += dip
     var along := Vector3(0, (y0 - y1) / float(p.every), 1.0)
     var b := Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), along)
     if side < 0.0: b = b * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)) if not bool(p.get("same_way", false)) else b
     if p.has("lean"): b = b * Basis(Vector3.BACK, here.randf_range(-float(p.lean), float(p.lean)))
     var tints: Array = p.get("tint", ["ffffff"])
-    _put(p.shape, Transform3D(b, Vector3(x, (y0 + y1) / 2.0 + float(p.get("lift", 0.0)), -d)), Color(String(tints[here.randi() % tints.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
+    _put(p.shape, Transform3D(b, Vector3(x, (y0 + y1) / 2.0 + (y1 - y0) * post / float(p.every) + float(p.get("lift", 0.0)), -d)), Color(String(tints[here.randi() % tints.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
 
 func noise_at(a: float, b: float) -> float: return land.noise.get_noise_2d(a, b) * 0.5 + 0.5
 
@@ -663,8 +773,9 @@ func _build_cell(li: int, d: float) -> void:
         while spot_next < spots.size() and float(spots[spot_next].d) < d + row:
             var q: Dictionary = spots[spot_next]
             spot_next += 1
-            var y: float = 0.0 if q.across else land.height(float(q.x), float(q.d))
-            _put(q.shape, Transform3D(Basis(Vector3.UP, float(q.yaw)) * Basis.from_scale(Vector3.ONE * float(q.size)), Vector3(float(q.x), y + float(q.lift), -float(q.d))), Color(q.tint), 1 + rng.randi() % int(pools[q.shape].variants), maxi(0, int(q.art)), float(q.d) + float(q.long), not q.across)
+            var stand := Basis(Vector3.UP, float(q.yaw)) * Basis.from_scale(Vector3.ONE * float(q.size))
+            var y: float = 0.0 if q.across else _seat(pools[q.shape], stand, float(q.x), float(q.d))
+            _put(q.shape, Transform3D(stand, Vector3(float(q.x), y + float(q.lift), -float(q.d))), Color(q.tint), 1 + rng.randi() % int(pools[q.shape].variants), maxi(0, int(q.art)), float(q.d) + float(q.long), not q.across)
 
 # ---------- every frame
 func tick(dt: float) -> void:
@@ -676,25 +787,28 @@ func tick(dt: float) -> void:
     for li in range(layers.size()):
         var layer: Dictionary = layers[li]
         layer.to = maxf(float(layer.to), car - behind)
-        while float(layer.to) < car + float(layer.ahead):
+        while float(layer.to) < car + float(layer.ahead) + row * li / 4.0:      # (each layer at a frame of its own, and the land at another: no frame has to do it all)
             _build_cell(li, float(layer.to))
             layer.to = float(layer.to) + row
-    var close := float(S.thin_from)
     var gone := car - float(S.keep_behind)
     for shape in pools:      # a shape with nothing left in view is not drawn at all
         var p: Dictionary = pools[shape]
         if p.has("thin"):
-            while not p.wait.is_empty() and float(p.wait[0][0]) < car + close + 12.0:      # come near: the full model takes over
+            while not p.wait.is_empty() and float(p.wait[0][0]) < car + float(S.swap[1]) + 12.0:      # come near: the full model joins it, and they melt into one another
                 var w: Array = p.wait.pop_front()
                 var i := _slot(p, float(w[0]))
                 p.mm.set_instance_transform(i, w[2])
                 p.mm.set_instance_custom_data(i, w[3])
+                p.full_to = maxf(float(p.get("full_to", -INF)), float(w[0]))
+                p.melt.append(w)
+            while not p.melt.is_empty() and float(p.melt[0][0]) < car + float(S.swap[0]) - 1.0:      # done: the far one goes
+                var w: Array = p.melt.pop_front()
+                if p.thin.until[w[1]] != PackedFloat32Array([w[0]])[0]: continue      # (its place has gone to another one meanwhile)
                 p.thin.mm.set_instance_transform(w[1], HIDDEN)
                 p.thin.until[w[1]] = -INF
-                p.full_to = maxf(float(p.get("full_to", -INF)), float(w[0]))
             _trim(p.thin, gone)
             p.node.visible = float(p.get("full_to", -INF)) > gone
-            p.thin.node.visible = not p.wait.is_empty()
+            p.thin.node.visible = not p.wait.is_empty() or not p.melt.is_empty()
         else:
             p.node.visible = float(p.live_to) > gone
         _trim(p, gone)
@@ -717,7 +831,9 @@ func jump() -> void:
             q.top = 0
             q.mm.visible_instance_count = 0
         p.full_to = -INF
-        if p.has("wait"): p.wait.clear()
+        if p.has("wait"):
+            p.wait.clear()
+            p.melt.clear()
     for layer in layers: layer.to = car - float(S.see_behind)
     spot_next = 0
     while spot_next < spots.size() and float(spots[spot_next].d) + float(spots[spot_next].long) < car - float(S.see_behind): spot_next += 1
