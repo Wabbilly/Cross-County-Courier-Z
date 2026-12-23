@@ -44,3 +44,10 @@ The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of
 extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `CarRig.GUN_HIDES`:
 run it again after moving a camera in `CFG.gun_cams`), `--arms` measures whether any of his arms is in the door, the rail, the pillar or his head at every aim, `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to
 the nearest target and shoots), `--guncam=1` films from the second view and `--guncam=2` changes view all the time.
+
+A new player: `newcomer.tscn` plays a brand new save from the title screen until two loads are delivered, prints every first-time hint in the order it
+shows and takes a picture of each (`--out= --seed= --loads=`, command at the top of the file). `--old=5000` does the same with a save from before the hints: no
+beginner hint may show. Nothing is drawn between the pictures, so it takes a few minutes.
+
+Boss fights: `balance.tscn -- --boss=heartland --own=gun:2,plate:1` fits exactly those parts, `--ready=1` buys what the boss's checklist says until his card
+reads "ready". The line in `CFG.boss.odds` was set with these: when a part, a gun or the boss changes, play them again.
