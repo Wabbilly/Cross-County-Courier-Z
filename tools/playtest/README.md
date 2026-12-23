@@ -49,5 +49,7 @@ A new player: `newcomer.tscn` plays a brand new save from the title screen until
 shows and takes a picture of each (`--out= --seed= --loads=`, command at the top of the file). `--old=5000` does the same with a save from before the hints: no
 beginner hint may show. Nothing is drawn between the pictures, so it takes a few minutes.
 
+Every hint as a picture: `hint_cards.tscn` (command at the top of the file). The Dev Tool's Builds tab shows them.
+
 Boss fights: `balance.tscn -- --boss=heartland --own=gun:2,plate:1` fits exactly those parts, `--ready=1` buys what the boss's checklist says until his card
 reads "ready". The line in `CFG.boss.odds` was set with these: when a part, a gun or the boss changes, play them again.
