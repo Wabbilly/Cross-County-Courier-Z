@@ -14,7 +14,7 @@ func fill(sheet: VBoxContainer, again: Callable, restarted: Callable) -> void:
     var flip := func(key: String): return func():
         Game.state.settings[key] = not bool(Game.state.settings.get(key, true))
         Game.save_game()
-        if key == "vibrate" and phone() and Game.state.settings.vibrate: Input.vibrate_handheld(60)      # so you feel what you switched on
+        if key == "vibrate" and Game.state.settings.vibrate: Buzz.go(60, 0.6)      # so you feel what you switched on
         again.call()
     sheet.add_child(UI.switch("sound", "Sound", Sfx.on(), func():
         Sfx.set_on(not Sfx.on())
