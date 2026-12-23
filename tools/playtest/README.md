@@ -30,6 +30,11 @@ Scenery: `looks.tscn` takes pictures of every look and sub-look from the same sp
 (`--out= --only=mojave,plains --views=chase,bumper,gunner --spots=A:B@mile --steps= --stride=`). `--plan` prints where the rivers, ramps and big things of a road are,
 `--air=rain:1` forces weather. With `--headless -- --marks` it starts every road both ways and lists landmarks that found no room: run it after changing `data/world.json`.
 
+The far country: `far.tscn -- --measure` (headless) drives every road in steps and prints, per model, how many big pieces show air under them, and how often the painted
+horizon hangs over a gap (`--roads=FLG:GAL --every=250`). `--film=FLG:GAL@120 --views=chase,close,high,bumper,driver,gunner,seat --frames=1` takes pictures of one place from every
+camera; add `--creep` to see whether anything far off jumps between two pictures, `--near=0.4` to try another near plane, `--fit=front:4` for parts on the car. `--clock` times
+the scenery alone. Run `--measure` after a new tall model or a change to the hills. The trip test checks a few roads the same way (`--only=far`).
+
 Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
 With `--headless -- --list` it prints what stands at every closed exit of the country.

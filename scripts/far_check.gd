@@ -67,6 +67,11 @@ static func ground(land: Node, x: float, d: float, rise: Callable, rows: Diction
     var u := clampf((x - x0) / maxf(0.001, x1 - x0), 0.0, 1.0)
     return lerpf(lerpf(a[1][q0], b[1][q0], t), lerpf(a[1][q1], b[1][q1], t), u) + lerpf(float(rise.call(land.row0 + (i + 0.5) * land.row)), float(rise.call(land.row0 + (i + 1.5) * land.row)), t)
 
+const ROCK := ["cliff", "mesa", "butte", "spires"]      # these come out of a hillside
+
+# Is so much of it in the ground that it looks swallowed?
+static func lost(p: Dictionary) -> bool: return p.sunk > (0.6 * p.tall if ROCK.has(p.shape) else 0.25 * p.tall + 1.5)
+
 # Every big piece now in the pools' notes: [{shape, x, d, float: metres of daylight under its worst corner, sunk: metres its middle is under the ground}].
 static func pieces(run: Node, notes: Array) -> Array:
     var sc: Node = run.scenery

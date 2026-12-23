@@ -1,12 +1,13 @@
 extends Node
 # The far country, measured and filmed (note N44).
-#   godot --headless --path . res://tools/playtest/far.tscn -- --measure [--roads=FLG:ABQ,...] [--every=250]
+#   godot --headless --path . res://tools/playtest/far.tscn -- --measure [--roads=FLG:ABQ,...] [--every=250] [--runs=3]
 #       drives every road (or those) in steps of so many metres and prints, per model, how far big pieces float or are sunk, and how often the painted horizon hangs over a gap
 #   xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/far.tscn -- --film=FLG:ABQ@200 --views=chase --frames=40 --step=2 --out=/tmp/far
 #       films a calm road, a picture every <step> frames   (--near=0.08 tries another near plane, --fit=front:4+roof:3 puts parts on the car, --bare hides the HUD)
 
 const VIEWS := {"chase": 0, "close": 1, "high": 2, "bumper": 3, "driver": 4}
 var args := {}
+var layout := 0      # every run of a road has other things beside it
 
 func go(_to: String) -> void: pass
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 func _start(a: String, b: String, mile: float) -> Node:
     seed(7)
     Game.new_game(a)
+    Game.state.runs = layout * 7
     Game.state.gates = Game.regions.guarded()
     Game.gates_changed()
     Game.state.gas = Game.tank_gal()
@@ -63,40 +65,44 @@ func _measure() -> void:
     var every := float(args.get("every", "250"))
     var worst := {}      # model -> [how many, how many float over 0.3 m, most, where, most sunk]
     var gaps := 0
+    var deep := []      # lost in the ground
     var looked := 0
     var low := INF
     var low_at := ""
-    for r in Game.roads:
-        if args.has("roads") and not String(args.roads).split(",").has("%s:%s" % [r.a, r.b]): continue
-        var run := _start(r.a, r.b, 0.0)
-        run.set_process(false)
-        var sc: Node = run.scenery
-        sc.note = []
-        sc.jump()
-        var length: float = run.miles * sc.metres_per_mile
-        var at := 0.0
-        while at < length:
-            run.prog = at / sc.metres_per_mile
-            run.bend.tick(at)
-            sc.tick(0.0)
-            for p in FarCheck.pieces(run, sc.note.filter(func(n): return -n[2].origin.z > at + 30.0 and -n[2].origin.z < at + 620.0)):
-                var w: Array = worst.get(p.shape, [0, 0, -INF, "", -INF])
-                w[0] += 1
-                if p.float > 0.3: w[1] += 1
-                if p.float > w[2]:
-                    w[2] = p.float
-                    w[3] = "%s-%s mile %.1f, seen from %.1f" % [r.a, r.b, p.d / sc.metres_per_mile, run.prog]
-                w[4] = maxf(w[4], p.sunk)
-                worst[p.shape] = w
-            var line := FarCheck.skyline(run)
-            looked += 1
-            if line < -1.8: gaps += 1
-            if line < low:
-                low = line
-                low_at = "%s-%s mile %.1f" % [r.a, r.b, run.prog]
-            at += every
-        run.free()
-        await get_tree().process_frame
+    for n in range(int(args.get("runs", "1"))):
+        layout = n
+        for r in Game.roads:
+            if args.has("roads") and not String(args.roads).split(",").has("%s:%s" % [r.a, r.b]): continue
+            var run := _start(r.a, r.b, 0.0)
+            run.set_process(false)
+            var sc: Node = run.scenery
+            sc.note = []
+            sc.jump()
+            var length: float = run.miles * sc.metres_per_mile
+            var at := 0.0
+            while at < length:
+                run.prog = at / sc.metres_per_mile
+                run.bend.tick(at)
+                sc.tick(0.0)
+                for p in FarCheck.pieces(run, sc.note.filter(func(n): return -n[2].origin.z > at + 30.0 and -n[2].origin.z < at + 620.0)):
+                    var w: Array = worst.get(p.shape, [0, 0, -INF, "", -INF])
+                    w[0] += 1
+                    if p.float > 0.3: w[1] += 1
+                    if p.float > w[2]:
+                        w[2] = p.float
+                        w[3] = "%s-%s mile %.1f, seen from %.1f" % [r.a, r.b, p.d / sc.metres_per_mile, run.prog]
+                    w[4] = maxf(w[4], p.sunk)
+                    if FarCheck.lost(p): deep.append("%s %.1f m of %.1f at %s-%s#%d mile %.1f" % [p.shape, p.sunk, p.tall, r.a, r.b, n, p.d / sc.metres_per_mile])
+                    worst[p.shape] = w
+                var line := FarCheck.skyline(run)
+                looked += 1
+                if line < -1.8: gaps += 1
+                if line < low:
+                    low = line
+                    low_at = "%s-%s mile %.1f" % [r.a, r.b, run.prog]
+                at += every
+            run.free()
+            await get_tree().process_frame
     var all := [0, 0]
     for k in worst:
         all[0] += worst[k][0]
@@ -104,6 +110,8 @@ func _measure() -> void:
     var order := worst.keys()
     order.sort_custom(func(a, b): return worst[a][2] > worst[b][2])
     for k in order: print("FAR %-14s %5d looked at, %5d with daylight under them, most %.1f m (%s), deepest sunk %.1f m" % [k, worst[k][0], worst[k][1], worst[k][2], worst[k][3], worst[k][4]])
+    for w in deep.slice(0, 40): print("FAR in the ground: ", w)
+    print("FAR in the ground: %d" % deep.size())
     print("FAR in all %d big pieces looked at, %d (%d%%) with more than 0.3 m of daylight under a corner" % [all[0], all[1], 100 * all[1] / maxi(1, all[0])])
     print("FAR horizon: %d places looked at, in %d (%d%%) the land ends under -1.8 degrees; lowest %.1f degrees at %s" % [looked, gaps, 100 * gaps / maxi(1, looked), low, low_at])
     get_tree().quit()

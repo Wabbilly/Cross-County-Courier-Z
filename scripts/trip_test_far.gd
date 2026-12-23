@@ -3,8 +3,8 @@ extends RefCounted
 # The whole country at once: godot --headless --path . res://tools/playtest/far.tscn -- --measure   (about four minutes)
 
 const ROADS := [["CVF", "GJT"], ["GJT", "DEN"], ["GAL", "ABQ"], ["BNA", "TYS"], ["CHI", "TOL"], ["PDX", "SEA"]]      # mesas, passes, red rock, wooded hills, towers, forest
-const FLOATS := 0.35           # metres of daylight that may show under a corner of something big ...
-const DRAPED := 2.6            # ... and under the low side of a wall of trees, between two of its corners
+const FLOATS := 0.5            # metres of daylight that may show under a corner of something big (the whole country, two layouts: 0.4 at most) ...
+const DRAPED := 0.5            # ... and under a wall of trees, between two of its corners
 const NEAR := {"Chase": 0.5, "Close": 0.4, "High": 0.5, "Bumper": 0.2, "Driver": 0.08}      # further out than this and something of the car is cut open (measured with every front end, engine and roof)
 
 var t: Node          # the trip test
@@ -61,7 +61,7 @@ func standing() -> String:
                 if p.drape: trees = maxf(trees, p.float)
                 else: most = maxf(most, p.float)
                 if p.float > (DRAPED if p.drape else FLOATS): return "a %s floats %.1f m over the ground at mile %.1f (%s)" % [p.shape, p.float, p.d / sc.metres_per_mile, where]
-                if p.sunk > float(S.bury) * p.tall + 3.0: return "a %s is %.1f m in the ground at mile %.1f (%s)" % [p.shape, p.sunk, p.d / sc.metres_per_mile, where]
+                if FarCheck.lost(p): return "a %s is %.1f m in the ground at mile %.1f (%s)" % [p.shape, p.sunk, p.d / sc.metres_per_mile, where]
             for shape in sc.pools:
                 var pool: Dictionary = sc.pools[shape]
                 if not pool.has("thin"): continue

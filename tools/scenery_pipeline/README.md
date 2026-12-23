@@ -6,7 +6,7 @@ Everything beside the road is built by code in this folder and packed into `asse
 |---|---|
 | `fetch_ph.py`, `fetch_acg.py` | download the CC0 pictures from Poly Haven and ambientCG into a source folder of your own (not in the repo). What was used is listed in `assets/scenery/CREDITS.md` |
 | `python3 textures.py <source folder> <repo> [solid\|leaf\|ground\|road]` | makes the picture sheets. `layers.json` says which square is which |
-| `python3 far.py <source folder> <repo>` | the far country round the horizon and the clouds |
+| `python3 far.py <source folder> <repo>` | the far country round the horizon and the clouds (`-` as the source folder paints the horizon alone) |
 | `python3 models.py <folder> [names]` | builds the models (all of them, or just the named ones). `models.py` holds the first half, `models2.py` the rest, `kit.py` the tools they are built with (boxes, rods, rocks, leaves, soft shadows baked in by `ao.c`) |
 | `godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=<folder>` | turns them into `assets/scenery/models/*.res` and writes `data/scenery_models.json` |
 | `view_models.tscn` | a picture of any models in the light of any look: `--models=barn,silo --look=farm --out=/tmp/m.jpg` |
@@ -33,5 +33,7 @@ Looking at them: `tools/playtest/exits.tscn` (`--kinds=all`, `--exits=FLG:ABQ@Wi
 
     godot --headless --path . res://tools/scenery_pipeline/flights.tscn -- --out=/tmp/flights        (about 40 seconds)
     python3 tools/scenery_pipeline/pack_flights.py /tmp/flights <folder of models.py> . <tool folder>
+
+The page's own shaders follow the game's by hand (haze, sky tip, skirts, near and far models crossing over); its numbers for them come along in `index.json` under `far`, and so does the list of before and after pictures (`PICS` in `flights.gd`).
 
 and publish the files in `<tool folder>/scenery/` (about 22 MB: index, models, pictures, eleven packs of roads).

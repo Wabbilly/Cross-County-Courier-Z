@@ -45,7 +45,7 @@ var sky_key := ""
 var note = null                 # an array here gets everything that is put down (tools/scenery_pipeline/flights.gd writes the Dev Tool's roads with it)
 var building := 0               # which layer is being built
 var sun_at := Vector3.INF
-var air_now := []
+var air_key := []             # what the light and the haze were last worked out for
 var hour := {}                  # the time of day of this trip (CFG.scenery.hours)
 var hour_tone := Color.WHITE
 var planned := false
@@ -189,22 +189,11 @@ func _build_sky() -> void:
 func _air() -> void:
     var m := mix_at(run.prog)
     var wet := weather.amount("rain")
-    env.fog_light_color = _blend(m, "fog").lerp(hour_tone, float(hour.warm) * 0.4)
-    var haze := haze_of(_blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze)))
-    env.fog_depth_end = haze.x
-    env.fog_depth_curve = haze.y
-    var now := [env.fog_light_color, Vector3(haze.x, haze.y, _blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze)))]
-    if now != air_now:
-        air_now = now
-        for f in _far:
-            f.set_shader_parameter("air", now[0])
-            f.set_shader_parameter("fog_ends", now[1])
-    env.ambient_light_color = _blend(m, "shade", "sky_top")
-    env.ambient_light_energy = _blend_num(m, "ambient")
-    sun.rotation = Vector3(-_blend_num(m, "sun_high", -float(S.sun_angle[0])) * float(hour.sun), float(S.sun_angle[1]) + run.bend.heading, 0)
-    sun.light_color = _blend(m, "sun").lerp(hour_tone, float(hour.warm) * 0.6)
-    sun.light_energy = _blend_num(m, "sun_energy") * (1.0 - wet * float(S.air.dims))
-    land.rain(wet * float(S.air.wets))
+    var key_now := [m, wet]
+    if key_now != air_key:      # most of a road lies in one look: there the light and the haze stay as they are
+        air_key = key_now
+        _light(m, wet)
+    sun.rotation.y = float(S.sun_angle[1]) + run.bend.heading
     env.sky_rotation = tilt(run.bend.heading, horizon())      # (turning it is free; every change inside it is work for the phone)
     var to_sun := Basis.from_euler(Vector3(sun.rotation.x, float(S.sun_angle[1]), 0.0)).z
     if to_sun.distance_squared_to(sun_at) > 0.0001:
@@ -240,6 +229,22 @@ func _air() -> void:
         sky.set_shader_parameter(["tint_a", "tint_b"][i], Vector3(t.r, t.g, t.b))
     sky.set_shader_parameter("turn", float(stepped[2]))
     land.dress(stepped, _blend(stepped, "sky_horizon").lerp(_blend(stepped, "sky_top"), 0.35))
+
+func _light(m: Array, wet: float) -> void:
+    env.fog_light_color = _blend(m, "fog").lerp(hour_tone, float(hour.warm) * 0.4)
+    var density := _blend_num(m, "fog_density") * (1.0 + wet * float(S.air.haze))
+    var haze := haze_of(density)
+    env.fog_depth_end = haze.x
+    env.fog_depth_curve = haze.y
+    for f in _far:
+        f.set_shader_parameter("air", env.fog_light_color)
+        f.set_shader_parameter("fog_ends", Vector3(haze.x, haze.y, density))
+    env.ambient_light_color = _blend(m, "shade", "sky_top")
+    env.ambient_light_energy = _blend_num(m, "ambient")
+    sun.rotation.x = -_blend_num(m, "sun_high", -float(S.sun_angle[0])) * float(hour.sun)
+    sun.light_color = _blend(m, "sun").lerp(hour_tone, float(hour.warm) * 0.6)
+    sun.light_energy = _blend_num(m, "sun_energy") * (1.0 - wet * float(S.air.dims))
+    land.rain(wet * float(S.air.wets))
 
 # The haze: from nothing at the camera to all of it a little before the land ends. A look's fog_density says how thick it is on the way there: at "haze_at" metres
 # it is what that density gives in plain fog. Returns [where it is complete, the bend of the curve].
@@ -400,6 +405,7 @@ func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") ->
     for q in spots:
         if called != "" and q.name == called: continue      # parts of one landmark may touch
         if (q.across and across) or signf(float(q.x)) == signf(x) or across or q.across:
+            if q.across and not across and absf(mid) + deep > float(S.overpass_out[0]) and absf(float(q.d) - d) < long + RunLand.BANK: return false      # not on the bank of a road that crosses, however far out
             if absf(float(q.d) - d) < clear + float(q.long) and (across == bool(q.across) or absf(x) < 45.0) and (across or q.across or absf(absf(float(q.mid)) - absf(mid)) < deep + float(q.deep) + 4.0): return false
     var taken := false
     for i in range(-2, 3):
@@ -575,7 +581,9 @@ func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d
         var k := _slot(p.thin, d)
         p.thin.mm.set_instance_transform(k, at)
         p.thin.mm.set_instance_custom_data(k, data)
-        p.wait.insert(p.wait.bsearch_custom([d], func(a, b): return float(a[0]) < float(b[0]), false), [d, k, at, data])      # in the order they are met: the near and the far layer both add to it
+        var n: int = p.wait.size()      # in the order they are met: the near and the far layer both add to it
+        while n > 0 and float(p.wait[n - 1][0]) > d: n -= 1
+        p.wait.insert(n, [d, k, at, data])
         p.thin.live_to = maxf(float(p.thin.live_to), d)
     else:
         var i := _slot(p, d)
@@ -669,7 +677,7 @@ func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
         if run.ramps.takes(d - half, x, 1.0) or run.ramps.takes(d, x, 1.0) or run.ramps.takes(d + half, x, 1.0): continue
         var wide: float = pools[p.shape].foot.x
         if x > 0.0 and wide > float(S.seat[0]) and range(-4, 5).any(func(k): return run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[0].x, 3.0) or run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[1].x, 3.0)): continue
-        if bool(pools[p.shape].drape) and land.over.any(func(o): return absf(d - float(o.at)) < half + 27.0): continue      # not over the bank of a road that crosses
+        if bool(pools[p.shape].drape) and land.over.any(func(o): return absf(d - float(o.at)) < half + RunLand.BANK + 2.0): continue      # not over the bank of a road that crosses
         if land.bridge(d) or land.bridge(d - half) or land.bridge(d + half) or land.wet(x, d): continue
         if not _clear(x, d, 1.0): continue
         if S.level_rows.has(p.shape) and absf(land.height(x, d) - RunLand.LEVEL) > 1.4: continue
@@ -681,7 +689,7 @@ func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumb
     if bool(pool.drape):      # the shader lays it over the ground (scripts/scenery_prop.gdshader)
         var turn := Basis.IDENTITY if side > 0.0 or bool(p.get("same_way", false)) else Basis(Vector3.UP, PI)
         var paint: Array = p.get("tint", ["ffffff"])
-        return _put(p.shape, Transform3D(turn, Vector3(x, -float(S.drape_down), -d)), Color(String(paint[here.randi() % paint.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
+        return _put(p.shape, Transform3D(turn, Vector3(x, -_dip(pool, turn, x, d), -d)), Color(String(paint[here.randi() % paint.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
     var post: float = half if pool.box[0].z > -0.2 * pool.box[1].z else 0.0      # poles stand at one end of their piece, the wires hang from there to the one before: the ground counts at the two poles
     var y0 := land.height(x, d - half - post) if absf(x) > 9.0 else 0.0
     var y1 := land.height(x, d + half - post) if absf(x) > 9.0 else 0.0
@@ -732,6 +740,16 @@ func _bridge_row(d0: float, d1: float) -> void:
             if bool(p.get("beside", false)) and float(land._at(d).twin) < 0.2: continue
             var x := RunLand.TWIN if bool(p.get("beside", false)) else 0.0
             for side in ([1.0, -1.0] if bool(p.get("halves", false)) else [1.0]): _part(String(p.shape), x, d, side, float(p.get("wide", 1.0)), tint)
+
+# How far a wall of trees goes into the ground. Its corners lie on it, up to 12 m apart: where the ground dips between them it goes in deeper.
+func _dip(pool: Dictionary, turn: Basis, x: float, d: float) -> float:
+    var most := 0.0
+    for i in range(3):
+        var c := turn * Vector3(lerpf(pool.box[0].x, pool.box[1].x, i / 2.0), 0.0, 0.0)
+        var h := []
+        for k in range(-5, 6): h.append(land.height(x + c.x, d + k * 6.0))
+        for k in range(1, 10): most = maxf(most, (h[k - 1] + h[k + 1]) / 2.0 - h[k])
+    return clampf(most, float(S.drape_down), 4.0)
 
 func _piece(shape: String) -> Dictionary:
     for p in S.bridge:
@@ -838,6 +856,7 @@ func jump() -> void:
     spot_next = 0
     while spot_next < spots.size() and float(spots[spot_next].d) + float(spots[spot_next].long) < car - float(S.see_behind): spot_next += 1
     sky_key = ""
+    air_key = []
     tick(0.0)
 
 func fog_of(look: String) -> Color:      # the colour of the haze in a look at this trip's hour

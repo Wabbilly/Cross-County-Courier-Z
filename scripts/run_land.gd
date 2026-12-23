@@ -14,6 +14,7 @@ const FLAT := 15.5
 const LEVEL := -0.07           # the land lies this much under the road; the gravel beside the asphalt a little higher (the ramps meet both)
 const GRAVEL := -0.03
 const HALF := [7.3, 8.9, 9.4, 11.5, 13.5, 15.5, 16.4, 18.0, 20.0, 22.4, 25.0, 28.0, 31.5, 35.5, 40.0, 45.0, 51.0, 58.0, 66.0, 75.0, 85.0, 96.0, 108.0, 121.0, 136.0, 162.0, 200.0, 250.0, 320.0, 440.0, 700.0]      # (the last one lies past the end of the haze, so the land has no edge to the sides either)
+const BANK := 25.0             # how far the bank of a road that crosses reaches to both sides of its middle (overpass_high / 0.62 + the top)
 const TWIN := -30.0            # the middle of the other roadway
 const TWIN_HALF := 6.6
 const TWIN_OUT := 38.5         # on that side the land stays level this far out where the other roadway runs
