@@ -156,7 +156,7 @@ func blow() -> void:
     for b in blockers:
         var off: float = b.node.position.x - at.x
         var reach: float = Vector2(maxf(0.0, absf(off) - b.half), maxf(0.0, absf(b.node.position.z - at.z) - b.depth)).length()
-        if b.hit or reach > float(F.blast): continue
+        if b.hit or reach > float(F.blast) and not b.lanes.has(run._nearest_lane(at.x)): continue      # (the one behind the drums always goes: standing across, far back, it was just out of reach)
         var clear := signf(at.x - float(run.LANES[open_lanes[0]]))      # away from the lane that was open
         if absf(off) > 1.5 and signf(off) != clear and b.lanes.size() < 2: continue      # it would land in that lane: it stays where it is
         _throw(b, Vector3(clear * 15.0, 9.0, -12.0) * pow(float(b.weight), 0.7), Vector3(-2.2, clear * -3.0, clear * -2.5))
