@@ -137,8 +137,8 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it
 - `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
   when the store goes live, so the game runs the same with or without them installed.
-- Ad unit IDs: `CFG.store.ios` has two sets, `test` (Google's public ones, they always serve test ads) and `real` (empty until Billy's AdMob account
-  exists). `CFG.store.ids` says which is used and stays `"test"` until Billy says "release". If a real one is missing the test ones are used.
+- Ad unit IDs: `CFG.store.ios` has two sets, `test` (Google's public ones, they always serve test ads) and `real` (from Billy's AdMob account, in
+  since Dec 23). `CFG.store.ids` says which is used and stays `"test"` until Billy says "release". If a real one is missing the test ones are used.
 - What the live wiring does since Dec 23, checked by the trip test (`--only=store_live`) with stand-ins for the two plugins:
   - no ad is asked for before consent is settled (given, or not needed there). Without internet it is looked up again later
   - the consent form never comes up during a run: it waits for the depot
@@ -209,16 +209,16 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 8. (account) In App Store Connect, Users and Access, Sandbox: create a sandbox tester, to try the purchase without paying.
 
 ### 3. Google AdMob
-1. (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
-2. (account) Add an iOS app in AdMob. It gives you an App ID (`ca-app-pub-...~...`).
-3. (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
+1. (Done Dec 23, 2026: account made, payment details in, waiting for Google's check) (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
+2. (Done Dec 23, 2026, as "not published yet". Link it to the App Store once the game is out: only then does Google review it and serve ads fully) (account) Add an iOS app in AdMob. It gives you an App ID (`ca-app-pub-...~...`).
+3. (Done Dec 23, 2026: "Depot full screen" and "Bonus reward") (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
    The three IDs go into `real` in `CFG.store.ios`; `CFG.store.ids` keeps the test ones in use until the release build: showing real ads
    while testing can get an AdMob account suspended.
-4. (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
+4. (Dec 23, 2026: all three are there as drafts, NOT published yet: "Courier Z Europe", "Courier Z US states", "Courier Z tracking explainer") (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
    IDFA explainer message. Without them the consent form has nothing to show.
 5. Done (Dec 23, 2026): https://wabbilly.github.io/privacy.html and https://wabbilly.github.io/support.html, from the repo Wabbilly/wabbilly.github.io
    (`build.py` there writes them). The App Store requires the privacy link for an app with ads, and AdMob asks for it too.
-6. Half done (Dec 23, 2026): https://wabbilly.github.io/app-ads.txt is up and gets its line once there is a publisher ID. It is a small developer website that can host an `app-ads.txt` file. AdMob checks it against the website listed on your
+6. Done (Dec 23, 2026): https://wabbilly.github.io/app-ads.txt has the publisher line. AdMob checks it against the website listed on your
    App Store page.
 
 ### 4. On the Mac, in Godot (I can do this part once your MacBook is linked, with your go-ahead for each install)

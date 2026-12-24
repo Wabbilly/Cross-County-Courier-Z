@@ -584,7 +584,7 @@ var CFG := {
         "remove_ads_price_hint": "$4.99",    # Billy's price (Dec 14). Set the real one in App Store Connect; the store's own text replaces this once known
         # test: Google's public TEST ad units. They always serve test ads. real: from Billy's AdMob account (docs/ios-release.md, section 3).
         "ios": {"test": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
-            "real": {"app_id": "", "interstitial": "", "rewarded": ""}},
+            "real": {"app_id": "ca-app-pub-2736588621894448~6402193447", "interstitial": "ca-app-pub-2736588621894448/9348434339", "rewarded": "ca-app-pub-2736588621894448/8042578172"}},
         "android": {"test": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"},
             "real": {"app_id": "", "interstitial": "", "rewarded": ""}}},
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
