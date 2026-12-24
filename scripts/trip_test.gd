@@ -77,6 +77,7 @@ func _go() -> void:
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("garage_"): error = await _check_garage(name.trim_prefix("garage_"))
+            elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
@@ -1195,7 +1196,7 @@ func _check_store() -> String:
         return "reward ads stopped being offered after ads were removed"
     print("TRIP store: off by default; with stand-in ads: none during a run, one at the depot after %d runs, capped, remove-ads stops forced ads only, restore works" % int(Game.CFG.store.interstitial_every_runs))
     Store.mode = "off"
-    return ""
+    return await load("res://scripts/trip_test_store.gd").new(self).run()
 
 # ----- the dash HUD: every control does its job, from both seats, and the gauges read the game
 func _check_hud() -> String:

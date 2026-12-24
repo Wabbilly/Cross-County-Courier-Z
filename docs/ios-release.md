@@ -116,10 +116,11 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   `tools/ios/make_icons.py`. Replace them with real art (same names, 1024 x 1024, no transparency in the icon).
 - `scripts/store.gd` (autoload `Store`): ads and the remove-ads purchase behind one switch, `CFG.store.mode` in
   `scripts/game.gd`:
-  - `"off"` (how it ships now): no ads, nothing for sale, Settings shows only Sound.
+  - `"off"`: no ads, nothing for sale. The Mac build, the trip test and the test app are always this.
   - `"mock"`: stand-in ads (a grey card with a countdown) and an instant pretend purchase. Use it to feel the flow on
     the Mac: run the game with `-- --store=mock`, or set the mode in `CFG.store`.
-  - `"live"`: real AdMob and StoreKit 2, on a phone, once the two plugins below are installed.
+  - `"live"`: real AdMob and StoreKit 2, on a phone, once the two plugins below are installed. Since Dec 23 the App Store build (preset `iOS`) picks this
+    by itself on an iPhone or iPad (`CFG.store.phone_mode`, `Store.mode_for()`), so `mode` stays `"off"` in the repo. Without the plugins it stays off too.
 - The rules from the overview are built into `Store`, and the trip test checks them with the stand-in ads:
   - a full-screen ad only when the garage opens at a depot after a run, never during a run
   - a cap: none in the first 3 runs ever, then at most one per 3 runs and never two within 4 minutes (`CFG.store`)
@@ -136,12 +137,22 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it
 - `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
   when the store goes live, so the game runs the same with or without them installed.
-- Test ad unit IDs: `CFG.store.ios` holds Google's public test IDs. They always serve test ads.
+- Ad unit IDs: `CFG.store.ios` has two sets, `test` (Google's public ones, they always serve test ads) and `real` (empty until Billy's AdMob account
+  exists). `CFG.store.ids` says which is used and stays `"test"` until Billy says "release". If a real one is missing the test ones are used.
+- What the live wiring does since Dec 23, checked by the trip test (`--only=store_live`) with stand-ins for the two plugins:
+  - no ad is asked for before consent is settled (given, or not needed there). Without internet it is looked up again later
+  - the consent form never comes up during a run: it waits for the depot
+  - an ad that did not load is asked for again (15 seconds, then longer and longer, 5 minutes at most), one older than 55 minutes is replaced
+  - ads are held to a teen rating (`CFG.store.ad_rating` "T")
+  - a purchase that waits for a parent's approval, a cancelled one, and a phone without internet no longer leave the buttons grey
+  - Restore Purchases counts only what the player still owns (not a refunded one) and says so when the App Store does not answer
 
 ## What has NOT been tested
 
-- The live wiring was written against the plugins' published interfaces (AdMob plugin 5.2.0 by Poing Studios, godot-iap
-  4.6.2 by hyodotdev) and has never been run with them. Expect a round of fixes on the first real phone build.
+- The live wiring was written against the plugins' source (AdMob plugin 5.2.0 by Poing Studios, godot-iap 4.7.0 by hyodotdev, read again on
+  Dec 23) and has never been run with them, only with stand-ins. Expect a round of fixes on the first real phone build.
+- An iPad. Every menu and five views of a run were looked at in the shape of a 13 inch iPad on Dec 23 (software renderer, 633 x 844): nothing is
+  cut off or out of reach. Weakest is the driver's view: the mirror runs off the right edge and the messages stand on the dash.
 - Building with Xcode. Since Dec 19 Godot's own step is checked: both presets make an Xcode project here on Linux, with the
   team, the app ID and a privacy file in it. Xcode has not built it yet.
 - On an iPhone: the five-minute check above has not been gone through yet. Frame rate has (above). No older model was tried.
@@ -169,12 +180,17 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    game) and it spells out the title, so it will not clash with a later game of yours. It can still be changed up to
    the moment you create the app record in App Store Connect; after that it is permanent. Use exactly this string
    there and for the AdMob app.
-3. (decision) iPhone only (the preset's setting) or iPhone and iPad. iPad adds its own screenshots and layout checks.
+3. Decided (Dec 23, 2026): iPhone and iPad. The preset still says iPhone only (`application/targeted_device_family`); it changes with the first store
+   build. iPad needs its own screenshots. Once released for iPad it cannot be taken back.
 4. Decided (Dec 14, 2026): Remove ads costs $4.99. Pick the $4.99 price when you create the `remove_ads` purchase in
    App Store Connect (step 2.7). The game shows "$4.99" (`CFG.store.remove_ads_price_hint`) until the store answers
    with its own price text, which also covers other countries' prices.
 5. Decided (Dec 14, 2026): minimum iOS 17.0 is accepted. It is forced by the purchase plugin, and it leaves out phones
    that cannot run iOS 17 (iPhone 8, iPhone X and older).
+6. (decision, before paying Apple) Join as an individual or as a company. An individual's legal name is shown as the seller on the App Store. A company
+   needs a legal entity, a D-U-N-S number, a website and a work email on the company's own domain (developer.apple.com/programs/enroll, read Dec 23).
+   In the EU a seller who counts as a trader also has an address, phone number and email shown on the app's page.
+7. Decided (Dec 23, 2026): the contact email is contact.wabbilly@gmail.com, the website is a GitHub Pages site, wabbilly.github.io.
 
 ### 2. Apple
 1. (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
@@ -196,7 +212,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 1. (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
 2. (account) Add an iOS app in AdMob. It gives you an App ID (`ca-app-pub-...~...`).
 3. (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
-   The three IDs replace the test IDs in `CFG.store.ios`. Keep the test IDs until the release build: showing real ads
+   The three IDs go into `real` in `CFG.store.ios`; `CFG.store.ids` keeps the test ones in use until the release build: showing real ads
    while testing can get an AdMob account suspended.
 4. (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
    IDFA explainer message. Without them the consent form has nothing to show.
@@ -213,7 +229,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID (the bundle identifier is already set). The
    privacy entries are in the preset since Dec 19, see "Privacy entries" above. Going live with ads changes them: the
    tracking switch and domains, and what is collected. Take those from Google's own page for the AdMob version you install.
-5. Set `CFG.store.mode` to `"live"` in `scripts/game.gd`.
+5. Nothing to switch: the App Store build goes live by itself (see "What is already in the repo").
 6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
    Capabilities, select your iPhone and press Run.
 7. On the phone: check that a test ad shows at a depot after a few runs and never during one, that both reward ads give what they say,

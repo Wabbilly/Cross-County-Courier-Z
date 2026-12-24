@@ -564,7 +564,13 @@ var CFG := {
         "gun_at": [0.6, 1.03, -0.82], "gun_ahead": 0.95},      # where he holds his handgun out of the window when you look through his eyes
     # ads and the remove-ads purchase (scripts/store.gd). mode: "off" = none of it exists, "mock" = stand-in ads to try the flow,
     # "live" = real AdMob and StoreKit on a phone (needs the two plugins, see docs/ios-release.md).
-    "store": {"mode": "off",
+    "store": {"mode": "off",                 # everywhere but in the App Store build: the Mac, the trip test, the test app
+        "phone_mode": "live",                # the App Store build on an iPhone or iPad (Store.mode_for)
+        "ids": "test",                       # which ad units it asks for: "test" is Google's stand-in ads, "real" earns money. Stays "test" until Billy says "release"
+        "ad_rating": "T",                    # the roughest ads Google may send: G, PG, T (teens) or MA
+        "test_devices": [],                  # phones that get test ads even with the real units: the id AdMob prints in the phone's log
+        "ad_keeps": 3300.0,                  # seconds a loaded ad is good for (Google's limit is an hour)
+        "retry_first": 15.0, "retry_most": 300.0,      # seconds before an ad that did not load is asked for again, doubling each time, and the longest wait
         "grace_runs": 3,                     # no forced ad until this many runs have been driven, ever
         "interstitial_every_runs": 3,        # then at most one forced ad per this many runs...
         "interstitial_min_seconds": 240.0,   # ...and never two within this many seconds
@@ -576,9 +582,11 @@ var CFG := {
         "mock_seconds": 3.0,
         "remove_ads_product": "remove_ads",  # the product id to create in App Store Connect
         "remove_ads_price_hint": "$4.99",    # Billy's price (Dec 14). Set the real one in App Store Connect; the store's own text replaces this once known
-        # Google's public TEST ad units. They always serve test ads. Swap in the real ones from the AdMob account before release.
-        "ios": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
-        "android": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"}},
+        # test: Google's public TEST ad units. They always serve test ads. real: from Billy's AdMob account (docs/ios-release.md, section 3).
+        "ios": {"test": {"app_id": "ca-app-pub-3940256099942544~1458002511", "interstitial": "ca-app-pub-3940256099942544/4411468910", "rewarded": "ca-app-pub-3940256099942544/1712485313"},
+            "real": {"app_id": "", "interstitial": "", "rewarded": ""}},
+        "android": {"test": {"app_id": "ca-app-pub-3940256099942544~3347511713", "interstitial": "ca-app-pub-3940256099942544/1033173712", "rewarded": "ca-app-pub-3940256099942544/5224354917"},
+            "real": {"app_id": "", "interstitial": "", "rewarded": ""}}},
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
     "hints": HintsCfg.DATA.duplicate(true),
