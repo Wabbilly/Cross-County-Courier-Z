@@ -211,6 +211,7 @@ var CFG := {
         "stowed_cross": 18.0,          # FIRE from the driver's seat: the gun's line crosses the middle of the car's lane this far ahead
         "big_commit": 14.0,            # a big one stops following the car this many metres out
         "ai_shake_after": 1.2,         # you on the gun: the AI driver throws off whatever has hung on this long, seconds
+        "cam_ceiling": 9.6,            # no camera goes higher than this, however far it is pulled back: the roads that cross over the highway begin at 10.2 metres
         "tow_camera": 5.0,             # the chase camera pulls back this far with a trailer on, so the car is not hidden behind it
         "gun_back": 1.35,              # how far past straight out the AI gunner swings to the rear, radians
         "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
@@ -646,6 +647,9 @@ var CFG := {
         "shift": 48.0,               # a welcome sign, a town's sign or an advance sign steps up to this far aside when its spot is taken
         "side_x": 9.8,               # how far from the centre line the roadside signs stand, metres (inner post)
         "lift": 1.2,                 # how much higher the overhead signs hang than they are drawn, so the chase cameras pass under them
+        # an overhead sign the camera will not pass under: it starts to go see-through this many metres before the camera, and so many more for each metre the camera is above its lower
+        # edge; at that share of the distance it is gone. room: metres of air the camera wants under a sign, ahead and behind: metres sooner it gets ready, and how far past it that ends
+        "see_through": {"from": 13.0, "per": 3.5, "gone": 0.5, "room": 0.6, "ahead": 20.0, "behind": 4.0},
         "lean": 0.04,                # how far a roadside sign may lean, radians
         "border": 0.14, "corner": 0.34,      # width of the white edge round a sign face and the radius of its corners, metres
         # light weathering: how grimy the lower half gets, stains per square metre, the share of signs somebody shot at

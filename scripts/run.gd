@@ -834,6 +834,7 @@ func _camera(k: float) -> void:
     if takeover.is_valid():      # THE hook for the exit and merge cameras: nothing below runs while it is set
         cams.outside()
         takeover.call(cam, k)
+        signs.clear_of(cam)
         return
     view = gunview.step(view, 1.0 if mode == "gun" else 0.0, k, String(R.cams[cam_view].get("on_car", "")) == "cabin")
     var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
@@ -850,7 +851,7 @@ func _camera(k: float) -> void:
         chase_look = spot[1]
         lean = float(spot[2]) * (1.0 - view)
     else:
-        chase_pos = Vector3(feel.follow_x * 0.8 + cam_room.x, float(cv.y) + cam_room.y * 0.42, float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
+        chase_pos = Vector3(feel.follow_x * 0.8 + cam_room.x, minf(float(cv.y) + cam_room.y * 0.42, float(R.cam_ceiling)), float(cv.back) + cam_room.y + feel.back)      # it trails the car through a lane change
         chase_look = Vector3(feel.follow_x * 0.9 + cam_room.x, float(cv.look_y), float(cv.look_z)) + bend.at(-float(R.look_into)) * float(R.look_share)      # it looks a little way into a bend and over a rise
     var cabin: bool = cv.get("on_car", "") == "cabin"
     var leaves := gunview.leaves(cabin)      # how far on its way to the gun the camera is when it is out of the driver's seat
@@ -866,6 +867,7 @@ func _camera(k: float) -> void:
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     cams.cabin.hang(cam)      # (the driver's mirror)
+    signs.clear_of(cam)
     if test_cam.size() == 6:
         rig.nose_seen = true
         cam.cull_mask = CarRig.SEEN[""]

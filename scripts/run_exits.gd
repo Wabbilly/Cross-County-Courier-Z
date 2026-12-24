@@ -179,7 +179,7 @@ func _signs() -> void:
                 var b := _board(float(g.get_meta("x", 8.2)), float(g.get_meta("top", 11.0)))
                 g.add_child(b)
                 boards.append([g, b])
-    for b in boards: b[1].visible = on and fmod(blink, float(C.flash)) < float(C.flash) * 0.6
+    for b in boards: b[1].visible = on and not run.signs.thinned.has(b[0]) and fmod(blink, float(C.flash)) < float(C.flash) * 0.6
 
 func _board(x: float, y: float) -> MeshInstance3D:
     var k := SignKit.new(run.signs.font, run.signs.heavy, 3)

@@ -103,6 +103,7 @@ func _go() -> void:
     if error == "": error = await _check_parts()
     if error == "": error = await _check_damage()
     if error == "": error = await _check_garage()
+    if error == "": error = await _check_overhead()
     if error == "": error = EnemyCheck.run(main.current)
     if error == "": error = await _check_raiders()
     if error == "": error = await _check_rammer()
@@ -2405,6 +2406,9 @@ func _check_balance() -> String:      # hits that grow with the car, big ones sh
 
 func _check_garage(one := "") -> String:      # the garage and the screens after a run show the car's real damage
     return await load("res://scripts/trip_test_garage.gd").new(self).run(one)
+
+func _check_overhead() -> String:      # no camera goes through what hangs over the road
+    return await load("res://scripts/trip_test_overhead.gd").new(self).run()
 
 func _check_depot(one := "") -> String:      # the way through a depot: the board after a run, Service, paint, jobs on the map, filling the car, setting off, the ads
     return await load("res://scripts/trip_test_depot.gd").new(self).run(one)

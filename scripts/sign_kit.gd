@@ -24,6 +24,7 @@ func _init(f: Font, h: Font, salt := 0) -> void:
     rng.seed = hash("sign %d" % salt)
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
+var low := INF        # the lower edge of its lowest panel, before the lift
 var lift := 0.0      # how much higher the whole sign hangs (overhead signs: set by truss)
 func done() -> ArrayMesh:
     var mesh := st.commit()
@@ -70,6 +71,7 @@ static func round_rect(x: float, y: float, wide: float, high: float, r: float) -
 # A sign face with the rounded corners and the contrasting edge real ones have, a little grimier toward the bottom, with a few stains and
 # the odd bullet hole. Lettering goes at z + 0.12.
 func face(x: float, y: float, wide: float, high: float, key: String, edge := "border", z := 0.1) -> void:
+    low = minf(low, y - high / 2.0)
     var b := float(C.border)
     var r := float(C.corner)
     plate(round_rect(x, y, wide, high, r), z, color(edge), 0.12)
@@ -233,6 +235,7 @@ func join(p: SignKit, at: Vector2, degrees: float, yaw := 0.0) -> void:      # t
     var pin := Vector3(at.x, at.y, 0)
     st.append_from(p.st.commit(), 0, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.BACK, deg_to_rad(degrees)), pin) * Transform3D(Basis.IDENTITY, -pin))
     said.append_array(p.said)
+    low = minf(low, p.low)
 
 # ---------- route shields: lookalikes of the real ones, drawn for this game. (x, y) is the middle, k = 1 makes one 3 m tall. To change how a
 # kind of shield looks everywhere, change its one function here.

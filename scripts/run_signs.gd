@@ -215,6 +215,34 @@ func tick(_dt: float) -> void:
             n.queue_free()
     standing = standing.filter(func(n): return n.position.z + car <= 30.0)
 
+# A sign over the road that the camera will not pass under (it rides high, or it is pulled back and up for a trailer, a raider or a boss) goes see-through
+# as it gets near and is gone before the camera is in it; it used to fill the picture. From lower down nothing changes. Called once the camera has moved.
+var thinned := []
+func clear_of(cam: Camera3D) -> void:
+    var T: Dictionary = C.see_through
+    for n in standing:
+        if not n.has_meta("low"): continue
+        var over: float = cam.global_position.y + float(T.room) - n.global_position.y - float(n.get_meta("low"))
+        var gap: float = cam.global_position.z - n.global_position.z
+        var from := float(T.from) + maxf(over, 0.0) * float(T.per)
+        var now: bool = over > 0.0 and gap < from + float(T.ahead) and gap > -float(T.behind)
+        if now:
+            thin().distance_fade_max_distance = from
+            thin().distance_fade_min_distance = from * float(T.gone)
+        if now == thinned.has(n): continue
+        n.material_override = thin() if now else null
+        if now: thinned.append(n)
+        else: thinned.erase(n)
+    thinned = thinned.filter(func(n): return is_instance_valid(n))
+
+static var _thin: StandardMaterial3D
+static func thin() -> StandardMaterial3D:
+    if _thin == null:
+        _thin = RunShapes.material().duplicate()
+        _thin.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+        _thin.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+    return _thin
+
 func jump() -> void:      # a test moved the car down the road: forget what is behind it
     for n in standing:
         n.queue_free()
@@ -237,6 +265,7 @@ func _stand(s: Dictionary) -> void:
         g.set_meta("depot", s.town)
         g.set_meta("x", 8.2 if s.kind == "exit" else float(C.side_x) - 3.8)
         g.set_meta("top", (10.75 if s.kind == "exit" else 10.15) + k.lift)
+    if k.lift > 0.0: g.set_meta("low", k.low + k.lift)
     road.add_child(g)
     run.bend.hold(g)
     standing.append(g)
