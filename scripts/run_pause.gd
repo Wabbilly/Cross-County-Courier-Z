@@ -64,7 +64,7 @@ func _load(j: Dictionary) -> Control:
     row.add_child(UI.grow(words))
     var nums := UI.vbox(-3)
     nums.custom_minimum_size.x = 62
-    nums.add_child(UI.stamped(UI.line(UI.money(j.pay), 20, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT)))
+    nums.add_child(UI.stamped(UI.line(UI.money(Early.owed(j)), 20, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT)))
     nums.add_child(UI.stamped(UI.line("%d%%" % int(ceil(float(j.cond))), 18, UI.DARK if float(j.cond) >= float(Game.CFG.cargo.full_pay) else UI.DARK_BAD, "heavy", HORIZONTAL_ALIGNMENT_RIGHT)))
     row.add_child(nums)
     plate.add_child(row)

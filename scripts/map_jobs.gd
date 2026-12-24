@@ -42,7 +42,7 @@ func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
         t.jobs.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
         t.far = not t.on and not t.jobs.any(func(j): return Game.job_reach(j).ok)
         t.gone = not picks.is_empty() and not t.on and t.jobs.all(func(j): return out.has(int(j.id)))
-        t.text = UI.money(t.jobs[0].pay) + (" +%d" % (t.jobs.size() - 1) if t.jobs.size() > 1 else "")
+        t.text = UI.money(Early.owed(t.jobs[0])) + (" +%d" % (t.jobs.size() - 1) if t.jobs.size() > 1 else "")
         var slots := []
         for j in t.jobs:
             if not slots.has(j.slot): slots.append(j.slot)

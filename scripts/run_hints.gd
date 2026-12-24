@@ -58,7 +58,8 @@ func now(what: String) -> bool:
         "mine": return run.boss.mines != null and (not run.boss.mines.rings.is_empty() or not run.boss.mines.items.is_empty())
         "bet": return run.race.state == "offer"
         "tuck": return run.race.state == "racing" and driving and float(run.race.rz) < float(C.tuck)
-    return told.has(what)      # sway, nitro
+        "sway": return told.has(what) and Hints.seen("grab")      # how to shake one off comes before what that costs
+    return told.has(what)      # nitro
 
 func done(what: String) -> bool:      # he has got it
     match what:

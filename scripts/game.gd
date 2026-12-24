@@ -589,6 +589,7 @@ var CFG := {
             "real": {"app_id": "", "interstitial": "", "rewarded": ""}}},
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
+    "early": EarlyCfg.DATA.duplicate(true),      # the first hours: short jobs, which load is picked, part pay (note N49)
     "hints": HintsCfg.DATA.duplicate(true),
     "messages": MessagesCfg.DATA.duplicate(true),
     # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; hour: how low the sun, how warm, toward what color;
@@ -1835,13 +1836,18 @@ func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
         if not far.is_empty(): options = far
     var c: Dictionary = CFG.special_jobs[special] if special != "" else CARGO[slot].pick_random()
     var dest: String = options.pick_random()
-    var miles: float = dist[dest]
-    var pay: float = job_pay(slot, from, dest, miles) * randf_range(0.85, 1.2)
-    if special != "": pay *= float(CFG.jobs.special_pay)
+    var j := new_job(from, dest, dist[dest], slot, c, randf_range(0.85, 1.2) * (float(CFG.jobs.special_pay) if special != "" else 1.0))
+    j.special = special
+    j.long = want == "long"
+    return j
+
+# A load for the board. c = what it is (CARGO, CFG.special_jobs), times = on top of what the distance and the country pay.
+func new_job(from: String, dest: String, miles: float, slot: String, c: Dictionary, times: float) -> Dictionary:
+    var pay: float = job_pay(slot, from, dest, miles) * times
     if c.get("fragile", false): pay *= float(CFG.fragile_bonus)
     if c.has("person"): pay *= float(CFG.person_bonus)
     state.seq = int(state.seq) + 1
-    return {"id": int(state.seq), "name": c.name, "slot": slot, "trailer": c.get("trailer", ""), "person": c.get("person", ""), "special": special, "long": want == "long",
+    return {"id": int(state.seq), "name": c.name, "slot": slot, "trailer": c.get("trailer", ""), "person": c.get("person", ""), "special": "", "long": false,
         "fragile": c.get("fragile", false), "from": from, "dest": dest, "miles": miles, "pay": roundf(pay / 5.0) * 5.0,
         "due": ceilf(float(state.day) + run_days(miles) * 1.6 + 1.0), "cond": 100.0}
 
@@ -1852,6 +1858,7 @@ func refresh_board() -> void:
         var j := make_job(state.at, dist, ["long", "special"][i] if i < 2 else "")
         if not j.is_empty():
             state.board.append(j)
+    Early.add_short(dist)
     if state.board.is_empty() or not state.board[0].long: return
     var lead: Dictionary = state.board[0]      # the best money on every board leads away from home
     var best := 0.0
@@ -1926,19 +1933,21 @@ func put_back(id: int) -> void:   # changed your mind before leaving: the job go
             return
 
 # Dropping a load for good. One taken on at this depot still comes off for free and goes back on the board; for one from anywhere else there is a fee.
+# What it has paid on the way (Early.pay_parts) goes back as well, wherever it is dropped.
 func drop_fee(j: Dictionary) -> float:
-    return 0.0 if j.from == state.at else maxf(float(CFG.drop.least), roundf(float(j.pay) * float(CFG.drop.share) / 5.0) * 5.0)
+    return Early.paid(j) + (0.0 if j.from == state.at else maxf(float(CFG.drop.least), roundf(float(j.pay) * float(CFG.drop.share) / 5.0) * 5.0))
 
 # Takes it off the car and the fee off the cash (below zero if need be). False if it is not on board.
 func drop_load(j: Dictionary) -> bool:
     for mine in state.cargo:
         if int(mine.id) != int(j.id): continue
         var fee := drop_fee(mine)
-        if fee <= 0.0:
+        state.cash = float(state.cash) - fee
+        if mine.from == state.at:
+            mine.erase("paid")
             put_back(int(mine.id))
             return true
         state.cargo.erase(mine)
-        state.cash = float(state.cash) - fee
         if state.trip == mine.dest and not state.cargo.any(func(o): return o.dest == mine.dest): state.trip = ""      # nothing left to go there for
         save_game()
         return true
@@ -2024,7 +2033,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     var run := pending_run
     var driven: float = info.get("driven", 0.0)
     var sum := {"kind": kind, "to": run.to, "miles": run.miles, "driven": driven, "kills": info.get("kills", 0),
-        "day0": state.day, "cash0": info.get("cash0", state.cash), "delivered": [], "lost": info.get("lost", []), "from": state.at,
+        "day0": state.day, "cash0": info.get("cash0", state.cash), "delivered": [], "parts": [], "lost": info.get("lost", []), "from": state.at,
         "events": info.get("events", []), "earned": []}
     state.runs = int(state.runs) + 1
     state.stats.miles = float(state.stats.miles) + driven
@@ -2043,11 +2052,13 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
             var late := days_late(j, float(state.day))
             var intact := cond_share(j)
             var net: float = roundf(float(j.pay) * late_share(j, float(state.day)) * intact)
+            net = maxf(0.0, net - Early.paid(j))      # (part of it may have come on the way)
             state.cash = float(state.cash) + net
             if j.person != "":
                 state.stats.passengers = int(state.stats.passengers) + 1
             sum.delivered.append({"name": j.name, "slot": j.slot, "pay": j.pay, "net": net, "late": late, "cond": j.cond, "cond_share": intact})
             state.cargo.erase(j)
+        sum.parts = Early.pay_parts()
     elif kind == "wreck":
         # towed to the closest depot on the route; everything on board is lost
         var best: Dictionary = depots[0]

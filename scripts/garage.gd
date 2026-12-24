@@ -347,6 +347,7 @@ func _filling() -> String:
         return sel
     if not Game.state.cargo.is_empty():
         return ""
+    if not Early.pick().is_empty(): return String(Early.pick().slot)      # early on: the best paid one that is done in one drive
     for slot in ORDER:
         if Game.board_for(slot).any(func(j): return Game.job_reach(j).ok):
             return slot
@@ -378,7 +379,7 @@ func _fill_button() -> Control:
 func _loaded_sheet() -> void:
     var jobs: Array = Game.state.cargo
     var total := 0.0
-    for j in jobs: total += float(j.pay)
+    for j in jobs: total += Early.owed(j)
     var drops: Array = Game.drops()
     _button_row("%s on board" % UI.money(total), _fill_button())
     for slot in ORDER:
@@ -409,7 +410,7 @@ func _slot_plate(slot: String) -> Button:
     side.alignment = BoxContainer.ALIGNMENT_CENTER
     side.custom_minimum_size.x = 76
     if j != null:
-        side.add_child(UI.stamped(UI.line(UI.money(j.pay), 25, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT)))
+        side.add_child(UI.stamped(UI.line(UI.money(Early.owed(j)), 25, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT)))
         if float(j.cond) < 100.0:
             side.add_child(UI.stamped(UI.line("%d%%" % int(ceil(float(j.cond))), 17, UI.DARK_BAD, "bold", HORIZONTAL_ALIGNMENT_RIGHT)))
     else:
@@ -454,12 +455,14 @@ func _along(j: Dictionary) -> String:
             return "on the way to %s" % Game.towns[c.dest].name
     return ""
 
-# This depot's jobs for a spot: the ones you can take first, then by pay.
+# This depot's jobs for a spot: the one picked for a new player (Early.pick), then the ones you can take, then by pay.
 func _board_in_order(slot: String) -> Array:
     var out: Array = Game.board_for(slot)
     var ok := {}
     for j in out: ok[int(j.id)] = bool(Game.job_reach(j).ok)
+    var lead := int(Early.pick().get("id", -1))
     out.sort_custom(func(a, b):
+        if (int(a.id) == lead) != (int(b.id) == lead): return int(a.id) == lead
         if ok[int(a.id)] != ok[int(b.id)]: return ok[int(a.id)]
         return float(a.pay) > float(b.pay))
     return out
@@ -546,13 +549,19 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
     var signs := []      # one pump for each fuel stop on the way, then a skull for each danger tier above home
     for q in range(mini(stops, 3)): signs.append("pump")
     for q in range(Game.regions.tier_of(j.dest) - 1): signs.append("skull")
-    if not signs.is_empty():
+    if Early.easy(j) and not far:      # done in one drive, no trailer, no tougher country: the easy ones are green
+        var quick := UI.stamped(UI.line("one drive", 18, UI.DARK_GOOD, "heavy", HORIZONTAL_ALIGNMENT_CENTER))
+        quick.position = Vector2(3, 155)
+        quick.size = Vector2(w - 6, 20)
+        b.add_child(quick)
+        signs = []
+    elif not signs.is_empty():
         var row := UI.space(w, 16)
         row.position = Vector2(0, 157)
         row.draw.connect(func():
             for q in range(signs.size()): UI.icon(row, signs[q], Vector2(w / 2.0 - signs.size() * 8.5 + q * 17.0 + 1.0, 0), 15, UI.DARK if signs[q] == "pump" else UI.DARK_BAD))
         b.add_child(row)
-    put.call("by " + UI.day(float(j.due)), 178 if not signs.is_empty() else 160, 20, "bold")
+    put.call("by " + UI.day(float(j.due)), 178 if not signs.is_empty() or Early.easy(j) and not far else 160, 20, "bold")
     if far: _chip(b, "too far", "red", 205, w, 8)
     elif r.after != "": _chip(b, "after the trailer", "amber", 205, w, 5)
     elif j.fragile: _chip(b, "fragile", "red", 205, w, 8)
@@ -579,7 +588,7 @@ func _load_sheet(slot: String) -> void:
     p.add_child(v)
     var top := UI.hbox(8)
     top.add_child(UI.grow(UI.stamped(UI.line(String(j.name), 26, UI.DARK, "heavy"))))
-    var pay := UI.stamped(UI.line(UI.money(j.pay), 28, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT))
+    var pay := UI.stamped(UI.line(UI.money(Early.owed(j)), 28, UI.DARK, "heavy", HORIZONTAL_ALIGNMENT_RIGHT))
     pay.custom_minimum_size.x = UI.text_width(pay.text, 28, "heavy") + 4.0
     top.add_child(pay)
     v.add_child(top)
@@ -590,9 +599,10 @@ func _load_sheet(slot: String) -> void:
     v.add_child(UI.stamped(UI.line(("by %s" if left >= 0.0 else "late, was due %s") % UI.day(float(j.due)), 18, UI.DARK if left >= 0.0 else UI.DARK_BAD, "bold")))
     sheet.add_child(p)
     if here:
-        var off := UI.button("Take it off", false, 18)
+        var back := Game.drop_fee(j)      # (only what it has paid on the way, on a car that has come back with it)
+        var off := UI.button("Take it off" + (", %s back" % UI.money(back) if back > 0.0 else ""), false, 18)
         off.pressed.connect(func():
-            Game.put_back(int(j.id))
+            Game.drop_load(j)
             choice = {}
             refresh())
         sheet.add_child(off)

@@ -123,12 +123,17 @@ func _board() -> void:
         _row(String(d.name), cuts[0] if fits else "", UI.money(d.net))
         if not fits and not cuts.is_empty(): _words(", ".join(cuts), DUST)
         haul += float(d.net)
+    if not sum.parts.is_empty():      # what longer loads paid on the way
+        var amount := 0.0
+        for p in sum.parts: amount += float(p.amount)
+        _row(String(sum.parts[0].name) if sum.parts.size() == 1 else "%d loads" % sum.parts.size(), "part way", UI.money(amount))
+        haul += amount
     var gone: Array = SaveLoad.loads(sum) if Store.enabled() else []      # what went down with the car, with its pay while an ad can still bring it back
     for l in sum.lost:
         var how := "lost"
         for j in gone:
             if l.why == SaveLoad.WHY and j.name == l.name:
-                how = "was %s" % UI.money(j.pay)
+                how = "was %s" % UI.money(Early.owed(j))
                 gone.erase(j)
                 break
         _row(String(l.name), how, "$0", SORE)
@@ -216,7 +221,11 @@ func _tally() -> void:      # what the run came to, and what is in the pocket
     made.text = "You made" if net >= 0.0 else "It cost you"
     total.add_theme_color_override("font_color", GOLD if net >= 0.0 else SORE)
     total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46, "chalkb") + 10.0, 54)
-    cash_now.text = "cash now %s" % UI.money(Game.state.cash)
+    var due := 0.0      # and what is still on the car
+    for j in Game.state.cargo: due += Early.owed(j)
+    cash_now.text = "cash %s%s" % [UI.money(Game.state.cash), ", %s on board" % UI.money(due) if due > 0.0 else ""]
+    var room_ := minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0 - 8.0 - total.custom_minimum_size.x      # beside the total, smaller when both are long
+    cash_now.add_theme_font_size_override("font_size", UI.fit_size(cash_now.text, room_, 18, 13, "chalk"))
     cash_now.add_theme_color_override("font_color", DUST if float(Game.state.cash) >= 0.0 else SORE)
 
 func _count(n: float) -> void:

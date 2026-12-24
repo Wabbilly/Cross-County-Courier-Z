@@ -71,3 +71,7 @@ open, `--towing=Box` hitches a trailer, `--film=open` films the swing.
 
 Over the road: `overhead.tscn` drives under every kind of sign that hangs over the road with every outside camera and trailer, takes the pictures and says how much of the picture one flat colour fills
 (`--cams=0,1,2 --tow=,Flatbed,Box,Tanker --signs=guide,welcome,advance,exit,mileage --road=FLG:ABQ`). A sign the camera goes through fills a third to two thirds of it.
+
+New players and money: `newplayer.tscn` (headless) plays the first runs of many new saves with a driver of a chosen skill (`--who=bot|soso|rough`) who picks loads his way (`--pick=best|fill|yellow|near`), spends his way (`--spend=keep|tag`)
+and writes down every dollar, one FIRSTRUNS line per run (`--careers=14 --career=20 --seed=1`, `--ads=all` watches every ad there is, `--parts=24 --gates=open` starts further on). `yellow.tscn` presses only the yellow button on a new save
+and takes a picture of every menu on the way (needs a display, the command is the one of `newcomer.tscn`). What was found with them: claude/new-player-report.md in the project.

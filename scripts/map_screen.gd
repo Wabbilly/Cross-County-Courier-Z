@@ -557,7 +557,7 @@ func _fill_card() -> void:
         var t: Dictionary = Game.towns[id]
         add.call("%s, %s" % [t.name, t.st], 23, "heavy")
         if drops.has(id):
-            for j in drops[id].jobs: add.call("%s, %s, by %s" % [j.name, UI.money(j.pay), UI.day(float(j.due))], 17, "bold", UI.DARK_GOOD)
+            for j in drops[id].jobs: add.call("%s, %s, by %s" % [j.name, UI.money(Early.owed(j)), UI.day(float(j.due))], 17, "bold", UI.DARK_GOOD)
         v.add_child(UI.middle(UI.signs([["pump", "$%.2f" % float(t.gas), UI.DARK], ["shell", "%s per 100" % UI.money(t.ammo), UI.DARK]])))
         v.get_child(-1).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
         if not drops.has(id): _region_lines(v, id)
@@ -772,7 +772,7 @@ func _sheet_for() -> void:
     var hwys := []
     for leg in r.legs:
         if not hwys.has(leg.hwy): hwys.append(leg.hwy)
-    var line := UI.count(fuel, "fuel stop") if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
+    var line := ("fuel up in %s" % Game.towns[r.fuel[0]].name if fuel == 1 else "%s, first %s" % [UI.count(fuel, "fuel stop"), Game.towns[r.fuel[0]].name]) if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
     if cost >= 0.5:
         line += ", gas %s" % UI.money(cost) + (" on the tab" if float(Game.state.cash) < cost else "")
     var says: String = "Drive to %s" % Game.towns[r.to].name if drops.has(r.to) else "Drive here"
@@ -879,14 +879,23 @@ func _go(title: String, sub: String, act: Callable, on := true) -> void:
     b.pressed.connect(act)
     sheet.add_child(b)
 
+# Is a town one of the stops before this one? And what a load will have been paid by the time the car gets to a stop, with the parts from the stops before.
+func _before(town: String, i: int) -> bool: return chain.find(town) >= 0 and chain.find(town) < i
+func _paid_by(j: Dictionary, i: int) -> float:
+    var got := Early.paid(j)
+    for k in range(1, i): got += maxf(0.0, Early.part(j, chain[k]) - (got - Early.paid(j)))
+    return got
+
 # One stop of the trip: its number and name, how far, and what happens there. Tap it for the rest.
 func _stop_plate(i: int, w: float) -> Button:
     var id: String = chain[i]
     var pay := 0.0
+    var part := 0.0      # what longer loads pay here on their way
     for j in Game.state.cargo + jobs.coming():
-        if j.dest == id: pay += float(j.pay) * Game.late_share(j, _arrival(i))
+        if j.dest == id: pay += maxf(0.0, float(j.pay) * Game.late_share(j, _arrival(i)) - _paid_by(j, i))
+        elif not _before(j.dest, i): part += maxf(0.0, Early.part(j, id) - (_paid_by(j, i) - Early.paid(j)))
     var mark: Dictionary = plan.marks[i - 1]
-    var what := "get %s" % UI.money(pay) if pay > 0.0 else ("fuel up" if mark.what == "fuel" else "the depot")
+    var what := "get %s" % UI.money(pay) if pay > 0.0 else ("fuel up" + (", +%s" % UI.money(part) if part > 0.0 else "") if mark.what == "fuel" else "the depot")
     var b := UI.skin_button("plate", "Stop %d, %s, %d miles, %s" % [i, Game.towns[id].name, int(mark.miles), what])
     b.mouse_filter = Control.MOUSE_FILTER_PASS
     b.size = Vector2(w, 98)

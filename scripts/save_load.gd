@@ -20,7 +20,7 @@ static func town(sum: Dictionary) -> String: return String(sum.get("passed", sum
 
 static func pay(sum: Dictionary) -> float:      # what the loads would have paid in full
     var out := 0.0
-    for j in loads(sum): out += float(j.pay)
+    for j in loads(sum): out += Early.owed(j)
     return out
 
 static func cond_of(j: Dictionary) -> float: return minf(float(j.cond), float(Game.CFG.store.save_load.cond))
@@ -28,7 +28,7 @@ static func cond_of(j: Dictionary) -> float: return minf(float(j.cond), float(Ga
 static func best(sum: Dictionary) -> float: return loads(sum).reduce(func(a, j): return maxf(a, cond_of(j)), 0.0)
 
 static func worth(sum: Dictionary) -> float:      # and what they will pay as they come back, if nobody fixes them and nothing is late
-    return loads(sum).reduce(func(a, j): return a + float(j.pay) * Game.cond_share({"cond": cond_of(j)}), 0.0)
+    return loads(sum).reduce(func(a, j): return a + maxf(0.0, float(j.pay) * Game.cond_share({"cond": cond_of(j)}) - Early.paid(j)), 0.0)
 
 # The ad was watched to the end. True when the loads are back on board.
 static func take(sum: Dictionary) -> bool:

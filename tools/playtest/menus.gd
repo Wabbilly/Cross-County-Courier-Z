@@ -358,3 +358,24 @@ func at_67_first_garage() -> void:
     await _garage("jobs")
 
 func at_68_settings() -> void: await _garage("jobs", "settings")
+
+# Part pay on the way (note N49): a long load at its fuel stop, on the map before that, and three of them
+func _long(slot: String, dest: String, name_: String, pay: float) -> Dictionary:
+    return {"id": 900100 + int(pay), "name": name_, "slot": slot, "trailer": "Flatbed" if slot == "trailer" else "", "person": "", "special": "", "long": false, "fragile": false, "from": "FLG", "dest": dest, "miles": Game.depot_miles("FLG", dest), "pay": pay, "due": 16.0, "cond": 100.0}
+
+func at_47_part_map() -> void:
+    Game.state.at = "FLG"
+    Game.state.cargo = [_long("trunk", "OKC", "Tool chest", 1240.0)]
+    await _map()
+
+func at_48_part_board() -> void:
+    Game.state.at = "FLG"
+    Game.state.cargo = [_long("trunk", "OKC", "Tool chest", 1240.0)]
+    await _end("arrive", [], 0.0, false)
+
+func at_49_part_board_full() -> void:
+    _hurt()
+    Game.state.cash = 12615.0
+    Game.state.at = "FLG"
+    Game.state.cargo = [_long("trunk", "OKC", "Tool chest", 1240.0), _long("seat", "OKC", "Generator", 1595.0), _long("trailer", "AMA", "Lumber", 1450.0)]
+    await _end("arrive", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0, false)

@@ -33,6 +33,7 @@ static func afford() -> Dictionary:
     var cash := float(Game.state.cash) - bill()
     var saved := Savings.afford(cash)      # what is being saved for comes first (note N36)
     if not saved.is_empty(): return saved
+    cash -= float(Game.CFG.early.keep)      # and never the last dollar: the next stop has a bill too
     var best := {}
     for g in Game.CFG.groups:
         for slot in g.slots:
