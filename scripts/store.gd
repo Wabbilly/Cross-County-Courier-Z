@@ -1,8 +1,10 @@
 extends Node
 # Autoload "Store": ads and the remove-ads purchase, behind one switch (Game.CFG.store.mode).
-#   "off"   nothing shows and nothing is for sale. This is how the game ships until the App Store work is done.
+#   "off"   nothing shows and nothing is for sale: on the Mac, in the trip test and in the test app.
 #   "mock"  stand-in ads (a grey card with a countdown) and an instant pretend purchase, to try the flow on a Mac.
 #   "live"  the real thing on a phone: AdMob (scripts/store_admob.gd) and StoreKit 2 (scripts/store_iap.gd).
+# Only the App Store build of the game on an iPhone or iPad goes live, by itself (Game.CFG.store.phone_mode, mode_for() below).
+# It uses Google's test ads until Game.CFG.store.ids says "real" (unit_ids() below).
 # The rules, from the overview's locked decisions:
 #   - a full-screen ad only at a depot after a run has ended, never during a run, and not too often
 #   - no banner ads
@@ -11,8 +13,11 @@ extends Node
 
 signal changed                 # something the screens show has changed (offer taken, purchase made, price known)
 
+const ADMOB := preload("res://scripts/store_admob.gd")
+
 var mode := "off"
 var note := ""                 # why live mode is not running, if it was asked for
+var says := ""                 # how the last purchase or restore went, for Settings
 var in_run := false
 var showing := false           # a full-screen ad is up right now
 var shown := {"interstitial": 0, "rewarded": 0}      # how many of each this session (the trip test reads it)
@@ -26,15 +31,26 @@ var card: CanvasLayer          # the mock ad
 
 func _ready() -> void:
     process_mode = Node.PROCESS_MODE_ALWAYS
-    mode = String(Game.CFG.store.mode)
+    mode = mode_for(OS.get_name(), OS.has_feature("phonetest"), OS.has_feature("editor"))
     for a in OS.get_cmdline_user_args():      # testing:  -- --store=mock
         if a.begins_with("--store="):
             mode = a.trim_prefix("--store=")
     if mode == "live":
         _go_live()
 
+# Which mode a build runs in. The Mac build, the trip test and the test app (feature "phonetest") get CFG.store.mode and never go live by themselves.
+static func mode_for(system: String, test_app: bool, editor: bool) -> String:
+    if system == "iOS" and not test_app and not editor: return String(Game.CFG.store.phone_mode)
+    return String(Game.CFG.store.mode)
+
+# The ad units to ask for: Google's public test ones, unless ids is "real" and every real one is filled in.
+static func unit_ids(system: String) -> Dictionary:
+    var sets: Dictionary = Game.CFG.store.android if system == "Android" else Game.CFG.store.ios
+    if String(Game.CFG.store.ids) == "real" and sets.real.values().all(func(v): return String(v).begins_with("ca-app-pub-")): return sets.real
+    return sets.test
+
 func _go_live() -> void:
-    var admob: GDScript = load("res://scripts/store_admob.gd")
+    var admob: GDScript = ADMOB
     var storekit: GDScript = load("res://scripts/store_iap.gd")
     if not admob.installed() or not storekit.installed():
         note = "live mode needs the AdMob and godot-iap plugins in addons/ (see docs/ios-release.md)"
@@ -46,7 +62,8 @@ func _go_live() -> void:
         mode = "mock"
         return
     ads = admob.new()
-    ads.start(_platform_cfg())
+    ads.changed.connect(func(): changed.emit())
+    ads.start(unit_ids(OS.get_name()), func(): return not in_run and not showing)
     iap = storekit.new()
     add_child(iap)
     iap.owned.connect(_on_owned)
@@ -54,9 +71,6 @@ func _go_live() -> void:
         price = text
         changed.emit())
     iap.start(String(Game.CFG.store.remove_ads_product))
-
-func _platform_cfg() -> Dictionary:
-    return Game.CFG.store.android if OS.get_name() == "Android" else Game.CFG.store.ios
 
 func enabled() -> bool:
     return mode != "off"
@@ -72,6 +86,7 @@ func run_ended() -> void:
     in_run = false
     runs_since_ad += 1
     Game.state.stats["runs"] = int(Game.state.stats.get("runs", 0)) + 1
+    if ads != null: ads.free_now()
 
 # The garage calls this when it opens. A forced ad may show here, and only here.
 func at_depot() -> void:
@@ -130,12 +145,17 @@ func buy_remove_ads() -> void:
         _on_owned(String(Game.CFG.store.remove_ads_product))
         return
     busy = true
+    says = ""
     changed.emit()
-    iap.buy(String(Game.CFG.store.remove_ads_product), func(_ok: bool):
+    iap.buy(String(Game.CFG.store.remove_ads_product), func(how: String):
         busy = false
+        says = {"offline": NO_STORE, "failed": "The purchase did not go through. Please try again.",
+            "pending": "Waiting for approval. The ads go away as soon as it is given."}.get(how, "")
         changed.emit())
 
-# done.call(number of purchases found). Mock mode restores whatever a mock purchase set earlier in this save.
+const NO_STORE := "The App Store did not answer. Check the internet connection and try again."
+
+# done.call(number of purchases found, or -1 if the App Store did not answer). Mock mode restores whatever a mock purchase set earlier in this save.
 func restore(done: Callable) -> void:
     if not enabled() or busy:
         done.call(0)
@@ -144,6 +164,7 @@ func restore(done: Callable) -> void:
         done.call(1 if no_ads() else 0)
         return
     busy = true
+    says = ""
     changed.emit()
     iap.restore(func(found: int):
         busy = false

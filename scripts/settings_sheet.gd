@@ -65,10 +65,10 @@ func _store(sheet: VBoxContainer, again: Callable) -> void:
     restore.disabled = Store.busy
     restore.pressed.connect(func():
         Store.restore(func(found: int):
-            note = "Purchases restored." if found > 0 else "Nothing to restore on this account."
+            note = "Purchases restored." if found > 0 else Store.NO_STORE if found < 0 else "Nothing to restore on this account."
             again.call()))
     sheet.add_child(restore)
-    if note != "": sheet.add_child(UI.label(note, 17, UI.MUT))
+    if note != "" or Store.says != "": sheet.add_child(UI.label(Store.says if Store.says != "" else note, 17, UI.MUT))
     if Store.privacy_available():
         var privacy := UI.button("Privacy choices", false, 19)
         privacy.pressed.connect(Store.show_privacy)
