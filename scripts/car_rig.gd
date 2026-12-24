@@ -454,6 +454,7 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
     for zone in ZONE_NODES:
         var st: int = state_of(zone)
         var torn: bool = gone(zone)
+        var riders := _riders(zone)
         if shown_dmg.get(zone, -1) == st and not close_up:
             continue
         var was: int = shown_dmg.get(zone, 0)
@@ -461,8 +462,8 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
         var def: Dictionary = ZONE_NODES[zone]
         var pivots := _zone_pivots(zone)
         if torn and debris_parent != null and was != 2:
-            _throw(zone, pivots, debris_parent, drift)
-        for n in pivots:
+            _throw(zone, pivots + riders, debris_parent, drift)
+        for n in pivots + riders:
             n.visible = not torn
         if torn:
             continue
@@ -471,6 +472,7 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
         if skin:
             var dents := _dent_list(skin, zone, st)
             if close_up: _set_worn(skin, zone, st)
+            elif zone.begins_with("d"): dents = _dent_door(skin, zone, st)
             else: _set_dented(skin, dents, "%s:%d:%s" % [zone, st, skin.name])      # (each engine tier has a hood of its own)
             for h in skin.get_parent().get_children():
                 if h is MeshInstance3D and String(h.name).begins_with("Holes_L"):
@@ -503,8 +505,26 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
             n.visible = wear >= lvl or _ripped_owner(n)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _smoke(wear == 2 or (state_of("hood") > 0 and wear > 0))
-    if close_up and gone("fenL"):      # the train horn stands on that fender
-        for n in all("Extra_airhorn"): n.visible = false
+
+# What is bolted onto a panel that can be torn off, when it is on this car at all.
+func _riders(zone: String) -> Array:
+    var out := []
+    for id in CarExtras.ON_PANEL:
+        if CarExtras.ON_PANEL[id] == zone and id in look.get("extras", []): out.append_array(all("Extra_" + id))
+    return out
+
+# Every door's dents, worked out while the first run of a session loads (scripts/run_warm.gd) and kept, so that a hit costs nothing extra.
+func ready_doors() -> void:
+    for d in ["dFL", "dRL", "dFR", "dRR"]:
+        for st in [1, 2]: _dent_door(_zone_skin(d), d, st)
+    for d in ["dFL", "dRL", "dFR", "dRR"]: _dent_door(_zone_skin(d), d, state_of(d))
+
+# A door in a run goes in where the garage shows it, with the body's skin behind it (note N48). Returns its dents.
+func _dent_door(skin: MeshInstance3D, zone: String, st: int) -> Array:
+    var dents := CarWear.spots(self, skin, zone, st).filter(func(s): return s.h > 0.0)
+    _wear_mesh(skin, dents, "run %s:%d" % [zone, st], "")
+    _push_behind(skin, dents, "run %s:%d" % [zone, st])
+    return dents
 
 func _ripped_owner(holes: Node) -> bool:
     for zone in ZONE_NODES:
@@ -552,21 +572,25 @@ func _set_worn(n: MeshInstance3D, zone: String, st: int) -> void:
             var hits := [] if whole.has(zone) else CarWear.spots(self, p, zone, st)
             hits = hits.slice(0, ceili(hits.size() * 0.5)).map(func(s): return {"c": s.c, "d": s.d, "r": s.r, "h": 0.0})
             _wear_mesh(p, hits, key + " " + p.name, zone)
-    var behind := part(String(n.name).replace("Door_", "DoorHole_").trim_suffix("_Skin")) as MeshInstance3D if zone.begins_with("d") else null
-    if behind:      # the body's own skin is 5 mm behind a door's: it goes in as well, or it would hide the dent
-        var off := -behind.position      # (from the door's own space to that of the body, as if it were shut)
-        var up: Node = n
-        while up is Node3D and up != behind.get_parent():
-            off += up.position
-            up = up.get_parent()
-        _wear_mesh(behind, at.filter(func(s): return s.h > 0.0).map(func(s): return {"c": s.c + off, "d": s.d, "r": s.r * 1.15, "h": s.h + 0.012}), key + " behind", "")
+    if zone.begins_with("d"): _push_behind(n, at.filter(func(s): return s.h > 0.0), key)
+
+# The body's own skin is 5 mm behind a door's: it goes in as well, or it would hide the dent.
+func _push_behind(skin: MeshInstance3D, dents: Array, key: String) -> void:
+    var behind := part(String(skin.name).replace("Door_", "DoorHole_").trim_suffix("_Skin")) as MeshInstance3D
+    if behind == null: return
+    var off := -behind.position      # (from the door's own space to that of the body, as if it were shut)
+    var up: Node = skin
+    while up is Node3D and up != behind.get_parent():
+        off += up.position
+        up = up.get_parent()
+    _wear_mesh(behind, dents.map(func(s): return {"c": s.c + off, "d": s.d, "r": s.r * 1.2, "h": s.h * 1.25 + 0.014}), key + " behind", "")
 
 func _wear_mesh(n: MeshInstance3D, at: Array, key: String, zone: String) -> void:
     if not mesh0.has(n): mesh0[n] = n.mesh
     if at.is_empty():
         n.mesh = mesh0[n]
         return
-    if not CarWear.made.has(key): CarWear.made[key] = CarWear.panel(mesh0[n], at, zone)
+    if not CarWear.made.has(key): CarWear.made[key] = CarWear.panel(mesh0[n], at, zone, 0.0 if close_up else float(Game.CFG.damage.close.grid_run))
     n.mesh = CarWear.made[key]
 
 func _set_worn_front() -> void:      # the front end has no panel that dents, it sags; its biggest piece gets the scrapes
@@ -599,7 +623,7 @@ func bolt_on(zones: Array) -> void:
     var M: Dictionary = Game.CFG.damage.mend
     var k := 0
     for zone in zones:
-        var pivots := _zone_pivots(zone).filter(func(n): return n.visible)
+        var pivots := (_zone_pivots(zone) + _riders(zone)).filter(func(n): return n.visible)
         var throw: Vector3 = ZONE_NODES[zone].throw
         for n in pivots:
             if pivots.has(n.get_parent()): continue      # (it rides on the one before)

@@ -147,7 +147,7 @@ static func _open_spots(src: Mesh, zone: String, many: int) -> Array:
     return out
 
 # The panel as it looks from close by: finer round each spot, pushed in, with the scrapes as one more surface on top (none for zone "").
-static func panel(src: Mesh, at: Array, zone: String) -> ArrayMesh:
+static func panel(src: Mesh, at: Array, zone: String, fine := 0.0) -> ArrayMesh:
     var out := ArrayMesh.new()
     var marks := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "t": PackedVector2Array(), "i": PackedInt32Array()}
     var rng := RandomNumberGenerator.new()
@@ -162,7 +162,7 @@ static func panel(src: Mesh, at: Array, zone: String) -> ArrayMesh:
             out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
         else:
             arr[Mesh.ARRAY_TANGENT] = null
-            _finer(arr, at, turns)
+            _finer(arr, at, turns if zone != "" else [], fine if fine > 0.0 else float(K().grid[0]))
             _push(arr, at)
             out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
             if zone != "": _scrape(arr, at, turns, marks)
@@ -181,7 +181,7 @@ static func panel(src: Mesh, at: Array, zone: String) -> ArrayMesh:
 
 # Cuts every long edge near a spot in half until they are short enough. Whether an edge is cut depends only on where its two ends are, so two triangles
 # that share it, or two panels' edges in the same place, always agree and no crack opens.
-static func _finer(arr: Array, at: Array, turns: Array) -> void:
+static func _finer(arr: Array, at: Array, turns: Array, fine: float) -> void:
     var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
     var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
     var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
@@ -189,10 +189,9 @@ static func _finer(arr: Array, at: Array, turns: Array) -> void:
     var t: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] if has_t else PackedVector2Array()
     var has_c: bool = arr[Mesh.ARRAY_COLOR] != null
     var c: PackedColorArray = arr[Mesh.ARRAY_COLOR] if has_c else PackedColorArray()
-    var fine := float(K().grid[0])
     var rough := float(K().grid[1])
     var reach := []
-    for s in range(at.size()): reach.append(maxf(at[s].r, turns[s].r))
+    for s in range(at.size()): reach.append(maxf(at[s].r, turns[s].r) if s < turns.size() else at[s].r)
     var kept := PackedInt32Array()      # a triangle none of whose edges is cut is finished
     for turn in range(6):
         var mid := {}      # edge -> its new corner, or -1 when it stays whole

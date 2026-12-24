@@ -9,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_shown", "_parts", "_mend", "_tap", "_opens", "_trips"] if one == "" else ["_" + one]):
+    for check in (["_shown", "_parts", "_mend", "_tap", "_opens", "_run", "_trips"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         var shape := t.get_window().content_scale_aspect
         t.get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP      # (a phone's shape, 390 by 844)
@@ -321,6 +321,105 @@ func _opens() -> String:
                 tries += 1
     print("TRIP garage doors: %d picks opened the trunk or the back door and nothing else, and shut it again after" % tries)
     return ""
+
+# In a run (note N48): a door's dents can be seen, that is the body's skin behind it is deeper in everywhere; the four doors' dents are ready before the first hit;
+# and whatever tears off, no bolt-on is left standing on nothing, and it is back when the panel is.
+func _run() -> String:
+    _whole()
+    Game.state.at = "FLG"
+    Game.state.cargo = []
+    Game.state.extras = Game.CFG.extras.keys()
+    Game.state.extras_on = Game.CFG.extras.keys()
+    Game.pending_run = Game.plan_drive("ABQ").run
+    t.main.go("run")
+    await t._frames(4)
+    var run: Node = t.main.current
+    var rig: CarRig = run.rig
+    var made: int = CarWear.made.size()
+    var least := 1.0
+    for hurt in [0.6, 1.0]:
+        for z in ["dFL", "dRL", "dFR", "dRR"]:
+            Game.state.dmg[z] = hurt
+            rig.show_damage(run, 20.0)
+            var skin := rig._zone_skin(z)
+            var behind := rig.part(String(rig.ZONE_NODES[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
+            if skin.mesh == rig.mesh0[skin] or behind.mesh == rig.mesh0[behind]: return "%s at %.1f has no dents in a run" % [z, hurt]
+            var door := rig.part(rig.ZONE_NODES[z].pivot)
+            var turn := door.rotation
+            door.rotation = Vector3.ZERO      # (where a dent leaves it hanging would only add room)
+            for s in CarWear.spots(rig, skin, z, Game.zone_state(z)):
+                var room := _room(rig, skin, behind, rig.model.global_transform.affine_inverse() * skin.global_transform * s.c, -s.d)
+                if room < 0.001: return "the body's skin is %.1f mm in front of the dent in %s at %s" % [-room * 1000.0, z, s.c]
+                least = minf(least, room)
+            door.rotation = turn
+    if CarWear.made.size() != made: return "%d dents were only worked out when the door was hit" % (CarWear.made.size() - made)
+    var held := {}
+    for zone in ["", "hood", "bumpF", "bumpR", "fenL", "fenR", "lid"]:
+        Game.state.dmg = {} if zone == "" else {zone: 1.0}
+        rig.show_damage(run, 20.0)
+        for id in Game.CFG.extras:
+            var n := rig.part("Extra_" + id) as MeshInstance3D
+            var gone: bool = zone != "" and (CarExtras.ON_PANEL.get(id, "") == zone or (zone == "lid" and id in CarExtras.LID))
+            if n.is_visible_in_tree() == gone: return "with the %s torn off the %s is %s" % [zone, id, "still there" if gone else "gone"]
+            if gone: continue
+            var hold := _held_by(rig, n)
+            if zone == "":
+                held[id] = hold
+                if hold == 0: return "the %s touches nothing on a whole car" % id
+            elif hold < held[id] * 0.4: return "with the %s torn off the %s hangs in the air" % [zone, id]
+    Game.state.dmg = {}
+    rig.show_damage(run, 20.0)
+    if not rig.part("Extra_airhorn").is_visible_in_tree(): return "the fender is back on, its horn is not"
+    print("TRIP garage run: a dent in any door is at least %.1f mm in front of the skin behind it, worked out while the run loads; %d bolt-ons, none hangs in the air with any of 6 panels torn off" % [least * 1000.0, held.size()])
+    return ""
+
+# How far the first mesh is in front of the second at a point of the car, looking the way it was pushed in.
+func _room(rig: CarRig, front: MeshInstance3D, back: MeshInstance3D, at: Vector3, out: Vector3) -> float:
+    var deep := []
+    for n in [front, back]:
+        var to: Transform3D = rig.model.global_transform.affine_inverse() * n.global_transform
+        var best := -INF
+        for si in range(n.mesh.get_surface_count()):
+            var arr: Array = n.mesh.surface_get_arrays(si)
+            var v: PackedVector3Array = to * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+            var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+            for k in range(0, idx.size(), 3):
+                var hit = Geometry3D.ray_intersects_triangle(at + out * 0.3, -out, v[idx[k]], v[idx[k + 1]], v[idx[k + 2]])
+                if hit != null: best = maxf(best, hit.dot(out))
+        deep.append(best)
+    return deep[0] - deep[1] if deep[1] > -INF else 1.0
+
+# How many corners of a bolt-on are within 3 cm of what is left of the car: its feet, plates and brackets.
+func _held_by(rig: CarRig, n: MeshInstance3D) -> int:
+    var home := rig.model.global_transform.affine_inverse()
+    var box := home * n.global_transform * n.mesh.get_aabb()
+    var tris := []
+    for o in rig.model.find_children("*", "MeshInstance3D", true, false):
+        if o.mesh == null or not o.is_visible_in_tree() or (o.layers & CarRig.ON_CAR) == 0 or String(o.name).begins_with("Extra_") or String(o.name).begins_with("Flash_"): continue
+        var to: Transform3D = home * o.global_transform
+        if not (to * o.mesh.get_aabb()).grow(0.03).intersects(box): continue
+        for si in range(o.mesh.get_surface_count()):
+            var arr: Array = o.mesh.surface_get_arrays(si)
+            if arr[Mesh.ARRAY_INDEX] == null: continue
+            var v: PackedVector3Array = to * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+            var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+            for k in range(0, idx.size(), 3):
+                var b := AABB(v[idx[k]], Vector3.ZERO).expand(v[idx[k + 1]]).expand(v[idx[k + 2]]).grow(0.03)
+                if b.intersects(box): tris.append([b, v[idx[k]], v[idx[k + 1]], v[idx[k + 2]]])
+    var seen := {}
+    var out := 0
+    for si in range(n.mesh.get_surface_count()):
+        for p0 in n.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+            var p: Vector3 = (home * n.global_transform * p0).snapped(Vector3.ONE * 0.02)
+            if seen.has(p): continue
+            seen[p] = true
+            for q in tris:
+                if not q[0].has_point(p): continue
+                var w := Geometry3D.get_triangle_barycentric_coords(Plane(q[1], q[2], q[3]).project(p), q[1], q[2], q[3])
+                if absf(Plane(q[1], q[2], q[3]).distance_to(p)) < 0.03 and w.x >= 0.0 and w.y >= 0.0 and w.z >= 0.0:
+                    out += 1
+                    break
+    return out
 
 func _trips() -> String:
     _whole()

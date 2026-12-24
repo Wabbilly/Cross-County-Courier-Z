@@ -504,7 +504,7 @@ var CFG := {
         # the same damage from close by, in the garage and after a run (note N46, scripts/car_wear.gd). A run does not read this.
         "close": {"scuff_at": 0.12,                 # a zone hit this much has scraped paint, long before it dents
             "scuff": [0.8, 1.15], "lift": 0.0025,   # how big a scrape is next to its dent, and how far it stands off the paint (metres)
-            "grid": [0.09, 0.2], "shade": 1.6,    # the longest edge left round a dent, and under a scrape (metres); how much stronger than real its light and shade are
+            "grid": [0.09, 0.2], "grid_run": 0.17, "shade": 1.6,    # the longest edge left round a dent, and under a scrape (metres), and round a door's dent in a run; how much stronger than real its light and shade are
             "grime": 0.85, "grime_size": 0.75,      # the most dirt there can be, and how often its picture repeats in a metre
             "smoke": "8c8a86a0", "tap": 46.0},      # the engine's smoke against a dark wall; how near a damaged spot a tap has to be (pixels) to open Service
         "mend": {"secs": 0.24, "gap": 0.09, "from": 0.6},      # torn parts going back on after a repair: seconds each, seconds apart, from how far off (metres)

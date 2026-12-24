@@ -64,6 +64,7 @@ func _ready() -> void:
     if models.is_empty():      # (the first run) the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
         Buzz.go(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
         _others()
+        if run.get("rig"): run.rig.ready_doors()      # (the "car-touchups" chat, note N48: the doors' dents)
     told.kinds = kept.size()
     told.ms = Time.get_ticks_msec() - t0
     if stage.get_child_count() == 0: return queue_free()

@@ -7,6 +7,7 @@ extends RefCounted
 # the trunk lid and the nose are; the trip test (scripts/trip_test_car.gd) checks every part against the car, with every tier that could be in its way.
 
 const LID := ["spare", "ducktail", "toolbox", "locker", "straps"]      # these ride on the trunk lid and lift with it
+const ON_PANEL := {"airhorn": "fenL"}      # stands on a panel that can be torn off: it leaves with it (note N48). The lid's own hang on the lid; the rest are bolted to the body
 const LID_AT := Vector3(-1.47, 1.05, 0.0)
 const FROM_SEAT := ["horns", "airhorn"]      # seen over the hood from the driver's seat
 
