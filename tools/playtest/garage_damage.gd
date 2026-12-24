@@ -5,9 +5,12 @@ extends Node
 # Writes <out>/<state>[_<fit>]_<view>.png and prints draw calls and triangles of each.
 #   --states=   new, hurt (light wear, dents, a crack), bad (heavy wear, parts gone, smoke), wreck (towed in), partial (half of that paid for), full (all of it),
 #               or your own the way parts.tscn takes them: dmg.hood:2+glass.ws:1+health:0.3
-#   --views=    jobs, custom, service, trailer (with one on the hitch), gun, engine, extras, or a page of a group: armor/plate, gun/headgun, wheels/tank ...
+#   --views=    jobs, custom, service, trailer (with one on the hitch), gun, engine, extras, trunk, seat (open and empty), trunk/load, seat/item, seat/helpless, seat/armed (with that in it),
+#               or a page of a group: armor/plate, gun/headgun, wheels/tank ...
 #   --fit=      front:4+engine:3 , several with commas: every state is taken with each. Extras: x.horns
+#   --towing=   with a trailer on the hitch as well: Flatbed, Box or Tanker
 #   --noui      only the room      --film=repair   every frame of a full repair on the first state and view
+#   --film=open     every frame of what the view opens swinging open and shut again (trunk, seat)
 
 var main: Node
 var out := "/tmp/garage"
@@ -15,6 +18,7 @@ var states := ["new", "hurt", "bad", "wreck", "partial", "full"]
 var views := ["service"]
 var fits := [""]
 var film := ""
+var towing := ""
 
 func _ready() -> void:
     for a in OS.get_cmdline_user_args():
@@ -24,6 +28,7 @@ func _ready() -> void:
         if a.begins_with("--views="): views = Array(v.split(","))
         if a.begins_with("--fit="): fits = Array(v.split(","))
         if a.begins_with("--film="): film = v
+        if a.begins_with("--towing="): towing = v
     DirAccess.make_dir_recursive_absolute(out)
     main = load("res://scripts/main.gd").new()
     add_child(main)
@@ -73,7 +78,8 @@ func _go() -> void:
                 put(state, fit)
                 await _open(v)
                 if film != "":
-                    await _film()
+                    if film == "open": await _film_open(v.get_slice("/", 0))
+                    else: await _film()
                     return
                 await _frames(75)      # (long enough for the smoke to stand)
                 await _take(("%s_%s_%s" % [state, fit, v] if fit != "" else "%s_%s" % [state, v]).replace(":", "").replace("/", "-"))
@@ -88,18 +94,31 @@ func _open(v: String) -> void:
             Game.refresh_board()
             for j in Game.board_for("trailer"):
                 if Game.take_job(int(j.id)): break
-    main.go("garage", {"tab": g if g in ["jobs", "custom", "service"] else ("jobs" if g == "trailer" else "custom")})
+    var spot := g in ["trailer", "trunk", "seat"]
+    if towing != "": _load("trailer", towing)
+    if spot and v.contains("/"): _load(g, v.get_slice("/", 1))
+    main.go("garage", {"tab": g if g in ["jobs", "custom", "service"] else ("jobs" if spot else "custom")})
     await _frames(3)
     var home: Node = main.current
-    if v.contains("/"):
+    if v.contains("/") and not spot:
         home.sub[g] = v.get_slice("/", 1)
         home.trying = false
+    if film == "open": return
     if not g in ["jobs", "custom", "service"]: home._pick(g)
-    if v.contains("/"):
+    if v.contains("/") and not spot:
         home.trying = false
         home.refresh()
     if OS.get_cmdline_user_args().has("--noui"): home.layer.visible = false
     home._place_camera(1.0)
+
+# Puts something in the trunk or on the back seat: trunk/load, seat/item, seat/helpless, seat/armed.
+func _load(slot: String, what: String) -> void:
+    var kind := "" if what in ["load", "item"] else what
+    for turn in range(400):
+        seed(turn)
+        Game.refresh_board()
+        for j in Game.board_for(slot):
+            if (j.trailer if slot == "trailer" else j.person) == kind and Game.take_job(int(j.id)): return
 
 func _film() -> void:      # a full repair, frame by frame
     await _frames(60)
@@ -108,6 +127,13 @@ func _film() -> void:      # a full repair, frame by frame
     Depot.fill("health")
     home.refresh()
     for i in range(6, 60): await _take("film_%03d" % i, false)
+    get_tree().quit()
+
+func _film_open(spot: String) -> void:
+    await _frames(60)
+    for i in range(100):
+        if i in [4, 60]: main.current._pick(spot)
+        await _take("film_%03d" % i, false)
     get_tree().quit()
 
 func _frames(n: int) -> void:

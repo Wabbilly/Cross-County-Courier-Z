@@ -80,9 +80,8 @@ var bolt_time := 0.0
 var dirt := -1.0         # how much of it is on the car (CarWear.soil), and the picture that says so to every material
 var dirt_mask: ImageTexture
 var smoke: CPUParticles3D
-var hood_open := 0.0     # how far open_part() was asked to open them, without what a dent adds
-var lid_open := 0.0
-var lid_tween := {}
+var lids := {}           # what open_part() has moved: id -> {"open": asked to be, "k": how far it is (1 = open), "from": where this move began, "t": seconds into it, "going"}
+var dome: SpotLight3D    # the cabin light that comes on with the back door
 # headlight guns: set nose_out and they run out or back in by themselves; nose_k is how far they are (1 = out, ready to fire)
 const NOSE_RUN := 0.31          # how far the barrels slide, as exported (shut) to out
 const NOSE_TIP := [0.0, 0.19, 0.225, 0.265, 0.275]      # each tier's muzzle ahead of the gun's own pivot
@@ -156,6 +155,7 @@ func _process(dt: float) -> void:
     crew.has_shades = bool(look.get("shades", false))
     crew.update(dt)
     _nose(dt)
+    if not lids.is_empty(): _swing(dt)
     if not bolting.is_empty(): _bolt(dt)
 
 func _index(n: Node) -> void:
@@ -306,24 +306,65 @@ func engine_bay(on: bool) -> void:
             for n in by_name[id]:
                 n.visible = on or (tier >= THROUGH_HOOD and id != "EngineBay")
 
-func open_part(id: String, angle: float) -> void:
-    var n := part(id)
-    if not n:
-        return
-    if id == "Hood":
-        hood_open = angle
-        if angle != 0.0: engine_bay(true)
-    else: lid_open = angle
-    var shut := angle == 0.0
-    if state_of("hood" if id == "Hood" else "lid") > 0:
-        angle += ZONE_NODES["hood" if id == "Hood" else "lid"].ajar.z      # a dented lid never quite shuts
-    if lid_tween.has(id) and lid_tween[id].is_valid(): lid_tween[id].kill()
-    var tw := create_tween()
-    lid_tween[id] = tw
-    tw.tween_property(n, "rotation:z", angle, 0.45).set_trans(Tween.TRANS_SINE)
-    if id == "Hood" and shut:
-        tw.tween_callback(func(): engine_bay(gone("hood")))      # (a torn-off hood shows the engine for good)
+# What opens in the garage: hinge, angle and speed are the Dev Tool's (Game.CFG.lids). The gun-side doors are welded shut and are not in there (note N2).
+const LIDS := {"Hood": "hood", "TrunkLid": "lid", "Door_RL": "dRL"}      # pivot -> its zone of damage
 
+func open_part(id: String, open: bool) -> void:
+    if not part(id) or is_open(id) == open: return
+    if not lids.has(id): lids[id] = {"k": 0.0}
+    lids[id].merge({"open": open, "from": lids[id].k, "t": 0.0, "going": true}, true)
+    if id == "Hood" and open: engine_bay(true)
+    _hang(id)
+
+func is_open(id: String) -> bool: return lids.has(id) and lids[id].open      # asked to be
+
+func _swing(dt: float) -> void:
+    for id in lids:
+        var l: Dictionary = lids[id]
+        if not l.going: continue
+        l.t += dt
+        var how: Dictionary = Game.CFG.lids[id]
+        var t: float = l.t / float(how.secs if l.open else how.shut)
+        if not how.has("over"):      # a lid on its springs: eases in and out
+            l.k = lerpf(l.from, 1.0 if l.open else 0.0, smoothstep(0.0, 1.0, t))
+            l.going = t < 1.0
+        elif l.open:                 # a door swings out to its check strap, a little past it and back
+            var u := minf(t, 1.0) - 1.0
+            var c := 1.70158 * float(how.over)
+            l.k = l.from + (1.0 - l.from) * (1.0 + (c + 1.0) * u * u * u + c * u * u)
+            l.going = t < 1.0
+        else:                        # and is pushed shut: it slams and jumps once or twice
+            var after := maxf(0.0, float(l.t) - float(how.shut))
+            l.k = l.from * (1.0 - pow(t, 2.2)) if t < 1.0 else float(how.bounce) * float(l.from) * exp(-9.0 * after) * absf(sin(18.0 * after))
+            l.going = after < 0.5
+        if not l.going: l.k = 1.0 if l.open else 0.0
+        _hang(id)
+        if id == "Hood" and not l.going and not l.open: engine_bay(gone("hood"))      # (a torn-off hood shows the engine for good)
+
+# Puts a hinged part where it belongs: how far it stands open, from where a dent leaves it hanging.
+func _hang(id: String) -> void:
+    var n := part(id)
+    var def: Dictionary = ZONE_NODES[LIDS[id]]
+    var k: float = lids[id].k if lids.has(id) else 0.0
+    n.rotation = def.ajar if state_of(LIDS[id]) > 0 else Vector3.ZERO
+    if k > 0.0: n.rotation += Game.CFG.lids[id].turn * k
+    if id != "Door_RL" or not lids.has(id): return
+    part("DoorHole_RL").visible = k <= 0.0 and not lids[id].open      # the body's skin behind it would close the doorway
+    if not dome: dome = _dome_light()
+    dome.visible = k > 0.0
+    dome.light_energy = float(Game.CFG.lids.dome.energy) * clampf(k, 0.0, 1.0)
+
+# The light in the roof that comes on with the back door, so what is on the seat can be seen.
+func _dome_light() -> SpotLight3D:
+    var how: Dictionary = Game.CFG.lids.dome
+    var l := SpotLight3D.new()
+    l.position = how.at
+    l.rotation_degrees = how.turn
+    l.light_color = Color(how.color)
+    l.spot_angle = float(how.angle)
+    l.spot_range = float(how.range)
+    part("Body").add_child(l)
+    return l
 
 # ---------- headlight guns: the door in the grille folds down, then the barrel slides out. They sit in the headlights, so a torn-off bumper does not touch them.
 func _nose(dt: float) -> void:
@@ -435,9 +476,8 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
                 if h is MeshInstance3D and String(h.name).begins_with("Holes_L"):
                     _set_dented(h, dents, "%s:%d:%s" % [zone, st, h.name])
         if def.has("ajar"):
-            var p := part(def.pivot)
-            if p and not (zone == "hood" and hood_open != 0.0) and not (zone == "lid" and lid_open != 0.0):
-                p.rotation = def.ajar if st > 0 else Vector3.ZERO
+            if LIDS.has(def.pivot): _hang(def.pivot)
+            else: part(def.pivot).rotation = def.ajar if st > 0 else Vector3.ZERO
         if def.has("sag"):
             for n in pivots:
                 if not rest.has(n):
@@ -447,7 +487,7 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
     if close_up: _set_worn_front()
     if gone("hood"):
         engine_bay(true)
-    elif hood_open == 0.0:
+    elif not is_open("Hood") and not (lids.has("Hood") and lids.Hood.going):
         engine_bay(false)
     for k in GLASS_NODES:
         var gs: int = Game.glass_state(k)
@@ -581,14 +621,14 @@ func _bolt(dt: float) -> void:
             landed = true
     if landed:
         bolting = bolting.filter(func(b): return not b.has("done"))
-        if bolting.is_empty(): engine_bay(hood_open != 0.0 or gone("hood"))
+        if bolting.is_empty(): engine_bay(is_open("Hood") or gone("hood"))
         Sfx.play("fit", 0.08, 0.05)
 
 func finish_bolts() -> void:
     for b in bolting:
         b.node.position = b.to
         b.node.visible = true
-    if not bolting.is_empty(): engine_bay(hood_open != 0.0 or gone("hood"))
+    if not bolting.is_empty(): engine_bay(is_open("Hood") or gone("hood"))
     bolting = []
 
 func _dented(src: Mesh, dents: Array) -> ArrayMesh:

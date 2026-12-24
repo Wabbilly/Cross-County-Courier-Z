@@ -23,6 +23,8 @@ const SPOTS := [
 const VIEWS := {
     "jobs": [0.656, 0.189, 9.76, Vector3(-0.25, 0.92, 0.7)],
     "trailer": [0.72, 0.15, 10.2, Vector3(-0.35, 1.1, 2.4)],      # with one on the hitch
+    "trunk": [0.42, 0.42, 6.6, Vector3(0.0, 0.85, 1.35)], "trunk_towing": [0.86, 0.52, 6.2, Vector3(0.0, 0.85, 1.45)],      # (past the corner of a tall trailer)
+    "seat": [-1.56, 0.2, 4.0, Vector3(-0.35, 0.85, 0.65)],      # both look into what stands open
     "custom": [2.62, 0.14, 6.9, Vector3(0.15, 0.62, -0.4)],
     "service": [2.62, 0.2, 8.0, Vector3(0.15, 0.62, -0.4)],
     "front": [2.62, 0.157, 7.2, Vector3(0.15, 0.62, -0.4)], "plate": [-1.95, 0.16, 7.4, Vector3(0, 0.7, 0.1)], "win": [-1.95, 0.2, 6.4, Vector3(0, 0.95, 0.1)],
@@ -67,6 +69,7 @@ var hint := {}                # the first-time hint on this page (Hints.strip)
 var drop_armed := false       # dropping a load for good needs a second tap
 var scroll_at := 0.0
 var were_off := []            # the parts that were torn off when the car was last drawn: what is no longer among them has just been bolted back on
+var just_loaded := ""         # the spot a load has just gone into: it stays open for a moment
 var press := Vector2.INF      # where a finger went down on the room, until it moves
 
 func _ready() -> void:
@@ -282,6 +285,9 @@ func open_tab(id: String) -> void:
 # Opens a spot's sheet ("" goes back to the tab). Picking the open one closes it.
 func _pick(id: String) -> void:
     var was := sel
+    if just_loaded != "":
+        just_loaded = ""
+        _look_at_tab.call_deferred()
     sel = "" if id == sel else id
     if sel != "" and String(_spot(sel)[4]) != "":
         tab = String(_spot(sel)[4])
@@ -301,8 +307,10 @@ func _view(id: String) -> void:
 
 func _look_at_tab() -> void:
     var open := sel
-    rig.open_part("TrunkLid", -1.1 if tab == "jobs" and open in ["", "trunk"] and _filling() == "trunk" else 0.0)
-    rig.open_part("Hood", 0.95 if open == "engine" else 0.0)
+    var into := _opened()
+    rig.open_part("TrunkLid", into == "trunk")
+    rig.open_part("Door_RL", into == "seat")
+    rig.open_part("Hood", open == "engine")
     if open in ["armor", "engine", "gun", "wheels", "crew"]:
         var slot := _open_slot(open)
         _view(slot if VIEWS.has(slot) else open)
@@ -313,8 +321,22 @@ func _look_at_tab() -> void:
         _view("paint" if e.is_empty() else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
     elif tab == "jobs" and open == "trailer" and Game.slot_job("trailer") != null:
         _view("trailer")
+    elif into in ["trunk", "seat"]:
+        _view("trunk_towing" if into == "trunk" and Game.slot_job("trailer") != null else into)
     else:
         _view(tab)
+
+# The storage spot that stands open (note N47): the one being filled or looked into, and for a moment the one something has just been put in.
+func _opened() -> String:
+    if tab != "jobs" or sel == "settings": return ""
+    return just_loaded if sel == "" and just_loaded != "" else _filling()
+
+func _put_in(slot: String) -> void:
+    just_loaded = slot
+    get_tree().create_timer(float(Game.CFG.lids.stay)).timeout.connect(func():
+        if not is_inside_tree() or just_loaded != slot: return
+        just_loaded = ""
+        _look_at_tab())
 
 # ---------- Jobs
 const ORDER := ["trailer", "trunk", "seat"]
@@ -464,7 +486,9 @@ func _tags_sheet(slot: String) -> void:
         _go("Too far", reach[0], func(): pass, false)
     else:
         _go("Load %s" % j.name, "%s, %s" % [UI.money(j.pay), near if near != "" else reach[0]], func():
-            if Game.take_job(int(j.id)): Sfx.play("load", 0.04)
+            if Game.take_job(int(j.id)):
+                Sfx.play("load", 0.04)
+                _put_in(slot)
             choice = {}
             sel = ""
             _look_at_tab()

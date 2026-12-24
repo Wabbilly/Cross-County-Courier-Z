@@ -465,6 +465,11 @@ var CFG := {
                 "brake_lamps": {"at": [-3.68, 1.15, 0.95], "size": [0.34, 0.2]}, "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}}}},
     # ---- visible damage (a proposal, see the overview). Every hit lowers health as before AND lands on zones of the car.
     # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
+    # what swings open in the garage, as in the Dev Tool: how far (radians on its hinge), seconds to open and to shut; a door also goes past its stop and jumps when it slams.
+    # "stay" = how long the one you have just loaded something into stays open, so you see it in there
+    "lids": {"Hood": {"turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
+        "Door_RL": {"turn": Vector3(0, -PI / 3.0, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035}, "stay": 1.1,
+        "dome": {"at": Vector3(-0.35, 1.3, -0.5), "turn": Vector3(-38, 90, 0), "color": "ffe2b0", "energy": 3.2, "angle": 62.0, "range": 1.7}},      # the cabin light that comes on with the back door
     "damage": {
         "dent_at": 0.4, "tear_at": 1.0, "crack_at": 0.45,
         "hud_worn": 0.7,            # between dented and torn: the HUD's car picture turns that stretch orange (yellow from dent_at, red at tear_at)

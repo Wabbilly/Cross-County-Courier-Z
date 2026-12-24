@@ -9,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_shown", "_parts", "_mend", "_tap", "_trips"] if one == "" else ["_" + one]):
+    for check in (["_shown", "_parts", "_mend", "_tap", "_opens", "_trips"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         var shape := t.get_window().content_scale_aspect
         t.get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP      # (a phone's shape, 390 by 844)
@@ -53,12 +53,16 @@ func _agrees(rig: CarRig) -> String:
         if z.begins_with("d"):      # and the body's skin behind the door does not cover the dent
             var behind := rig.part(String(rig.ZONE_NODES[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
             if (behind.mesh != rig.mesh0.get(behind, behind.mesh)) != (Game.zone_state(z) > 0): return "the skin behind %s does not follow its dents" % z
+    for z in ["dFL", "dFR", "dRR"]:      # these never open (a hard hit leaves the driver's own a little ajar)
+        var turn: Vector3 = CarRig.ZONE_NODES[z].get("ajar", Vector3.ZERO) if Game.zone_state(z) > 0 else Vector3.ZERO
+        if rig.part(CarRig.ZONE_NODES[z].pivot).rotation.distance_to(turn) > 0.001: return "door %s has moved" % z
+    if rig.part("Door_RL").visible and rig.part("DoorHole_RL").visible == rig.is_open("Door_RL"): return "the skin behind the back door is %s with the door %s" % ["drawn" if rig.part("DoorHole_RL").visible else "missing", "open" if rig.is_open("Door_RL") else "shut"]
     for z in ["hood", "lid"]:
         var n := rig.part(CarRig.ZONE_NODES[z].pivot)
-        var up: float = rig.hood_open if z == "hood" else rig.lid_open
+        var up := rig.is_open(CarRig.ZONE_NODES[z].pivot)
         var ajar: float = CarRig.ZONE_NODES[z].ajar.z if Game.zone_state(z) == 1 else 0.0
-        if up == 0.0 and n.visible and absf(n.rotation.z - ajar) > 0.002: return "the %s stands %.3f open" % [z, n.rotation.z]
-    if rig.part("EngineBay").visible != (Game.zone_torn("hood") or rig.hood_open != 0.0): return "the engine bay is %s" % ("drawn" if rig.part("EngineBay").visible else "missing")
+        if not up and n.visible and absf(n.rotation.z - ajar) > 0.002: return "the %s stands %.3f open" % [z, n.rotation.z]
+    if rig.part("EngineBay").visible != (Game.zone_torn("hood") or rig.is_open("Hood")): return "the engine bay is %s" % ("drawn" if rig.part("EngineBay").visible else "missing")
     for k in CarRig.GLASS_NODES:
         for pane in CarRig.GLASS_NODES[k]:
             for n in rig.all("Glass_" + pane):
@@ -280,6 +284,44 @@ func _tap() -> String:
     return ""
 
 # Looking never changes anything: to the map and back, out on the road and back, and a save from before.
+# Picking a storage spot opens what it is behind, and only that (note N47): the lid for the trunk, the driver-side back door for the back seat.
+func _stands(rig: CarRig, open: String) -> String:
+    for id in CarRig.LIDS:
+        var want: float = Game.CFG.lids[id].turn.length() if id == open else 0.0
+        var got: float = (rig.part(id).rotation - (CarRig.ZONE_NODES[CarRig.LIDS[id]].ajar if Game.zone_state(CarRig.LIDS[id]) > 0 else Vector3.ZERO)).length()
+        if rig.is_open(id) != (id == open) or (rig.part(id).visible and absf(got - want) > 0.002): return "%s stands %.2f open, not %.2f" % [id, got, want]
+    return _agrees(rig)
+
+func _opens() -> String:
+    var tries := 0
+    for dmg in [{}, {"dRL": 0.6, "lid": 0.6}, {"dRL": 1.0, "lid": 1.0, "hood": 1.0}]:
+        for loaded in [false, true]:
+            _whole()
+            Game.state.cargo = []
+            Game.state.at = "ABQ"
+            for i in range(200):
+                Game.refresh_board()
+                if not Game.board_for("trunk").is_empty() and not Game.board_for("seat").is_empty(): break
+            Game.state.dmg = dmg.duplicate()
+            var rig := await _open("jobs")
+            var home: Node = t.main.current
+            for step in [["trunk", "TrunkLid"], ["seat", "Door_RL"], ["trunk", "TrunkLid"], ["trailer", ""], ["seat", "Door_RL"], ["custom", ""], ["jobs", null], ["trunk", "TrunkLid"], ["service", ""]]:
+                if step[0] in ["custom", "jobs", "service"]: home.open_tab(step[0])
+                else: home._pick(step[0])
+                if loaded and step[1] and Game.slot_job(step[0]) == null:
+                    for j in Game.board_for(step[0]):
+                        if Game.take_job(int(j.id)): break
+                home.refresh()
+                await t.get_tree().create_timer(1.5).timeout
+                home.refresh()      # (the car is put together again on every refresh: what is open stays open)
+                if step[1] == null: continue
+                var why := _stands(rig, step[1])
+                if why != "": return "%s picked, damage %s, %s: %s" % [step[0], dmg, "loaded" if loaded else "empty", why]
+                if step[1] == "TrunkLid" and rig.part("TrunkLid").visible == Game.zone_torn("lid"): return "a torn-off lid is drawn over the open trunk"
+                tries += 1
+    print("TRIP garage doors: %d picks opened the trunk or the back door and nothing else, and shut it again after" % tries)
+    return ""
+
 func _trips() -> String:
     _whole()
     Game.wreck_damage()
