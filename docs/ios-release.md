@@ -214,7 +214,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 3. (Done Dec 23, 2026: "Depot full screen" and "Bonus reward") (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
    The three IDs go into `real` in `CFG.store.ios`; `CFG.store.ids` keeps the test ones in use until the release build: showing real ads
    while testing can get an AdMob account suspended.
-4. (Dec 23, 2026: all three are there as drafts, NOT published yet: "Courier Z Europe", "Courier Z US states", "Courier Z tracking explainer") (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
+4. (Done Dec 24, 2026, published with Billy's yes: "Courier Z Europe", "Courier Z US states", "Courier Z tracking explainer". Leave them as they are until after release) (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
    IDFA explainer message. Without them the consent form has nothing to show.
 5. Done (Dec 23, 2026): https://wabbilly.github.io/privacy.html and https://wabbilly.github.io/support.html, from the repo Wabbilly/wabbilly.github.io
    (`build.py` there writes them). The App Store requires the privacy link for an app with ads, and AdMob asks for it too.
