@@ -94,7 +94,7 @@ func _presets() -> String:
         var features: String = f.get_value(p, "custom_features", "")
         var out: bool = String(f.get_value(p, "exclude_filter", "")).contains("phone_test/*")
         seen[name] = true
-        if String(f.get_value(p + ".options", "application/app_store_team_id", "")) != "": return "a Team ID is written into export_presets.cfg"
+        if name != "iOS" and String(f.get_value(p + ".options", "application/app_store_team_id", "")) != "": return "a Team ID is written into the preset %s, only the App Store one has it" % name
         for use in ["camera", "microphone", "photolibrary"]:
             if String(f.get_value(p + ".options", "privacy/%s_usage_description" % use, "")) == "": return "the App Store wants words about the %s in the preset %s" % [use, name]
         for api in ["file_timestamp", "system_boot_time", "disk_space"]:

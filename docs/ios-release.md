@@ -110,8 +110,8 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
 ## What is already in the repo
 
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
-  The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` is left empty
-  on purpose, so nothing can be exported or signed by accident.
+  The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` has
+  Billy's Team ID since Dec 24. In `iOS Test` it stays empty: the double-click file fills that one in on the Mac.
 - `assets/app/`: the real app icon and launch image since Dec 24 (Billy's pick: the game's own car on a sunburst). `icon_1024.png`,
   `icon_1024_dark.png` and `icon_1024_tinted.png` go into the preset `iOS`, `icon_test_1024.png` (yellow TEST band) into `iOS Test`. Godot makes
   every iPhone and iPad size out of them. `splash.png` is what the title screen paints first, stretched over the whole screen
@@ -198,9 +198,9 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 7. Decided (Dec 23, 2026): the contact email is contact.wabbilly@gmail.com, the website is a GitHub Pages site, wabbilly.github.io.
 
 ### 2. Apple
-1. (Dec 23, 2026: Billy has signed up, waiting for Apple's approval) (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
+1. (Done Dec 24, 2026: approved, as an individual, renews Dec 24, 2027) (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
    two-factor sign-in.
-2. (account) Find your Team ID (10 characters) under Membership details. It goes in `export_presets.cfg` as
+2. (Done Dec 24, 2026: 7DJ29R83T7, in the preset `iOS`) (account) Find your Team ID (10 characters) under Membership details. It goes in `export_presets.cfg` as
    `application/app_store_team_id`.
 3. On the Mac: install Xcode from the Mac App Store, open it once, accept the licence, and sign in with your Apple ID
    under Xcode, Settings, Accounts. Then run once in Terminal: `sudo xcode-select -switch /Applications/Xcode.app`
@@ -214,7 +214,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 8. (account) In App Store Connect, Users and Access, Sandbox: create a sandbox tester, to try the purchase without paying.
 
 ### 3. Google AdMob
-1. (Done Dec 23, 2026: account made, payment details in, waiting for Google's check) (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
+1. (Done Dec 23, 2026: account made, payment details in; approved by Google Dec 24) (account) Create an AdMob account at admob.google.com and fill in payments and tax details.
 2. (Done Dec 23, 2026, as "not published yet". Link it to the App Store once the game is out: only then does Google review it and serve ads fully) (account) Add an iOS app in AdMob. It gives you an App ID (`ca-app-pub-...~...`).
 3. (Done Dec 23, 2026: "Depot full screen" and "Bonus reward") (account) Create two ad units for that app: one Interstitial, one Rewarded. Each gives an ID (`ca-app-pub-.../...`).
    The three IDs go into `real` in `CFG.store.ios`; `CFG.store.ids` keeps the test ones in use until the release build: showing real ads
