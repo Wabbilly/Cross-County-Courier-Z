@@ -205,7 +205,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 3. On the Mac: install Xcode from the Mac App Store, open it once, accept the licence, and sign in with your Apple ID
    under Xcode, Settings, Accounts. Then run once in Terminal: `sudo xcode-select -switch /Applications/Xcode.app`
 4. On the iPhone: turn on Developer Mode (Settings, Privacy & Security, Developer Mode), plug it into the Mac and tap Trust.
-5. (account) In App Store Connect: accept the agreements, and complete the Paid Apps agreement with tax and banking.
+5. (Done Dec 24, 2026: Free and Paid Apps agreements, bank account and W-9 all "Active") (account) In App Store Connect: accept the agreements, and complete the Paid Apps agreement with tax and banking.
    In-app purchases do not work without it, even in a free app.
 6. (account) In App Store Connect: create the app record (name, bundle identifier, primary language, an SKU of your choice).
 7. (account) In App Store Connect, under the app's In-App Purchases: create one Non-Consumable with product ID
