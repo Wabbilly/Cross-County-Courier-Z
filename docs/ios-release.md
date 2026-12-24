@@ -112,8 +112,12 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
 - `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
   The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` is left empty
   on purpose, so nothing can be exported or signed by accident.
-- `assets/app/icon_1024.png` and `assets/app/splash.png`: placeholder icon and launch image, drawn by
-  `tools/ios/make_icons.py`. Replace them with real art (same names, 1024 x 1024, no transparency in the icon).
+- `assets/app/`: the real app icon and launch image since Dec 24 (Billy's pick: the game's own car on a sunburst). `icon_1024.png`,
+  `icon_1024_dark.png` and `icon_1024_tinted.png` go into the preset `iOS`, `icon_test_1024.png` (yellow TEST band) into `iOS Test`. Godot makes
+  every iPhone and iPad size out of them. `splash.png` is what the title screen paints first, stretched over the whole screen
+  (`boot_splash/stretch_mode` in project.godot, which the presets follow). All of them are made by `tools/ios/make_icons.py --godot <godot>`;
+  its switches are at the top of the file. Run it again after a change to the car's look or to `TitleScreen._paint_dusk`.
+  Not possible from Godot 4.6: Apple's layered icon file (Icon Composer, Liquid Glass). Apple still takes flat pictures.
 - `scripts/store.gd` (autoload `Store`): ads and the remove-ads purchase behind one switch, `CFG.store.mode` in
   `scripts/game.gd`:
   - `"off"`: no ads, nothing for sale. The Mac build, the trip test and the test app are always this.

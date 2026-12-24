@@ -1,0 +1,6 @@
+[
+  {"name": "car", "eye": [2.5, 0.95, -4.9], "at": [-0.02, 0.75, -1.2], "fov": 50, "roll": -8, "gun": 50, "look": {"front": 0, "plate": 2, "win": 2, "roof": 2, "engine": 4, "rim": 2, "gun": 4, "headgun": 4, "fuel": 2, "gloves": true, "shades": true}, "lamps": {"key": {"from": [1.5, 5.5, -7], "color": "fff0dc", "energy": 1.0}, "rim": {"from": [4, 2.5, 6], "color": "ffb070", "energy": 0.55}, "fill": {"from": [7, 1.5, -3], "color": "b4ccff", "energy": 0.55}}, "ambient": "8088b0", "ambient_energy": 0.45, "passes": ["beauty", "id", "normal"]},
+  {"name": "hand_l", "car": false, "eye": [0, 1.0, -6], "at": [0, 1.2, 0], "fov": 30, "lamps": {"key": {"from": [3, 4, -6], "color": "ffffff", "energy": 1.1}}, "zombies": [{"body": 0, "clip": "hang", "at": 0.7, "pos": [0, 0, 0], "turn": 150, "look": 15}]},
+  {"name": "hand_r", "car": false, "eye": [0, 1.0, -6], "at": [0, 1.2, 0], "fov": 30, "lamps": {"key": {"from": [3, 4, -6], "color": "ffffff", "energy": 1.1}}, "zombies": [{"body": 0, "clip": "hang", "at": 0.3, "pos": [0, 0, 0], "turn": 180, "look": 14}]},
+  {"name": "dusk", "dusk": [1320, 2868]}
+]

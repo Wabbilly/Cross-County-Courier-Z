@@ -118,7 +118,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   and a junction plaque where the trip changes highway. An exit in `data/world.json` may carry `num` to show its number. State lines and exits are in
   `data/world.json` (see below); the positions are approximate.
 - `export_presets.cfg`: the iOS export preset (bundle identifier `com.wabbilly.crosscountrycourierz`; the Team ID is left empty for Billy).
-  `assets/app/`: placeholder icon and launch image, drawn by `tools/ios/make_icons.py`.
+  `assets/app/`: the app icon (default, dark, tinted, and one for the test app) and the launch image, made by `tools/ios/make_icons.py` from the game's own car.
 - Sound: `scripts/sfx.gd` plays the recordings in `assets/audio/` (sources and licences: `CREDITS.md` there; how each is made: `tools/audio/`). `scripts/run_sound.gd` runs the engine, wind, tires and the engines of others.
 - `assets/vehicles/roadster.glb`: the rival roadster, built by `tools/make_roadster.py`.
 
