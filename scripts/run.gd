@@ -514,6 +514,7 @@ func _damage(z: Dictionary, dmg: float) -> void:
 
 func _process(dt: float) -> void:
     dt = boss.slow(raiders.slow(minf(dt, 0.05)))      # (a hit on a bike holds the picture for a blink)
+    if over != "": rig.ready_wear()      # the car as the next screen shows it from close by, a panel a frame
     if ramp_drive.drive(dt): return      # coming down the on-ramp or up the exit: the run waits
     var C: Dictionary = Game.CFG
     # ----- speed and distance

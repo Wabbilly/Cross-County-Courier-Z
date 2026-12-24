@@ -108,12 +108,20 @@ func _shown() -> String:
     var run: Node = t.main.current
     run.prog = run.miles * 0.4
     run.over = "wreck"
+    Game.wreck_damage()
+    var kept: Dictionary = CarWear.made.duplicate()
+    CarWear.made.clear()
+    for i in range(60): run.rig.ready_wear()      # (a run that is over does this once a frame)
+    var ready: int = CarWear.made.size()
     run._summary()
     await t._frames(4)
     var after := {}
     for n in run.find_children("*", "", true, false):
         if n is GarageRoom: after = {"rig": _car_in(n)}
     if after.is_empty() or after.rig == null: return "no car on the screen after a wreck"
+    if ready == 0: return "the panels of a wrecked car were not worked out before its screen came up"
+    if CarWear.made.size() != ready: return "%d panels were still worked out as the screen after a wreck came up" % (CarWear.made.size() - ready)
+    CarWear.made.merge(kept)
     if not after.rig.close_up or run.rig.close_up: return "the close-up look is on the wrong car"
     if not Game.zone_torn("hood") or not Game.zone_torn("bumpF") or Game.glass_state("ws") != 2: return "a wreck did not take the hood, the bumper and the windshield"
     why = _agrees(after.rig)

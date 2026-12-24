@@ -70,6 +70,8 @@ var look := {}
 var base_y := {}
 var bay_open := false
 var rest := {}           # name -> the transform the node was exported with
+var getting_ready := false
+var to_wear: Array = []  # ready_wear(): zones still to look at, and meshes still to make
 var shown_dmg := {}      # zone -> state currently drawn
 var mesh0 := {}          # node -> its undamaged mesh
 var dent_cache := {}     # "node id:level" -> dented mesh
@@ -523,7 +525,7 @@ func ready_doors() -> void:
 func _dent_door(skin: MeshInstance3D, zone: String, st: int) -> Array:
     var dents := CarWear.spots(self, skin, zone, st).filter(func(s): return s.h > 0.0)
     _wear_mesh(skin, dents, "run %s:%d" % [zone, st], "")
-    _push_behind(skin, dents, "run %s:%d" % [zone, st])
+    for w in _behind(skin, dents, "run %s:%d" % [zone, st]): _wear_mesh(w[0], w[1], w[2], w[3])
     return dents
 
 func _ripped_owner(holes: Node) -> bool:
@@ -563,27 +565,32 @@ func _set_dented(n: MeshInstance3D, dents: Array, key: String) -> void:
 
 # The same from close by (scripts/car_wear.gd): "" leaves the mesh as it was exported.
 func _set_worn(n: MeshInstance3D, zone: String, st: int) -> void:
+    for w in _worn(n, zone, st): _wear_mesh(w[0], w[1], w[2], w[3])
+
+# What that comes to: [the mesh, its dents and scrapes, its name in the store, whose scrapes].
+func _worn(n: MeshInstance3D, zone: String, st: int) -> Array:
     var at := [] if whole.has(zone) else CarWear.spots(self, n, zone, st)
     var key := "%s:%d:%s:%d" % [zone, st, n.name, at.size()]
-    _wear_mesh(n, at, key, zone)
+    var out := [[n, at, key, zone]]
     var plate := "Plate_T%d_" % int(look.get("plate", 0))
     for p in n.get_parent().get_children():      # the plating over it takes the scrapes, but nothing dents that
         if p is MeshInstance3D and p.mesh and String(p.name).begins_with(plate):
             var hits := [] if whole.has(zone) else CarWear.spots(self, p, zone, st)
             hits = hits.slice(0, ceili(hits.size() * 0.5)).map(func(s): return {"c": s.c, "d": s.d, "r": s.r, "h": 0.0})
-            _wear_mesh(p, hits, key + " " + p.name, zone)
-    if zone.begins_with("d"): _push_behind(n, at.filter(func(s): return s.h > 0.0), key)
+            out.append([p, hits, key + " " + p.name, zone])
+    if zone.begins_with("d"): out.append_array(_behind(n, at.filter(func(s): return s.h > 0.0), key))
+    return out
 
 # The body's own skin is 5 mm behind a door's: it goes in as well, or it would hide the dent.
-func _push_behind(skin: MeshInstance3D, dents: Array, key: String) -> void:
+func _behind(skin: MeshInstance3D, dents: Array, key: String) -> Array:
     var behind := part(String(skin.name).replace("Door_", "DoorHole_").trim_suffix("_Skin")) as MeshInstance3D
-    if behind == null: return
+    if behind == null: return []
     var off := -behind.position      # (from the door's own space to that of the body, as if it were shut)
     var up: Node = skin
     while up is Node3D and up != behind.get_parent():
         off += up.position
         up = up.get_parent()
-    _wear_mesh(behind, dents.map(func(s): return {"c": s.c + off, "d": s.d, "r": s.r * 1.2, "h": s.h * 1.25 + 0.014}), key + " behind", "")
+    return [[behind, dents.map(func(s): return {"c": s.c + off, "d": s.d, "r": s.r * 1.2, "h": s.h * 1.25 + 0.014}), key + " behind", ""]]
 
 func _wear_mesh(n: MeshInstance3D, at: Array, key: String, zone: String) -> void:
     if not mesh0.has(n): mesh0[n] = n.mesh
@@ -593,12 +600,34 @@ func _wear_mesh(n: MeshInstance3D, at: Array, key: String, zone: String) -> void
     if not CarWear.made.has(key): CarWear.made[key] = CarWear.panel(mesh0[n], at, zone, 0.0 if close_up else float(Game.CFG.damage.close.grid_run))
     n.mesh = CarWear.made[key]
 
+# A run is over: every panel as the next screen will show it from close by, worked out one a frame while the car drives off, rolls over or stands still, so that
+# screen opens without a stop. Called every frame until then; what a tap skips is worked out on that screen, as it was.
+func ready_wear() -> void:
+    if not getting_ready:
+        getting_ready = true
+        for zone in ZONE_NODES:
+            if not gone(zone): to_wear.append(zone)
+    while not to_wear.is_empty():
+        if to_wear[-1] is String:      # a panel: what has to be made for it
+            var zone: String = to_wear.pop_back()
+            var skin := _zone_skin(zone) if zone != "bumpF" else _front_piece()
+            if skin: to_wear.append_array(_worn(skin, zone, state_of(zone)).filter(func(w): return not w[1].is_empty() and not CarWear.made.has(w[2])))
+            if to_wear.is_empty() or not to_wear[-1] is String: return      # (finding where the dents go takes a moment too)
+            continue
+        var w: Array = to_wear.pop_back()
+        CarWear.made[w[2]] = CarWear.panel(mesh0.get(w[0], w[0].mesh), w[1], w[3])
+        return
+
 func _set_worn_front() -> void:      # the front end has no panel that dents, it sags; its biggest piece gets the scrapes
     if gone("bumpF"): return
+    var big := _front_piece()
+    if big: _set_worn(big, "bumpF", state_of("bumpF"))
+
+func _front_piece() -> MeshInstance3D:
     var big: MeshInstance3D = null
     for n in _zone_pivots("bumpF"):
         if n is MeshInstance3D and n.mesh and (big == null or n.mesh.get_aabb().get_volume() > big.mesh.get_aabb().get_volume()): big = n
-    if big: _set_worn(big, "bumpF", state_of("bumpF"))
+    return big
 
 # Where each zone and pane is on the car (car space) and which way it looks: a tap on a damaged one opens Service in the garage.
 const PLACE := {"hood": [Vector3(1.8, 0.98, 0), Vector3(0.2, 1, 0)], "lid": [Vector3(-2.15, 1.0, 0), Vector3(-0.2, 1, 0)], "roof": [Vector3(-0.4, 1.4, 0), Vector3.UP],
