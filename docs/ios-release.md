@@ -187,13 +187,13 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    with its own price text, which also covers other countries' prices.
 5. Decided (Dec 14, 2026): minimum iOS 17.0 is accepted. It is forced by the purchase plugin, and it leaves out phones
    that cannot run iOS 17 (iPhone 8, iPhone X and older).
-6. (decision, before paying Apple) Join as an individual or as a company. An individual's legal name is shown as the seller on the App Store. A company
-   needs a legal entity, a D-U-N-S number, a website and a work email on the company's own domain (developer.apple.com/programs/enroll, read Dec 23).
-   In the EU a seller who counts as a trader also has an address, phone number and email shown on the app's page.
+6. Decided (Dec 23, 2026): Billy joins Apple as an individual, so his legal name is shown as the seller on the App Store.
+   Still to decide with the app record: in the EU a seller who counts as a trader also has an address or P.O. box, phone number and email shown on the app's
+   page. The other way is not to sell there.
 7. Decided (Dec 23, 2026): the contact email is contact.wabbilly@gmail.com, the website is a GitHub Pages site, wabbilly.github.io.
 
 ### 2. Apple
-1. (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
+1. (Dec 23, 2026: Billy has signed up, waiting for Apple's approval) (account) Join the Apple Developer Program at developer.apple.com/programs ($99 a year). Your Apple ID needs
    two-factor sign-in.
 2. (account) Find your Team ID (10 characters) under Membership details. It goes in `export_presets.cfg` as
    `application/app_store_team_id`.
@@ -216,8 +216,9 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    while testing can get an AdMob account suspended.
 4. (account) In AdMob, Privacy & messaging: create and publish the consent message for Europe and US states, and the
    IDFA explainer message. Without them the consent form has nothing to show.
-5. A privacy policy page on the web. The App Store requires its link for an app with ads, and AdMob asks for it too.
-6. A small developer website that can host an `app-ads.txt` file. AdMob checks it against the website listed on your
+5. Done (Dec 23, 2026): https://wabbilly.github.io/privacy.html and https://wabbilly.github.io/support.html, from the repo Wabbilly/wabbilly.github.io
+   (`build.py` there writes them). The App Store requires the privacy link for an app with ads, and AdMob asks for it too.
+6. Half done (Dec 23, 2026): https://wabbilly.github.io/app-ads.txt is up and gets its line once there is a publisher ID. It is a small developer website that can host an `app-ads.txt` file. AdMob checks it against the website listed on your
    App Store page.
 
 ### 4. On the Mac, in Godot (I can do this part once your MacBook is linked, with your go-ahead for each install)
