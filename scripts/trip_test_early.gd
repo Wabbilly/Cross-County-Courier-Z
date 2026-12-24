@@ -11,7 +11,7 @@ func _init(test: Node) -> void:
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["boards", "pick", "part", "screens", "tag", "saves", "walk"]:
+    for check in ["boards", "pick", "part", "screens", "tag", "turn", "saves", "walk"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         if error != "": return "early, %s: %s" % [check, error]
@@ -231,4 +231,37 @@ func _walk() -> String:
     if not run.hud.hints.now("sway"): return "after that it is not mentioned at all"
     t.main.go("garage")
     await t._frames(3)
+    return ""
+
+# Jobs opens on whichever spot the picked load is for, close to the open back seat too: all three placards stay on the screen and apart when the car is turned.
+func _turn() -> String:
+    Game.new_game("FLG")
+    t.main.go("garage")
+    await t._frames(3)
+    var g = t.main.current
+    var jobs: Array = g.SPOTS.filter(func(s): return s[4] == "jobs")
+    var behind := 0
+    for open in g.ORDER:
+        g.open_tab("jobs")
+        g._pick(open)
+        await t._frames(3)
+        var free: Rect2 = g.frame.open_rect()
+        for pitch in [0.12, 0.4, 0.8]:
+            for k in range(36):
+                g.goal.yaw = TAU * k / 36.0
+                g.goal.pitch = pitch
+                g._place_camera(1.0)
+                g._place_tags()
+                var shown := []
+                for s in jobs:
+                    var b: Button = g.pins[s[0]]
+                    if g.cam.is_position_behind(g.rig.at(s[2])): behind += 1
+                    if not b.visible: return "the %s tag is gone with the %s open (turn %d)" % [s[1], open, k]
+                    var r := Rect2(b.position, b.size)
+                    if not free.encloses(r): return "the %s tag is off the screen with the %s open (turn %d)" % [s[1], open, k]
+                    for o in shown:
+                        if r.intersects(o): return "two tags overlap with the %s open (turn %d)" % [open, k]
+                    shown.append(r)
+    if behind == 0: return "no spot ever went behind the camera, so this proves nothing"
+    print("TRIP tags on Jobs: all three stay on the screen all the way round, %d times with a spot behind the camera" % behind)
     return ""

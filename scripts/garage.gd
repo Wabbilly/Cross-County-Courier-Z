@@ -1199,6 +1199,13 @@ func _placard(id: String, title: String, note: String, done: bool, lit: bool, up
 
 # The placards stand in one row above the car and one below it, each with a line to its spot. In a row they keep the order of
 # their spots on screen and push each other aside, so they never overlap and their lines do not cross.
+# Where a spot is on the screen. One that has gone behind the camera (turned round beside the open back seat) counts as off to its side, so its placard waits at the edge.
+func _spot_on_screen(w: Vector3) -> Vector2:
+    var seen := cam.global_transform.affine_inverse() * w
+    if seen.z < -cam.near: return _on_screen(w)
+    var open := frame.open_rect()
+    return Vector2(open.position.x if seen.x < 0.0 else open.end.x, open.get_center().y)
+
 func _place_tags() -> void:
     pin_lines = []
     var rows := {-1: [], 1: []}
@@ -1206,11 +1213,9 @@ func _place_tags() -> void:
         if not pins.has(s[0]):
             continue
         var b: Button = pins[s[0]]
-        var w := rig.at(s[2])
-        b.visible = not cam.is_position_behind(w)
-        if b.visible:
-            b.size = b.custom_minimum_size
-            rows[s[5]].append({"tag": b, "spot": _on_screen(w)})
+        b.visible = true
+        b.size = b.custom_minimum_size
+        rows[s[5]].append({"tag": b, "spot": _spot_on_screen(rig.at(s[2]))})
     var top := INF
     var low := -INF
     for i in range(8):
