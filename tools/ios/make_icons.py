@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the app icon (default, dark, tinted, and one marked TEST for the test app) and the launch image, into assets/app/.
+"""Makes the app icon (default, dark, tinted, and one marked TEST for the test app) and the launch image, into
+assets/app/, and the name of the game for the title screen, into assets/ui/.
 
     python3 tools/ios/make_icons.py --godot <path to Godot 4.6>        renders the car from the game, then paints
     python3 tools/ios/make_icons.py                                    paints again from the last renders
@@ -9,6 +10,7 @@ Switches:
     --look=gun:3,roof:4     other parts on it (front, plate, win, roof, engine, rim, gun, headgun, fuel, stance)
     --turn=50               how far the machine gun is swung out, degrees
     --z=ffe9bf --rays=d8371f,f0672a      colours of the Z and of the sunburst
+    --logo                  only the name for the title screen (assets/ui/title_logo.png), nothing else
     --work=<folder>         where the renders go (default: a folder in the system's temp folder)
     --out=<folder>          where the pictures go (default: assets/app)
 
@@ -77,7 +79,7 @@ def blur(a, s):
     q = cv2.GaussianBlur(cv2.resize(a, (S // 4, S // 4), interpolation=cv2.INTER_AREA), (0, 0), s / 4)
     return cv2.resize(q, (S, S), interpolation=cv2.INTER_LINEAR)
 
-def text(c, word, cx, cy, h, turn=0, wide=1.0):      # the outline of a word, as a path, its capitals h high
+def text(c, word, cx, cy, h, turn=0, wide=1.0, slant=0.0):      # the outline of a word, as a path, its capitals h high
     glyphs, cmap = FONT.getGlyphSet(), FONT.getBestCmap()
     runs, at = [], 0
     for ch in word:
@@ -86,7 +88,7 @@ def text(c, word, cx, cy, h, turn=0, wide=1.0):      # the outline of a word, as
     pts = [(x + o, y) for o, v in runs for _, a in v for x, y in a]
     x0, x1, y0, y1 = min(p[0] for p in pts), max(p[0] for p in pts), min(p[1] for p in pts), max(p[1] for p in pts)
     k = h / (y1 - y0)
-    c.save(); c.translate(cx, cy); c.rotate(math.radians(turn)); c.scale(k * wide, -k); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+    c.save(); c.translate(cx, cy); c.rotate(math.radians(turn)); c.transform(cairo.Matrix(1, 0, -slant, 1, 0, 0)); c.scale(k * wide, -k); c.translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
     for o, v in runs:
         cur = (0, 0)
         for op, a in v:
@@ -176,6 +178,97 @@ def test_band(c):      # so that the test app is never taken for the game
     c.set_source_rgb(*rgb("ffcf24")); c.rectangle(0, .74, 1, .26); c.fill()
     c.set_source_rgb(*rgb(INK)); text(c, "TEST", .5, .855, .155, 0, 1.12); c.fill()
 
+# ---------- the name of the game, for the title screen: slanted stencil letters, and a road that runs under them to a highway sign of our own:
+# worn enamel, rust, bolts and bullet holes, with the Z sprayed on it. Matte on purpose (Billy, Dec 24). Not the real Interstate shield.
+LW, LH = 1200, 900
+def _surface(paint):
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, LW, LH); c = cairo.Context(s); c.set_line_join(cairo.LINE_JOIN_ROUND); paint(c)
+    return np.frombuffer(s.get_data(), np.uint8).reshape(LH, LW, 4).astype(np.float32) / 255
+def _lay(under, top): return top + under * (1 - top[..., 3:])
+def _noise(size, seed):      # soft blotches, 0 to 1
+    r = np.random.default_rng(seed); a = sum(cv2.resize(r.random((max(2, LH // int(q)), max(2, LW // int(q)))).astype(np.float32), (LW, LH), interpolation=cv2.INTER_CUBIC) * k for q, k in ((size, .5), (size / 2.3, .3), (size / 5, .2)))
+    return (a - a.min()) / (a.max() - a.min())
+
+SIGN = (918, 520, 232, 9)      # where its middle is, half its width, how far it leans
+def _sign_path(c, grow=0.0):      # flat brow with a notch, straight cheeks, a blunt foot
+    x, y, w, lean = SIGN
+    c.save(); c.translate(x, y); c.rotate(math.radians(lean)); k = 1 + grow / w; c.scale(w * k, w * k)
+    c.move_to(-.98, -.98); c.line_to(-.30, -1.12); c.line_to(0, -1.02); c.line_to(.30, -1.12); c.line_to(.98, -.98)
+    c.line_to(1.04, .22); c.curve_to(1.02, .72, .62, 1.02, .22, 1.20); c.line_to(-.22, 1.20); c.curve_to(-.62, 1.02, -1.02, .72, -1.04, .22); c.close_path(); c.restore()
+def _on_sign(px, py):
+    x, y, w, lean = SIGN; a = math.radians(lean); return x + (px * math.cos(a) - py * math.sin(a)) * w, y + (px * math.sin(a) + py * math.cos(a)) * w
+
+def sign():
+    def back(c):      # its thickness and the outline
+        c.save(); c.translate(16, 20); _sign_path(c, 16); c.set_source_rgb(*rgb(INK)); c.fill(); c.restore()
+        _sign_path(c, 16); c.set_source_rgb(*rgb(INK)); c.fill()
+    def face(c):
+        _sign_path(c); c.set_source_rgb(*rgb("3b3f3c")); c.fill()
+        _sign_path(c, -13); c.set_source_rgb(*rgb("eadfc4")); c.fill()
+    def spray(c):
+        x, y = _on_sign(.09, -.02); text(c, "Z", x, y, 312, -5, .96); c.set_source_rgb(*rgb("c8261a")); c.set_line_width(16); c.stroke_preserve(); c.fill()
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        for dx, dy, l, w in ((-118, 150, 74, 13), (-72, 158, 38, 9), (40, 142, 92, 14), (104, 132, 52, 10), (-96, -92, 44, 9), (92, -112, 34, 8)):      # paint that ran
+            c.set_line_width(w); c.move_to(x + dx, y + dy); c.line_to(x + dx, y + dy + l); c.stroke(); c.arc(x + dx, y + dy + l, w * .72, 0, 7); c.fill()
+    out, f, z = _surface(back), _surface(face), _surface(spray)
+    inside = f[..., 3]
+    mist = cv2.GaussianBlur(z, (0, 0), 9) * .30      # overspray
+    n = _noise(26, 4)[..., None]
+    worn = np.clip((n - .16) * 9, 0, 1); f = _lay(_lay(f, mist), z * worn)
+    # dirt runs down from the brow, rust eats in from the edge
+    deep = cv2.distanceTransform((inside > .5).astype(np.uint8), cv2.DIST_L2, 5)
+    big, fine = _noise(120, 7), _noise(18, 9)
+    streak = cv2.resize(_noise(14, 3)[:12], (LW, LH), interpolation=cv2.INTER_LINEAR)
+    rust = np.clip((big * .55 + fine * .45 - .30 - deep / 88) * 7, 0, 1)
+    rust = np.maximum(rust, np.clip((big * .5 + fine * .5 - .735) * 14, 0, 1))
+    col = f[..., :3]
+    col = col * (1 - .24 * np.clip(streak * 1.5 - .45, 0, 1)[..., None]) * (.90 + .16 * fine[..., None])
+    tone = bgr("6e2f16") * (1 - fine[..., None]) + bgr("b8602a") * fine[..., None]
+    col = col * (1 - rust[..., None] * .92) + tone * rust[..., None] * .92
+    f = np.dstack([col * inside[..., None], inside])
+    def marks(c):
+        for px, py, r in ((.62, -.55, 15), (.74, .30, 13), (-.52, .66, 14), (.30, .88, 11)):      # bullet holes: bare steel, a rust ring, a black middle
+            x, y = _on_sign(px, py)
+            for k, col in ((2.1, "7a3a1c"), (1.65, "b9b2a2"), (1.0, INK)):
+                for i in range(15):
+                    a = i / 15 * math.tau; q = r * k * (1 + .16 * math.sin(i * 2.7 + px * 9) * (k > 1)); (c.line_to if i else c.move_to)(x + q * math.cos(a), y + q * math.sin(a))
+                c.close_path(); c.set_source_rgb(*rgb(col)); c.fill()
+        for py in (-.86, .98):      # bolts
+            x, y = _on_sign(0, py)
+            for r, col in ((15, INK), (11, "8d8a80"), (5, "5b5850")): c.arc(x, y, r, 0, 7); c.set_source_rgb(*rgb(col)); c.fill()
+    return _lay(_lay(out, f), _surface(marks))
+
+def logo():
+    path = []      # the road: it comes up from the left, wide, and goes away behind the sign. Points along its middle, and how wide it is there
+    for i in range(101):
+        t = i / 100; u = 1 - t
+        p = [u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * d + t ** 3 * e for a, b, d, e in ((-30, 290, 560, 980), (806, 716, 740, 640))]
+        q = [3 * u * u * (b - a) + 6 * u * t * (d - b) + 3 * t * t * (e - d) for a, b, d, e in ((-30, 290, 560, 980), (806, 716, 740, 640))]
+        k = math.hypot(*q); path.append((p[0], p[1], -q[1] / k, q[0] / k, 62 * u ** 1.25 + 5))
+    def road(c):
+        def band(w0, w1, col, a=0, b=101):
+            c.set_source_rgb(*rgb(col)); pts = path[a:b]
+            for i, (x, y, nx, ny, w) in enumerate(pts): (c.line_to if i else c.move_to)(x + nx * w * w0, y + ny * w * w0)
+            for x, y, nx, ny, w in reversed(pts): c.line_to(x + nx * w * w1, y + ny * w * w1)
+            c.close_path(); c.fill()
+        band(-1.28, 1.34, INK); band(-1.0, 1.0, "3a3346"); band(-.93, -.80, "ffe9bf"); band(.80, .93, "ffe9bf")
+        at = 2.0
+        while at < 97: band(-.07, .07, "ffc02e", int(at), int(at + max(2, 7 * (1 - at / 125))) + 1); at += max(3, 12 * (1 - at / 125))
+    def words(c):
+        def word(w, cx, cy, h, wide, top, low, out):
+            for dx, dy, line in ((h * .07, h * .11, out), (0, 0, out)):
+                c.save(); c.translate(dx, dy); text(c, w, cx, cy, h, -7, wide, .16); c.set_source_rgb(*rgb(INK)); c.set_line_width(line); c.stroke_preserve(); c.fill(); c.restore()
+            for i in range(int(h * .06), 0, -1): c.save(); c.translate(i * .7, i); text(c, w, cx, cy, h, -7, wide, .16); c.set_source_rgb(*rgb("b3261a")); c.fill(); c.restore()      # its red side
+            text(c, w, cx, cy, h, -7, wide, .16); g = cairo.LinearGradient(cx, cy - h * .62, cx + h * .14, cy + h * .62)
+            for stop, col in ((0, top), (.47, top), (.53, low), (1, low)): g.add_color_stop_rgb(stop, *rgb(col))
+            c.set_source(g); c.fill()
+        word("CROSS COUNTRY", 560, 176, 122, .765, "fffaf0", "ffd9a0", 28)
+        word("COURIER", 380, 474, 218, .555, "ffe45c", "ff9a1f", 34)
+    way = _surface(road) * np.clip((np.arange(LW, dtype=np.float32) - 14) / 110, 0, 1)[None, :, None]      # it comes out of nothing at the left: on an iPad there is screen beside it
+    a = _lay(_lay(way, sign()), _surface(words))
+    a[..., :3] = np.where(a[..., 3:] > 0, a[..., :3] / np.maximum(a[..., 3:], 1e-3), 0)
+    cv2.imwrite(os.path.join(ROOT, "assets", "ui", "title_logo.png"), (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)); print("title_logo.png", "%d x %d" % (LW, LH))
+
 def save(name, img):
     small = cv2.resize(img, (1024, 1024), interpolation=cv2.INTER_AREA) if img.shape[0] == S else img
     assert small.shape[2] == 3      # no transparency: the App Store refuses it
@@ -183,6 +276,8 @@ def save(name, img):
     print(name, "%d x %d" % (small.shape[1], small.shape[0]))
 
 if __name__ == "__main__":
+    logo()
+    if "logo" in ARGS: sys.exit()
     if ARGS.get("godot"): render(ARGS["godot"])
     if not os.path.exists(os.path.join(WORK, "car_beauty.png")): sys.exit("No renders yet: run it once with --godot <path to Godot 4.6>")
     os.makedirs(OUT, exist_ok=True)

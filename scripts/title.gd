@@ -1,13 +1,14 @@
 class_name TitleScreen
 extends Node
-# The first thing you see when the game opens (decided Dec 19): the name, your own car on the road at dusk (scripts/title_drive.gd), one yellow
+# The first thing you see when the game opens (decided Dec 19): the name, your car at its best coming at you (scripts/title_drive.gd), one yellow
 # button that leads to the garage, and a small gear for the Settings. The name and the button are up at once; the picture comes in behind them when it
 # is ready, and the garage is fetched meanwhile. scripts/main.gd shows it once, never between runs, and not with a test switch.
 
-const DUSK := [Color("2b2230"), Color("8a4a34"), Color("d98a4a"), Color("1a1512")]      # behind the name until the picture is there
+const BURST := [Color("d8371f"), Color("f0672a"), Color("2a1622")]      # behind the name until the picture is there
+const LOGO := preload("res://assets/ui/title_logo.png")      # made by tools/ios/make_icons.py
 
 var layer: CanvasLayer
-var back: Control              # the painted dusk, fading out
+var back: Control              # the painted sunburst, fading out
 var face: Control
 var foot: VBoxContainer
 var go_button: Button
@@ -26,7 +27,7 @@ func _ready() -> void:
     layer.layer = 101      # (over the cover of RunWarm, which gets the effects of a run ready behind this)
     add_child(layer)
     back = _full(Control.new())
-    back.draw.connect(_paint_dusk)
+    back.draw.connect(_paint_burst)
     layer.add_child(back)
     face = _full(Control.new())
     face.draw.connect(_paint_name)
@@ -45,7 +46,7 @@ func _ready() -> void:
     wide.add_theme_constant_override("margin_bottom", int(e.y) + 34)
     foot = col
     wide.add_child(foot)
-    go_button = UI.go_button("Start") if new_player() else UI.go_button("Continue", "%s, Day %d" % [Game.towns[Game.state.at].name, int(Game.state.day)])
+    go_button = UI.go_button("Start") if new_player() else UI.go_button("Jump back in", "%s, Day %d" % [Game.towns[Game.state.at].name, int(Game.state.day)])
     go_button.pressed.connect(start)
     foot.add_child(go_button)
     gear = UI.skin_button("spot", "Settings")
@@ -133,45 +134,19 @@ func close_settings() -> void:
     gear.visible = true
 
 # ---------- the picture and the name
-func _paint_dusk() -> void:
+func _paint_burst() -> void:      # the icon's own sunburst. The launch image is this very painting (tools/ios/app_art.gd), so the game opens without a jump
     var s := back.size
-    var h := s.y * 0.56
-    back.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x, h * 0.6), Vector2(0, h * 0.6)]), PackedColorArray([DUSK[0], DUSK[0], DUSK[1], DUSK[1]]))
-    back.draw_polygon(PackedVector2Array([Vector2(0, h * 0.6), Vector2(s.x, h * 0.6), Vector2(s.x, h), Vector2(0, h)]), PackedColorArray([DUSK[1], DUSK[1], DUSK[2], DUSK[2]]))
-    back.draw_rect(Rect2(0, h, s.x, s.y - h), DUSK[3])
-    var ridge := PackedVector2Array([Vector2(0, h + 2)])
-    for i in range(13): ridge.append(Vector2(s.x * i / 12.0, h - [14, 30, 22, 44, 38, 60, 52, 40, 46, 26, 34, 18, 24][i]))
-    ridge.append(Vector2(s.x, h + 2))
-    back.draw_colored_polygon(ridge, DUSK[0].darkened(0.25))
-    back.draw_colored_polygon(PackedVector2Array([Vector2(s.x * 0.5 - 3, h), Vector2(s.x * 0.5 + 3, h), Vector2(s.x * 0.95, s.y), Vector2(s.x * 0.05, s.y)]), DUSK[3].lightened(0.07))
+    var c := Vector2(s.x * 0.5, s.y * 0.6)
+    var far := s.length()
+    back.draw_rect(Rect2(Vector2.ZERO, s), BURST[0])
+    for i in range(11):
+        var a := TAU * i / 11.0 - 0.1
+        back.draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a) * far, c + Vector2.from_angle(a + PI / 11.0) * far]), BURST[1])
+    back.draw_colored_polygon(PackedVector2Array([Vector2(0, s.y * 0.66), Vector2(s.x, s.y * 0.72), s, Vector2(0, s.y)]), BURST[2])
 
 func _paint_name() -> void:
     var s := face.size
-    var top := UI.safe_edges(face).x
-    for i in range(30): face.draw_rect(Rect2(0, i * 10.0, s.x, 10.0), Color(0.05, 0.035, 0.05, 0.5 * (1.0 - i / 30.0)))      # dark behind the name and behind the button
-    for i in range(24): face.draw_rect(Rect2(0, s.y - 240.0 + i * 10.0, s.x, 10.0), Color(0.04, 0.03, 0.03, 0.62 * i / 23.0))
-    var k := minf(s.x, UI.WIDE) / 390.0
-    var o := Vector2(s.x / 2.0 - 195.0 * k, top + 74.0 * k)
-    var f := UI.font("stencil")
-    var put := func(text: String, at: Vector2, px: float, color: Color):
-        var p := o + at * k
-        var fs := int(px * k)
-        face.draw_string(f, p + Vector2(0, 5) * k, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.55))
-        face.draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(7 * k), Color("17110f"))
-        face.draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
-    # the Z first: the name stands over its foot
-    face.draw_set_transform(o + Vector2(287, 150) * k, deg_to_rad(-7.0), Vector2.ONE)
-    var zs := int(150 * k)
-    face.draw_string(f, Vector2(0, 8) * k, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, zs, Color(0, 0, 0, 0.55))
-    face.draw_string_outline(f, Vector2.ZERO, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, zs, int(9 * k), Color("17110f"))
-    face.draw_string(f, Vector2.ZERO, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, zs, Color("c8321f"))
-    for d in [[14.0, 24.0, 3.4], [31.0, 13.0, 2.6], [58.0, 34.0, 3.8], [72.0, 17.0, 2.8]]:      # paint that ran
-        face.draw_line(Vector2(d[0], -4.0) * k, Vector2(d[0], d[1]) * k, Color("c8321f"), d[2] * k)
-        face.draw_circle(Vector2(d[0], d[1]) * k, d[2] * 0.62 * k, Color("c8321f"), true, -1.0, true)
-    face.draw_set_transform(Vector2.ZERO)
-    var room := 256.0
-    put.call("CROSS COUNTRY", Vector2(24, 42), _size("CROSS COUNTRY", room), UI.INK)
-    put.call("COURIER:", Vector2(24, 104), _size("COURIER:", room), UI.INK)
-
-static func _size(text: String, room: float) -> float:      # as big as fits that many units
-    return 100.0 * room / UI.text_width(text, 100, "stencil")
+    for i in range(24): face.draw_rect(Rect2(0, s.y - 240.0 + i * 10.0, s.x, 10.0), Color(0.04, 0.03, 0.03, 0.62 * i / 23.0))      # dark behind the button
+    var w := minf(minf(s.x, UI.WIDE) * 0.97, s.y * 0.36 * LOGO.get_width() / LOGO.get_height())      # (clear of the car on an iPad)
+    var high := w * LOGO.get_height() / LOGO.get_width()
+    face.draw_texture_rect(LOGO, Rect2((s.x - w) / 2.0, UI.safe_edges(face).x + 58.0, w, high), false)

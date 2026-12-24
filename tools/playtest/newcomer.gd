@@ -42,7 +42,7 @@ func _ready() -> void:
 func _play() -> void:
     await _frames(20)
     await _snap("title")
-    _press("Start" if old < 0.0 else "Continue")
+    _press("Start" if old < 0.0 else "Jump back in")
     await _frames(6)
     seen.race = true      # (nothing is forced: the road brings what it brings)
     var done := 0

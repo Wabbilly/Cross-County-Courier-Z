@@ -116,7 +116,8 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   `icon_1024_dark.png` and `icon_1024_tinted.png` go into the preset `iOS`, `icon_test_1024.png` (yellow TEST band) into `iOS Test`. Godot makes
   every iPhone and iPad size out of them. `splash.png` is what the title screen paints first, stretched over the whole screen
   (`boot_splash/stretch_mode` in project.godot, which the presets follow). All of them are made by `tools/ios/make_icons.py --godot <godot>`;
-  its switches are at the top of the file. Run it again after a change to the car's look or to `TitleScreen._paint_dusk`.
+  its switches are at the top of the file. Run it again after a change to the car's look or to `TitleScreen._paint_burst`.
+  The same script draws the title screen's logo, `assets/ui/title_logo.png` (`--logo` makes only that one).
   Not possible from Godot 4.6: Apple's layered icon file (Icon Composer, Liquid Glass). Apple still takes flat pictures.
 - `scripts/store.gd` (autoload `Store`): ads and the remove-ads purchase behind one switch, `CFG.store.mode` in
   `scripts/game.gd`:

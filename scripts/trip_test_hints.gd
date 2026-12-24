@@ -469,32 +469,40 @@ func _boss() -> String:
 func _title() -> String:
     for new_ in [true, false]:
         Game.new_game("ABQ")
-        if not new_: Game.state.runs = 3
+        if not new_:
+            Game.state.runs = 3
+            Game.state.owned.engine = [0, 1, 2]      # owned, not fitted
+            Game.state.owned.plate = [0, 1, 2]
+            Game.state.fit.plate = 1
+            Game.state.dmg.hood = 1.0
         var state: String = JSON.stringify(Game.state)
         var t0 := Time.get_ticks_msec()
         t.main.go("title")
         var title: TitleScreen = t.main.current
-        if t._buttons_named("Start" if new_ else "Continue") != 1: return "the title has no %s button" % ("Start" if new_ else "Continue")
+        if t._buttons_named("Start" if new_ else "Jump back in") != 1: return "the title has no %s button" % ("Start" if new_ else "Jump back in")
         if title.opened - t0 > 2000: return "the title took %d ms" % (title.opened - t0)
         await t._frames(60)
         if title.drive == null or not title.drive.is_inside_tree(): return "no car behind the title"
+        var l: Dictionary = title.drive.rig.look
+        if int(l.engine) != (1 if new_ else 3) or int(l.plate) != (0 if new_ else 2) or int(l.front) != 0: return "the title does not show the best parts owned: %s" % l
+        if not title.drive.rig.whole.has("hood"): return "the title shows a broken car"
         if not title.drive.zs.is_empty() or title.drive.raiders.busy(): return "somebody is on the road behind the title"
         await t._frames(120)
         if JSON.stringify(Game.state) != state: return "the title changes the save"
         if t._all_buttons(title, []).filter(func(b): return b.custom_minimum_size.y == 62.0).size() != 1: return "the title does not have one yellow button"
         if not t._press("Settings"): return "the title has no Settings"
         await t._frames(2)
-        if t._buttons_named("Sound") != 1 or t._buttons_named("Continue") + t._buttons_named("Start,") != 0: return "Settings do not open on the title"
+        if t._buttons_named("Sound") != 1 or t._buttons_named("Jump back in") + t._buttons_named("Start,") != 0: return "Settings do not open on the title"
         if t._small_text(title.box) != "" or title.box.get_global_rect().position.y < 60.0: return "Settings do not fit on the title"
         t._press("Done")
         await t._frames(2)
-        if not t._press("Start" if new_ else "Continue"): return "the title's button is gone after Settings"
+        if not t._press("Start" if new_ else "Jump back in"): return "the title's button is gone after Settings"
         await t._frames(3)
         if t.main.screen != "garage" or not Game.pending_run.is_empty() and Game.pending_run.has("calm"): return "one tap does not lead to the garage"
     var main_: String = FileAccess.get_file_as_string("res://scripts/main.gd")
     for s in ["--screen", "--trip-test", "--shot"]:
         if not main_.contains("\"%s\"" % s): return "%s does not skip the title" % s
-    print("TRIP title: Start or Continue, one tap to the garage, the save untouched")
+    print("TRIP title: Start or Jump back in, the car at its best, one tap to the garage, the save untouched")
     return ""
 
 # ---------- what the run says (note N45): never more than three, the newest at the bottom, each gone after its time, the same thing counted, dangers first,

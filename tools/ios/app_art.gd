@@ -99,7 +99,7 @@ func _take(shot: Dictionary, out: String) -> void:
         get_viewport().get_texture().get_image().save_png("%s/%s_%s.png" % [out, shot.name, p])
     print("SHOT ", shot.name)
 
-# The launch image: what the title screen itself paints before its picture is ready (TitleScreen._paint_dusk), so the two cannot differ.
+# The launch image: what the title screen itself paints before its picture is ready (TitleScreen._paint_burst), so the two cannot differ.
 # {"name", "dusk": [width, height] in pixels}
 func _dusk(shot: Dictionary, out: String) -> void:
     var size := Vector2i(int(shot.dusk[0]), int(shot.dusk[1]))
@@ -112,7 +112,7 @@ func _dusk(shot: Dictionary, out: String) -> void:
     title.back = Control.new()
     title.back.size = Vector2(size) / k
     title.back.scale = Vector2(k, k)
-    title.back.draw.connect(title._paint_dusk)
+    title.back.draw.connect(title._paint_burst)
     v.add_child(title.back)
     for i in range(3): await get_tree().process_frame
     await RenderingServer.frame_post_draw
@@ -190,6 +190,8 @@ func _zombies(list: Array) -> void:
         crowd = ZombieCrowd.new()
         add_child(crowd)
         crowd.setup(self)
+        crowd.rng.seed = 7      # the same skins and clothes every time, so the pictures can be made again exactly
+        crowd.mat.set_shader_parameter("looks", crowd._roll_looks())
         for n in crowd.get_children(): if n is MultiMeshInstance3D: n.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 50, 100))
     for b in range(2):
         for l in range(3): crowd._show(crowd.mm[b][l], 0)

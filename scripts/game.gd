@@ -591,9 +591,14 @@ var CFG := {
     "boss": BossCfg.DATA.duplicate(true),
     "hints": HintsCfg.DATA.duplicate(true),
     "messages": MessagesCfg.DATA.duplicate(true),
-    # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; speed and brake: how fast the car rolls (share of its top speed); hour: how low the sun, how warm, toward what color;
-    # eye and at: the camera and what it looks at, from the car in metres (toward the gun side, up, behind); fetch: what the garage needs, loaded behind the title
-    "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.42, "warm": 0.62, "tone": "ff9a55"}, "speed": 0.6, "brake": 0.7, "lane": 1.85, "weave": 0.35, "drift": 0.11, "eye": [3.4, 1.2, 6.5], "at": [-0.85, 2.3, -2.0], "fov": 52.0, "fade": 0.45,
+    # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; hour: how low the sun, how warm, toward what color;
+    # lamp: a light on its face, and where its headlights are; hero: the car, degrees turned from facing you, nose up, leaning, metres off the road, how it bobs (metres, pace), how fast its wheels spin, the gun's swing; slow: how fast the road creeps by, m/s, and for how many metres
+    # before it starts again; eye and at: the camera and what it looks at, from the car in metres; chasers: the dead, those in front only as arms from below [aside, behind the camera's side of it, move, 1 = a big one, turned, up]; fetch: what the garage needs, loaded behind the title
+    "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.55, "warm": 0.75, "tone": "ff7a30"}, "lane": 0.0, "drift": 0.35, "dead": 212,
+        "hero": {"yaw": 0.0, "rock": [0.7, 0.012], "wheels": 9.0, "gun": 50.0}, "slow": 0.7, "room": 45.0,
+        "eye": [-2.35, 1.25, 4.75], "at": [0.02, 1.52, 1.2], "roll": -8.0, "fov": 49.0,
+        "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6, "heads": [-0.80, -0.56, 0.56, 0.80], "high": 0.70, "ahead": -2.70}, "fade": 0.45, "chase_pace": 0.35,
+        "chasers": [[-1.92, 3.28, "hang", 0, 2.7, -1.14], [-0.85, 3.70, "hang", 0, 3.5, -1.24], [4.4, -28.0, "run", 0, 0.1, 0.0], [5.6, -34.0, "run", 1, 0.0, 0.0]],
         "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"]},
     # ---- the road director (note N42): when things come, never how many. Every number is in scripts/director_cfg.gd
     "director": DirectorCfg.DATA.duplicate(true),

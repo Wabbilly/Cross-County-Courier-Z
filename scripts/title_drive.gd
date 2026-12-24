@@ -1,7 +1,8 @@
 extends "res://scripts/run.gd"
-# The picture behind the title: your own car on the road out of the depot where it stands, low over the asphalt, late in the day. It is the real run
-# with nothing on the road and nobody at the wheel: no zombies, no events, no HUD, no sound, and nothing of it touches the save.
-# Numbers: CFG.title.
+# The picture behind the title (Billy, Dec 24): your car at its best, coming down the road at you in slow motion, the dead behind it. It wears the
+# best part you own in every slot, whole and in your paint, whatever is fitted or broken right now. The road is the real one out of the depot where
+# the car stands, late in the day. It is the real run with nothing on the road and nobody at the wheel: no zombies of its own, no events, no HUD, no
+# sound, and nothing of it touches the save. Numbers: CFG.title.
 
 var T: Dictionary = Game.CFG.title
 var clock := 0.0
@@ -31,7 +32,32 @@ func _ready() -> void:
     scenery.hour_tone = Color(String(scenery.hour.tone))
     scenery.weather.has = {}      # a clear evening, so that the name can be read
     for part in [scenery, signs, ramps, depots, exits]: part.jump()
-    speed = float(T.speed)
+    bend.flat = true      # the road runs straight away behind the car
+    rig.whole = Game.CFG.damage.zones.keys()
+    rig.apply(best())
+    rig.nose_out = int(rig.look.headgun) > 0
+    crowd.rng.seed = int(T.dead)      # the two reaching for it are plainly dead: green, both arms on
+    crowd.mat.set_shader_parameter("looks", crowd._roll_looks())
+    _dust()
+    var l := DirectionalLight3D.new()      # light on its face: the sun is behind it
+    l.light_cull_mask = CarRig.ON_CAR
+    l.light_color = Color(String(T.lamp.color))
+    l.light_energy = float(T.lamp.energy)
+    add_child(l)
+    l.look_at_from_position(Vector3(T.lamp.from[0], T.lamp.from[1], T.lamp.from[2]), Vector3.ZERO)
+    for x in T.lamp.heads:      # the headlights, on
+        for k in [[0.36, Color(1.0, 0.93, 0.75, 0.7)], [1.3, Color(1.0, 0.72, 0.38, 0.13)]]:      # the lamp, and its glare
+            var g := MeshInstance3D.new()
+            g.mesh = QuadMesh.new()
+            g.mesh.size = Vector2.ONE * k[0]
+            var m := Fx.puff_material(true)
+            m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+            m.vertex_color_use_as_albedo = false
+            m.albedo_color = k[1]
+            g.material_override = m
+            g.position = Vector3(float(x), float(T.lamp.high), float(T.lamp.ahead))
+            rig.add_child(g)
+    speed = 0.0
     car_x = float(T.lane)
     car_tx = car_x
     takeover = _look
@@ -45,22 +71,73 @@ static func road_out() -> Dictionary:
         if best.is_empty() or off < best.off: best = {"off": off, "id": id}
     return Game.route(Game.state.at, best.id)
 
+# The car as good as you can make it today: the best part you own in every slot.
+static func best() -> Dictionary:
+    var top := func(slot: String) -> int:
+        var i: int = Game.CFG.slots[slot].parts.size() - 1
+        while i > 0 and not Game.owns(slot, i): i -= 1
+        return i
+    var l: Dictionary = Game.look()
+    for slot in ["front", "plate", "win", "roof", "headgun"]: l[slot] = top.call(slot)
+    for pair in [["engine", "engine"], ["gun", "gun"]]: l[pair[0]] = top.call(pair[1]) + 1
+    l.fuel = top.call("tank")
+    l.rim = top.call("wheels")
+    l.gloves = top.call("gloves") > 0
+    l.shades = top.call("shades") > 0
+    l.trunk = ""
+    l.seat = ""
+    return l
+
 func _process(dt: float) -> void:
     var gas: float = Game.state.gas
     clock += dt
-    car_tx = float(T.lane) + float(T.weave) * sin(clock * 0.35)
-    if exits.road_left() < mi_per_sec * 6.0 or prog > miles * 0.9:      # before the next depot's exit: back to where the picture started
-        prog = from
-        for part in [scenery, signs, ramps, depots, exits]: part.jump()
-    brake = float(T.brake)
+    car_tx = car_x
+    speed = 0.0
+    var back := float(T.slow) / scenery.metres_per_mile      # slow motion: the road creeps away from you, under a car that comes at you
+    prog -= back * dt
+    if from - prog > float(T.room) / scenery.metres_per_mile: prog = from
     super(minf(dt, 0.05))
     Game.state.gas = gas
     hud.msg.clear()
+    _hero(dt)
+    _chasers()
+
+func _hero(dt: float) -> void:
+    rig.nose_seen = true      # (from behind the car, as in a run, the guns in its nose are not drawn)
+    var H: Dictionary = T.hero
+    rig.transform = Transform3D(Basis(Vector3.UP, PI + deg_to_rad(float(H.yaw))), Vector3(car_x, 0.0, 0.0))      # all four wheels on the road (Billy)
+    rig.body.rotation.x += deg_to_rad(sin(clock * 1.7) * float(H.rock[0]))      # it rocks on its springs
+    rig.body.position.y += sin(clock * 2.6) * float(H.rock[1])
+    rig.crew.roll(float(H.wheels) * dt)
+    if rig.part("Gun_Yaw"): rig.part("Gun_Yaw").rotation.y = -deg_to_rad(float(H.gun))
+    if rig.part("Window_R_Long"): rig.part("Window_R_Long").position.y = -0.37
+
+func _chasers() -> void:      # drawn straight into the crowd's own meshes; the run knows nothing of them
+    var c: Dictionary = ZombieCrowd.kit.bodies[0].clips
+    for i in range(T.chasers.size()):
+        var q: Array = T.chasers[i]
+        var b := int(q[3])
+        var m: MultiMesh = crowd.mm[b][0 if float(q[1]) > -14.0 else 1]
+        var clip: Dictionary = ZombieCrowd.kit.bodies[b].clips[q[2]]
+        var at := fposmod(clock * float(T.chase_pace) + i * 0.37, 1.0) * int(clip.frames)
+        var n := m.visible_instance_count if crowd.node_of[m].visible else 0
+        m.set_instance_transform(n, Transform3D(Basis(Vector3.UP, float(q[4])), Vector3(car_x + float(q[0]), float(q[5]), float(q[1]))))
+        m.set_instance_custom_data(n, Color(int(clip.start) + int(at), int(clip.start) + (int(at) + 1) % int(clip.frames), at - floorf(at), i * 2 + b))
+        crowd._show(m, n + 1)
+
+func _dust() -> void:      # what the wheels throw up
+    for side in [-1.0, 1.0]:
+        var p := Fx.cloud(self, Vector3(car_x + side * 0.9, 0.15, -1.6), 1.5, 14)
+        p.color_ramp = null
+        p.color = Color(0.86, 0.62, 0.42, 0.22)
+        p.speed_scale = 0.35
 
 func _look(c: Camera3D, _k: float) -> void:
-    var drift := sin(clock * float(T.drift)) * 0.5
+    var drift := sin(clock * float(T.drift)) * 0.22
+    c.keep_aspect = Camera3D.KEEP_WIDTH      # as much of the car on an iPad as on a phone
     c.position = Vector3(car_x + float(T.eye[0]) + drift, float(T.eye[1]), float(T.eye[2]))
-    c.look_at(Vector3(car_x + float(T.at[0]) + drift * 0.3, float(T.at[1]), float(T.at[2])))
+    c.look_at(Vector3(car_x + float(T.at[0]) + drift * 0.2, float(T.at[1]), float(T.at[2])))
+    c.rotate_object_local(Vector3.FORWARD, deg_to_rad(float(T.roll)))
     c.fov = float(T.fov)
     c.near = 0.08
     c.cull_mask = CarRig.SEEN[""]
