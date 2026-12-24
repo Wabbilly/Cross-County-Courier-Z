@@ -66,4 +66,8 @@ with the draw calls. `hint` is the fullest: three messages, a hint, a raider bar
 
 The garage: `garage_damage.tscn` takes a picture of the car in the depot garage per state of its damage (new, hurt, bad, wreck, partial, full, or your own like `dmg.hood:2+health:0.3`), camera
 (`--views=service,jobs,trailer,engine/engine,armor/front`) and set of parts (`--fit=front:4+engine:3`), with draw calls and triangles. `--film=repair` takes every frame of a full repair. The scrapes and the
-dirt it shows are drawn by `python3 tools/car_wear/make_wear.py assets/garage`.
+dirt it shows are drawn by `python3 tools/car_wear/make_wear.py assets/garage`. The views `trunk` and `seat` (also `trunk/load`, `seat/item`, `seat/helpless`, `seat/armed`) look into what stands
+open, `--towing=Box` hitches a trailer, `--film=open` films the swing.
+
+Over the road: `overhead.tscn` drives under every kind of sign that hangs over the road with every outside camera and trailer, takes the pictures and says how much of the picture one flat colour fills
+(`--cams=0,1,2 --tow=,Flatbed,Box,Tanker --signs=guide,welcome,advance,exit,mileage --road=FLG:ABQ`). A sign the camera goes through fills a third to two thirds of it.
