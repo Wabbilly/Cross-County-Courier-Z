@@ -99,6 +99,8 @@ func _presets() -> String:
             if String(f.get_value(p + ".options", "privacy/%s_usage_description" % use, "")) == "": return "the App Store wants words about the %s in the preset %s" % [use, name]
         for api in ["file_timestamp", "system_boot_time", "disk_space"]:
             if int(f.get_value(p + ".options", "privacy/%s_access_reasons" % api, 0)) == 0: return "the privacy entry %s is missing in the preset %s" % [api, name]
+        if name == "iOS" and int(f.get_value(p + ".options", "application/targeted_device_family", 0)) != 2: return "the App Store build is not for iPhone and iPad"
+        if name == "iOS" and not String(f.get_value(p + ".options", "application/additional_plist_content", "")).contains("NSUserTrackingUsageDescription"): return "the App Store build has no words for Apple's tracking question"
         if name == "iOS" and (features.contains("phonetest") or not out or id.ends_with(".test")): return "the release export carries the phone test"
         if name == "iOS Test" and (not features.contains("phonetest") or out or not id.ends_with(".test")): return "the test export is missing the phone test or its own app ID"
     return "" if seen.has("iOS") and seen.has("iOS Test") else "an iOS export preset is missing"
@@ -126,7 +128,8 @@ func _quality() -> String:
     var cam: Camera3D = vp.get_camera_3d()
     if cam.frustum_offset == Vector2.ZERO: return "the garage's camera is not a shifted one any more: check the lighter picture some other way"
     for k in ["global_transform", "projection", "keep_aspect", "fov", "size", "near", "far", "cull_mask", "h_offset", "v_offset", "frustum_offset"]:
-        if cam.get(k) != q.eye.get(k): return "the lighter picture looks somewhere else than the game's camera (%s)" % k
+        var same: bool = cam.global_transform.is_equal_approx(q.eye.global_transform) if k == "global_transform" else cam.get(k) == q.eye.get(k)      # (a transform is worked out again on the way, so the last digit can differ)
+        if not same: return "the lighter picture looks somewhere else than the game's camera (%s)" % k
     for i in range(20000): q.frame(40.0)
     if Quality.level != C.levels.size() - 1: return "a very slow phone does not go to the lowest level"
     q.step(-1)

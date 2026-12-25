@@ -35,6 +35,22 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   macOS has, with the real Godot export in the middle. Not tested: the real Xcode, signing, and a phone.
 - To try readout and ride on a computer: `godot --path . -- --phone-test` (and `--ride`). Numbers: `phone_test/phone_cfg.gd`.
 
+## The App Store version on Billy's own iPhone (Dec 25, 2026)
+
+The real app ID, the real add-ons and Google's test ads, signed with the paid account. For trying ads, the purchase and the consent form.
+
+- One double-click: `Put the App Store build on my iPhone.command` (kept in `tools/ios/`, a copy sits next to the game on the Mac). It works in
+  `Game/store/`, so the game on the Mac, its save and Courier Z Test are left alone. It uploads nothing and refuses a build that asks for real ads.
+- The add-ons are not in the repo. `tools/ios/store_prepare.sh` puts them into a copy of the project: it fetches three files, once, and stops if their
+  sha256 is not the one written in the script. AdMob by Poing Studios 5.1.0 (its add-on and its iPhone part) and godot-iap 4.7.0. 5.2.0 of the AdMob add-on exists only as
+  nightly builds, and godot-iap 4.7.1 was hours old on Dec 25.
+- Xcode itself fetches Google's kits while it builds: Google Mobile Ads 13.9.0 and User Messaging Platform 3.1.0, the versions the add-on names.
+- Two things the script does because 5.1.0 does not: without Godot's window that version leaves Google's kits out of the Xcode project (fixed in its nightlies), and
+  it would download its Android part by itself.
+- `test` as the last word of `store_prepare.sh` makes the game write its messages to a file on the phone; the double-click file fetches them into `Phone logs/`
+  (`store-godot.log`, and `store-console.log` with Google's own). Lines that begin with "store:" say what the ads and the purchase did. A build for Apple leaves that word out.
+- Rehearsed on Linux with stand-ins for Apple's tools and the real add-ons: `tools/ios/test_store_sh.sh`. Not shown by that: Xcode, signing, the phone, an ad.
+
 ## Measured on a phone (Dec 19, 2026)
 
 iPhone 16 Pro Max, iOS 26.3.1, Compatibility renderer (OpenGL ES on Metal), build 2026-12-20.015253, the test ride three times:
@@ -102,14 +118,16 @@ In both presets, under `privacy/`. Godot writes them into the app's privacy file
 | Time since the phone was started | 35F9.1 | Godot measures time between frames with it |
 | Free space | E174.1 | Godot can check there is room before writing |
 | Keyboards, user defaults | none | Godot 4.6 does not use either (looked for in the library itself) |
-| Tracking | no | no ads in the build yet |
+| Tracking | no, in the game's own file | the game's own code tracks nobody. Google's kits bring a privacy file of their own (since 11.2.0) and have to answer for themselves. To check in the first Xcode build |
+| Apple's tracking question | "If you allow this, ads can be matched to your interests. ..." | needed in Info.plist (`NSUserTrackingUsageDescription`) or the question cannot come up. The ads add-on does not write it. In `iOS` since Dec 25 (`application/additional_plist_content`) |
+| Ad networks (`SKAdNetworkItems`) and the AdMob App ID | from the add-on, and from `CFG.store.ios.real` | written by `store_prepare.sh`'s export |
 | Camera, microphone, photos | "This game does not use ..." | Godot's library names the microphone, so Apple wants words for it. The game never asks |
 
 Not checked: Apple's own check after an upload, because nothing has been uploaded.
 
 ## What is already in the repo
 
-- `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone only, minimum iOS 17.0, version 0.1.0 build 1.
+- `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone and iPad (since Dec 25), minimum iOS 17.0, version 0.1.0 build 1.
   The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` has
   Billy's Team ID since Dec 24. In `iOS Test` it stays empty: the double-click file fills that one in on the Mac.
 - `assets/app/`: the real app icon and launch image since Dec 24 (Billy's pick: the game's own car on a sunburst). `icon_1024.png`,
@@ -154,8 +172,8 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
 
 ## What has NOT been tested
 
-- The live wiring was written against the plugins' source (AdMob plugin 5.2.0 by Poing Studios, godot-iap 4.7.0 by hyodotdev, read again on
-  Dec 23) and has never been run with them, only with stand-ins. Expect a round of fixes on the first real phone build.
+- The live wiring was written against the plugins' source and compared with the versions used (AdMob 5.1.0, godot-iap 4.7.0) on Dec 25. It has never been run with
+  them on a phone, only with stand-ins. Expect a round of fixes on the first real phone build.
 - An iPad. Every menu and five views of a run were looked at in the shape of a 13 inch iPad on Dec 23 (software renderer, 633 x 844): nothing is
   cut off or out of reach. Weakest is the driver's view: the mirror runs off the right edge and the messages stand on the dash.
 - Building with Xcode. Since Dec 19 Godot's own step is checked: both presets make an Xcode project here on Linux, with the
@@ -185,8 +203,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
    game) and it spells out the title, so it will not clash with a later game of yours. It can still be changed up to
    the moment you create the app record in App Store Connect; after that it is permanent. Use exactly this string
    there and for the AdMob app.
-3. Decided (Dec 23, 2026): iPhone and iPad. The preset still says iPhone only (`application/targeted_device_family`); it changes with the first store
-   build. iPad needs its own screenshots. Once released for iPad it cannot be taken back.
+3. Decided (Dec 23, 2026): iPhone and iPad. In the preset since Dec 25 (`application/targeted_device_family` 2). iPad needs its own screenshots. Once released for iPad it cannot be taken back.
 4. Decided (Dec 14, 2026): Remove ads costs $4.99. Pick the $4.99 price when you create the `remove_ads` purchase in
    App Store Connect (step 2.7). The game shows "$4.99" (`CFG.store.remove_ads_price_hint`) until the store answers
    with its own price text, which also covers other countries' prices.
@@ -226,20 +243,11 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 6. Done (Dec 23, 2026): https://wabbilly.github.io/app-ads.txt has the publisher line. AdMob checks it against the website listed on your
    App Store page.
 
-### 4. On the Mac, in Godot (I can do this part once your MacBook is linked, with your go-ahead for each install)
-1. Open the project in Godot 4.6 once and install the export templates: Editor, Manage Export Templates, Download.
-2. Install the two plugins from the Asset Library tab: "AdMob" by Poing Studios (5.2 or newer) and "Godot IAP" by
-   hyodotdev (4.6 or newer). Enable both in Project, Project Settings, Plugins. The AdMob plugin downloads its iOS
-   library when it is enabled.
-3. In Project Settings, AdMob, General, iOS: tick Enabled and paste the AdMob App ID.
-4. In `export_presets.cfg` (or Project, Export, iOS): fill in the Team ID (the bundle identifier is already set). The
-   privacy entries are in the preset since Dec 19, see "Privacy entries" above. Going live with ads changes them: the
-   tracking switch and domains, and what is collected. Take those from Google's own page for the AdMob version you install.
-5. Nothing to switch: the App Store build goes live by itself (see "What is already in the repo").
-6. Project, Export, iOS, Export Project. Open the exported `.xcodeproj` in Xcode, pick your team under Signing &
-   Capabilities, select your iPhone and press Run.
-7. On the phone: check that a test ad shows at a depot after a few runs and never during one, that both reward ads give what they say,
-   that Remove ads works with the sandbox tester, and that Restore Purchases brings it back after deleting the app.
+### 4. On the Mac
+1. Double-click `Put the App Store build on my iPhone`, with the iPhone plugged in and unlocked. See "The App Store version on Billy's own iPhone" above. Nothing has to be
+   installed or switched in Godot.
+2. On the phone, normal and in Low Power Mode: the consent words on the first start; a test ad at a depot after a few runs and never during one; the three reward ads give
+   what they say; Remove ads with the sandbox tester stops the forced ads only; Restore Purchases brings it back after deleting the app.
 
 ### 5. Release (yours alone; I stop before this)
 1. In Xcode: Product, Archive, then Distribute App to App Store Connect. That uploads a build for TestFlight.

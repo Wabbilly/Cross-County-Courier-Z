@@ -1,5 +1,5 @@
 extends RefCounted
-# AdMob for live mode, through the Poing Studios plugin (addons/admob, written against version 5.2.0).
+# AdMob for live mode, through the Poing Studios plugin (addons/admob, read against 5.1.0, the one tools/ios/store_prepare.sh puts in).
 # The plugin is not part of this repo, so nothing here names its classes directly: they are looked up by name when the
 # store goes live. That keeps the game loading with or without the plugin. Used only by scripts/store.gd.
 # Flow: ask for ad consent (Google's consent form, which also carries Apple's tracking prompt), start the SDK, then keep
@@ -57,6 +57,7 @@ func _ask_consent() -> void:
         if not started: _later("consent", _ask_consent))
 
 func _consent_known() -> void:
+    print("store: consent %d, form %s, privacy choices %d" % [consent_info.get_consent_status(), consent_info.get_is_consent_form_available(), consent_info.get_privacy_options_requirement_status()])
     if int(consent_info.get_consent_status()) != REQUIRED or not consent_info.get_is_consent_form_available():
         _settle()
         return
@@ -74,8 +75,10 @@ func free_now() -> void:
     var f = form
     form = null
     up = [f]
-    f.show(func(_err):
+    print("store: the consent form is up")
+    f.show(func(err):
         up = []
+        print("store: the consent form is gone (%s), consent %d" % [_why(err), consent_info.get_consent_status()])
         _settle())
 
 func _settle() -> void:
@@ -103,6 +106,7 @@ func _load(kind: String) -> void:
         tries[kind] = 0
         ads[kind] = ad
         since[kind] = Time.get_ticks_msec()
+        print("store: %s ad ready" % kind)
         changed.emit()
     cb.on_ad_failed_to_load = func(err):
         loading[kind] = false
@@ -148,6 +152,7 @@ func _show(kind: String, done: Callable) -> void:
         got[1] = true
         ad.destroy()
         up = []
+        print("store: %s ad gone, reward earned %s" % [kind, got[0]])
         _load(kind)
         done.call(got[0])
     cb.on_ad_dismissed_full_screen_content = finish
@@ -157,6 +162,7 @@ func _show(kind: String, done: Callable) -> void:
         finish.call()
     ad.full_screen_content_callback = cb
     up = [ad, cb]
+    print("store: %s ad up" % kind)
     _class("MobileAds").set_app_muted(not Sfx.on())
     if kind == "rewarded":
         var listener = _class("OnUserEarnedRewardListener").new()

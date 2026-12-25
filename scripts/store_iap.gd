@@ -55,12 +55,15 @@ func _ask_price() -> bool:      # StoreKit can only sell what it has looked up
     request.type = types.ProductQueryType.IN_APP
     for p in await store.fetch_products(request):
         if String(p.id) == product:
+            print("store: %s costs %s" % [product, p.display_price])
             price_known.emit(String(p.display_price))
             return true
+    push_warning("StoreKit: the App Store does not know the product %s" % product)
     return false
 
 # The plugin calls this once StoreKit has verified a purchase. Returning true means "the player has been given it".
 func _grant(purchase: Dictionary, _is_consumable: bool) -> bool:
+    print("store: owned %s" % purchase.get("productId", ""))
     owned.emit(String(purchase.get("productId", "")))
     return true
 
@@ -76,6 +79,7 @@ func _on_processed(_purchase: Dictionary, status) -> void:
 
 func _on_error(error: Dictionary) -> void:      # cancelled, waiting for a parent, or the store said no
     var code := String(error.get("code", ""))
+    print("store: purchase answer %s (%s)" % [code, error.get("message", "")])
     _answer("cancelled" if "cancel" in code else "pending" if "deferred" in code or "pending" in code else "failed")
 
 # done.call(how it went): "bought", "pending" (a parent has to agree first), "cancelled", "offline" or "failed". The App Store's own sheet takes it from here.
@@ -99,6 +103,7 @@ func restore(done: Callable) -> void:
     var found := _owned_in(await flow.recover_purchases(true))
     if found <= 0 and await store.sync_ios():      # asks the App Store itself, which can bring up its sign-in
         found = _owned_in(await flow.recover_purchases(true))
+    print("store: restore found %d" % found)
     done.call(found)
 
 # A refunded purchase is in the list too, so only what the player still owns counts.
