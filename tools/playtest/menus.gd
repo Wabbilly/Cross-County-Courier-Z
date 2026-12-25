@@ -379,3 +379,48 @@ func at_49_part_board_full() -> void:
     Game.state.at = "FLG"
     Game.state.cargo = [_long("trunk", "OKC", "Tool chest", 1240.0), _long("seat", "OKC", "Generator", 1595.0), _long("trailer", "AMA", "Lumber", 1450.0)]
     await _end("arrive", ["Wrecked a raider bike: +$40", "Won the street race: +$80"], 120.0, false)
+
+# The App Store pictures (tools/ios/store_shots.sh): a car somebody has been building for a while.
+func _built(at: String, paint: String, livery := "") -> void:
+    Game.new_game(at)
+    Game.state.settings.hints = false
+    Game.state.cash = 99999.0
+    for pair in [["front", 3], ["plate", 3], ["win", 2], ["roof", 3], ["gun", 3], ["engine", 3], ["headgun", 2], ["wheels", 2], ["tank", 1], ["boost", 2], ["handgun", 1], ["gloves", 1], ["shades", 1]]:
+        for k in range(1, int(pair[1]) + 1): Game.buy_part(pair[0], k)
+    Game.state.paint = Game.paint_named(paint)
+    Game.state.livery = livery
+    Game.state.cash = 2380.0
+    Game.state.day = 34.0
+    Game.state.health = Game.max_health()
+    Game.state.gas = Game.tank_gal()
+    Game.state.ammo = Game.CFG.ammo_max
+    Game.refresh_board()
+
+func at_80_store_garage() -> void:
+    _built("DEN", "Sunset orange", "Stripes")
+    await _garage("custom")
+
+func at_81_store_armor() -> void:
+    _built("DEN", "Sunset orange", "Stripes")
+    await _garage("custom", "armor")
+
+func at_82_store_jobs() -> void:
+    _built("DFW", "Oxidized red")
+    _load(["trailer"])
+    await _garage("jobs")
+
+func at_83_store_map() -> void:
+    _built("DEN", "Sunset orange")
+    var far = null
+    for j in Game.state.board:
+        if Game.job_reach(j).ok and (far == null or float(j.miles) > float(far.miles)): far = j
+    Game.take_job(int(far.id))
+    await _map()
+
+func at_84_store_gun() -> void:
+    _built("DEN", "Sunset orange", "Stripes")
+    await _garage("custom", "gun")
+
+func at_85_store_paint() -> void:
+    _built("DEN", "Flamingo", "Sunburst")
+    await _garage("custom", "paint")

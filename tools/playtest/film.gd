@@ -33,6 +33,11 @@ var long := 0                  # --frames=900  film this many frames
 var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var how := ""                  # --how=roll  how the car goes in the wreck scene: roll or spin
+var keep := []                 # --keep=45,60  only these frames, as PNG at full size (the App Store pictures: tools/ios/store_shots.sh)
+var quiet := false             # --quiet  no first-time hints
+var paint := ""                # --paint="Sunset orange"  --livery=Stripes  --extras=horns,sidepipes  how the car looks
+var livery := ""
+var extras := []
 var draws := []
 var tris := []
 
@@ -75,6 +80,11 @@ func _ready() -> void:
         if a.begins_with("--how="): how = a.trim_prefix("--how=")
         if a.begins_with("--region="): region = a.trim_prefix("--region=")
         if a.begins_with("--frames="): long = int(a.trim_prefix("--frames="))
+        if a.begins_with("--keep="): keep = Array(a.trim_prefix("--keep=").split(",")).map(func(n): return int(n))
+        if a == "--quiet": quiet = true
+        if a.begins_with("--paint="): paint = a.trim_prefix("--paint=")
+        if a.begins_with("--livery="): livery = a.trim_prefix("--livery=")
+        if a.begins_with("--extras="): extras = Array(a.trim_prefix("--extras=").split(","))
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
 
@@ -101,6 +111,12 @@ func _go() -> void:
         for s in Game.CFG.slots: _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
     for pair in fit.split(",", false): _own(pair.get_slice(":", 0), int(pair.get_slice(":", 1)))
     if scene in ["nose", "nose_ai"] and Game.fitted("headgun") == 0: _own("headgun", 2)
+    if quiet: Game.state.settings.hints = false
+    if paint != "": Game.state.paint = Game.paint_named(paint)
+    if livery != "": Game.state.livery = livery
+    for x in extras:
+        Game.state.extras.append(x)
+        Game.state.extras_on.append(x)
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
@@ -147,13 +163,19 @@ func _go() -> void:
             if i % 2 == 0: tapes.take()
         tapes.save(record)
         return get_tree().quit()
+    if not keep.is_empty():
+        frames = int(keep.max()) + 1
+        EVERY = 1000000
     for i in range(frames):
         _hands(i)
         if track and run.mode == "gun": _track()
         if gun_cam == 2 and run.mode == "gun" and i % 75 == 74: run.gunview.next()
         if arms: _arms(i)
-        RenderingServer.render_loop_enabled = i % EVERY == 0      # only the frames that are kept are drawn
+        RenderingServer.render_loop_enabled = i % EVERY == 0 or keep.has(i)      # only the frames that are kept are drawn
         await get_tree().process_frame
+        if keep.has(i):
+            await RenderingServer.frame_post_draw
+            get_viewport().get_texture().get_image().save_png("%s/%s_%03d.png" % [out, name_out, i])
         if i % EVERY == 0:
             await RenderingServer.frame_post_draw
             draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
