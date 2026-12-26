@@ -32,7 +32,7 @@ func _ready() -> void:
     sun.light_color = Color(L.sun)
     sun.light_energy = float(L.sun_energy)
     add_child(sun)
-    RunBend.texture().update(Image.create(RunBend.N, 1, false, Image.FORMAT_RGBAF))
+    RunBend.texture().update(Image.create(RunBend.N, 1, false, RunBend.FORMAT))
     var cols := int(ceil(sqrt(names.size() * 1.7)))
     var i := 0
     for id in names:

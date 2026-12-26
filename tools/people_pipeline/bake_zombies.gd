@@ -23,7 +23,7 @@ func _initialize() -> void:
         for c in b.clips: clips[c.id] = {"start": int(c.start) + rows.size(), "frames": int(c.frames), "seconds": c.seconds, "loop": c.loop}
         rows.append_array(b.rows)
         info.bodies.append({"name": name, "triangles": tris, "clips": clips, "joints": b.rig.rest, "bodies": b.rig.bodies})
-    var img := Image.create(33, rows.size(), false, Image.FORMAT_RGBAF)
+    var img := Image.create(33, rows.size(), false, Image.FORMAT_RGBAH)
     for y in range(rows.size()):
         for x in range(33):
             img.set_pixel(x, y, Color(rows[y][x * 4], rows[y][x * 4 + 1], rows[y][x * 4 + 2], rows[y][x * 4 + 3]))

@@ -13,8 +13,13 @@ const STEP := 6.0
 const N := 144
 const GRAIN := 2.0              # the road's shape is kept every this many metres
 
+# Every picture made in code is 16-bit (FORMAT_RGBAH), never 32-bit (RGBAF, RGBF, RGF, RF). An iPhone cannot filter those, so Godot quietly turns them into 16-bit
+# there and then refuses every update of them: that is why the ground was missing on the phone until Dec 26 (note N50). The trip test refuses them.
+const FORMAT := Image.FORMAT_RGBAH
+
 static var _tex: ImageTexture
 static var _mats := {}
+static var _grainy: Array[ShaderMaterial] = []      # the paints that have the road's grain on them (the ramps)
 
 var S: Dictionary = Game.CFG.road_shape
 var turn := PackedFloat32Array()      # along the trip: which way the road points (radians, right is positive) ...
@@ -24,6 +29,8 @@ var high := PackedFloat32Array()
 var bends := []                       # [{from, to, r}] r > 0 bends right (tests and the HUD can ask)
 var rows := PackedFloat32Array()
 var img: Image
+var along := 0.0                # how far down the road the car is, for what is painted on it: round and round, everything there repeats within 1600 m
+var grainy: Array[ShaderMaterial] = []      # materials that are told so every frame (their "along"): a picture of 16-bit numbers could only say it in whole metres
 var car := 0.0
 var heading := 0.0              # the road under the car
 var grade := 0.0
@@ -32,7 +39,7 @@ var held := []                  # [node, its straight transform or null]
 var flat := false               # testing: a straight, level road
 
 static func texture() -> ImageTexture:
-    if _tex == null: _tex = ImageTexture.create_from_image(Image.create(N, 1, false, Image.FORMAT_RGBAF))
+    if _tex == null: _tex = ImageTexture.create_from_image(Image.create(N, 1, false, FORMAT))
     return _tex
 
 # Paint that follows the road. see_through: the colour's alpha counts. glow: not lit.
@@ -54,7 +61,9 @@ static func paint(color := Color.WHITE, see_through := false, glow := false, sid
         m.set_shader_parameter("sideways", sideways)
         m.set_shader_parameter("relief", relief)
         m.set_shader_parameter("grain", 1.0 if relief > 0.0 else 0.0)
-        if relief > 0.0: m.set_shader_parameter("tarmac", RunLand.pic("road"))
+        if relief > 0.0:
+            m.set_shader_parameter("tarmac", RunLand.pic("road"))
+            _grainy.append(m)
         _mats[key] = m
     return _mats[key]
 
@@ -109,7 +118,7 @@ func setup(run: Node) -> void:
     slope = _sum(ky)
     high = _sum(slope)
     rows.resize(N * 4)
-    img = Image.create(N, 1, false, Image.FORMAT_RGBAF)
+    img = Image.create(N, 1, false, FORMAT)
     tick(0.0)
 
 func _sum(a: PackedFloat32Array) -> PackedFloat32Array:
@@ -164,9 +173,11 @@ func tick(at: float) -> void:
         rows[k] = side[j] + (side[j + 1] - side[j]) * r - x0 - heading * s
         rows[k + 1] = high[j] + (high[j + 1] - high[j]) * r - y0 - grade * s
         rows[k + 2] = slope[j] + (slope[j + 1] - slope[j]) * r
-    rows[3] = fposmod(at, 1600.0)      # how far down the road the car is, for pictures that lie on it (round and round: they all repeat within 1600 m)
-    img.set_data(N, 1, false, Image.FORMAT_RGBAF, rows.to_byte_array())
+    for i in range(N): img.set_pixel(i, 0, Color(rows[i * 4], rows[i * 4 + 1], rows[i * 4 + 2]))
     texture().update(img)
+    along = fposmod(at, 1600.0)
+    for m in grainy: m.set_shader_parameter("along", along)
+    for m in _grainy: m.set_shader_parameter("along", along)
 
 # How far the road at this z is off the straight: x aside, y up.
 func at(z: float) -> Vector3:
@@ -204,4 +215,4 @@ func lay() -> void:      # after them
         n.transform = Transform3D(lie(z) * t.basis, t.origin + at(z))
 
 func done() -> void:      # the run is over: leave a straight road behind for the next one
-    texture().update(Image.create(N, 1, false, Image.FORMAT_RGBAF))
+    texture().update(Image.create(N, 1, false, FORMAT))

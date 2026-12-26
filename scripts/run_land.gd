@@ -73,7 +73,7 @@ func setup(r: Node, s: Node) -> void:
     for x in HALF: cols.append(x)
     rows = int(ceil((float(S.see_ahead) + float(S.land_behind)) / row)) + 5
     tall = rows + 3
-    shape = Image.create(cols.size(), tall, false, Image.FORMAT_RGBAF)
+    shape = Image.create(cols.size(), tall, false, RunBend.FORMAT)
     paint = Image.create(cols.size(), tall, false, Image.FORMAT_RGBA8)
     kinds = Image.create(cols.size(), tall, false, Image.FORMAT_RGBA8)
     shape_t = ImageTexture.create_from_image(shape)
@@ -90,6 +90,7 @@ func setup(r: Node, s: Node) -> void:
     road.set_shader_parameter("bend_map", RunBend.texture())
     road.set_shader_parameter("tarmac", pic("road"))
     road.set_shader_parameter("relief", float(S.relief))
+    run.bend.grainy.append(road)
     var strip := _show(RunBend.strip(RunScenery.ROAD_HALF * 2.0, RunBend.STEP * (RunBend.N - 1)), road)      # its edges fall exactly on the points the bend is known at, so nothing painted on it sinks in
     strip.position = Vector3(0, 0, RunBend.BACK - RunBend.STEP * (RunBend.N - 1) / 2.0)
 

@@ -18,11 +18,13 @@ uniform vec3 yellow = vec3(0.83, 0.62, 0.17);
 uniform vec3 white = vec3(0.87, 0.86, 0.82);
 uniform float relief = 4.0;
 
+uniform float along = 0.0;                 // the car's metre along the road, round and round at 1600 (RunBend.along)
+
 varying vec2 at;
 
 void vertex() {
     vec3 b = road_bend(VERTEX.z);
-    at = vec2(VERTEX.x, texelFetch(bend_map, ivec2(0, 0), 0).a - VERTEX.z);
+    at = vec2(VERTEX.x, along - VERTEX.z);
     VERTEX.x += b.x;
     VERTEX.y += b.y;
     NORMAL = normalize(NORMAL + vec3(0.0, 0.0, b.z * relief * NORMAL.y));

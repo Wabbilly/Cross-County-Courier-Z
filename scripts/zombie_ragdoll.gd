@@ -123,12 +123,14 @@ func tick(dt: float, v: float, car_x: float) -> bool:
     return true
 
 # Its pose as one row of the picture the shader reads: for each bone, from the rest pose straight to where it is.
-func write(out: PackedFloat32Array, at: int) -> void:
+# Returns the place it is drawn at: the numbers in the picture are 16-bit, fine enough only when they are counted from the body itself and not from the car.
+func write(out: Image, row: int) -> Vector3:
+    var from := parts[0].global_transform.origin
     for i in range(parts.size()):
         var t := parts[i].global_transform
-        var o := t.origin - t.basis * rest[i]
+        var o := t.origin - t.basis * rest[i] - from
         o.y -= sink * 0.5
-        var k := at + i * 12
-        out[k] = t.basis.x.x; out[k + 1] = t.basis.y.x; out[k + 2] = t.basis.z.x; out[k + 3] = o.x
-        out[k + 4] = t.basis.x.y; out[k + 5] = t.basis.y.y; out[k + 6] = t.basis.z.y; out[k + 7] = o.y
-        out[k + 8] = t.basis.x.z; out[k + 9] = t.basis.y.z; out[k + 10] = t.basis.z.z; out[k + 11] = o.z
+        out.set_pixel(i * 3, row, Color(t.basis.x.x, t.basis.y.x, t.basis.z.x, o.x))
+        out.set_pixel(i * 3 + 1, row, Color(t.basis.x.y, t.basis.y.y, t.basis.z.y, o.y))
+        out.set_pixel(i * 3 + 2, row, Color(t.basis.x.z, t.basis.y.z, t.basis.z.z, o.z))
+    return from

@@ -22,7 +22,6 @@ var node_of := {}               # MultiMesh -> the node that draws it
 var mat: ShaderMaterial
 var live_img: Image
 var live_tex: ImageTexture
-var live_data := PackedFloat32Array()
 var dolls: Array[ZombieRagdoll] = []
 var road: StaticBody3D          # the physics road: it runs backwards under the bodies, as the real one does
 var hull: StaticBody3D          # the car, as boxes
@@ -50,8 +49,7 @@ func setup(r: Node) -> void:
     mat.set_shader_parameter("lift", float(C.lift))
     mat.set_shader_parameter("bend_map", RunBend.texture())
     mat.set_shader_parameter("looks", _roll_looks())
-    live_data.resize(33 * 4 * int(C.ragdolls))
-    live_img = Image.create_from_data(33, int(C.ragdolls), false, Image.FORMAT_RGBAF, live_data.to_byte_array())
+    live_img = Image.create(33, int(C.ragdolls), false, RunBend.FORMAT)
     live_tex = ImageTexture.create_from_image(live_img)
     mat.set_shader_parameter("live", live_tex)
     for b in range(2):
@@ -84,7 +82,7 @@ func _multi(mesh: Mesh, shadow: bool) -> MultiMesh:
 func _roll_looks() -> ImageTexture:
     var p: Dictionary = kit.palette
     var of := func(a): return Color(String(a[rng.randi() % a.size()])).srgb_to_linear()
-    var img := Image.create(COLS, LOOKS, false, Image.FORMAT_RGBAF)
+    var img := Image.create(COLS, LOOKS, false, RunBend.FORMAT)
     for y in range(LOOKS):
         var big := y % 2 == 1      # odd rows are cut for the big body
         var skin: Color = of.call(p.skin)
@@ -215,15 +213,13 @@ func tick(dt: float, v: float) -> void:
     var i := 0
     for doll in dolls:
         if doll.on and doll.tick(dt, v, run.car_x):
-            doll.write(live_data, i * 132)
+            var from := Transform3D(Basis.IDENTITY, doll.write(live_img, i))
             var l := 0 if eye.distance_to(doll.middle()) < float(C.lod[0]) else 1
             var who := Color(LIVE + i, LIVE + i, 0.0, doll.look)
-            _put(mm[doll.body][l], n[doll.body], l, Transform3D.IDENTITY, who)
-            _put(shade[doll.body], ns, doll.body, Transform3D.IDENTITY, who)
+            _put(mm[doll.body][l], n[doll.body], l, from, who)
+            _put(shade[doll.body], ns, doll.body, from, who)
         i += 1
-    if not dolls.is_empty():
-        live_img.set_data(33, int(C.ragdolls), false, Image.FORMAT_RGBAF, live_data.to_byte_array())
-        live_tex.update(live_img)
+    if not dolls.is_empty(): live_tex.update(live_img)
     for b in range(2):
         for l in range(3): _show(mm[b][l], n[b][l])
         _show(shade[b], ns[b])
