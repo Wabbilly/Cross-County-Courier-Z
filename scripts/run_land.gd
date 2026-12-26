@@ -39,6 +39,7 @@ var paint_t: ImageTexture
 var kinds_t: ImageTexture
 var mat: ShaderMaterial
 var road: ShaderMaterial
+var ground: MeshInstance3D      # the land itself (whoever checks that it is seen takes it away for a moment)
 var noise := FastNoiseLite.new()
 var fine := FastNoiseLite.new()
 var walls := []                # [{from, to, side, high, steep}] hillsides the road was cut through, and (high < 0) banks it was raised on
@@ -84,7 +85,7 @@ func setup(r: Node, s: Node) -> void:
     var set_up := {"bend_map": RunBend.texture(), "shape": shape_t, "paint": paint_t, "kinds": kinds_t, "detail": pic("ground"), "tarmac": pic("road"), "rows": rows, "tall": tall, "row": row,
         "relief": float(S.relief), "twin": Vector4(TWIN, TWIN_HALF, 0, 0)}
     for k in set_up: mat.set_shader_parameter(k, set_up[k])
-    _show(_grid(), mat)
+    ground = _show(_grid(), mat)
     road = ShaderMaterial.new()
     road.shader = preload("res://scripts/scenery_road.gdshader")
     road.set_shader_parameter("bend_map", RunBend.texture())

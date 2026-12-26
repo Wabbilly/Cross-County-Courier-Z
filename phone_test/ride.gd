@@ -3,9 +3,11 @@ extends Node
 # It drives the real game (scripts/run.gd, garage, map) on a car of its own. The player's game is put aside first and is back when it ends:
 # nothing is saved in between (Game.hold_saves).
 # kind "ride": every scene, then what costs what. "long": ten minutes of driving, a line a minute, for heat and battery. "fast": a few scenes in an app that was
-# started with 120 pictures a second allowed (scripts/frame_rate.gd).
+# started with 120 pictures a second allowed (scripts/frame_rate.gd). "ground": a few places as they were drawn before the ground reached the phone, and now (N50).
+# After every scene it takes a picture and measures how much of it is ground (pictures.gd).
 
 const CFG := preload("res://phone_test/phone_cfg.gd")
+const Pictures := preload("res://phone_test/pictures.gd")
 
 var phone: Node                # phone_test.gd
 var main: Node
@@ -40,6 +42,10 @@ var sample_t := 0.0
 var card: CanvasLayer          # the results
 var finished := false
 var started := 0
+var when := ""                 # for the names of its files
+var bare: ImageTexture         # the old way: a picture of the land with nothing in it
+var stripped := {}             # ... and which materials have been given it
+var said := 0                  # complaints before this scene
 
 func _ready() -> void:
     main = phone.main
@@ -84,6 +90,7 @@ func _frame(ms: float) -> void:
 
 func _process(dt: float) -> void:
     if is_instance_valid(run) and not finished: _hands(dt)
+    if is_instance_valid(run) and scene.get("old", false): _strip()
     if taking and is_instance_valid(run):
         look_t -= dt
         if looking.is_empty() and look_t <= 0.0:      # what turns up that was not got ready while loading (scripts/run_warm.gd), a few nodes a frame
@@ -106,23 +113,33 @@ func _wait(secs: float) -> bool:
 # ---------- the whole thing
 func _go() -> void:
     started = Time.get_ticks_msec()
+    when = Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
     kept = Game.state.duplicate(true)
     kept_run = Game.pending_run.duplicate(true)
     kept_screen = main.screen
     Game.hold_saves = true
     var free_level := Quality.fixed
-    Quality.fixed = true      # the level stays as it is while things are measured
+    var was_level := Quality.level
+    Quality.fixed = true      # the level stays as it is while things are measured, and that is the full picture
+    if not free_level: _level(0)
     var on := DisplayServer.screen_is_kept_on()
     DisplayServer.screen_set_keep_on(true)
     if kind == "long": await _long()
+    elif kind == "ground": await _ground()
     else: await _scenes()
     _put_back()
+    if not free_level: _level(was_level)
     Quality.fixed = free_level
     DisplayServer.screen_set_keep_on(on)
     if not is_inside_tree(): return
     _write()
     if OS.get_cmdline_user_args().has("--ride-quit"): return get_tree().quit()
     _show()
+
+func _level(n: int) -> void:
+    var eyes: Array = main.get_children().filter(func(c): return c is Quality)
+    Quality.level = n
+    if not eyes.is_empty(): eyes[0].use()
 
 # The player's own game, exactly as it was.
 func _put_back() -> void:
@@ -170,6 +187,7 @@ func _scene(s: Dictionary) -> void:
     scene = s
     touched = 0
     phone.note("# scene %s" % s.id)
+    said = phone.complaints.count()
     if OS.get_cmdline_user_args().has("--ride-say"): printerr("PHONE scene ", s.id)
     taking = false
     settle_worst = 0.0
@@ -194,7 +212,54 @@ func _scene(s: Dictionary) -> void:
     _begin()
     var whole := await _wait(float(s.secs) * fast)
     taking = false
-    if whole: results.append(_sum(s.id, s.name, load_ms, plan_ms))
+    if not whole: return
+    results.append(_sum(s.id, s.name, load_ms, plan_ms))
+    await _picture(s.id)
+
+# What is on the screen now, without the readout, and how much of it is ground.
+func _picture(id: String) -> void:
+    var r: Dictionary = results[-1]
+    r.ground = -1.0
+    r.said = phone.complaints.count() - said
+    if not Pictures.can() or kind == "fast": return
+    phone.layer.visible = false
+    phone.loading = true
+    var paused := get_tree().paused
+    get_tree().paused = true      # the picture and the measuring are of the same moment
+    var img: Image = await Pictures.now(get_viewport())
+    if is_instance_valid(run): r.ground = await Pictures.ground(get_viewport(), run)
+    if not is_inside_tree(): return
+    get_tree().paused = paused
+    phone.layer.visible = true
+    phone.loading = true
+    if img == null: return
+    DirAccess.make_dir_recursive_absolute(CFG.PICTURES)
+    img.resize(int(img.get_width() * CFG.PICTURE_SHARE), int(img.get_height() * CFG.PICTURE_SHARE), Image.INTERPOLATE_BILINEAR)
+    r.picture = "pic-%s-%02d-%s.jpg" % [when, results.size(), id]
+    img.save_jpg(CFG.PICTURES.path_join(r.picture), 0.9)
+
+# ---------- the ground as it was, and as it is
+func _ground() -> void:
+    for i in range(CFG.GROUND.size() * 2):
+        for again in range(CFG.MAX_REDO + 1):
+            what = "%d of %d" % [i + 1, CFG.GROUND.size() * 2]
+            var s: Dictionary = CFG.GROUND[i / 2].duplicate()
+            s.old = i % 2 == 0
+            s.id += "_old" if s.old else "_now"
+            s.name += ", old way" if s.old else ", now"
+            await _scene(s)
+            if stopped: return
+            if not broken: break
+            while away: await get_tree().process_frame
+
+# The old way: the land's shape never reached the phone, so every corner of the land was read out of an empty picture.
+func _strip() -> void:
+    var land: RunLand = run.scenery.land
+    if bare == null or bare.get_size() != Vector2(land.shape.get_size()): bare = ImageTexture.create_from_image(Image.create(land.shape.get_width(), land.shape.get_height(), false, land.shape.get_format()))
+    for m in [land.mat] + land.on_it:
+        if stripped.has(m): continue
+        stripped[m] = true
+        m.set_shader_parameter("shape", bare)
 
 func _begin() -> void:
     frames = PackedFloat32Array()
@@ -237,9 +302,14 @@ func _plan(s: Dictionary) -> void:
         var ends: PackedStringArray = String(s.road).get_slice("@", 0).split(":")
         _car(ends[0])
         Game.state.at = ends[0]
+        Game.state.gates = Game.regions.guarded()      # (every road open. Until Dec 26 the bosses shut two of them on this new car, and the ride went to Albuquerque instead of New Orleans and Salina)
+        Game.gates_changed()
         Game.pending_run = Game.route(ends[0], ends[1])
+        if Game.pending_run.is_empty(): push_error("the test ride has no road for %s" % s.road)
 
 func _road(s: Dictionary) -> void:
+    if s.has("old"): seed(11)      # (the same things beside the road both times)
+    stripped = {}
     main.go("run")
     run = main.current
     run.race.at_miles = -1.0
@@ -356,7 +426,10 @@ func _parts() -> void:
                 whole = await _wait(CFG.PARTS_SECS * fast)
                 taking = false
             undo.call()
-            if whole: results.append(_sum("part_" + p.id, p.name, 0.0))
+            if whole:
+                results.append(_sum("part_" + p.id, p.name, 0.0))
+                results[-1].ground = -1.0
+                results[-1].said = 0
         if whole or stopped: return
         results.resize(got)
         while away: await get_tree().process_frame
@@ -366,7 +439,11 @@ func _without(p: Dictionary) -> Callable:
     var eyes: Quality = main.get_children().filter(func(c): return c is Quality)[0]
     if p.has("scale"):
         eyes.draw_at(p.scale)
-        return eyes.use
+        if not p.get("bare", false): return eyes.use
+        var back := _hide(run.scenery.land.ground)
+        return func():
+            back.call()
+            eyes.use()
     match p.id:
         "no_shadow":
             var was: bool = run.scenery.sun.shadow_enabled
@@ -377,6 +454,7 @@ func _without(p: Dictionary) -> Callable:
             return eyes.use
         "no_hud": return _hide(run.hud_ctl)
         "no_scenery": return _hide(run.scenery)
+        "no_ground": return _hide(run.scenery.land.ground)
         "no_car": return _hide(run.rig)
         "no_crowd": return _hide(run.crowd)
         "no_picture":
@@ -397,6 +475,7 @@ func _long() -> void:
         broken = false
         scene = {"id": "long", "play": "full" if i % 2 == 1 else "empty"}
         scene.road = CFG.LONG_ROADS[i % CFG.LONG_ROADS.size()]
+        said = phone.complaints.count()
         _put_down()
         _plan(scene)
         _road(scene)
@@ -406,7 +485,9 @@ func _long() -> void:
             var t0 := Time.get_ticks_msec()
             var whole := await _wait(minf(left, CFG.LONG_SECS * fast))
             taking = false
-            if whole: results.append(_sum("long_%02d" % i, "Minute %.1f, %s" % [(t0 - started) / 60000.0, "full road" if i % 2 == 1 else "empty road"], 0.0))
+            if whole:
+                results.append(_sum("long_%02d" % i, "Minute %.1f, %s" % [(t0 - started) / 60000.0, "full road" if i % 2 == 1 else "empty road"], 0.0))
+                await _picture("long_%02d" % i)
             left -= CFG.LONG_SECS * fast
         while away: await get_tree().process_frame
         i += 1
@@ -433,14 +514,17 @@ func _sum(id: String, title: String, load_ms: float, plan_ms := 0.0) -> Dictiona
 
 # The table, as text to read or paste.
 func table() -> String:
-    var out := "Cross Country Courier: Z, %s, build %s\n" % [{"long": "ten minute drive", "fast": "120 check"}.get(kind, "test ride"), phone.build]
+    var out := "Cross Country Courier: Z, %s, build %s\n" % [{"long": "ten minute drive", "fast": "120 check", "ground": "ground check"}.get(kind, "test ride"), phone.build]
     for line in phone.phone_lines(): out += line + "\n"
     out += "picture level %d (%d%% of the screen's pixels each way)\n" % [Quality.level, roundi(100.0 * float(Game.CFG.quality.levels[Quality.level].scale))]
     out += "took %d s%s\n\n" % [(Time.get_ticks_msec() - started) / 1000, ", stopped early" if stopped else ""]
-    out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed %d a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture (with the wait for the screen, if there is one)\n" % int(goal)
-    out += "%-28s %5s %6s %6s %6s %6s %6s %6s %6s %5s %5s\n" % ["scene", "fps", "ms", "ms99", "worst", "late%", "<45%", "game", "draw", "draws", "ktris"]
+    out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed %d a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture (with the wait for the screen, if there is one), ground = share of the picture that is ground, said = errors and warnings in that scene\n" % int(goal)
+    out += "%-28s %5s %6s %6s %6s %6s %6s %6s %6s %5s %5s %7s %5s\n" % ["scene", "fps", "ms", "ms99", "worst", "late%", "<45%", "game", "draw", "draws", "ktris", "ground", "said"]
     for r in results:
-        out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %5d %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.draws, r.tris / 1000]
+        out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %5d %5d %7s %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.draws, r.tris / 1000, "%.0f%%" % (100.0 * r.ground) if r.get("ground", -1.0) >= 0.0 else "", r.get("said", 0)]
+    for r in results:
+        if r.get("ground", -1.0) >= 0.0 and r.ground < CFG.NO_GROUND and not r.id.ends_with("_old") and not r.id.ends_with("_driver"): out += "NO GROUND in %s: the land is not drawn\n" % r.name
+    out += "\n" + phone.complaints.told()
     out += "\nloading (ms the game takes to build the scene, the longest frame while it settled, and what the test ride itself needed before that. Until build 2026-12-20.075448 the first number held the last one too)\n"
     for r in results:
         if r.load_ms > 1.0: out += "%-28s %6.0f %6.0f %6.0f\n" % [r.name, r.load_ms, r.start_worst, r.plan_ms]
@@ -453,7 +537,7 @@ func table() -> String:
     return out
 
 func _write() -> void:
-    var path := "%s/%s-%s" % [CFG.DIR, {"long": "long", "fast": "fast"}.get(kind, "ride"), Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")]
+    var path := "%s/%s-%s" % [CFG.DIR, {"long": "long", "fast": "fast", "ground": "ground"}.get(kind, "ride"), when]
     var f := FileAccess.open(path + ".txt", FileAccess.WRITE)
     if f: f.store_string(table())
     f = FileAccess.open(path + ".json", FileAccess.WRITE)
@@ -477,7 +561,7 @@ func _show() -> void:
     col.offset_top += e.x
     col.offset_bottom -= e.y
     var head := Label.new()
-    head.text = "Test ride done" if not stopped else "Test ride stopped"
+    head.text = ("%s done" if not stopped else "%s stopped") % {"fast": "120 check", "ground": "Ground check", "long": "Ten minutes"}.get(kind, "Test ride")
     head.add_theme_font_size_override("font_size", 24)
     col.add_child(head)
     var said := Label.new()

@@ -28,6 +28,14 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   built or read) and who took the time: scripts, drawing, or waiting. The loading times are the game's own; what the ride needs to set a scene up stands beside them.
 - "120 check": press it, close the app for good and open it again. It plays a few scenes with 120 pictures a second allowed, about a minute and a half, writes
   `fast-<when>.txt`, and the start after that is a normal one again.
+- "Ground check" (Dec 26, note N50): five places, each driven twice, first as every phone build drew them until Dec 26, with no ground, then as it is now. A picture and the
+  frame times of each, about a minute and a half, `ground-<when>.txt`. Press it once normally and once in Low Power Mode.
+- Every scene of a ride leaves a picture (`Phone logs/Pictures/pic-<when>-<number>-<scene>.jpg`, half the screen's size) and the table says how much of it is ground, measured by drawing the
+  moment with the land and without it. "NO GROUND" means the land is not drawn.
+- Everything the engine or a script complains about is counted (`phone_test/complaints.gd`): in the ride's table per scene and by kind, on the readout, in `errors-<when>.txt`, and the first time in the
+  log with where the player was. The table also says whether Low Power Mode was on (a screen that can do 120 says 60 then).
+- Rides are measured at the full picture size since Dec 26, whatever level `scripts/quality.gd` had picked. Rides before that date were measured without the ground, and "Full road" and
+  "Empty road, plains" went to Albuquerque, because the bosses had shut the roads to New Orleans and Salina on the ride's new car.
 - Results: `Phone logs/` next to the game on the Mac, fetched by the double-click file, or Copy on the phone.
 - `log-runs.txt` among them is about the runs Billy drives himself in the test app (`phone_test/run_log.gd`): quiet stretches, what the road
   director did (`scripts/run_director.gd`), what hit the car, where and why the run ended. The last 200 runs. Not in the release build.

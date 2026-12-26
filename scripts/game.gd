@@ -305,9 +305,11 @@ var CFG := {
     # through = how many more a round goes on to hit, burn = share of a round's damage a second while the target burns, splash = share that those beside it take.
     # how fine the 3D picture is drawn (scripts/quality.gd). levels: share of the screen's own pixels each way, and smoothed edges or not. guess: from this iPhone
     # generation on ("iPhone17,2" is 17), start at this level. A window of so many seconds is slow when more than late_share of its frames took over late_ms; so many
-    # slow windows in a row go one level down, and after try_up_after runs without one it tries a level up. settle: frames left out after a change
+    # slow windows in a row go one level down. A run with at least "enough" frames looked at and fewer than clean_share of them late is a good one: after one of those (after
+    # a try that failed 2, 4, wait_most) it goes a level up. grace: the first seconds of driving in a session do not count. settle: frames left out after a change.
+    # v: raise it when a kept level says nothing any more, because a run costs something else than it did (2: the ground is drawn on phones since Dec 26)
     "quality": {"levels": [{"scale": 1.0, "smooth": true}, {"scale": 0.85, "smooth": true}, {"scale": 0.7, "smooth": true}, {"scale": 0.6, "smooth": true}, {"scale": 0.5, "smooth": true}, {"scale": 0.5, "smooth": false}],
-        "guess": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]], "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "try_up_after": 8},
+        "guess": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]], "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "grace": 20.0, "clean_share": 0.03, "enough": 900, "wait_most": 8, "v": 2},
     # getting every kind of surface ready while a run loads (scripts/run_warm.gd): frames they are drawn behind the cover, its colour, and files that only load when something happens
     "warm": {"frames": 3, "cover": "121315", "buzz": [1, 0.01],
         # read before the first run (scripts/read_ahead.gd). pics: at the launch. The rest in the menus: seconds until it starts, between two files, and after a finger was on the screen

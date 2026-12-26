@@ -150,20 +150,23 @@ if [ "$p_dev" = "disabled" ]; then
 fi
 
 # ---------- 5. Does the phone have this build already?
-fetch() {      # what the app wrote: frame-rate logs and test rides
+fetch() {      # what the app wrote: frame-rate logs, test rides, what the engine complained about, and the pictures (into a folder of their own)
   rm -rf "$PHONE/fetched"
   mkdir -p "$PHONE/fetched"
   if xcrun devicectl device copy from --device "$UDID" --domain-type appDataContainer --domain-identifier "$BUNDLE" --source Documents --destination "$PHONE/fetched" > "$PHONE/fetch.log" 2>&1; then
-    n=0
+    n=0; p=0
     while IFS= read -r f; do
       [ -n "$f" ] || continue
-      cp -p "$f" "$LOGS/" && n=$((n + 1))
+      case "$(basename "$f")" in
+        pic-*) mkdir -p "$LOGS/Pictures"; cp -p "$f" "$LOGS/Pictures/" && p=$((p + 1)) ;;
+        *) cp -p "$f" "$LOGS/" && n=$((n + 1)) ;;
+      esac
     done <<EOF
-$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'fast-*' -o -name 'log-*' \))
+$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'fast-*' -o -name 'ground-*' -o -name 'errors-*' -o -name 'log-*' -o -name 'pic-*' \))
 EOF
-    say "Fetched $n files from the phone into Phone logs."
+    say "Fetched $n files and $p pictures from the phone into Phone logs."
     [ $n -gt 0 ] || say "There is nothing on the phone yet. Open Courier Z Test and press Test ride first."
-    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt "$LOGS"/fast-*.txt 2>/dev/null | head -1)"
+    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt "$LOGS"/fast-*.txt "$LOGS"/ground-*.txt 2>/dev/null | head -1)"
     [ -n "$newest" ] && { say "Newest result: $(basename "$newest")"; }
   else
     cat "$PHONE/fetch.log"
@@ -261,7 +264,8 @@ fi
 
 # ---------- 10. The results
 say ""
-say "On the phone: press Test ride and put the phone down. It plays by itself for about five minutes and says when it is done."
+say "On the phone, in Courier Z Test: Ground check plays by itself for about a minute and a half, Test ride for about six minutes. Put the phone down meanwhile."
+say "Do them once normally and once in Low Power Mode. Each says when it is done."
 while true; do
   printf 'When it is done, press Return here to fetch the result (or type q and Return to finish): '
   read -r answer || break

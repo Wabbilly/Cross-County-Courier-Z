@@ -2,13 +2,18 @@ class_name Quality
 extends Node
 # Picks how fine the 3D picture is drawn, by itself, so a slower phone keeps its speed. The dash, the menus and all lettering stay sharp.
 # It starts from the phone's model (a first guess: only an iPhone 16 Pro Max has been measured, Dec 19), then watches how runs go: too many late
-# frames for a few seconds and it goes one level down. It remembers the level on the phone, and after some good runs tries one level up again.
+# frames for a few seconds and it goes one level down. It remembers the level on the phone.
+# - The first seconds of driving in a session do not count: right after installing, a phone is busy with other things. On Dec 26 that alone put an iPhone 16 Pro Max
+#   at 70% size (up to 62% late frames for 13 seconds in its first run, none in any run after it), and it took 8 good runs to climb one level.
+# - After one run without trouble it goes a level up again. If that turns out to be too much, it waits twice as many good runs before the next try, 8 at most.
+# - A level kept by an older build of this rule (another "v" in the file) is forgotten.
 # On a Mac or PC it does nothing. Numbers: CFG.quality. Testing:  -- --quality=2 (that level, fixed)
 # The level is in user://quality.json, not in the save: it belongs to the phone, not to the player's game.
 
 const FILE := "user://quality.json"
 static var level := 0
 static var fixed := false
+static var driven := 0.0       # seconds of driving in this session, as far as the first ones that do not count
 
 var C: Dictionary = Game.CFG.quality
 var main: Node
@@ -18,7 +23,12 @@ var late := 0
 var t := 0.0
 var bad := 0                   # slow windows in a row
 var good := 0                  # runs without one, at this level
+var wait := 1                  # so many of them before it tries a level up
+var climbed := false           # this level is such a try
+var seen := 0                  # frames of this run that counted, and how many of those were late
+var seen_late := 0
 var was_run := false
+var in_run := false
 var slipped := false
 var skip := 0
 var small: SubViewport         # the 3D picture at another size than the screen, only while one is asked for
@@ -49,15 +59,17 @@ static func guess(model: String) -> int:      # "iPhone17,2": the first number g
 
 func _remembered() -> int:
     var kept = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
-    if kept is Dictionary and kept.get("model", "") == OS.get_model_name():
+    if kept is Dictionary and kept.get("model", "") == OS.get_model_name() and int(kept.get("v", 1)) == int(C.v):
         good = int(kept.get("good", 0))
+        wait = clampi(int(kept.get("wait", 1)), 1, int(C.wait_most))
+        climbed = bool(kept.get("climbed", false))
         return clampi(int(kept.get("level", 0)), 0, C.levels.size() - 1)
     return guess(OS.get_model_name())
 
 func _keep() -> void:
     if fixed: return
     var f := FileAccess.open(FILE, FileAccess.WRITE)
-    if f: f.store_string(JSON.stringify({"model": OS.get_model_name(), "level": level, "good": good}))
+    if f: f.store_string(JSON.stringify({"v": int(C.v), "model": OS.get_model_name(), "level": level, "good": good, "wait": wait, "climbed": climbed}))
 
 func use() -> void:
     level = clampi(level, 0, C.levels.size() - 1)
@@ -115,6 +127,8 @@ func _follow() -> void:
     if not eye.current: eye.current = true
 
 func step(by: int) -> void:
+    if by > 0 and climbed: wait = mini(wait * 2, int(C.wait_most))      # it had only just come up here
+    climbed = by < 0
     level += by
     good = 0
     bad = 0
@@ -132,16 +146,28 @@ func _process(_dt: float) -> void:
         was_run = running
         skip = int(C.settle)
         _fresh()
-        if running: slipped = false
-        elif main.screen != "run":      # a run is over: how did it go at this level?
-            good = 0 if slipped else good + 1
-            if good >= int(C.try_up_after) and level > 0: step(-1)
-            else: _keep()
+    if in_run and main.screen != "run": over()      # (a pause is still the same run)
+    in_run = main.screen == "run"
     if not running: return
     if skip > 0:
         skip -= 1
         return
     frame(ms)
+
+# A run is over: how did it go at this level?
+func over() -> void:
+    var clean := seen > 0 and float(seen_late) / seen < float(C.clean_share)
+    if slipped: good = 0
+    elif seen >= int(C.enough) and clean:
+        good += 1
+        if climbed:      # the level it tried is fine
+            climbed = false
+            wait = 1
+    slipped = false
+    seen = 0
+    seen_late = 0
+    if good >= wait and level > 0: step(-1)
+    else: _keep()
 
 func _fresh() -> void:
     n = 0
@@ -151,9 +177,15 @@ func _fresh() -> void:
 # One frame of a run. Single long ones (loading, a message from another app) do not count; a steady trickle of late ones does.
 func frame(ms: float) -> void:
     if ms > float(C.ignore_ms): return
+    if driven < float(C.grace):
+        driven += ms / 1000.0
+        return
     n += 1
     t += ms
-    if ms > float(C.late_ms): late += 1
+    seen += 1
+    if ms > float(C.late_ms):
+        late += 1
+        seen_late += 1
     if t < float(C.window) * 1000.0: return
     if float(late) / n > float(C.late_share):
         bad += 1

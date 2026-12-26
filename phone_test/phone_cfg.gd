@@ -5,6 +5,11 @@ extends RefCounted
 const FEATURE := "phonetest"
 const DIR := "user://perf"       # on the phone: the app's own Documents/perf. The double-click file on the Mac copies it off
 const KEEP_FILES := 12            # older logs are thrown away
+const PICTURES := "user://perf/pictures"      # one of every scene of a ride (pictures.gd)
+const PICTURES_KEPT := 160
+const PICTURE_SHARE := 0.5        # of the screen's pixels each way
+const NO_GROUND := 0.003           # less of the picture than this is ground: something is wrong, and the table says so
+const FAST_SCREENS := ["iPhone14,2", "iPhone14,3", "iPhone15,2", "iPhone15,3", "iPhone16,1", "iPhone16,2", "iPhone17,1", "iPhone17,2", "iPhone18,1", "iPhone18,2", "iPhone18,3", "iPhone18,4"]      # these can show 120: one that says 60 is in Low Power Mode
 const RUNS_FILE := "log-runs.txt" # what happened in Billy's own runs (run_log.gd): one file that grows, never thrown away
 const RUNS_KEPT := 200            # the last so many runs stay in it
 const QUIET_FROM := 4.0           # quiet stretches of so many seconds are written down
@@ -55,11 +60,12 @@ const SCENES := [
 const PARTS_ROAD := {"id": "parts", "name": "As it is", "road": "HOU:MSY@55", "play": "full"}
 const PARTS_SECS := 5.0
 const PARTS_SETTLE := 0.6
-const PARTS := [
+const PARTS := [      # ground: the land taken away; scale: the 3D picture at another size
     {"id": "as_is", "name": "As it is"},
     {"id": "no_shadow", "name": "No shadows"},
     {"id": "no_hud", "name": "No dash"},
     {"id": "no_scenery", "name": "No scenery"},
+    {"id": "no_ground", "name": "No ground"},
     {"id": "no_car", "name": "No car"},
     {"id": "no_crowd", "name": "No zombies drawn"},
     {"id": "no_msaa", "name": "No edge smoothing"},
@@ -67,7 +73,18 @@ const PARTS := [
     {"id": "scale_70", "name": "3D at 70% size", "scale": 0.7},
     {"id": "scale_50", "name": "3D at 50% size", "scale": 0.5},
     {"id": "scale_130", "name": "3D at 130% size", "scale": 1.3},
+    {"id": "scale_130_no_ground", "name": "130% size, no ground", "scale": 1.3, "bare": true},
     {"id": "no_picture", "name": "Nothing drawn at all"},
+]
+
+# The ground check (note N50): each of these twice, first as every phone build drew it until Dec 26, with no ground, then as it is now. The same road, the same
+# mile, the same dice. About a minute and a half; a picture and the frame times of each.
+const GROUND := [
+    {"id": "rockies", "name": "Rockies", "road": "GJT:DEN@120", "secs": 5.0},
+    {"id": "swamp", "name": "Swamp", "road": "HOU:MSY@194", "secs": 5.0},
+    {"id": "plains", "name": "Plains", "road": "DEN:SLN@300", "secs": 5.0},
+    {"id": "ramp", "name": "Exit ramp", "road": "FLG:GAL@93", "secs": 1.0},
+    {"id": "gunner", "name": "Gunner, sideways", "road": "GJT:DEN@120", "view": -1, "secs": 5.0},
 ]
 
 # The 120 check: can the phone show more than 60 with this renderer, and what does each kind of scene cost then. Only the time that takes, about a minute and a half.

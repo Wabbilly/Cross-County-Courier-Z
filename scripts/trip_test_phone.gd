@@ -69,6 +69,12 @@ func run() -> String:
         if int(r.frames) == 0: return "the test ride counted no frames in %s" % r.name
     if not want.is_empty(): return "the test ride left out %s" % str(want.keys())
     if not ride.table().contains("Boss fight"): return "the test ride's table is missing a scene"
+    if not ride.table().contains("complained") or not ride.table().contains("Low Power Mode"): return "the test ride's table does not say what the engine complained about, or whether Low Power Mode was on"
+    var c: Logger = phone.complaints
+    var said: int = c.count()
+    for i in range(3): c._log_error("update", "scene/resources/image_texture.cpp", 100, "", "The new image format must match the texture's image format.", false, Logger.ERROR_TYPE_ERROR, [])
+    await t._frames(3)
+    if c.count() != said + 3 or not c.told().contains("3 times, error, first at garage"): return "the test app does not keep what the engine complains about"
     if RunWarm.kinds.size() < 20: return "only %d kinds of surface were got ready while loading" % RunWarm.kinds.size()
     if ride.late.size() > 0: return "first seen in the middle of a run, so a phone would stop for it (add it to scripts/run_warm.gd): %s" % str(ride.late.values())
     if JSON.stringify(Game.state) != state or JSON.stringify(Game.pending_run) != pending: return "the test ride did not give the player's game back"
@@ -116,6 +122,9 @@ func _quality() -> String:
     var q := Quality.new()
     t.main.add_child(q)
     q.set_process(false)
+    Quality.driven = 0.0
+    for i in range(500): q.frame(30.0)      # a phone that is busy right after installing (Dec 26, 13 seconds): this must not lower the picture
+    if Quality.level != 0: return "the first seconds of a session lowered the picture level"
     for i in range(400): q.frame(16.7)
     for i in range(5): q.frame(900.0)
     if Quality.level != 0: return "a few long frames lowered the picture level"
@@ -134,12 +143,51 @@ func _quality() -> String:
     if Quality.level != C.levels.size() - 1: return "a very slow phone does not go to the lowest level"
     q.step(-1)
     if Quality.level != C.levels.size() - 2: return "the picture level does not come up again"
+    var why := _comes_back(q)
+    if why != "": return why
     Quality.level = 0
     q.use()
     if vp.disable_3d or vp.msaa_3d != before: return "the full picture does not come back"
     q.free()
     DirAccess.remove_absolute(Quality.FILE)
     if JSON.stringify(Game.state).contains("quality"): return "the picture level is in the player's save"
+    return ""
+
+# After trouble the picture comes back a level with every good run, as long as the phone can hold it. If it cannot, it asks less and less often.
+func _comes_back(q: Quality) -> String:
+    var C: Dictionary = Game.CFG.quality
+    var a_run := func(late: int, frames := 1800):      # every so many frames one is late (0: none)
+        for i in range(frames): q.frame(24.0 if late > 0 and i % late == 0 else 16.7)
+        q.over()
+    var fresh := func(level: int):
+        Quality.level = level
+        q.good = 0
+        q.wait = 1
+        q.climbed = false
+        q.slipped = false
+        q.use()
+    fresh.call(2)
+    a_run.call(0, 300)
+    if Quality.level != 2: return "five seconds of driving were enough to bring the finer picture back"
+    a_run.call(12)
+    if Quality.level != 2: return "the finer picture came back after a run with 8% late frames"
+    for i in range(2): a_run.call(0)
+    if Quality.level != 0: return "after two good runs the picture is still at level %d" % Quality.level
+    fresh.call(1)      # a phone that holds level 1 and not level 0: how many runs until it is tried again
+    var tries := []
+    for i in range(40):
+        for k in range(1800): q.frame(24.0 if Quality.level == 0 and k % 2 == 0 else 16.7)
+        q.over()
+        if Quality.level == 0: tries.append(i)
+    if tries.size() < 4 or tries.size() > 9: return "a phone that cannot hold the full picture was given it %d times in 40 runs" % tries.size()
+    if tries[-1] - tries[-2] <= int(C.wait_most): return "the tries for a finer picture do not get rarer (%s)" % str(tries)
+    var f := FileAccess.open(Quality.FILE, FileAccess.WRITE)      # what the build of Dec 25 left on Billy's phone, and what this one leaves
+    f.store_string(JSON.stringify({"good": 1, "level": 2, "model": OS.get_model_name()}))
+    f.close()
+    if q._remembered() != Quality.guess(OS.get_model_name()): return "a picture level kept by an older build still counts"
+    Quality.level = 2
+    q._keep()
+    if q._remembered() != 2: return "the picture level is not remembered"
     return ""
 
 # What the first run needs is read in the menus, one file at a time and never under a finger, and the boss's road loads like any other (P3, Dec 22).

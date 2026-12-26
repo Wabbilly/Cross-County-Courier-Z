@@ -35,6 +35,12 @@ horizon hangs over a gap (`--roads=FLG:GAL --every=250`). `--film=FLG:GAL@120 --
 camera; add `--creep` to see whether anything far off jumps between two pictures, `--near=0.4` to try another near plane, `--fit=front:4` for parts on the car. `--clock` times
 the scenery alone. Run `--measure` after a new tall model or a change to the hills. The trip test checks a few roads the same way (`--only=far`).
 
+**As a phone shows it: `phone_view.sh <godot>`. Every chat that changes what a run or the garage looks like runs this before it pushes.** It takes 17 pictures (country, cameras, a full
+road, garage, map, title) twice: with what an iPhone's graphics chip cannot do switched off, and as a computer draws them. It puts them side by side in `/tmp/phone_view/sheet.jpg` and
+fails on any error, any "not supported by hardware", any missing ground, any picture that is not the computer's, and a road that runs in jerks. `--only=rockies,garage` takes some of them, `--ride`
+plays the test app's whole ride that way too. Look at the sheet yourself as well. A new thing that only shows in one place needs a line in `SPOTS` (`phone_view.gd`).
+Why: from Dec 18 to 26 no iPhone drew the ground beside the road, and nothing on a computer could show it (note N50). The trip test refuses the picture formats that caused it (`--only=ground`).
+
 Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
 With `--headless -- --list` it prints what stands at every closed exit of the country.

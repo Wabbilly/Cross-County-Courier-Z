@@ -1,0 +1,139 @@
+extends Node
+# What a phone shows, taken on a computer (note N50). Started by phone_view.sh, once with the phone's limits switched on and once without: the same moments both
+# times. It takes the pictures, measures how much of each is ground, and films a stretch of road picture by picture to see whether its surface runs evenly.
+#   --out=/tmp/x  --only=rockies,garage  --list
+
+const Pictures := preload("res://phone_test/pictures.gd")
+
+# road "A:B@mile". view: chase, close, high, bumper, driver, gunner, seat. play: empty or full (zombies all round, a technical, bodies on the road).
+# ground: at least so much of the picture has to be ground. even: film it as well
+const SPOTS := [
+    {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
+    {"id": "redrock_gun", "road": "FLG:GAL@95", "view": "gunner", "ground": 0.05},
+    {"id": "rockies", "road": "GJT:DEN@120", "view": "chase", "ground": 0.05},
+    {"id": "rockies_high", "road": "GJT:DEN@120", "view": "high", "ground": 0.05},
+    {"id": "swamp", "road": "HOU:MSY@200", "view": "chase", "ground": 0.05},
+    {"id": "swamp_gun", "road": "HOU:MSY@200", "view": "gunner", "ground": 0.05},
+    {"id": "plains", "road": "DEN:SLN@300", "view": "chase", "ground": 0.05},
+    {"id": "plains_bumper", "road": "DEN:SLN@300", "view": "bumper", "ground": 0.008},
+    {"id": "desert_driver", "road": "PHX:TUS@70", "view": "driver", "ground": 0.01},
+    {"id": "rain_close", "road": "PDX:SEA@90", "view": "close", "ground": 0.03, "air": {"rain": 1.0}},
+    {"id": "city", "road": "CHI:TOL@5", "view": "chase", "ground": 0.02},
+    {"id": "fight", "road": "HOU:MSY@55", "view": "chase", "play": "full", "ground": 0.03},
+    {"id": "fight_gun", "road": "HOU:MSY@55", "view": "gunner", "play": "full", "ground": 0.03},
+    {"id": "even", "road": "FLG:GAL@85", "view": "chase", "ground": 0.05, "even": true},      # (here the car is past metre 1,024 of the road's 1,600)
+    {"id": "garage", "screen": "garage"},
+    {"id": "map", "screen": "map"},
+    {"id": "title", "screen": "title"},
+]
+const VIEWS := {"chase": 0, "close": 1, "high": 2, "bumper": 3, "driver": 4}
+
+var main: Node
+var out := "/tmp/phone_view"
+var only: Array = []
+var seen := {}
+
+func _ready() -> void:
+    for a in OS.get_cmdline_user_args():
+        if a.begins_with("--out="): out = a.trim_prefix("--out=")
+        if a.begins_with("--only="): only = Array(a.trim_prefix("--only=").split(",", false))
+    if OS.get_cmdline_user_args().has("--list"):
+        print("VIEWS ", " ".join(SPOTS.map(func(s): return s.id)))
+        return get_tree().quit()
+    DirAccess.make_dir_recursive_absolute(out)
+    main = load("res://scripts/main.gd").new()
+    add_child(main)
+    _go.call_deferred()
+
+func _go() -> void:
+    for s in SPOTS:
+        if not only.is_empty() and not only.has(s.id): continue
+        await _spot(s)
+    var f := FileAccess.open(out + "/views.json", FileAccess.WRITE)
+    f.store_string(JSON.stringify(seen, " "))
+    f.close()
+    print("VIEW done, %d pictures" % seen.size())
+    get_tree().quit()
+
+func _spot(s: Dictionary) -> void:
+    print("VIEW ", s.id)
+    seed(7)
+    Game.new_game(String(s.get("road", "FLG:")).get_slice(":", 0))
+    Game.state.gates = Game.regions.guarded()
+    Game.gates_changed()
+    var run: Node = null
+    if s.has("screen"): main.go(s.screen)
+    else: run = _road(s)
+    RenderingServer.render_loop_enabled = false      # (nobody sees these, and they cost most of the time)
+    await _frames(45 if s.has("screen") or s.get("play", "") == "full" else 30)
+    if run and s.get("play", "") != "full": run.prog = float(String(s.road).get_slice("@", 1))
+    RenderingServer.render_loop_enabled = true
+    await _frames(4)
+    if run: run.hud_ctl.visible = s.get("play", "") == "full"
+    get_tree().paused = true      # the same moment for the picture and for the measuring
+    var img := await Pictures.now(get_viewport())
+    get_tree().paused = false
+    img.save_png("%s/%s.png" % [out, s.id])
+    var got := {"draws": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "tris": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)}
+    if run:
+        got.ground = await Pictures.ground(get_viewport(), run)
+        got.wants = float(s.ground)
+        if s.get("even", false): got.even = await _even(run)
+    seen[s.id] = got
+
+func _road(s: Dictionary) -> Node:
+    var ends: PackedStringArray = String(s.road).get_slice("@", 0).split(":")
+    Game.state.gas = Game.tank_gal()
+    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.pending_run = Game.route(ends[0], ends[1])
+    main.go("run")
+    var run: Node = main.current
+    run.crowd.rng.seed = 7      # (its dice are thrown anew for every run: here the zombies look the same both times)
+    run.crowd.mat.set_shader_parameter("looks", run.crowd._roll_looks())
+    run.calm = s.get("play", "") != "full"
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.raiders.plan.clear()
+    for k in run.pickups.timers: run.pickups.timers[k] = 1e9
+    run.speed = Game.top_speed()
+    run.prog = float(String(s.road).get_slice("@", 1))
+    if s.has("air"):
+        for l in run.scenery.weather.has: run.scenery.weather.has[l] = s.air
+    for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
+    if s.view in ["gunner", "seat"]:
+        run._swap_seat()
+        run.gun_view = 1 if s.view == "seat" else 0
+    else: run.cam_view = int(VIEWS[s.view])
+    if s.get("play", "") == "full":
+        run.raiders.force("technical")
+        for i in range(14):
+            run._spawn(i % 5 == 4, "L" if i % 2 == 0 else "R")
+            run.zs[-1].z = -8.0 - 6.0 * i
+            run.zs[-1].k = 0.2 + 0.02 * i
+        for i in range(3):      # and bodies on the road
+            run._spawn(false, "F", 0.0, 0.0)
+            run.zs[-1].x = run.car_x
+            run.zs[-1].z = -9.0 - 7.0 * i
+    return run
+
+# How evenly the road runs under the car: how much the bottom of the picture changes from each picture to the next. Returns the biggest jump between two
+# changes that follow each other (1 = the same every time). At 60 a second a metre that comes in whole steps gives 3 or 4.
+func _even(run: Node) -> float:
+    var last := PackedByteArray()
+    var steps := []
+    for k in range(10):
+        var img := await Pictures.now(get_viewport())
+        img = img.get_region(Rect2i(0, int(img.get_height() * 0.74), img.get_width(), int(img.get_height() * 0.25)))
+        img.convert(Image.FORMAT_L8)
+        var data := img.get_data()
+        if k > 0:
+            var sum := 0
+            for i in range(0, data.size(), 7): sum += absi(data[i] - last[i])
+            steps.append(float(sum))
+        last = data
+    var most := 1.0
+    for i in range(1, steps.size()): most = maxf(most, maxf(steps[i], steps[i - 1]) / maxf(1.0, minf(steps[i], steps[i - 1])))
+    return most
+
+func _frames(n: int) -> void:
+    for i in range(n): await get_tree().process_frame

@@ -4,12 +4,15 @@ extends Node
 #   - the readout: frames a second now and the worst lately, frame time, what the renderer draws, memory, the build. A tap hides it, a tap on FPS brings it back
 #   - a log, one line a second, and every frame over 25 ms by itself with what happened in it (watch.gd): user://perf/log-<when>.csv
 #   - the test ride (ride.gd), started with a button:  its results go to user://perf/ride-<when>.txt and .json
-# On a computer, to try it:  godot --path . -- --phone-test        the ride straight away:  -- --phone-test --ride [--ride-secs=0.2 --ride-quit --ride-only=full,boss]
+# On a computer, to try it:  godot --path . -- --phone-test        the ride straight away (or the ground check: --ride-ground):  -- --phone-test --ride [--ride-secs=0.2 --ride-quit --ride-only=full,boss]
 
 const CFG := preload("res://phone_test/phone_cfg.gd")
 
 var main: Node                 # scripts/main.gd: the screens
 var watch := preload("res://phone_test/watch.gd").new()
+var complaints := preload("res://phone_test/complaints.gd").new()      # what the engine and the scripts say is wrong
+var said_t := 0.0
+var said_n := 0
 var build := "unknown"
 var stamp := ""                # when this session started, for the file names
 var last := 0                  # ticks of the last frame, microseconds
@@ -32,6 +35,7 @@ var text: Label
 var dot: Button
 var buttons: HBoxContainer
 var check: Button
+var before_after: Button
 
 func _ready() -> void:
     name = "PhoneTest"
@@ -44,6 +48,7 @@ func _ready() -> void:
     _tidy()
     log_file = FileAccess.open("%s/log-%s.csv" % [CFG.DIR, stamp], FileAccess.WRITE)
     note("# build %s" % build)
+    OS.add_logger(complaints)
     for line in phone_lines(): note("# " + line)
     var again: bool = FrameRate.high_now() and FrameRate.high_next()      # the 120 check was asked for last time
     if again: FrameRate.ask(false)      # (once only: the start after this one is a normal one)
@@ -61,6 +66,7 @@ func _ready() -> void:
     _build()
     if again: start_ride.call_deferred("fast")
     if OS.get_cmdline_user_args().has("--ride"): start_ride.call_deferred("ride")
+    if OS.get_cmdline_user_args().has("--ride-ground"): start_ride.call_deferred("ground")
 
 class Last extends Node:      # runs after every other script
     var phone
@@ -79,7 +85,12 @@ func phone_lines() -> Array:
     return ["phone %s, %s %s, %d processors" % [OS.get_model_name(), OS.get_name(), OS.get_version(), OS.get_processor_count()],
         "graphics %s, %s, renderer %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method()],
         "screen %dx%d at %.0f a second, the app asks for %d, safe area %s" % [size.x, size.y, DisplayServer.screen_get_refresh_rate(), 120 if FrameRate.high_now() else 60, str(DisplayServer.get_display_safe_area())],
-        "app %s" % ("debug" if OS.is_debug_build() else "release")]
+        "app %s, Low Power Mode %s" % ["debug" if OS.is_debug_build() else "release", power()]]
+
+# Low Power Mode, as far as an app like this can tell: a screen that can do 120 says 60 while it is on.
+func power() -> String:
+    if not OS.get_model_name() in CFG.FAST_SCREENS: return "not known on this device"
+    return "ON" if DisplayServer.screen_get_refresh_rate() < 100.0 else "off"
 
 func note(line: String) -> void:
     if log_file: log_file.store_line(line)
@@ -88,6 +99,20 @@ func _tidy() -> void:      # the oldest logs go
     var files := Array(DirAccess.get_files_at(CFG.DIR)).filter(func(f): return f != CFG.RUNS_FILE)
     files.sort_custom(func(a, b): return FileAccess.get_modified_time(CFG.DIR.path_join(a)) > FileAccess.get_modified_time(CFG.DIR.path_join(b)))
     for f in files.slice(CFG.KEEP_FILES): DirAccess.remove_absolute(CFG.DIR.path_join(f))
+    if not DirAccess.dir_exists_absolute(CFG.PICTURES): return
+    files = Array(DirAccess.get_files_at(CFG.PICTURES))
+    files.sort()      # (their names begin with when they were taken)
+    for f in files.slice(0, maxi(0, files.size() - CFG.PICTURES_KEPT)): DirAccess.remove_absolute(CFG.PICTURES.path_join(f))
+
+# What was complained about: each kind once in the log, the moment it is first heard, and all of it counted in a file of its own.
+func _complaints(dt: float) -> void:
+    for what in complaints.new_ones(where()): note("# %s at %.1f s, %s: %s" % [complaints.kinds[what].type, Time.get_ticks_usec() / 1e6, where(), what])
+    said_t -= dt
+    if said_t > 0.0 or complaints.count() == said_n: return
+    said_t = CFG.WORST_SECS
+    said_n = complaints.count()
+    var f := FileAccess.open("%s/errors-%s.txt" % [CFG.DIR, stamp], FileAccess.WRITE)
+    if f: f.store_string("build %s\n%s" % [build, complaints.told()])
 
 static func draws() -> int: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 static func tris() -> int: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
@@ -107,7 +132,9 @@ func where() -> String:
 func why(ms: float) -> String:      # the last frame: who took the time, and what was going on
     return "scripts %.0f, drawing %.0f, waiting %.0f. %s" % [game_ms, draw_ms, maxf(0.0, ms - game_ms - draw_ms), happened]
 
-func _exit_tree() -> void: watch.stop()
+func _exit_tree() -> void:
+    watch.stop()
+    OS.remove_logger(complaints)
 
 func long_frame(ms: float) -> bool:      # sticks out from the frames around it
     var sum := 0.0
@@ -120,6 +147,7 @@ func _process(_dt: float) -> void:
     last = now
     t_begin = now
     happened = watch.told()
+    _complaints(ms / 1000.0)
     if ms > CFG.AWAY_MS and last > ms * 1000.0 and not recent.is_empty() and not loading:
         note("# away for %.1f s, %s" % [ms / 1000.0, where()])
         skip = 3
@@ -162,6 +190,8 @@ func reading() -> String:
     var ms := sum / maxi(1, n)
     var mem := "%d MB" % int(memory_mb()) if memory_mb() > 0.0 else "%d MB pictures" % int(video_mb())
     var lines := "%d fps   worst %d\n%.1f ms   worst %.0f\ngame %.1f   draw %.1f\n%d draws   %dk tris\n%s\n%s" % [roundi(1000.0 / maxf(0.01, ms)), roundi(1000.0 / maxf(0.01, worst)), ms, worst, game_ms, draw_ms, draws(), tris() / 1000, mem, build]
+    lines += "\nLow Power Mode %s" % power()
+    if complaints.count() > 0: lines += "\n%d complaints" % complaints.count()
     return (ride.heading() + "\n" + lines) if ride else lines
 
 # ---------- the readout
@@ -191,6 +221,8 @@ func _build() -> void:
     buttons.add_child(button("%d min" % int(CFG.LONG_MINUTES), func(): start_ride("long")))
     check = button("120 check", _fast)
     col.add_child(check)
+    before_after = button("Ground check", func(): start_ride("ground"))
+    col.add_child(before_after)
     panel.gui_input.connect(func(ev: InputEvent):
         if ev is InputEventMouseButton and ev.pressed: hide_it(true))
     dot = button("FPS", func(): hide_it(false))
@@ -229,6 +261,7 @@ func start_ride(kind: String) -> void:
     hide_it(false)
     buttons.visible = false
     check.visible = false
+    before_after.visible = false
     ride = load("res://phone_test/ride.gd").new()
     ride.phone = self
     ride.kind = kind
@@ -241,6 +274,7 @@ func _fast() -> void:
 
 func ride_over() -> void:
     check.visible = true
+    before_after.visible = true
     ride = null
     take = Callable()
     buttons.visible = true
