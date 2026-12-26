@@ -75,6 +75,19 @@ static func box(color: Color, radius: int = 6, pad: int = 10, border: Color = Co
         s.set_border_width_all(1)
     return s
 
+# Takes something off a page for good. A finger that lifts reaches the button twice, first as a mouse and then as itself; when the first one rebuilds the page,
+# the second must still find the button in the tree, or the engine logs an error for every tap. So it waits for the end of the frame out of sight.
+static func drop(c: Node) -> void:
+    var bin: Control = Game.get_node_or_null("Bin")
+    if bin == null:
+        bin = Control.new()
+        bin.name = "Bin"
+        bin.visible = false
+        Game.add_child(bin)
+    if c.get_parent(): c.get_parent().remove_child(c)
+    bin.add_child(c)
+    c.queue_free()
+
 static func label(text: String, size: int = 17, color: Color = INK, face := "body") -> Label:
     var l := Label.new()
     l.text = text

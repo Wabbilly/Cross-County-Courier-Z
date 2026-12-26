@@ -129,8 +129,7 @@ func refresh() -> void:
     _show_car()
     _fill_pins()
     for c in over.get_children():
-        over.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     frame.clear()
     match tab if sel == "" else String(_spot(sel)[3]):
         "jobs": _jobs_home()
@@ -1263,8 +1262,7 @@ func _settings_sheet() -> void:
 # ---------- placards on the car
 func _fill_pins() -> void:
     for id in pins:
-        pin_root.remove_child(pins[id])
-        pins[id].queue_free()
+        UI.drop(pins[id])
     pins = {}
     var lit := _filling() if tab == "jobs" else ""
     for s in SPOTS:

@@ -84,8 +84,7 @@ func refresh() -> void:
 
 func clear() -> void:
     for c in sheet.get_children():
-        sheet.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
 
 # ---------- top plate
 func _draw_plate() -> void:
@@ -124,8 +123,7 @@ func _gauges() -> Array:
 
 func _fill_plate() -> void:
     for c in plate.get_children():
-        plate.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var w := minf(size.x, UI.WIDE)
     var k := w / 390.0
     var y := plate.custom_minimum_size.y - PLATE
@@ -163,8 +161,7 @@ func _draw_rail() -> void:
 
 func _fill_rail() -> void:
     for c in rail.get_children():
-        rail.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var w := minf(size.x, UI.WIDE)
     var step := (w - 12.0) / TABS.size()
     for i in range(TABS.size()):

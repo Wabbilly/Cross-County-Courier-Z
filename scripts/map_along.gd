@@ -49,8 +49,7 @@ func _place() -> void:
 
 func _fill() -> void:
     for c in box.get_children():
-        box.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var head := UI.hbox(8)
     head.add_child(UI.middle(UI.grow(UI.line("Rough shape" if not rough.is_empty() else "On your way", 25, UI.INK, "heavy"))))
     var shut := UI.skin_button("spot", "Back to the map")

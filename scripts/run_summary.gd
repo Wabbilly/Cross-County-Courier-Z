@@ -270,8 +270,7 @@ func _car() -> void:
 # ---------- what to do now: Service first, every time (note N30). What the rest of the cash buys hangs above it, going on without it stands below.
 func _next() -> void:
     for c in frame.sheet.get_children().slice(1):      # (again after a boost: there is more to spend)
-        frame.sheet.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var go := func(to: String, open_on: Dictionary): return func(): run.get_parent().go(to, open_on)
     var it := Depot.afford()
     if not it.is_empty() or not Savings.pin().is_empty():
@@ -341,8 +340,7 @@ func _load_saved() -> void:      # the ad was watched: the car stands at the las
     frame.says = {"jobs": "Continue in %s" % town}
     frame.alert = ScreenFrame.needs_service()
     for c in frame.sheet.get_children():
-        frame.sheet.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     haul = 0.0
     _board()
     _next()

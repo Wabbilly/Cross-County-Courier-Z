@@ -540,8 +540,7 @@ func _card_town() -> String:
 
 func _fill_card() -> void:
     for c in card.get_children():
-        card.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var id := _card_town()
     card.visible = id != ""
     if id == "": return

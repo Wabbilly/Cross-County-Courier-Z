@@ -137,6 +137,7 @@ func _go() -> void:
     if error == "": error = await _check_early()
     if error == "": error = await _check_auto()
     if error == "": error = await _check_guide()
+    if error == "": error = await _check_taps()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_far()
@@ -2421,6 +2422,7 @@ func _check_overhead() -> String:      # no camera goes through what hangs over 
 
 func _check_auto(one := "") -> String: return await load("res://scripts/trip_test_auto.gd").new(self).run(one)      # auto-pick (note N52)
 func _check_guide(one := "") -> String: return await load("res://scripts/trip_test_guide.gd").new(self).run(one)      # the guided start (note N51)
+func _check_taps() -> String: return await load("res://scripts/trip_test_taps.gd").new(self).run()      # real fingers on the menus
 func _check_early(one := "") -> String:      # the first hours: short jobs, the load that is picked, part pay on the way
     return await load("res://scripts/trip_test_early.gd").new(self).run(one)
 

@@ -22,7 +22,9 @@ func run(one := "") -> String:
     await t._frames(3)
     return ""
 
-func _player(at := "FLG") -> void: Game.new_game(at, false, true)
+func _player(at := "FLG") -> void:      # a new player who has the guided start behind him: that one picks the very first load itself (scripts/trip_test_guide.gd)
+    Game.new_game(at, false, true)
+    Game.state.guide = ""
 
 func _parts(n: int) -> void:      # owns so many upgrades
     var cash: float = Game.state.cash

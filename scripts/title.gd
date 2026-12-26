@@ -107,8 +107,7 @@ func open_settings() -> void:
 
 func _fill() -> void:
     for c in sheet.get_children():
-        sheet.remove_child(c)
-        c.queue_free()
+        UI.drop(c)
     var head := UI.shaded(UI.line("Settings", 23, UI.INK, "bold"))
     head.custom_minimum_size.y = 32
     sheet.add_child(head)
