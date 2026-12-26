@@ -78,6 +78,10 @@ open, `--towing=Box` hitches a trailer, `--film=open` films the swing.
 Over the road: `overhead.tscn` drives under every kind of sign that hangs over the road with every outside camera and trailer, takes the pictures and says how much of the picture one flat colour fills
 (`--cams=0,1,2 --tow=,Flatbed,Box,Tanker --signs=guide,welcome,advance,exit,mileage --road=FLG:ABQ`). A sign the camera goes through fills a third to two thirds of it.
 
-New players and money: `newplayer.tscn` (headless) plays the first runs of many new saves with a driver of a chosen skill (`--who=bot|soso|rough`) who picks loads his way (`--pick=best|fill|yellow|near`), spends his way (`--spend=keep|tag`)
+New players and money: `newplayer.tscn` (headless) plays the first runs of many new saves with a driver of a chosen skill (`--who=bot|soso|rough`) who picks loads his way (`--pick=best|auto|fill|yellow|near`), spends his way (`--spend=keep|tag`)
 and writes down every dollar, one FIRSTRUNS line per run (`--careers=14 --career=20 --seed=1`, `--ads=all` watches every ad there is, `--parts=24 --gates=open` starts further on). `yellow.tscn` presses only the yellow button on a new save
 and takes a picture of every menu on the way (needs a display, the command is the one of `newcomer.tscn`). What was found with them: claude/new-player-report.md in the project.
+
+The guided start: `guided.tscn` plays brand new saves through it (note N51), doing what each step says after a moment, and prints one GUIDED line per save: how long it took, the steps on the road in their
+order, the cash after the run and after Service, what was on offer, what was bought and what is left (`--who=soso --careers=14 --seed=1 --look=3 --part=gun|engine`). With a display and `--out=` it takes a
+picture of every step (`--notch=55,30` for an iPhone's cutout, `--resolution 768x1024` for an iPad's shape). Checks: `tools/trip_test.sh <godot> --only=guide`, or one of its parts, `--only=guide_road`.

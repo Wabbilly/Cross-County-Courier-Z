@@ -1,5 +1,5 @@
 extends Node
-# A picture of every first-time hint as it looks in the game (phone words), one file each, twice its size, for the Dev Tool's Builds tab:
+# A picture of every first-time hint, and of the three lines the guided start adds on the road, as it looks in the game (phone words), one file each, twice its size, for the Dev Tool's Builds tab:
 #   xvfb-run -s "-screen 0 900x200x24" godot --path . --rendering-driver opengl3 --resolution 780x60 res://tools/playtest/hint_cards.tscn -- --out=/tmp/hint_cards
 
 func _ready() -> void:
@@ -8,7 +8,7 @@ func _ready() -> void:
         if a.begins_with("--out="): out = a.trim_prefix("--out=")
     DirAccess.make_dir_recursive_absolute(out)
     SettingsSheet.pretend_phone = true
-    for h in Hints.all():
+    for h in Hints.all() + Game.CFG.guide.road:
         var vp := SubViewport.new()
         vp.size = Vector2i(780, 64)
         vp.size_2d_override = Vector2i(390, 32)

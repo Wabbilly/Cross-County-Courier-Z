@@ -229,7 +229,7 @@ func _build_hud() -> void:
     guide = RunGuide.new()
     hud_ctl.add_child(guide)
     guide.setup(self)
-    hud.hints = RunHints.new()      # over the wheel (scripts/run_hints.gd)
+    hud.hints = RunHints.new()      # under the gauges (scripts/run_hints.gd)
     hud_ctl.add_child(hud.hints)
     hud.hints.setup(self)
     hud.race = UI.label("", 15, UI.INK)

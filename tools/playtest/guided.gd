@@ -117,7 +117,7 @@ func _save(sd: int) -> void:
     res.over = Guide.now() == ""
     print("GUIDED ", JSON.stringify(res))
 
-# The driver, with a hand free for what the line over the wheel says.
+# The driver, with a hand free for what the line under the gauges says.
 func _hands(run) -> void:
     if run.ramp_drive.doing == "in":      # (he watches the car come down the ramp)
         return
