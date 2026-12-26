@@ -14,6 +14,7 @@ const ART := 3.0             # picture pixels per layout unit in both
 var tab := ""                # the lit tab
 var says := {}               # what a screen reader adds to a tab: id -> words
 var alert := false           # the red mark on Service
+var point := ""              # the tab the guided start points at (scripts/guide.gd)
 var curtains := false        # darken the sides of a wide window, where the garage runs out
 var col: VBoxContainer
 var plate: Control
@@ -174,6 +175,7 @@ func _fill_rail() -> void:
         b.accessibility_name = String(TABS[i][1]) + (". " + String(says[id]) if says.has(id) else "")
         b.pressed.connect(func(): tab_picked.emit(id))
         rail.add_child(b)
+        if id == point and id != tab: GuideCard.ring(b)
         if id == "custom" and Game.can_upgrade():
             UI.up_mark(b)
             b.accessibility_name += ". An upgrade you can pay for"

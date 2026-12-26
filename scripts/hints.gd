@@ -35,6 +35,7 @@ static func known(miles: float) -> Array:
 # ---------- in the menus: the first of these that is due, as a line on top of the drawer. It counts as seen at once, but stays up as long as the
 # same page does (host keeps "page" and which one it shows). candidates = ids in order of need.
 static func strip(host: Dictionary, page: String, candidates: Array, sheet: VBoxContainer) -> void:
+    if Guide.up(): return      # the guided start speaks: never both at once
     if host.get("page", "") != page:
         host.page = page
         host.id = ""
@@ -47,13 +48,14 @@ static func strip(host: Dictionary, page: String, candidates: Array, sheet: VBox
                 break
     if host.id == "" or not (on() or bool(def(host.id).get("always", false))): return
     var line := Line.new(def(host.id))
-    line.custom_minimum_size = Vector2(0, 28)
+    line.custom_minimum_size = Vector2(0, Line.TALL)
     sheet.add_child(line)
     sheet.move_child(line, 0)
 
 # The line itself, the same on the road and in the menus: dark letters on a card the colour of paper, a sign in front.
 class Line extends Control:
     const FS := 18
+    const TALL := 28.0
     var h: Dictionary
     var says := ""
     func _init(hint: Dictionary) -> void:
@@ -67,7 +69,7 @@ class Line extends Control:
     func face() -> Rect2:      # the card, in the middle of its row
         var fs := UI.fit_size(says, size.x - 64.0, FS, 13, "bold")
         var w := UI.text_width(says, fs, "bold") + 46.0
-        return Rect2((size.x - w) / 2.0, 0, w, 28)
+        return Rect2((size.x - w) / 2.0, 0, w, TALL)
     func _draw() -> void:
         if says == "": return
         var r := face()

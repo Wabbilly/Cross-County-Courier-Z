@@ -593,6 +593,7 @@ var CFG := {
     "boss": BossCfg.DATA.duplicate(true),
     "early": EarlyCfg.DATA.duplicate(true),      # the first hours: short jobs, which load is picked, part pay (note N49)
     "hints": HintsCfg.DATA.duplicate(true),
+    "guide": GuideCfg.DATA.duplicate(true),      # a new player's guided start (note N51)
     "messages": MessagesCfg.DATA.duplicate(true),
     # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; hour: how low the sun, how warm, toward what color;
     # lamp: a light on its face, and where its headlights are; hero: the car, degrees turned from facing you, nose up, leaning, metres off the road, how it bobs (metres, pace), how fast its wheels spin, the gun's swing; slow: how fast the road creeps by, m/s, and for how many metres
@@ -1276,6 +1277,7 @@ func buy_part(slot: String, i: int) -> bool:
     state.owned[slot].append(i)
     _refit(slot, i)
     Savings.tidy()
+    Guide.bought(slot)
     save_game()
     return true
 
@@ -2102,6 +2104,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     sum.trip = state.trip
     state.free_used = []      # a new visit to a depot
     state.auto = AutoPick.fresh()
+    Guide.run_over()
     refresh_board()
     save_game()
     last_summary = sum
@@ -2118,7 +2121,7 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "pin": {},      # (auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
         "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true, "auto_pick": true}}
@@ -2131,7 +2134,7 @@ func _blank_state(start: String) -> Dictionary:
     return s
 
 # keep_settings: starting over from Settings keeps the switches and a remove-ads purchase.
-# player: somebody is going to play this one. Only then auto-pick loads the car; the tests and tools start their games without it and load by hand.
+# player: somebody is going to play this one. Only then auto-pick loads the car and the guided start shows; the tests and tools start their games without them and load by hand.
 func new_game(start: String = "FLG", keep_settings := false, player := false) -> void:
     var settings: Dictionary = state.get("settings", {}) if keep_settings else {}
     state = _blank_state(start)
@@ -2142,6 +2145,7 @@ func new_game(start: String = "FLG", keep_settings := false, player := false) ->
     state.gas = tank_gal()
     state.ammo = float(CFG.ammo_max)
     refresh_board()
+    if player: Guide.begin()
     save_game()
 
 # Written to a temporary file first and swapped in, with the save before it kept as a backup,
@@ -2216,6 +2220,7 @@ func _repaired(data: Dictionary) -> Dictionary:
     data.extras = data.extras.filter(func(id): return CFG.extras.has(id))
     data.extras_on = data.extras_on.filter(func(id): return data.extras.has(id))
     if data.trip != "" and not towns.has(data.trip): data.trip = ""
+    if not data.guide in Guide.STEPS: data.guide = ""
     if not data.auto.has_all(fresh.auto.keys()) or typeof(data.auto.picked) != TYPE_ARRAY: data.auto = fresh.auto
     for j in data.cargo + data.board:
         for key in ["trailer", "person", "from", "special"]:

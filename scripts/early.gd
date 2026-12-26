@@ -27,7 +27,9 @@ static func add_short(dist: Dictionary) -> void:
         var dest: String = (fresh if not fresh.is_empty() else near).pick_random()
         used.append("%s %s" % [slot, dest])
         var what: Dictionary = Game.CARGO[slot].pick_random()
-        Game.state.board.append(Game.new_job(at, dest, float(dist[dest]), slot, what, float(C().short.pay) * randf_range(float(C().short.swing[0]), float(C().short.swing[1]))))
+        Game.state.board.append(Game.new_job(at, dest, float(dist[dest]), slot, what, luck()))
+
+static func luck() -> float: return float(C().short.pay) * randf_range(float(C().short.swing[0]), float(C().short.swing[1]))      # what a short job pays against a normal one
 
 # ---------- which load is picked first
 static func leads() -> bool:      # still early: so many upgrades are not owned yet

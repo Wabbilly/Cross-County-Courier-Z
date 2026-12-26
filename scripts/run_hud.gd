@@ -104,6 +104,7 @@ func _has_nos() -> bool: return float(Game.part("boost").power) > 0.0
 # What is under a point: a button, the wheel (driver), the grips or the open view (gunner), or nothing.
 func widget_at(p: Vector2) -> String:
     if _r_pause().grow(6).has_point(p): return "pause"
+    if run.guide.on and run.guide.skip_rect().has_point(p): return "skip"
     if p.distance_to(_c_fire()) < 38 + 10: return "fire"
     if p.distance_to(_c_swap()) < 26 + 8: return "swap"
     if p.distance_to(_c_eye()) < 25 + 8: return "eye"
@@ -156,9 +157,11 @@ func press(w: String, on: bool, inside := true) -> void:
             if not on and inside: run.next_view()
         "pause":
             if not on and inside: run._pause()
+        "skip":
+            if not on and inside: run.guide.skip()
         "wheel":
             if not on: run.brake = 0.0
-    if on and w in ["swap", "eye", "nos", "pause"]:
+    if on and w in ["swap", "eye", "nos", "pause", "skip"]:
         Sfx.play("click", 0.05, 0.03)
 
 func tap(w: String) -> void:      # press and let go (keys and the trip test)

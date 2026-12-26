@@ -153,7 +153,7 @@ func _gone(run: Node, secs := 8.0) -> bool:
         await t._frames(1)
     return false
 
-# Every hint on the road: it comes when its thing happens, once, over the wheel, never over a control or the road ahead, and a danger beats it.
+# Every hint on the road: it comes when its thing happens, once, under the gauges, never over a control, and a danger beats it.
 func _road() -> String:
     var run: Node = await _hint_run(true)
     var h: RunHints = run.hud.hints
@@ -161,13 +161,13 @@ func _road() -> String:
     if h.id != "": return "a hint shows while the car is still on the ramp"
     run.ramp_drive.skip()
     if not await _wait_for(run, "steer"): return "the first run does not say how to steer"
-    # where it stands: just over the wheel, clear of every control and of the road ahead
+    # where it stands: right under the gauges, clear of every control and high enough to be seen
     var r: Rect2 = h.face()
     r.position += h.global_position
     var hud: RunHud = run.hud_ctl
-    if r.position.y < hud.size.y * 0.62 or r.end.y > hud._c_wheel().y - 77.0 or r.position.x < 0.0 or r.end.x > hud.size.x: return "the hint is at %s" % str(r)
+    if r.position.y < hud.top_origin().y + 50.0 + hud.top_height() or r.end.y > hud.size.y * 0.25 or r.position.x < 0.0 or r.end.x > hud.size.x: return "the hint is at %s" % str(r)
     for at in [r.position, r.end, r.get_center()]:
-        if not hud.widget_at(at) in ["", "wheel"]: return "the hint covers the %s" % hud.widget_at(at)      # (the wheel is taken hold of from all round it, also through the hint)
+        if hud.widget_at(at) != "": return "the hint covers the %s" % hud.widget_at(at)
     if t.get_tree().paused: return "a hint pauses the run"
     # a warning wins at once, and the hint comes back after it
     run._say("LOW FUEL · TAKE THIS EXIT", 1.0)
@@ -581,8 +581,12 @@ func _messages() -> String:
             run.hud.race.text = "900 m TO GO · 40 m AHEAD"
             for i in range(3): M.say(["FIRE BOTTLE AHEAD · CHANGE LANES", "LOW FUEL · TAKE THIS EXIT", "MEDICINE CRATE 50%"][i], 9.0)
             var h: RunHints = run.hud.hints
+            h.set_process(false)      # one that stays up
+            h.id = "trailer"
             h.put(Hints.def("trailer"))
+            h.modulate.a = 1.0
             await t._frames(3)
+            h._place()
             for i in range(20): M.tick(0.05)
             var r := M.area()
             var name_ := "gunner" if gun else String(run.R.cams[v].name)
@@ -593,7 +597,7 @@ func _messages() -> String:
             for what in clear:
                 if r.intersects(clear[what]): return "%s camera%s: the messages %s lie on %s %s" % [name_, " with a notch" if edges.x > 0 else "", r, what, clear[what]]
             if M.lines.size() < 2: return "%s camera: room for only %d" % [name_, M.lines.size()]
-            if C.views["gun" if gun else name_].has("low") and r.end.y > hud.size.y * 0.33 + 1.0: return "%s camera: the messages hang down to %d, over the road" % [name_, int(r.end.y)]
+            if C.views["gun" if gun else name_].has("low") and r.end.y > hud.size.y * 0.33 + 1.0 and r.position.y < hud.size.y * 0.55: return "%s camera: the messages hang down to %d, over the road" % [name_, int(r.end.y)]
     UI.pretend_edges = kept
     print("TRIP messages: never more than three, newest last, gone after their time at 30 and 120 frames a second, doubles counted, clear of everything in 5 cameras and the gunner's")
     return ""

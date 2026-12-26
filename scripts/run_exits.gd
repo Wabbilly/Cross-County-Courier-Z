@@ -160,6 +160,7 @@ func _announce() -> void:
 func _roll(i: int) -> void:
     var s: Dictionary = parts[i]
     if run.boss.holds(i): return      # that stretch belongs to the boss
+    if run.guide.on: return      # (nor on a new player's guided run)
     run.race.roll(float(s.from), float(s.to))
     run.roadblock.roll(float(s.from), float(s.to))
     run.raiders.roll(float(s.from), float(s.to))

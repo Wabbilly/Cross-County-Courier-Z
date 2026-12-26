@@ -66,6 +66,8 @@ var over: Control        # what floats over the scene: the Yours / new part swit
 var crew_aboard := false      # the trip test puts the crew back in their seats to look at their hands
 var settings := SettingsSheet.new()
 var hint := {}                # the first-time hint on this page (Hints.strip)
+var guide_says := ""          # a last word of the guided start, up until the page changes (scripts/guide.gd)
+var guide_skip: Button
 var drop_armed := false       # dropping a load for good needs a second tap
 var scroll_at := 0.0
 var were_off := []            # the parts that were torn off when the car was last drawn: what is no longer among them has just been bolted back on
@@ -104,7 +106,8 @@ func _ready() -> void:
     frame.gap.add_child(over)
     AutoPick.visit()      # the empty spots, once a visit (scripts/auto_pick.gd)
     var start: Dictionary = get_parent().get("opening") if get_parent().get("opening") is Dictionary else {}      # where another screen asked to land
-    tab = String(start.get("tab", "jobs"))
+    tab = String(start.get("tab", Guide.tab() if Guide.up() else "jobs"))
+    if Guide.up(): guide_skip = GuideCard.skip_button(pin_root, refresh)
     _look_at_tab()
     refresh()
     if start.has("part"): open_thing(start.part)      # the upgrade the arrival board said you can afford, or a boss's checklist
@@ -119,6 +122,9 @@ func refresh() -> void:
         return
     frame.tab = tab if sel != "settings" else ""
     frame.alert = ScreenFrame.needs_service()
+    if Guide.now() == "after" and tab == "custom" and sel != "settings": Guide.put("buy")
+    if Guide.now() == "buy" and Guide.has_one(): Guide.done()      # (he has bought one already)
+    frame.point = Guide.tab()
     frame.refresh()
     _show_car()
     _fill_pins()
@@ -136,7 +142,83 @@ func refresh() -> void:
         "settings": _settings_sheet()
         "paint": GaragePaint.fill(self)
         "extras": _extras_sheet()
+    if _guide(): return
     Hints.strip(hint, "%s %s" % [tab, sel], _hints(), sheet)
+
+# ---------- the guided start (note N51, scripts/guide.gd). True when it has the page: no hint then.
+func _guide() -> bool:
+    if Guide.just_done:
+        Guide.just_done = false
+        guide_says = "That's all there is to it. The road is yours"
+        if is_instance_valid(guide_skip): guide_skip.queue_free()
+    if guide_says != "":
+        var line := Hints.Line.new({"id": "guide", "icon": "check" if Guide.now() == "" else "coin", "text": guide_says})
+        line.custom_minimum_size = Vector2(0, 28)
+        sheet.add_child(line)
+        sheet.move_child(line, 0)
+        return true
+    if not Guide.up() or sel == "settings": return false
+    var b := _yellow()
+    if b == null: return true
+    match Guide.now():
+        "first":
+            if tab != "jobs" or sel != "": pass
+            elif Game.state.cargo.is_empty(): GuideCard.over(b, Hints.text(Hints.def("job")))
+            else:
+                var n: int = Game.state.cargo.size()
+                GuideCard.over(b, "This load was picked for you" if n == 1 else "These loads were picked for you", "Rather do it yourself? The switch is above")
+                for id in ["auto", "job"]: Hints.mark(id)      # (that was their line)
+        "after":
+            if tab == "service": GuideCard.over(b, "Fix, fuel and reload before every drive" if Depot.bill() > 0.0 else "Now spend what you earned")
+        "buy":
+            if _guide_home(): GuideCard.over(b, "Your first upgrade: pick one and pay for it" if Guide.offer(float(Game.state.cash)).size() > 1 else "Your first upgrade: this one you can pay for")
+            elif sel in Guide.GROUPS and b.accessibility_name.begins_with("Buy"): GuideCard.ring(b)
+    return true
+
+func _yellow() -> Button:      # the next step of the page: the last one in the drawer, alone or beside a pin
+    for i in range(sheet.get_child_count() - 1, -1, -1):
+        var c := sheet.get_child(i)
+        for b in ([c] if c is Button else c.get_children()):
+            if b is Button and b.custom_minimum_size.y == 62.0 and not b.disabled: return b
+    return null
+
+func _guide_home() -> bool: return Guide.now() == "buy" and tab == "custom" and sel == "" and not Guide.offer(float(Game.state.cash)).is_empty()
+
+func _guide_pick() -> Dictionary:      # the one of the two that is lit
+    var all := Guide.offer(float(Game.state.cash))
+    for it in all: if it.slot == choice.get("guide", ""): return it
+    return all[0]
+
+# Customize as the guide shows it: the next engine and the next gun side by side, what each does, and buying the lit one.
+func _guide_custom() -> void:
+    var all := Guide.offer(float(Game.state.cash))
+    var it := _guide_pick()
+    _button_row("Engine or gun?" if all.size() > 1 else String(it.name))
+    var tiles := []
+    for p in all:
+        tiles.append(_part_tile(p.slot, int(p.i), p.slot == it.slot, p.name, "%s, %s" % [UI.money(p.cost), Guide.does(p.slot)], UI.WARN, _guide_choose.bind(p.slot)))
+    _board(tiles, 2, 108.0)
+    _before_after(GarageParts.changes(it.slot, int(it.i)), false)
+    _go("Buy and fit it", "%s, leaves you %s" % [UI.money(it.cost), UI.money(float(Game.state.cash) - float(it.cost))], func():
+        if Game.buy_part(it.slot, int(it.i)):
+            Sfx.play("buy")
+            Sfx.soon(0.45, "fit")
+        choice = {}
+        _look_at_tab()
+        refresh())
+
+func _guide_choose(slot: String) -> void:
+    choice["guide"] = slot
+    _look_at_tab()
+    refresh()
+
+# Nothing in reach: it says so once, stays out of the way, and comes back after the next run.
+func _guide_wait() -> void:
+    guide_says = "Short of a part for now. One more run"
+    Guide.put("later")
+    if is_instance_valid(guide_skip): guide_skip.queue_free()
+    frame.point = ""
+    frame.refresh()
 
 # What this page has to explain, once.
 func _hints() -> Array:
@@ -167,6 +249,9 @@ func _spot(id: String) -> Array:
 # The car with whatever is being tried on.
 func _show_car() -> void:
     var look: Dictionary = Game.look()
+    if _guide_home():      # the lit one is tried on
+        var it := _guide_pick()
+        if look.has(it.slot): look[it.slot] = int(it.i) + (1 if it.slot in ["engine", "gun"] else 0)
     if sel in ["armor", "engine", "gun", "wheels", "crew"] and trying:
         var slot := _open_slot(sel)
         if slot == "stance":
@@ -280,6 +365,7 @@ func open_tab(id: String) -> void:
     if id == "map":
         get_parent().go("map")
         return
+    guide_says = ""
     tab = id
     _pick("")
     _look_at_tab()
@@ -291,6 +377,7 @@ func _pick(id: String) -> void:
         just_loaded = ""
         _look_at_tab.call_deferred()
     sel = "" if id == sel else id
+    guide_says = ""
     if sel != "" and String(_spot(sel)[4]) != "":
         tab = String(_spot(sel)[4])
     settings.reset_armed = false
@@ -312,10 +399,13 @@ func _look_at_tab() -> void:
     var into := _opened()
     rig.open_part("TrunkLid", into == "trunk")
     rig.open_part("Door_RL", into == "seat")
-    rig.open_part("Hood", open == "engine")
+    var guided: String = _guide_pick().slot if _guide_home() else ""
+    rig.open_part("Hood", open == "engine" or guided in ["engine", "boost", "trans"])
     if open in ["armor", "engine", "gun", "wheels", "crew"]:
         var slot := _open_slot(open)
         _view(slot if VIEWS.has(slot) else open)
+    elif guided != "":
+        _view(guided if VIEWS.has(guided) else ("engine" if guided in ["boost", "trans"] else "gun"))
     elif open == "paint":
         _view("paint")
     elif open == "extras":
@@ -673,6 +763,9 @@ func _can_buy(gid: String) -> bool:
     return not _group(gid).is_empty() and Game.can_upgrade(_group(gid).slots)
 
 func _custom_home() -> void:
+    if Guide.now() == "buy":
+        if not Guide.offer(float(Game.state.cash)).is_empty(): return _guide_custom()
+        _guide_wait()
     var owned := 0
     var total := 0
     for slot in Game.CFG.slots:
@@ -694,7 +787,7 @@ func _custom_home() -> void:
         var cost: float = Game.CFG.slots[n[0]].parts[n[1]].cost
         if float(Game.state.cash) >= cost and (best.is_empty() or cost < float(best[2])): best = [n[0], n[1], cost, g.id]
     _saving_row()
-    if best.is_empty():
+    if best.is_empty() or (guide_says != "" and AutoPick.unseen()):      # (the guided start is over: on to the next load, not to the next part)
         if AutoPick.unseen(): _go(AutoPick.to_jobs(), "picked for you", open_tab.bind("jobs"))
         else: _go("Open the map", "", func(): get_parent().go("map"))
     else:
@@ -1097,6 +1190,9 @@ func _service() -> void:
     for r in Depot.rows(): sheet.add_child(_service_plate(r, cash))
     if total <= 0.0 or cash < 1.0:      # nothing to do here, or nothing to do it with: on to the jobs, and from there to the map. With auto-pick on Jobs is next only while there is something new to see there, or nothing on board
         var why := "" if total <= 0.0 else ("no cash for this" if cash >= 0.0 else "you owe %s" % UI.money(-cash))
+        if Guide.now() == "after":      # a new player's first upgrade comes next, if there is one he can pay for
+            if Guide.offer(cash).is_empty(): _guide_wait()
+            else: return _go_on("Upgrade the car", "engine or gun")
         var can: bool = ORDER.any(func(s): return Game.slot_job(s) == null and Game.board_for(s).any(func(j): return Game.job_reach(j).ok))
         if AutoPick.unseen(): _go(AutoPick.to_jobs(), why if why != "" else "picked for you", open_tab.bind("jobs"))
         elif can and (not AutoPick.on() or Game.state.cargo.is_empty()): _go("Pick jobs", why, open_tab.bind("jobs"))
@@ -1106,6 +1202,8 @@ func _service() -> void:
             for r in Depot.rows(): Depot.fill(r.id)
             Sfx.play("cash")
             refresh())
+
+func _go_on(title: String, sub_line: String) -> void: _go(title, sub_line, open_tab.bind("custom"))
 
 func _service_plate(r: Dictionary, cash: float) -> PanelContainer:
     var p := UI.skinned("plate")
@@ -1170,7 +1268,7 @@ func _fill_pins() -> void:
     pins = {}
     var lit := _filling() if tab == "jobs" else ""
     for s in SPOTS:
-        if s[5] == 0 or s[4] != tab or sel in ["settings", "parts"] or (tab == "custom" and sel != ""):
+        if s[5] == 0 or s[4] != tab or sel in ["settings", "parts"] or (tab == "custom" and sel != "") or _guide_home():
             continue
         var title := String(s[1]) if s[0] != "extras" else String(Game.regions.of_town(Game.state.at).name)
         var note := "" if s[0] != "extras" else "exclusives"
@@ -1229,6 +1327,7 @@ func _place_tags() -> void:
         low = maxf(low, y)
     var open := frame.open_rect()
     var area_top := open.position.y + 14.0
+    var skip := Rect2(guide_skip.position, guide_skip.size) if is_instance_valid(guide_skip) and not guide_skip.is_queued_for_deletion() else Rect2()
     var area_low := open.end.y - EDGE
     var from := open.position.x + EDGE
     var to := open.end.x - EDGE
@@ -1237,19 +1336,26 @@ func _place_tags() -> void:
         if row.is_empty():
             continue
         row.sort_custom(func(a, c): return a.spot.x < c.spot.x)
+        var edge := to
+        var under := area_top
+        if side < 0 and skip.size.x > 0.0:      # Skip stands up there: they keep left of it, or below it when they do not fit
+            var wide := -TAG_GAP
+            for it in row: wide += it.tag.size.x + TAG_GAP
+            if from + wide <= skip.position.x - TAG_GAP: edge = skip.position.x - TAG_GAP
+            else: under = maxf(area_top, skip.end.y + TAG_GAP)
         var left := []      # where each placard starts: centred on its spot, then moved clear of the one before it
         var x := from
         for it in row:
             x = maxf(x, it.spot.x - it.tag.size.x / 2.0)
             left.append(x)
             x += it.tag.size.x + TAG_GAP
-        var right := to
+        var right := edge
         for i in range(row.size() - 1, -1, -1):      # and back from the right edge
             left[i] = minf(left[i], right - row[i].tag.size.x)
             right = left[i] - TAG_GAP
         var h := 0.0      # the tallest in the row; the others stand level with its edge nearest the car
         for it in row: h = maxf(h, it.tag.size.y)
-        var y := clampf(top - TAG_CLEAR - h, area_top, area_low - h) if side < 0 else clampf(low + TAG_CLEAR, area_top, area_low - h)
+        var y := clampf(top - TAG_CLEAR - h, under, maxf(under, area_low - h)) if side < 0 else clampf(low + TAG_CLEAR, area_top, area_low - h)
         for i in range(row.size()):
             var tag: Button = row[i].tag
             tag.position = Vector2(left[i], y + (h - tag.size.y if side < 0 else 0.0))

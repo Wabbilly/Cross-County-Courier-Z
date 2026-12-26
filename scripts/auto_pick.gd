@@ -13,7 +13,7 @@ static func fresh() -> Dictionary: return {"done": false, "picked": [], "seen": 
 static func on() -> bool: return bool(Game.state.settings.get("auto_pick", true))
 static func due() -> bool: return on() and not bool(Game.state.auto.done)      # the garage has not been opened on this visit yet
 
-static func visit() -> void: if due(): fill()
+static func visit() -> void: if due() or (Guide.picking() and not bool(Game.state.auto.done)): fill()      # (the guided start picks its load whatever the switch says)
 
 static func flip() -> void:      # the switch. Off clears nothing, on fills the empty spots right away
     Game.state.settings.auto_pick = not on()
@@ -30,6 +30,7 @@ static func fill() -> void:
     Game.save_game()
 
 static func picks() -> Array:
+    if Guide.picking() and not Guide.loads().is_empty(): return Guide.loads()      # a new player's very first trip (scripts/guide.gd)
     if not Early.leads(): return Depot.best_fill()
     var easy := Depot.best_fill(func(j): return Early.easy(j))
     if not easy.is_empty() or not Game.state.cargo.is_empty(): return easy

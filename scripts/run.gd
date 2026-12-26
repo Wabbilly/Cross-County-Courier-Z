@@ -84,6 +84,7 @@ var roadblock: RunRoadblock
 var raiders: RunRaiders
 var boss := RunBoss.new()       # the one who holds the road into a region (scripts/run_boss.gd); idle on every run that does not go through his gate
 var director := RunDirector.new()      # brings the next thing forward when the road has been quiet too long (scripts/run_director.gd)
+var guide: RunGuide             # a new player's first run, step by step (scripts/run_guide.gd); idle on every other
 var wreck := RunWreck.new()     # what losing the car looks like (scripts/run_wreck.gd)
 var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
@@ -172,6 +173,7 @@ func _ready() -> void:
     wreck.setup(self)
     add_child(director)
     director.setup(self)
+    guide.clear_road()
     if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
@@ -224,6 +226,9 @@ func _build_hud() -> void:
     hud.msg = RunMsg.new()      # what the run says (scripts/run_msg.gd)
     hud_ctl.add_child(hud.msg)
     hud.msg.setup(self)
+    guide = RunGuide.new()
+    hud_ctl.add_child(guide)
+    guide.setup(self)
     hud.hints = RunHints.new()      # over the wheel (scripts/run_hints.gd)
     hud_ctl.add_child(hud.hints)
     hud.hints.setup(self)
@@ -379,6 +384,15 @@ func small_ones(n: int) -> void:
         if i == 0 and _nearest_lane(zs[-1].x) != _nearest_lane(car_x):
             zs[-1].x += float(LANES[_nearest_lane(car_x)]) - float(LANES[_nearest_lane(zs[-1].x)])
             lane_later += 1
+
+# The next small one comes now, from the side and close enough to take hold of the car (the guided run asks, scripts/run_guide.gd). The clock gets its time back.
+func side_one(from_z: float) -> void:
+    spawn_small += randf_range(0.6, 1.4)
+    var side := _small_side()
+    if side == "F" and not small_later.is_empty(): side = small_later.pop_front()
+    if not side in ["L", "R"]: side = "L"      # (the driver's side, where nobody shoots it first)
+    _spawn(false, side)
+    zs[-1].z = from_z
 
 func _small_one() -> void:
     var side := _small_side()

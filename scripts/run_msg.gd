@@ -4,7 +4,7 @@ extends Control
 # smaller and dimmer. Each has its own time and then fades. The same thing said again counts up ("x3") instead of taking a second line. A danger has its own
 # colour and sign, stays a moment longer, and is never pushed out by anything that is not one.
 # Where: in the sky, under the gauges and whatever bar is up; from the cameras that have no sky to spare, low between the car and the wheel (CFG.messages.views).
-# First-time hints have their own place, just over the wheel (scripts/run_hints.gd). Everything here goes by seconds, never by frames.
+# A first-time hint stands right under the gauges, above the messages (scripts/run_hints.gd). Everything here goes by seconds, never by frames.
 # run._say() is the way in; the sign and the colour come from the words (LOOK), so nobody who says something has to know about them.
 # Numbers: CFG.messages (scripts/messages_cfg.gd).
 
@@ -138,7 +138,7 @@ func tick(dt: float) -> void:
 # ---------- where
 func _over_wheel(up: float) -> float: return run.hud_ctl._c_wheel().y - 77.0 - up      # (77 = half of the wheel)
 
-func _under_bars() -> float:      # below the gauges, the bars and a race offer
+func under_bars() -> float:      # below the gauges, the bars and a race offer
     var hud: RunHud = run.hud_ctl
     var y: float = hud.top_origin().y + 50.0 + hud.top_height()
     for c in run.hud.mid.get_children():
@@ -153,7 +153,7 @@ func place() -> Array:
     var v: Dictionary = C.views["gun" if run.view > 0.5 else String(run.R.cams[run.cam_view].name)]
     var row := float(C.row)
     if v.has("low") and run.hud.has("mid"):
-        var top := _under_bars()
+        var top: float = under_bars() + run.hud.hints.room()
         var rows := mini(int((size.y * float(v.low) - top) / row + float(C.squeeze)), int(C.most))
         if rows >= 2: return [top + row * rows, rows]      # (always at the same line, so nothing jumps when another one comes)
     return [_over_wheel(float(C.over_wheel)), int(C.most)]
@@ -164,6 +164,7 @@ func goal() -> Vector2:
     var y := float(place()[0])
     var x := size.x * 0.5
     wide = size.x - float(C.side) * 2.0
+    if run.guide.on: wide = minf(wide, 2.0 * (run.guide.skip_rect().position.x - 6.0 - size.x * 0.5))      # (clear of Skip)
     var card = run.exits.card if run.exits else null
     if card and card.is_visible_in_tree() and card.box().end.y > y - float(C.row) * int(C.most) and card.box().position.y < y and card.box().end.x > 0.0:      # beside the exit's card
         var from: float = maxf(float(C.side), card.box().end.x + 8.0)

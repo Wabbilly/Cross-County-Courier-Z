@@ -68,6 +68,7 @@ func _ready() -> void:
     frame = ScreenFrame.new()
     frame.tab = "map"
     frame.alert = ScreenFrame.needs_service()
+    frame.point = Guide.tab() if Guide.spending() else ""
     add_child(frame)
     frame.tab_picked.connect(func(id: String):
         if id != "map": get_parent().go("garage", {"tab": id}))
@@ -76,6 +77,10 @@ func _ready() -> void:
     frame.add_child(legend)
     frame.move_child(legend, 0)
     var start: Dictionary = get_parent().get("opening") if get_parent().get("opening") is Dictionary else {}
+    if Guide.up(): GuideCard.skip_button(self, func():
+        frame.point = ""
+        frame.refresh()
+        _fill_sheet())
     var first := String(start.get("town", ""))
     if not Game.state.cargo.is_empty(): AutoPick.saw()      # (what was picked for him is on this map)
     if first == "": first = String(Game.state.trip)      # the rest of a trip that stopped on the way
@@ -606,7 +611,7 @@ func _place_card() -> void:
 # ---------- the way there
 func _select(id: String, glide := true) -> void:
     sel = "" if id == Game.state.at else id
-    jobs.look_at(sel)
+    jobs.look_at("" if Guide.now() == "first" and drops.has(sel) else sel)      # (the guided start: the way there and Drive, not another load for the same town)
     replan(glide)
 
 # The way there with what is being looked at on board as well: the job of the open ticket.
@@ -698,6 +703,7 @@ var hint := {}      # the first-time hint on this page (Hints.strip)
 func _fill_sheet() -> void:
     frame.clear()
     _sheet_for()
+    _guide()
     var due := []
     if sel != "":
         if plan.has("gate"): due = ["gate"]
@@ -705,6 +711,14 @@ func _fill_sheet() -> void:
     else: due = ["map"]
     if due.is_empty() and int(Game.state.runs) > 0: due = ["map"]
     Hints.strip(hint, "map %s" % sel, due, sheet)
+
+# The guided start (note N51): where the load goes, and Drive.
+func _guide() -> void:
+    if Guide.now() != "first": return
+    var b := sheet.get_child(-1) as Button
+    if b == null or b.custom_minimum_size.y != 62.0: return
+    if drops.is_empty(): GuideCard.over(b, Hints.text(Hints.def("job")))
+    elif drops.has(sel) and plan.get("kind", "far") != "far": GuideCard.over(b, "This is where it goes. Drive!")
 
 func _sheet_for() -> void:
     if sel == "":
@@ -918,7 +932,7 @@ func _drive(straight: bool) -> void:
     var gate := String(plan.get("gate", ""))
     var to: String = sel if gate == "" else String(plan.to)
     if not asked:      # a car in rough shape, or something here that drops off along this very road? One card for both.
-        var along: Array = [] if straight else Game.jobs_along(to, gate)
+        var along: Array = [] if straight or Guide.now() == "first" else Game.jobs_along(to, gate)      # (the guided start: one thing at a time)
         var rough := Depot.rough()
         if not along.is_empty() or not rough.is_empty():
             asked = true      # (once a visit: closed with the cross, the button simply drives)
