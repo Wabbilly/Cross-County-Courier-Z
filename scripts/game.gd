@@ -603,7 +603,8 @@ var CFG := {
         "eye": [-2.35, 1.25, 4.75], "at": [0.02, 1.52, 1.2], "roll": -8.0, "fov": 49.0,
         "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6, "heads": [-0.80, -0.56, 0.56, 0.80], "high": 0.70, "ahead": -2.70}, "fade": 0.45, "chase_pace": 0.35,
         "chasers": [[-1.92, 3.28, "hang", 0, 2.7, -1.14], [-0.85, 3.70, "hang", 0, 3.5, -1.24], [4.4, -28.0, "run", 0, 0.1, 0.0], [5.6, -34.0, "run", 1, 0.0, 0.0]],
-        "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"]},
+        "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"],
+        "early": ["res://scripts/title_drive.gd"]},      # read while the studio's intro plays
     # ---- the road director (note N42): when things come, never how many. Every number is in scripts/director_cfg.gd
     "director": DirectorCfg.DATA.duplicate(true),
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd

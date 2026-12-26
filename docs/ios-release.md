@@ -140,8 +140,9 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   Billy's Team ID since Dec 24. In `iOS Test` it stays empty: the double-click file fills that one in on the Mac.
 - `assets/app/`: the real app icon and launch image since Dec 24 (Billy's pick: the game's own car on a sunburst). `icon_1024.png`,
   `icon_1024_dark.png` and `icon_1024_tinted.png` go into the preset `iOS`, `icon_test_1024.png` (yellow TEST band) into `iOS Test`. Godot makes
-  every iPhone and iPad size out of them. `splash.png` is what the title screen paints first, stretched over the whole screen
-  (`boot_splash/stretch_mode` in project.godot, which the presets follow). All of them are made by `tools/ios/make_icons.py --godot <godot>`;
+  every iPhone and iPad size out of them. `splash.png`, the launch image, is one plain dark colour since Dec 26 (#0D0E13): the studio's intro
+  (`studio_intro/`, README there) opens on it. The same colour stands in project.godot (`boot_splash/bg_color`) and twice in export_presets.cfg
+  (`storyboard/custom_bg_color`); the trip test compares them. All of them are made by `tools/ios/make_icons.py --godot <godot>`;
   its switches are at the top of the file. Run it again after a change to the car's look or to `TitleScreen._paint_burst`.
   The same script draws the title screen's logo, `assets/ui/title_logo.png` (`--logo` makes only that one).
   Not possible from Godot 4.6: Apple's layered icon file (Icon Composer, Liquid Glass). Apple still takes flat pictures.

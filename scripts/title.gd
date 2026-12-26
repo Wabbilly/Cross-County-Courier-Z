@@ -17,6 +17,7 @@ var drive: Node3D
 var box: PanelContainer        # Settings, when open
 var sheet: VBoxContainer
 var settings := SettingsSheet.new()
+var intro: StudioIntro         # the studio's intro over all this when the app has just opened (scripts/main.gd), or null
 var opened := 0                # when it was up, for the tests
 var ready_ms := 0              # and when the picture behind it was
 
@@ -67,14 +68,22 @@ func _full(c: Control) -> Control:
     return c
 
 func _load() -> void:
-    for i in range(2): await get_tree().process_frame      # the name and the button are on the screen before anything heavy starts
+    if intro:
+        if not intro.is_still or not intro.rested: await intro.still      # the studio's logo stands still on the screen: now a long frame does no harm
+    else:
+        for i in range(2): await get_tree().process_frame      # the name and the button are on the screen before anything heavy starts
     if not is_inside_tree(): return
     drive = load("res://scripts/title_drive.gd").new()
     add_child(drive)
+    if is_instance_valid(intro): Store.in_run = true      # (building the road let go of it; the intro is still up, see scripts/main.gd)
     for i in range(int(Game.CFG.warm.frames) + 3): await get_tree().process_frame
     if not is_inside_tree(): return
     ready_ms = Time.get_ticks_msec()
-    create_tween().tween_property(back, "modulate:a", 0.0, float(Game.CFG.title.fade))
+    if intro:      # the studio's logo fades straight into the car on the road, without the painted sunburst (Billy, Dec 26)
+        back.visible = false
+        intro.leave()
+    else:
+        create_tween().tween_property(back, "modulate:a", 0.0, float(Game.CFG.title.fade))
     for path in Game.CFG.title.fetch: ResourceLoader.load_threaded_request(path)      # the garage's own pictures, while you look
 
 func start() -> void: get_parent().go("garage")
@@ -133,7 +142,7 @@ func close_settings() -> void:
     gear.visible = true
 
 # ---------- the picture and the name
-func _paint_burst() -> void:      # the icon's own sunburst. The launch image is this very painting (tools/ios/app_art.gd), so the game opens without a jump
+func _paint_burst() -> void:      # the icon's own sunburst. Seen when the title comes up without the studio's intro, after Start over
     var s := back.size
     var c := Vector2(s.x * 0.5, s.y * 0.6)
     var far := s.length()

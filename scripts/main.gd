@@ -3,6 +3,7 @@ extends Node
 
 var current: Node
 var screen := ""
+var intro: StudioIntro      # the studio's intro, while it is up
 var opening := {}      # what the next screen should open on: {"tab": "service"} for the garage, {"town": "AMA"} for the map
 
 func _ready() -> void:
@@ -34,16 +35,35 @@ func _ready() -> void:
                 Game.state.at = ends[0]
                 Game.pending_run = Game.route(ends[0], ends[1])
                 Game.state.gas = Game.tank_gal()
-    add_child(ReadAhead.new())      # what the first run needs is read while the menus are up (scripts/read_ahead.gd)
+    var ahead := ReadAhead.new()
+    add_child(ahead)      # what the first run needs is read while the menus are up (scripts/read_ahead.gd)
     add_child(Quality.new())      # a slower phone gets a less fine 3D picture, by itself (scripts/quality.gd)
     if (OS.has_feature("phonetest") or OS.get_cmdline_user_args().has("--phone-test")) and ResourceLoader.exists("res://phone_test/phone_test.gd"):
         add_child(load("res://phone_test/phone_test.gd").new())      # frame-rate readout and test ride: only in the test app on the phone, see docs/ios-release.md
+    if want == "title" and wants_intro(OS.get_cmdline_user_args()): _open_with_intro(ahead)
     go(want)
     if OS.get_cmdline_user_args().has("--trip-test"):      # scripted full trip, see scripts/trip_test.gd
         add_child(load("res://scripts/trip_test.gd").new())
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--shot="):
             _shot(a.trim_prefix("--shot="))
+
+# The studio's intro over the title, once per start of the app (note N53, studio_intro/). While its cuts play, only files are read, in threads of their
+# own; the title is built when its logo stands still, and tells it when it is ready (scripts/title.gd).
+static func wants_intro(switches: PackedStringArray) -> bool: return switches.is_empty() or switches.has("--intro")      # never with a test switch, but for its own
+
+func _open_with_intro(ahead: ReadAhead, up := StudioIntro.new()) -> void:      # (the trip test brings its own)
+    intro = up
+    intro.sound = Sfx.on()
+    if ahead: ahead.set_process(false)
+    Store.in_run = true      # no consent form and no tracking question over it: the store holds them back as it does in a run
+    intro.gone.connect(func():
+        if ahead: ahead.set_process(true)
+        if has_node("PhoneTest"): get_node("PhoneTest").note("# " + up.told())      # (only in the test app: what the opening cost on this phone)
+        Store.in_run = false
+        if Store.ads: Store.ads.free_now())      # one that came meanwhile shows now
+    add_child(intro)
+    for path in Game.CFG.title.early + RunWarm.paths(): ResourceLoader.load_threaded_request(path)
 
 func go(to: String, open := {}) -> void:
     opening = open
@@ -55,7 +75,9 @@ func go(to: String, open := {}) -> void:
     match to:
         "map": current = load("res://scripts/map_screen.gd").new()
         "run": current = load("res://scripts/run.gd").new()
-        "title": current = TitleScreen.new()
+        "title":
+            current = TitleScreen.new()
+            current.intro = intro if is_instance_valid(intro) else null
         _: current = load("res://scripts/garage.gd").new()
     add_child(current)
 

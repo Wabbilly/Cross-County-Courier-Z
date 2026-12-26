@@ -286,4 +286,4 @@ if __name__ == "__main__":
     save("icon_1024_dark.png", night)
     save("icon_1024_tinted.png", tinted(night))
     save("icon_test_1024.png", over(day, draw(test_band)))
-    save("splash.png", load("dusk")[..., :3])
+    save("splash.png", np.zeros((2868, 1320, 3)) + np.array([19, 14, 13]) / 255)      # one plain colour, StudioIntro.START (BGR here): the studio's intro opens on it
