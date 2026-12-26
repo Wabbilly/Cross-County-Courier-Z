@@ -21,7 +21,10 @@ var fired := 0.0
 var aside := false             # it stands under the exit's card, not under the gauges
 var shown := []                # what this run showed, in order (tests, pictures)
 
-func _init() -> void: super({})
+func _init() -> void:
+    super({})
+    fs = int(C.size[0])
+    tall = float(C.size[1])
 
 func setup(r: Node) -> void:
     run = r
@@ -34,12 +37,12 @@ func _place() -> void:
     if run.guide.on: to = run.guide.skip_rect().position.x - 4.0      # (clear of Skip)
     var y: float = run.hud.msg.under_bars()
     var card = run.exits.card if run.exits else null
-    aside = card != null and card.is_visible_in_tree() and card.box().end.x > 0.0 and card.box().intersects(Rect2(from, y, to - from, TALL))
+    aside = card != null and card.is_visible_in_tree() and card.box().end.x > 0.0 and card.box().grow(-3.0).intersects(Rect2(from, y, to - from, tall))
     if aside: y = card.box().end.y + float(C.below)      # (a bar has pushed it down to the exit's card: under that one, then)
-    size = Vector2(to - from, TALL)
+    size = Vector2(to - from, tall)
     position = Vector2(from, y)
 
-func room() -> float: return TALL + float(C.below) if id != "" and modulate.a > 0.0 and not aside else 0.0      # what the messages leave free for it
+func room() -> float: return tall + float(C.below) if id != "" and modulate.a > 0.0 and not aside else 0.0      # what the messages leave free for it
 
 # Something just happened that has a hint: tell("sway").
 func tell(what: String) -> void: told[what] = float(C.tell)

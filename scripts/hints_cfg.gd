@@ -9,6 +9,7 @@ const DATA := {
     "did": 1.0,                    # how long it stays once you have done what it says
     "gap": 1.6,                    # seconds between two hints
     "fade": 0.18,
+    "size": [20, 30.0],            # letters and height of the card on the road
     "below": 5.0,                  # on the road it stands right under the gauges, and the messages this far below it
     # any danger that is up sends a hint away, but for these: it may stand beside a warning (by its sign) that is about the same thing
     "beside": {"raider": ["bike", "truck"], "gas": ["pump"], "ammo": ["shell"], "exit": ["pump", "exit"], "roadblock": ["barrier"], "mine": ["mine"], "trailer": ["trailer"]},

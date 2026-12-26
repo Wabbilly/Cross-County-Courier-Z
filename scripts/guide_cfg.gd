@@ -5,8 +5,8 @@ extends RefCounted
 const DATA := {
     # The guided run. Where a first-time hint says it already (CFG.hints), the guide shows that hint and it counts as seen; these are the ones it adds.
     "road": [
-        {"id": "gun", "icon": "swap", "text": "Tap here to take the gun", "keys": "Take the gun: Tab, or tap here"},
-        {"id": "back", "icon": "swap", "text": "Tap again to drive", "keys": "Back to the wheel: Tab, or tap here"},
+        {"id": "gun", "icon": "swap", "text": "Tap the lit button to take the gun", "keys": "Take the gun: Tab, or the lit button"},
+        {"id": "back", "icon": "swap", "text": "Tap it again to drive", "keys": "Back to the wheel: Tab, or the lit button"},
         {"id": "own_exit", "icon": "exit", "text": "Your stop: the car takes the exit by itself"}],
     "order": ["steer", "fire", "gun", "swap", "back", "grab", "own_exit"],      # (swap is the hint about aiming)
     "stay": 8.0,             # seconds a step waits for the player before the next one comes anyway

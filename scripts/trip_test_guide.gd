@@ -236,8 +236,8 @@ func _road() -> String:
                 var r := Rect2(h.global_position + h.face().position, h.face().size)
                 if r.position.y < run.hud_ctl.top_origin().y + 150.0 or r.end.y > run.hud_ctl.size.y * 0.42 or r.position.x < 0.0: return "the line \"%s\" is at %s" % [h.id, r]
                 if r.intersects(run.guide.skip_rect()): return "the line \"%s\" lies on Skip" % h.id
-                if run.exits.card and run.exits.card.is_visible_in_tree() and r.intersects(run.exits.card.box()): return "the line \"%s\" lies on the exit's card" % h.id
-                if UI.fit_size(h.says, h.size.x - 64.0, h.FS, 13, "bold") < 15: return "the line \"%s\" is too small" % h.id
+                if run.exits.card and run.exits.card.is_visible_in_tree() and r.intersects(run.exits.card.box().grow(-3.0)): return "the line \"%s\" lies on the exit's card" % h.id
+                if h.px() < 16: return "the line \"%s\" is too small" % h.id
             last = h.id
             run.fire_held = h.id in ["fire", "swap"] and held > 20
             t._bot(run, 1.0 / 30.0)

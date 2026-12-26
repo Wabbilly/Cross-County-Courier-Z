@@ -54,8 +54,9 @@ static func strip(host: Dictionary, page: String, candidates: Array, sheet: VBox
 
 # The line itself, the same on the road and in the menus: dark letters on a card the colour of paper, a sign in front.
 class Line extends Control:
-    const FS := 18
     const TALL := 28.0
+    var fs := 18               # letters and height; on the road both are bigger (scripts/run_hints.gd)
+    var tall := TALL
     var h: Dictionary
     var says := ""
     func _init(hint: Dictionary) -> void:
@@ -66,14 +67,15 @@ class Line extends Control:
         says = Hints.text(h) if not h.is_empty() else ""
         accessibility_name = says
         queue_redraw()
+    func px() -> int: return UI.fit_size(says, size.x - 64.0, fs, 13, "bold")
     func face() -> Rect2:      # the card, in the middle of its row
-        var fs := UI.fit_size(says, size.x - 64.0, FS, 13, "bold")
-        var w := UI.text_width(says, fs, "bold") + 46.0
-        return Rect2((size.x - w) / 2.0, 0, w, TALL)
+        var w := UI.text_width(says, px(), "bold") + tall + 18.0
+        return Rect2((size.x - w) / 2.0, 0, w, tall)
     func _draw() -> void:
         if says == "": return
         var r := face()
+        var ic := tall - 10.0
         draw_style_box(UI.box(Color(0, 0, 0, 0.4), 5, 0), Rect2(r.position + Vector2(1, 2), r.size))
         draw_style_box(UI.box(UI.INK, 5, 0), r)
-        UI.icon(self, h.icon, r.position + Vector2(10, 5), 18.0, UI.DARK)
-        draw_string(UI.font("bold"), r.position + Vector2(35, 20), says, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.fit_size(says, size.x - 64.0, FS, 13, "bold"), UI.DARK)
+        UI.icon(self, h.icon, r.position + Vector2(10, 5), ic, UI.DARK)
+        draw_string(UI.font("bold"), r.position + Vector2(ic + 17.0, tall * 0.5 + px() * 0.34), says, HORIZONTAL_ALIGNMENT_LEFT, -1, px(), UI.DARK)
