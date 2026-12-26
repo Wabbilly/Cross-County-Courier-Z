@@ -67,6 +67,14 @@ func _who() -> String:
     if Guide.now() != "first": return "a new player does not get it"
     Game.new_game("FLG")
     if Guide.now() != "": return "a test's own game gets it"
+    # the test ride and the phone view (tools/playtest/phone_view.sh) start like this and open the garage: no guide, nothing loaded for them
+    t.main.go("garage")
+    await t._frames(4)
+    if AutoPick.on() or not Game.state.cargo.is_empty() or not _cards().is_empty(): return "a test's own game is loaded by auto-pick"
+    for path in ["res://phone_test/ride.gd", "res://tools/playtest/phone_view.gd"]:
+        if not FileAccess.file_exists(path): continue      # (neither is in the released game)
+        for line in FileAccess.get_file_as_string(path).split("\n"):
+            if line.contains("new_game(") and line.contains("true"): return "%s starts a player's game: %s" % [path, line.strip_edges()]
     # three older saves: the first one ever kept, one from last week, one with a broken field
     for kind in ["old", "week", "broken"]:
         Game.new_game("FLG")
