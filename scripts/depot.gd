@@ -113,10 +113,11 @@ static func tour(jobs: Array, known := {}) -> Dictionary:
 
 # The best paid set of loads for the empty spots that all go the same way (note N33): [] when nothing fits. What is on board stays on board, gets
 # where it is going no later, and sets the way; with nothing on board the farthest of the new drops does. Every one is in range and on time.
-static func best_fill() -> Array:
+# only = a rule a load has to pass to be looked at (scripts/auto_pick.gd).
+static func best_fill(only := Callable()) -> Array:
     var free := {}
     for j in Game.state.board:
-        if Game.slot_job(j.slot) == null: free[j.slot] = free.get(j.slot, [null]) + [j]
+        if Game.slot_job(j.slot) == null and (not only.is_valid() or only.call(j)): free[j.slot] = free.get(j.slot, [null]) + [j]
     var known := {}      # (legs looked up once)
     var reach := {}
     var on: Array = Game.state.cargo

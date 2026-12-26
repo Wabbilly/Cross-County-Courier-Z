@@ -12,7 +12,7 @@ static func def(id: String) -> Dictionary:
 
 static func on() -> bool: return bool(Game.state.settings.get("hints", true))
 static func seen(id: String) -> bool: return Game.state.hints.has(id)
-static func due(id: String) -> bool: return on() and not seen(id)
+static func due(id: String) -> bool: return not seen(id) and (on() or bool(def(id).get("always", false)))
 
 static func mark(id: String) -> void:
     if not seen(id): Game.state.hints.append(id)
@@ -45,7 +45,7 @@ static func strip(host: Dictionary, page: String, candidates: Array, sheet: VBox
                 mark(id)
                 Game.save_game()
                 break
-    if host.id == "" or not on(): return
+    if host.id == "" or not (on() or bool(def(host.id).get("always", false))): return
     var line := Line.new(def(host.id))
     line.custom_minimum_size = Vector2(0, 28)
     sheet.add_child(line)

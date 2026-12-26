@@ -42,7 +42,9 @@ const DATA := {
         {"id": "closed", "icon": "noexit", "text": "Blocked exit: just drive on", "miles": -1},
         {"id": "brake", "icon": "wheelback", "text": "Pull the wheel back to brake", "keys": "Brake: down key, or pull the wheel back", "miles": 1}],
     # in the menus: one line on top of the drawer. %d is filled in by Hints.text().
+    # always: said once to everybody, also with the hints switched off, because it is about something the game does by itself
     "menu": [
+        {"id": "auto", "icon": "bulb", "text": "Jobs are picked for you. Switch it off below", "miles": -1, "always": true},
         {"id": "job", "icon": "trunk", "text": "Pick a load, then drive it to its town", "miles": 1},
         {"id": "late", "icon": "clock", "text": "Each day late takes %d%% off the pay", "miles": 1},
         {"id": "brass", "icon": "star", "text": "Brass tag: only this region ships it", "miles": 600},

@@ -24,8 +24,11 @@ func _ready() -> void:
         if not only.is_empty() and not only.has(id): continue
         _new()
         if OS.get_cmdline_user_args().has("--film"): _film(id)
+        RenderingServer.render_loop_enabled = OS.get_cmdline_user_args().has("--film")      # (nothing is drawn until the picture is taken: much quicker without a graphics card. Needs --fixed-fps)
         await call("at_" + id)
-        await _frames(45)
+        await _frames(40)
+        RenderingServer.render_loop_enabled = true
+        await _frames(5)
         await RenderingServer.frame_post_draw
         get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, id])
         var says := _words(main.current, [])
@@ -228,15 +231,45 @@ func at_30_map_both() -> void:
     _load(["seat"])
     await _map()
 
-func at_31_fill() -> void:
-    main.go("map", {"fill": true})
-    await _frames(8)
+func _auto(at := "ABQ") -> void:      # auto-pick on, as a player has it (_new starts without it)
+    if at != "ABQ": Game.new_game(at)
+    Game.state.settings.auto_pick = true
+    Game.state.hints = Hints.all().map(func(h): return h.id)
 
-func at_32_fill_one_out() -> void:
-    main.go("map", {"fill": true})
-    await _frames(8)
-    main.current.jobs.out[int(main.current.jobs.picks[0].id)] = true
-    main.current.replan()
+func at_31_auto() -> void:      # a new car: only what is done in one drive
+    _auto("FLG")
+    await _garage("jobs")
+
+func at_31b_auto_later() -> void:      # with more than five upgrades: the best paid set
+    _auto()
+    Game.state.cash = 99999.0
+    for slot in ["gun", "engine", "belt", "sight", "gloves"]: Game.buy_part(slot, 1)
+    Game.state.cash = 615.0
+    await _garage("jobs")
+
+func at_31c_auto_line() -> void:      # the one line that says so, once
+    _auto()
+    Game.state.hints.erase("auto")
+    await _garage("jobs")
+
+func at_31d_auto_off() -> void:
+    Game.state.hints = Hints.all().map(func(h): return h.id)
+    await _garage("jobs")
+
+func at_31e_auto_spot() -> void:      # an empty spot opened by hand
+    _auto()
+    await _garage("jobs")
+    for slot in main.current.ORDER:
+        if Game.slot_job(slot) == null and not Game.board_for(slot).is_empty(): return main.current._pick(slot)
+
+func at_32_auto_service() -> void:      # something was picked: Service leads there
+    _auto()
+    await _garage("service")
+
+func at_32b_auto_map() -> void:
+    _auto()
+    await _garage("jobs")
+    await _map()
 
 func _way(merge: Dictionary, cash: float, cards: bool) -> void:
     for sd in range(1, 80):
@@ -383,6 +416,9 @@ func at_49_part_board_full() -> void:
 # The App Store pictures (tools/ios/store_shots.sh): a car somebody has been building for a while.
 func _built(at: String, paint: String, livery := "") -> void:
     Game.new_game(at)
+    Game.state.settings.auto_pick = true      # (as it stands for every player; what is on board here was loaded for the picture)
+    Game.state.auto.done = true
+    Hints.mark("auto")
     Game.state.settings.hints = false
     Game.state.cash = 99999.0
     for pair in [["front", 3], ["plate", 3], ["win", 2], ["roof", 3], ["gun", 3], ["engine", 3], ["headgun", 2], ["wheels", 2], ["tank", 1], ["boost", 2], ["handgun", 1], ["gloves", 1], ["shades", 1]]:
@@ -407,6 +443,7 @@ func at_81_store_armor() -> void:
 func at_82_store_jobs() -> void:
     _built("DFW", "Oxidized red")
     _load(["trailer"])
+    AutoPick.fill()
     await _garage("jobs")
 
 func at_83_store_map() -> void:

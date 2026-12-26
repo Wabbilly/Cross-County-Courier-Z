@@ -102,6 +102,7 @@ func _ready() -> void:
     over = UI.space()
     over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     frame.gap.add_child(over)
+    AutoPick.visit()      # the empty spots, once a visit (scripts/auto_pick.gd)
     var start: Dictionary = get_parent().get("opening") if get_parent().get("opening") is Dictionary else {}      # where another screen asked to land
     tab = String(start.get("tab", "jobs"))
     _look_at_tab()
@@ -142,7 +143,8 @@ func _hints() -> Array:
     var out := []
     match sel if sel != "" else tab:
         "jobs", "trailer", "trunk", "seat":
-            if float(Game.state.stats.miles) <= 0.0: out.append("job")
+            if AutoPick.on() and sel == "": out.append("auto")
+            if float(Game.state.stats.miles) <= 0.0 and Game.state.cargo.is_empty(): out.append("job")
             if Game.state.cargo.any(func(j): return float(j.cond) < float(Game.CFG.cargo.full_pay)): out.append("damaged")
             if int(Game.state.runs) > 0:
                 if _filling() != "" and Game.board_for(_filling()).any(func(j): return String(j.get("special", "")) != ""): out.append("brass")
@@ -358,22 +360,22 @@ func _jobs_home() -> void:
     if slot != "":
         _tags_sheet(slot)
     elif Game.state.cargo.is_empty():
-        _button_row("No loads in range")
+        _button_row("No loads in range", _auto_button())
         _go("Open the map", "every depot has its own board", func(): get_parent().go("map"))
     else:
         _loaded_sheet()
 
-# The best paid loads going the same way, for every empty spot at once (note N33). The map shows them before anything is loaded.
-func _fill_button() -> Control:
-    if Depot.best_fill().is_empty(): return null
-    var b := UI.button("Fill the car", false, 17)
-    var place := UI.space(104, 30)      # as tall as the title's line, though the button itself is a full finger high
-    place.mouse_filter = Control.MOUSE_FILTER_PASS
-    b.size = Vector2(104, 44)
-    b.position = Vector2(0, -8)
-    b.pressed.connect(func(): get_parent().go("map", {"fill": true}))
-    place.add_child(b)
-    return place
+# The switch for auto-pick (note N52, scripts/auto_pick.gd). On fills the empty spots right away, off leaves everything where it is.
+func _auto_button() -> Control:
+    return AutoPick.button(func():
+        var had: int = Game.state.cargo.size()
+        AutoPick.flip()
+        if Game.state.cargo.size() > had:
+            Sfx.play("load", 0.04)
+            choice = {}
+            sel = ""
+            _look_at_tab()
+        refresh())
 
 # Everything on board, one plate per spot, and the way out.
 func _loaded_sheet() -> void:
@@ -381,7 +383,8 @@ func _loaded_sheet() -> void:
     var total := 0.0
     for j in jobs: total += Early.owed(j)
     var drops: Array = Game.drops()
-    _button_row("%s on board" % UI.money(total), _fill_button())
+    AutoPick.saw()
+    _button_row("%s on board" % UI.money(total), _auto_button())
     for slot in ORDER:
         sheet.add_child(_slot_plate(slot))
     var plan: Dictionary = Game.plan_drive(drops[0].town)
@@ -470,7 +473,7 @@ func _board_in_order(slot: String) -> Array:
 func _tags_sheet(slot: String) -> void:
     var board := _board_in_order(slot)
     var i := clampi(int(choice.get(slot, 0)), 0, board.size() - 1)
-    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _fill_button())
+    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _auto_button())
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 16.0) / 3.0)
     var strip := UI.space(board.size() * (w + 8.0) - 8.0, 246)
     for k in range(board.size()):
@@ -692,7 +695,8 @@ func _custom_home() -> void:
         if float(Game.state.cash) >= cost and (best.is_empty() or cost < float(best[2])): best = [n[0], n[1], cost, g.id]
     _saving_row()
     if best.is_empty():
-        _go("Open the map", "", func(): get_parent().go("map"))
+        if AutoPick.unseen(): _go(AutoPick.to_jobs(), "picked for you", open_tab.bind("jobs"))
+        else: _go("Open the map", "", func(): get_parent().go("map"))
     else:
         _go("Try the %s" % GarageParts.short(best[0], best[1]), UI.money(best[2]), _open_part.bind(best[3], best[0], best[1]))
 
@@ -1091,10 +1095,11 @@ func _service() -> void:
     var total := Depot.bill()
     _button_row("Service", UI.signs([["pump", "$%.2f" % float(t.gas), UI.MUT], ["shell", "%s per 100" % UI.money(t.ammo), UI.MUT]]))
     for r in Depot.rows(): sheet.add_child(_service_plate(r, cash))
-    if total <= 0.0 or cash < 1.0:      # nothing to do here, or nothing to do it with: on to the jobs, and from there to the map
+    if total <= 0.0 or cash < 1.0:      # nothing to do here, or nothing to do it with: on to the jobs, and from there to the map. With auto-pick on Jobs is next only while there is something new to see there, or nothing on board
         var why := "" if total <= 0.0 else ("no cash for this" if cash >= 0.0 else "you owe %s" % UI.money(-cash))
         var can: bool = ORDER.any(func(s): return Game.slot_job(s) == null and Game.board_for(s).any(func(j): return Game.job_reach(j).ok))
-        if can: _go("Pick jobs", why, open_tab.bind("jobs"))
+        if AutoPick.unseen(): _go(AutoPick.to_jobs(), why if why != "" else "picked for you", open_tab.bind("jobs"))
+        elif can and (not AutoPick.on() or Game.state.cargo.is_empty()): _go("Pick jobs", why, open_tab.bind("jobs"))
         else: _go("Open the map", why, func(): get_parent().go("map"))
     else:
         _go("Fix, fuel and reload", UI.money(total) if cash >= total else "%s of %s" % [UI.money(cash), UI.money(total)], func():

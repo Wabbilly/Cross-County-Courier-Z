@@ -238,7 +238,7 @@ func _tickets() -> String:
     print("TRIP jobs on the map: %d jobs each with one ticket, %d tickets shared, %d taken there, %d refused as on the Jobs tab" % [seen, shared, taken, refused])
     return ""
 
-# ---------- fill the car: only empty spots, the range rule, everything on time when driven the way the map leads, what is on board no later
+# ---------- filling the car (auto-pick once the first hours are over; the switch and its rules: scripts/trip_test_auto.gd): only empty spots, the range rule, everything on time when driven the way the map leads, what is on board no later
 func _fill() -> String:
     var sizes := [0, 0, 0, 0]
     var slowest := 0
@@ -272,31 +272,7 @@ func _fill() -> String:
         for j in on:
             if Game.late_share(j, now[int(j.id)]) < Game.late_share(j, was[int(j.id)]) - 0.001: return "a load on board gets there later"
     if sizes[2] + sizes[3] < 20: return "hardly ever more than one load: %s" % str(sizes)
-    # the button, the picks on the map, leaving one out, taking the rest
-    for k in range(40):
-        _fresh("OKC" if k % 2 == 0 else "ABQ")
-        Game.refresh_board()
-        if Depot.best_fill().size() >= 2: break
-    var picks := Depot.best_fill()
-    t.main.go("garage", {"tab": "jobs"})
-    await t._frames(3)
-    if not t._press("Fill the car"): return "no button on the Jobs tab"
-    await t._frames(5)
-    if t.main.screen != "map" or not Game.state.cargo.is_empty(): return "the button loads something before asking"
-    var m: Node = t.main.current
-    var bad: String = t._menu_ok("the picks", m.sheet, m.frame.open_rect())
-    if bad != "": return bad
-    for j in picks:
-        if not m.chain.has(String(j.dest)) or _named("Leave out %s" % j.name) == null: return "the pick for %s is not shown" % j.dest
-    if not t._press("Leave out %s" % picks[0].name): return "a pick cannot be left out"
-    await t._frames(3)
-    var take := _main_button()
-    if take == null or not take.accessibility_name.begins_with("Take it" if picks.size() == 2 else "Take both"): return "no button to take the rest"
-    take.pressed.emit()
-    await t._frames(4)
-    if Game.state.cargo.has(picks[0]) or Game.state.cargo.size() != picks.size() - 1: return "what was left out came along, or the rest did not (%d on board)" % Game.state.cargo.size()
-    if _named("Drive to") == null: return "after taking them the map does not lead on"
-    print("TRIP fill the car: %s of 60 boards gave 0, 1, 2 and 3 loads, all in range and on time, nothing on board moved or later; %d ms at most" % [str(sizes), slowest])
+    print("TRIP filling the car: %s of 60 boards gave 0, 1, 2 and 3 loads, all in range and on time, nothing on board moved or later; %d ms at most" % [str(sizes), slowest])
     return ""
 
 # Drives everything on board home on paper, always to the drop the map opens on. {job id: day it gets there}

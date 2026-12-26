@@ -6,7 +6,7 @@ extends Node
 # --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes the car and its loads and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
-# --style=out the long haul and whatever is dropped on its way, --style=fill what "Fill the car" picks. --boost=1 takes the boosted take after every run, --save=1 saves the load after every wreck.
+# --style=out the long haul and whatever is dropped on its way, --style=fill the best paid set that goes the same way (auto-pick once the first hours are over). --boost=1 takes the boosted take after every run, --save=1 saves the load after every wreck.
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
 # --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
@@ -98,7 +98,7 @@ func _career(n: int) -> void:
         board.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
         if arg.get("style", "") == "home": board = board.filter(func(j): return Game.regions.tier_of(j.dest) == 1)
         if arg.get("style", "") == "out": board = _outward(board)
-        if arg.get("style", "") == "fill": Depot.take(Depot.best_fill())      # what "Fill the car" picks
+        if arg.get("style", "") == "fill": Depot.take(Depot.best_fill())      # (scripts/auto_pick.gd)
         else:
             for j in board: Game.take_job(int(j.id))
         var drops: Array = Game.drops()

@@ -54,7 +54,7 @@ func _boards() -> String:
     print("TRIP short jobs: on every board but %s, at most %d jobs on one, in Flagstaff they pay $%d to $%d" % [str(bare), most, int(pay[0]), int(pay[-1])])
     return ""
 
-# A new player's Jobs page opens on the best paid short one; once enough parts are owned it goes by pay again. "Fill the car" is as it was.
+# A new player's Jobs page opens on the best paid short one; once enough parts are owned it goes by pay again. (Auto-pick is off here: scripts/trip_test_auto.gd.)
 func _pick() -> String:
     var shown := 0
     for i in range(14):

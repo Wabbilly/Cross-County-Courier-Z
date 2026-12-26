@@ -29,7 +29,7 @@ var CFG := {
     # what pushes the player outward (note N12). long: pay per mile climbs from its normal rate at from_miles up to 1 + extra times that rate at
     # full_miles. tier: pay by the danger tier of the drop; step_up: more for every tier it lies above this depot; homeward: less when it lies below.
     # Every board has one long haul toward a farther region (at least long_min miles if there is one, long_max at most) that this car can finish, and
-    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships. same_way: "on your way" and "fill the car" call
+    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships. same_way: "on your way" and auto-pick call
     # it the same way as long as the drive gets no longer than this many times the miles.
     "jobs": {"long": {"from_miles": 250.0, "full_miles": 1200.0, "extra": 0.5}, "tier": [1.0, 1.12, 1.27, 1.45], "step_up": 0.08, "homeward": 0.9,
         "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25,
@@ -803,7 +803,7 @@ func _ready() -> void:
     start_town = String(world.start)
     regions = Regions.new()
     if not load_game():
-        new_game(start_town)
+        new_game(start_town, false, OS.get_cmdline_user_args().is_empty())      # (a test switch: not a player)
     gates_changed()
 
 # ---------- derived numbers
@@ -2101,6 +2101,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     state.trip = "" if kind == "wreck" or state.at == String(run.get("final", run.to)) or (plan_trip(String(run.get("final", run.to))).kind == "far" and held_by(String(run.get("final", run.to))) == "") else String(run.get("final", run.to))      # the rest of the trip stays planned, also when it leads to a gate
     sum.trip = state.trip
     state.free_used = []      # a new visit to a depot
+    state.auto = AutoPick.fresh()
     refresh_board()
     save_game()
     last_summary = sum
@@ -2117,10 +2118,10 @@ func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "cargo": [], "board": [], "seq": 0, "runs": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
-        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "hints": [], "pin": {},      # (hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
+        "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "pin": {},      # (auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true}}
+        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true, "auto_pick": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)
@@ -2129,10 +2130,12 @@ func _blank_state(start: String) -> Dictionary:
         s.fit[slot] = 0
     return s
 
-# keep_settings: starting over from Settings keeps the sound switch and a remove-ads purchase.
-func new_game(start: String = "FLG", keep_settings := false) -> void:
+# keep_settings: starting over from Settings keeps the switches and a remove-ads purchase.
+# player: somebody is going to play this one. Only then auto-pick loads the car; the tests and tools start their games without it and load by hand.
+func new_game(start: String = "FLG", keep_settings := false, player := false) -> void:
     var settings: Dictionary = state.get("settings", {}) if keep_settings else {}
     state = _blank_state(start)
+    state.settings.auto_pick = player
     state.settings.merge(settings, true)
     if CFG.boss.gates: state.gates_known = regions.guarded()      # a new game meets every gate shut
     state.health = max_health()
@@ -2213,6 +2216,7 @@ func _repaired(data: Dictionary) -> Dictionary:
     data.extras = data.extras.filter(func(id): return CFG.extras.has(id))
     data.extras_on = data.extras_on.filter(func(id): return data.extras.has(id))
     if data.trip != "" and not towns.has(data.trip): data.trip = ""
+    if not data.auto.has_all(fresh.auto.keys()) or typeof(data.auto.picked) != TYPE_ARRAY: data.auto = fresh.auto
     for j in data.cargo + data.board:
         for key in ["trailer", "person", "from", "special"]:
             if not j.has(key): j[key] = ""

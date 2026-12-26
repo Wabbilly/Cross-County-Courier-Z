@@ -2,7 +2,7 @@ extends "res://tools/playtest/balance.gd"
 # The first runs of a new save, played by people of different skill and habit, with every dollar written down:
 #   XDG_DATA_HOME=$(mktemp -d) godot --headless --fixed-fps 30 --path . res://tools/playtest/newplayer.tscn -- --who=soso --pick=yellow --careers=14 --career=20 --seed=1
 # who:   bot = the test driver of balance.tscn | soso = a new player: sees a grabber late, misses some, does not always dodge or shoot a big one, seldom brakes
-# pick:  best (best paid for every spot) | fill ("Fill the car") | yellow (the yellow button every time: the load that is already picked) | near (the nearest drop, and what lies on the way)
+# pick:  best (best paid for every spot) | auto (auto-pick, what a new player gets) | fill (the best paid set going the same way, whatever it takes: auto-pick once the first hours are over) | yellow (the yellow button every time: the load that is already picked) | near (the nearest drop, and what lies on the way)
 # spend: keep (the cheapest next part, always $250 left over, as balance.tscn) | tag (the upgrade the game names after a run, down to the last dollar)
 # rough = a worse driver still. One FIRSTRUNS line per run; "loads" counts what was paid on the way too. --ads=all watches every ad there is (the load after a wreck, the bigger take, the three free fills). --boost=1 watches the ad after every run.
 
@@ -37,6 +37,7 @@ func _choose() -> Array:      # loads the car the way this player does; returns 
     var board: Array = Game.state.board.duplicate()
     match arg.get("pick", "best"):
         "fill": Depot.take(Depot.best_fill())
+        "auto": AutoPick.fill()
         "yellow":
             var lead: Dictionary = Early.pick()      # (none = an older rule, or enough upgrades: the best paid load of the first spot)
             if not lead.is_empty(): Game.take_job(int(lead.id))

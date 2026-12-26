@@ -2,7 +2,7 @@ class_name MapJobs
 extends RefCounted
 # The jobs on the map. Every drop on this depot's board has a ticket by its town with what it pays, in the paint of its spot on the car: white paper
 # for a job you can take, black with a check for a load on board (note N31). Tapping one shows the way there, the job and Accept.
-# "Fill the car" (note N33) shows its picks here too, before anything is loaded: the round trip, each load, and one button for all of them.
+# What auto-pick has loaded (note N52) is on board like anything else.
 
 const H := 25.0                  # height of a ticket
 const PAD := 11.0                # a finger may miss it by this much
@@ -11,8 +11,6 @@ var map: Control                 # map_screen.gd
 var tickets := []                # [{town, on, jobs, at = from the town's dot to its middle, size}], placed with the names
 var at_town := []                # the open jobs of the depot the drawer is about
 var focus := {}                  # the one of them being looked at
-var picks := []                  # what "Fill the car" found
-var out := {}                    # id -> true: left out again
 
 func _init(m: Control) -> void: map = m
 
@@ -23,16 +21,14 @@ static func open_jobs(town: String) -> Array:      # the ones you can take first
         return x if x != Depot.can_take(b) else float(a.pay) > float(b.pay))
     return got
 
-func taking() -> Array: return picks.filter(func(j): return not out.has(int(j.id)))      # the picks still in
-
-func coming() -> Array: return taking() if not picks.is_empty() else ([focus] if not focus.is_empty() and Depot.can_take(focus) else [])      # on board as soon as you say so
+func coming() -> Array: return [focus] if not focus.is_empty() and Depot.can_take(focus) else []      # on board as soon as you say so
 
 # ---------- tickets
 func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
     tickets = []
     var zoom: float = map.zoom
     var by := {}
-    for j in (picks if not picks.is_empty() else Game.state.board) + Game.state.cargo:
+    for j in Game.state.board + Game.state.cargo:
         var on: bool = Game.state.cargo.has(j)
         var key := "%s %s" % [j.dest, on]
         if j.dest == map.sel: continue      # the drawer is about that one
@@ -41,7 +37,6 @@ func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
     for t in by.values():
         t.jobs.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
         t.far = not t.on and not t.jobs.any(func(j): return Game.job_reach(j).ok)
-        t.gone = not picks.is_empty() and not t.on and t.jobs.all(func(j): return out.has(int(j.id)))
         t.text = UI.money(Early.owed(t.jobs[0])) + (" +%d" % (t.jobs.size() - 1) if t.jobs.size() > 1 else "")
         var slots := []
         for j in t.jobs:
@@ -74,7 +69,7 @@ func draw(ink: Control) -> void:
         var p: Vector2 = map._to_screen(map._town_pos(t.town))
         var r := Rect2(p + t.at - t.size / 2.0, t.size)
         if hidden(r): continue
-        var soft: float = 0.5 if t.far or t.gone else 1.0
+        var soft: float = 0.5 if t.far else 1.0
         ink.draw_line(p, r.get_center(), Color(map.PEN, 0.8 * soft), 2.0, true)
         if not map.drops.has(t.town) and not map.chain.has(t.town):
             ink.draw_circle(p, 6.5, Color(map.PEN, soft), true, -1.0, true)
@@ -166,57 +161,3 @@ func _plate(j: Dictionary, w: float, lit: bool) -> Button:      # spot, load, da
         b.draw_string(UI.font("heavy"), Vector2(w - pw - 12.0, 36 if w > 250.0 else 48), pay, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
         if lit: b.draw_rect(Rect2(1, 1, w - 2, 58), UI.ACC, false, 4.0))
     return b
-
-# ---------- fill the car: the picks, before anything is loaded
-func offer() -> void:
-    picks = Depot.best_fill()
-    out = {}
-
-func offer_sheet() -> void:
-    var sheet_: VBoxContainer = map.sheet
-    var pay := 0.0
-    for j in taking(): pay += float(j.pay)
-    var row := UI.hbox(8)
-    row.add_child(UI.middle(UI.grow(UI.shaded(UI.line("%s, %s" % [UI.count(taking().size(), "load"), UI.money(pay)], 23, UI.INK, "bold")))))
-    if not map.plan.is_empty():
-        var says := "%s miles, %s" % [UI.miles(map.plan.marks[-1].total), UI.day(float(map.plan.marks[-1].day)).get_slice(",", 0).to_lower()]
-        var l := UI.shaded(UI.line(says, 18, UI.GOOD, "bold", HORIZONTAL_ALIGNMENT_RIGHT))
-        l.custom_minimum_size.x = UI.text_width(says, 18, "bold") + 4.0
-        row.add_child(UI.middle(l))
-    var shut := UI.skin_button("spot", "Load none of them")
-    shut.draw.connect(func(): UI.icon(shut, "cross", Vector2(14, 14), 16, UI.INK))
-    shut.pressed.connect(func(): map.get_parent().go("garage", {"tab": "jobs"}))
-    row.add_child(shut)
-    sheet_.add_child(row)
-    var w := minf(map.frame.size.x, UI.WIDE) - 32.0
-    for j in picks:
-        var gone: bool = out.has(int(j.id))
-        var b := UI.skin_button("plate", "%s %s to %s, %s" % ["Take" if gone else "Leave out", j.name, Game.towns[j.dest].name, UI.money(j.pay)])
-        b.custom_minimum_size = Vector2(0, 54)
-        for st in ["normal", "hover", "pressed"]: b.get_theme_stylebox(st).edge = Vector4(18, 18, 18, 18)
-        b.draw.connect(func():
-            b.draw_rect(Rect2(3, 3, 32, 48), Color(UI.SLOT[j.slot], 0.45 if gone else 1.0))
-            UI.icon(b, j.slot, Vector2(9, 17), 20, UI.INK)
-            var ink := Color(UI.DARK, 0.5) if gone else UI.DARK
-            var cost := UI.money(j.pay)
-            var pw := UI.text_width(cost, 22, "heavy")
-            var c := Vector2(w - 24.0, 27)
-            b.draw_string(UI.font("heavy"), Vector2(w - pw - 46.0, 35), cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, ink)
-            var room := w - pw - 46.0 - 43.0 - 8.0
-            b.draw_string(UI.font("bold"), Vector2(43, 24), j.name, HORIZONTAL_ALIGNMENT_LEFT, room, UI.fit_size(j.name, room, 20, 13, "bold"), ink)
-            var to := "%s by %s" % [Game.towns[j.dest].name, UI.day(float(j.due))]
-            b.draw_string(UI.font("body"), Vector2(43, 44), to, HORIZONTAL_ALIGNMENT_LEFT, room, UI.fit_size(to, room, 17, 13), ink)
-            b.draw_rect(Rect2(c - Vector2(12, 12), Vector2(24, 24)), Color(0, 0, 0, 0.75) if not gone else Color(0, 0, 0, 0.25))
-            if not gone: UI.icon(b, "check", c - Vector2(8, 8), 16, UI.GOOD))
-        b.pressed.connect(func():
-            if gone: out.erase(int(j.id))
-            else: out[int(j.id)] = true
-            map.replan())
-        sheet_.add_child(b)
-    var n := taking().size()
-    if n == 0: map._go("Back to the jobs", "", func(): map.get_parent().go("garage", {"tab": "jobs"}))
-    else: map._go("Take %s" % ("it" if n == 1 else ("both" if n == 2 else "all %d" % n)), UI.money(pay), func():
-        Depot.take(taking())
-        Sfx.play("load", 0.04)
-        picks = []
-        map.reload(""))

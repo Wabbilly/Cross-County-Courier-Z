@@ -79,6 +79,7 @@ func _go() -> void:
             elif name.begins_with("garage_"): error = await _check_garage(name.trim_prefix("garage_"))
             elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
             elif name.begins_with("early_"): error = await _check_early(name.trim_prefix("early_"))
+            elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
@@ -133,6 +134,7 @@ func _go() -> void:
     if error == "": error = await _check_comfort()
     if error == "": error = await _check_depot()
     if error == "": error = await _check_early()
+    if error == "": error = await _check_auto()
     if error == "": error = await _check_boss()
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_far()
@@ -2415,6 +2417,7 @@ func _check_garage(one := "") -> String:      # the garage and the screens after
 func _check_overhead() -> String:      # no camera goes through what hangs over the road
     return await load("res://scripts/trip_test_overhead.gd").new(self).run()
 
+func _check_auto(one := "") -> String: return await load("res://scripts/trip_test_auto.gd").new(self).run(one)      # auto-pick (note N52)
 func _check_early(one := "") -> String:      # the first hours: short jobs, the load that is picked, part pay on the way
     return await load("res://scripts/trip_test_early.gd").new(self).run(one)
 

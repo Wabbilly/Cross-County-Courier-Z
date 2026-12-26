@@ -40,7 +40,7 @@ func fill(sheet: VBoxContainer, again: Callable, restarted: Callable) -> void:
     wipe.pressed.connect(func():
         if reset_armed:
             reset_armed = false
-            Game.new_game(Game.start_town, true)      # the switches and a remove-ads purchase are kept
+            Game.new_game(Game.start_town, true, true)      # the switches and a remove-ads purchase are kept
             note = ""
             restarted.call()
         else:
