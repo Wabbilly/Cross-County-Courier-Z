@@ -25,7 +25,9 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   in yellow and listed under "Your drops". Tap one, press Drive. If it is too far for one tank the button drives
   the first leg instead (and, inside a 25% margin, offers to risk it). The gas the leg needs is bought as you leave.
 - Run: chase camera behind the car, with a dash HUD drawn by `scripts/run_hud.gd`. Drag the see-through steering
-  wheel sideways to steer and pull it back to brake. Down the left edge: seat swap, NOS (an empty socket until a
+  wheel sideways to steer, push it forward to go faster (up to 12% over what the engine cruises at with the wheel in
+  the middle, `CFG.run.push_power`) and pull it back to brake. Raiders, the boss and the street racer speed up with you, so
+  that alone shakes nobody off; nitrous does. Down the left edge: seat swap, NOS (an empty socket until a
   boost is bought) and FIRE for the stowed gun; the ring round FIRE is the belt. The eye button bottom right steps
   through three chase cameras. The seat button swaps to the gunner, who looks down the barrel out the passenger
   window: drag the grips to aim without firing, drag anywhere else on the view to aim and fire, or hold FIRE.
@@ -33,7 +35,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   trip line, and a bar with the car's side view (front, doors, rear go yellow, orange, red as they take damage),
   an ammo can and a trailer lamp (green down to red, flashing when the load is nearly gone, dark with no trailer).
   The thin red line under the bar is the car's health. A screen edge glows red when the car is hit from that side.
-  On a Mac: mouse drag on the wheel steers, arrow keys or WASD steer and brake, Space fires, Shift or B boosts,
+  On a Mac: mouse drag on the wheel steers, arrow keys or WASD steer, speed up and brake, Space fires, Shift or B boosts,
   Tab or G swaps seats, V changes the view, P or Esc pauses.
   The car picture is `data/hud_car.json`, traced from the car model by `tools/hud/make_hud_car.py`.
 - A trip is one run past every depot on its way. Each depot has an exit lane on the gun side: steer into it to stop there,

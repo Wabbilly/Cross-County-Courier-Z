@@ -197,7 +197,7 @@ func tick(dt: float, v: float, braking: float) -> void:
     # ----- the camera
     follow_x = lerpf(follow_x, run.car_x, 1.0 - exp(-float(F.cam.follow) * dt))
     var boosting: bool = run.boost_t > 0.0 and run.over == ""
-    fov = lerpf(fov, float(F.cam.fov_boost) if boosting else clampf((fast - 1.0) * float(F.cam.fov_speed), -float(F.cam.fov_speed), 4.0), minf(1.0, dt * (5.0 if boosting else 2.2)))
+    fov = lerpf(fov, float(F.cam.fov_boost) if boosting else clampf((fast - 1.0) * float(F.cam.fov_speed), -float(F.cam.fov_speed), 4.0) + float(F.cam.fov_push) * run.throttle, minf(1.0, dt * (5.0 if boosting else 2.2)))
     back = lerpf(back, clampf(along_g * float(F.cam.back), -1.0, 1.6), minf(1.0, dt * 3.0))
     trauma = maxf(0.0, trauma - dt * float(F.calm_down))
     # ----- tires

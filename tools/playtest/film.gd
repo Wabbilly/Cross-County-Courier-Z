@@ -41,7 +41,7 @@ var extras := []
 var draws := []
 var tris := []
 
-const SCENES := ["drive", "swerve", "brake", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
+const SCENES := ["drive", "swerve", "brake", "push", "shoulder", "cam_close", "cam_high", "gunner", "swap", "z_front", "z_left", "z_right", "z_back", "z_big", "z_big_shot", "trailer", "trailer_grab",
     "bike", "bike_swerve", "technical", "technical_wreck", "rammer_rear", "rammer_front", "rammer_swipe", "rammer_block", "rammer_push", "rammer_swipe_out", "rammer_block_out", "rammer_push_out", "rammer_fight", "technical_gunner", "technical_driver", "bike_pillion", "bike_rider", "smg_pillion", "smg_rider", "rammer_driver", "bodies",
     "pack", "pack_bats", "pack_pincer", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle", "pack_leap", "pack_hit_run", "pack_smg", "bike_side", "bike_rear", "bike_head", "bike_tail", "flatbed", "flatbed_men", "flatbed_driver", "race", "roadblock", "roadblock_hit", "pickups", "noammo", "boost", "lowhealth", "tearing", "lookchange",
     "start", "arrive", "wreck", "gas", "busy", "crowd", "crowd_gun",
@@ -451,6 +451,7 @@ func _hands(i: int) -> void:
                 how = ""
         "swerve": run.car_tx = [1.85, -5.0, 5.0, -5.0][mini(i / 22, 3)]
         "brake": run.brake = 1.0 if i > 15 and i < 60 else 0.0
+        "push": run.push = 1.0 if i > 30 and i < 90 else 0.0
         "shoulder": run.car_tx = 8.0 if i > 10 else 1.85
         "gunner", "bend_gunner":
             var t = run._nearest(1.0, 40.0, run.car_x + 1.1, false, true)
@@ -539,6 +540,7 @@ func _hands(i: int) -> void:
         "race", "race_draft":
             if i == 60: run.race.accept()
             var race: RunRace = run.race
+            run.push = 1.0
             if scene == "race_draft" and race.state == "racing":
                 var out: float = race.rx + (3.7 if race.rx < 0.0 else -3.7)
                 if race.rz > -4.0: run.car_tx = run.car_x if absf(run.car_x - race.rx) > 2.0 or race.rz > 5.0 else out

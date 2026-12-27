@@ -88,7 +88,7 @@ func tick(dt: float, v: float) -> void:
         for kind in timers:
             if kind == "paint" and paint_index < 0:
                 continue
-            timers[kind] -= dt * minf(1.0, run.speed)
+            timers[kind] -= dt * minf(1.0, run.speed) * run.rush()
             if timers[kind] <= 0.0:
                 timers[kind] = _wait(kind)
                 if run.prog < run.miles - run.mi_per_sec * LAST:

@@ -200,6 +200,11 @@ func _road() -> String:
     await t._frames(50)
     run.brake = 0.0
     if not Hints.seen("brake"): return "braking does not end the braking hint"
+    if not await _wait_for(run, "push", 15.0): return "the first run does not say how to go faster (%s, %s)" % [h.id, str(Game.state.hints)]
+    run.push = 1.0
+    await t._frames(60)
+    run.push = 0.0
+    if not Hints.seen("push"): return "going faster does not end the hint about it"
     # the rest, each staged
     var stage := {
         "grab": func(run):
@@ -287,7 +292,7 @@ func _old() -> String:
         if not Hints.on(): return "an old save starts with the hints off"
         for id in ["steer", "brake", "fire", "grab", "gas", "ammo", "swap", "job", "parts"]:
             if Hints.seen(id) != (miles > 0.0): return "a save with %d miles %s told about \"%s\"" % [int(miles), "is still" if miles > 0.0 else "is not", id]
-        if Hints.seen("closed") or Hints.seen("mine"): return "a hint for something new is counted as seen"
+        if Hints.seen("closed") or Hints.seen("mine") or Hints.seen("push"): return "a hint for something new is counted as seen"
         if Hints.seen("raider") != (miles > 300.0): return "at %d miles raiders are%s known" % [int(miles), "" if miles < 300.0 else " not"]
     Hints.mark("closed")
     Game.save_game()

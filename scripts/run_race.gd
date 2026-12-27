@@ -2,9 +2,10 @@ class_name RunRace
 extends Node3D
 # Road event: the street race. A small roadster pulls up on the driver's side and offers a bet. Take it and it is
 # first to the finish banner, zombies and all. Win: the stake, and wins count toward the race liveries. Lose: you pay the stake.
-# It is a little faster than you, so holding your lane loses. What beats it: tuck in behind it and the hole in the air pulls you along
-# (pull, used by run.gd), then swing out and keep that speed for the pass; nitrous; leaning on it; and keeping zombies off. It moves over to
-# cover you a couple of times and has one shot of nitrous itself. From the gunner's seat your crew drives: keep the road clear for him.
+# It is a little faster than you are flat out (the wheel pushed all the way forward): cruising loses by far, and so does holding your lane. What beats it:
+# tuck in behind it and the hole in the air pulls you along (pull, used by run.gd), then swing out and keep that speed for the pass; nitrous; leaning on it;
+# and keeping zombies off. It moves over to cover you a couple of times and has one shot of nitrous itself. From the gunner's seat your crew drives, flat out:
+# keep the road clear for him.
 # Numbers are in Game.CFG.race.
 
 const MODEL_PATH := "res://assets/vehicles/roadster.glb"
@@ -32,6 +33,7 @@ var rub_t := 0.0
 var finish: Node3D
 var finish_z := 0.0
 var beeps := 0
+var slack := 0.0             # seconds you have been racing without the wheel pushed forward
 var banner: Control
 var result := ""
 
@@ -59,6 +61,9 @@ func put_off(mile: float) -> void: at_miles = mile
 
 func busy() -> bool:
     return state in ["offer", "countdown", "racing"]
+
+# What pushing the wheel all the way forward adds to your car (Run.floored, all of it). In a race the roadster always has it, on top of its own pace.
+func _floored() -> float: return Game.top_speed() * (Game.flat_out() - 1.0)
 
 func _spawn_rival() -> void:
     rival = Node3D.new()
@@ -130,7 +135,7 @@ func _show_banner() -> void:
 func _finish_line() -> void:
     var c: Dictionary = Game.CFG.race
     finish = Node3D.new()
-    finish_z = -float(Game.CFG.world_speed) * Game.top_speed() * float(c.seconds)
+    finish_z = -float(Game.CFG.world_speed) * (Game.top_speed() + _floored()) * float(c.seconds)
     for i in range(4):      # not in the same spot as a sign that hangs over the road
         var mile: float = run.prog - finish_z / run.signs.metres_per_mile
         if not run.signs.queue.any(func(q): return not String(q.kind) in ["shield", "marker", "speed"] and absf(float(q.at) - mile) * run.signs.metres_per_mile < 30.0): break
@@ -141,7 +146,7 @@ func _finish_line() -> void:
     finish.add_child(RoadProp.make("finish"))
 
 # How much faster than usual the car goes, behind the roadster or just out from behind it.
-func pull() -> float: return 1.0 + draft * float(Game.CFG.race.draft.power) if state == "racing" else 1.0
+func pull() -> float: return 1.0 + draft * float(Game.CFG.race.draft.power) * Game.top_speed() / (Game.top_speed() + run.floored()) if state == "racing" else 1.0      # (the same metres a second however far the wheel is pushed)
 
 # The roadster's own driving: how fast, when the nitrous, and where across the road.
 func _drive(dt: float) -> void:
@@ -164,7 +169,7 @@ func _drive(dt: float) -> void:
     if absf(rx) > run.ROAD_HALF - 1.3:      # pushed onto the edge of the road: it loses ground until it is back on
         pace *= 1.0 - float(c.edge)
         if absf(run.car_x - rx) > 2.2 or absf(rz) > 4.4: rx = move_toward(rx, 0.0, float(c.cover.speed) * dt)
-    rv = move_toward(rv, pace - top * worn, float(c.rival_accel) * dt * (2.0 if nos_t > 0.0 else 1.0))
+    rv = move_toward(rv, pace + _floored() - top * worn, float(c.rival_accel) * dt * (2.0 if nos_t > 0.0 else 1.0))
     # ----- its slipstream
     var D: Dictionary = c.draft
     drafting = rz < -float(D.near) and rz > -float(D.far) and absf(run.car_x - rx) < float(D.wide)
@@ -213,6 +218,7 @@ func tick(dt: float, v: float) -> void:
                 draft = 0.0
                 covers = 0
                 covering = false
+                slack = 0.0
                 nos_t = 0.0
                 nos_at = float(c.seconds) * randf_range(float(c.nitrous.at[0]), float(c.nitrous.at[1]))
                 _finish_line()
@@ -221,6 +227,10 @@ func tick(dt: float, v: float) -> void:
         "racing":
             t += dt
             _drive(dt)
+            slack = 0.0 if run.pushing() > 0.5 or run.brake > 0.0 else slack + dt      # cruising never wins it: say so, now and then
+            if slack > float(c.nudge[0]):
+                slack = -float(c.nudge[1])
+                run._say("FLOOR IT · WHEEL FORWARD", 2.2)
             rz += (run.speed - rv) * float(Game.CFG.world_speed) * dt
             if rz > -4.6 and rz < -3.4 and absf(run.car_x - rx) < 1.3:      # nose to tail: you push it along instead of driving into it
                 rz = -4.6

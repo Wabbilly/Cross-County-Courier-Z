@@ -120,7 +120,8 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
 
 1. Garage, all four tabs: nothing hidden by the camera cutout or the home bar, small words readable at arm's length.
 2. A drive: steer with the right thumb and hold FIRE with the left at the same time. Both thumbs reach everything. Say if the steering is
-   too quick or too slow.
+   too quick or too slow. Then push the wheel forward (faster), let it rest in the middle (cruising) and pull it back (brakes): is the middle
+   easy to keep while you steer, and does the car speed up when you did not mean it to?
 3. Run into something big: the phone buzzes, not too much.
 4. Silent mode on: the game goes quiet. Off: the sound is back. Nothing crackles on the speaker.
 5. In a drive, swipe up to the home screen, wait, come back: "Pulled over" is up, nothing fires by itself, the sound is back after

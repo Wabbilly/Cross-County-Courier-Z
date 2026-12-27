@@ -188,7 +188,8 @@ func _views() -> String:
     print("TRIP gunner's views: over the shoulder and in the seat keep the target in the picture and clear of the car through the whole swing, with every tier of guards, roofs and machine guns; the choice is kept in the save")
     return ""
 
-# ----- the race: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner
+# ----- the race, flat out all the way: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner (without the wheel
+# pushed forward: trip_test_push.gd)
 func _drive_race(how: String) -> Array:      # [won, metres ahead at the banner]
     var r: Node = await t._stage()
     Game.repair()
@@ -202,6 +203,7 @@ func _drive_race(how: String) -> Array:      # [won, metres ahead at the banner]
     var last := 0.0
     for i in range(3000):
         await t._frames(1)
+        r.push = 0.0 if how == "cruise" else 1.0
         if race.state == "racing":
             last = race.rz
             if OS.get_cmdline_user_args().has("--trace") and i % 20 == 0: print("TRIP %s t %.1f rz %.1f dx %.1f v %.3f rv %.3f draft %.2f cover %s nos %.1f fin %.0f" % [how, race.t, race.rz, r.car_x - race.rx, r.speed, race.rv, race.draft, race.covering, race.nos_t, race.finish_z])

@@ -61,7 +61,7 @@ func ai_brakes() -> bool:
 # Fresh, it drives harder: a strong engine alone does not lose it in the first half minute. Nitrous does, at any time.
 func top_speed() -> float:
     var fresh: bool = t < float(c.fresh) and not _nitrous_lately(8.0)
-    return maxf(super(), Game.top_speed() * float(Game.CFG.world_speed) * float(c.fresh_top)) if fresh else super()
+    return maxf(super(), (Game.top_speed() * float(c.fresh_top) + run.floored()) * float(Game.CFG.world_speed)) if fresh else super()
 
 func _nitrous_lately(secs: float) -> bool:
     return run.boost_cool > 0.0 and run.boost_t > -secs
@@ -292,7 +292,7 @@ func _push(dt: float, v: float, surge: float) -> void:
             z = tail
             own = v
             steer_to(run.car_x, float(m.follow), dt)
-            run.speed = maxf(run.speed, minf(Game.top_speed() * float(m.speed), run.speed + 1.2 * dt))
+            run.speed = maxf(run.speed, minf(Game.top_speed() * float(m.speed) + run.floored(), run.speed + 1.2 * dt))
             run.car_tx = clampf(run.car_tx + sin(since * 6.0) * float(m.wander) * dt, -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
             _grind(dt, float(m.dps), "rear", 0.0, float(m.cargo_dps))
             if gone: return

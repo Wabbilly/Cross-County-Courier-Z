@@ -2,7 +2,7 @@ extends Node
 # Plays many runs with a bot and prints one JSON line per run, for measuring balance:
 #   godot --headless --fixed-fps 30 --path . res://tools/playtest/balance.tscn -- --car=stock --play=all --runs=20 --to=LAX
 # car:  stock | mid | max, or a share of all upgrades (--car=0.62)        play: all | fire (shoots at small ones ahead too) | idle | noshoot | noswerve | nobrake | gunner        seed: --seed=N
-# --raider=bike|technical|rammer puts that one in every run.
+# --raider=bike|technical|rammer puts that one in every run. --push=1 holds the wheel all the way forward the whole time (0.5 half way).
 # --boss=heartland (any guarded region) plays the fight with its boss instead and prints a BOSS line per run: how it ended, seconds, health left.
 # --career=25 plays that many runs in a row from a new game instead: takes the best paid jobs, fixes the car and its loads and fuels at depots,
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
@@ -15,7 +15,7 @@ extends Node
 
 const LEVEL := {"stock": 0.0, "mid": 0.5, "max": 1.0}
 const MILES := {"stock": 0.0, "mid": 1500.0, "max": 6000.0}
-var arg := {"car": "stock", "play": "all", "runs": "10", "to": "LAX", "seed": "1", "trailer": "0"}
+var arg := {"car": "stock", "play": "all", "runs": "10", "to": "LAX", "seed": "1", "trailer": "0", "push": "0"}
 var aim_t := 1.0
 var swerve_t := 0.0
 var swerve_dir := 1.0
@@ -224,6 +224,7 @@ func _outward(board: Array) -> Array:
 func _bot(run) -> void:
     run.fire_held = false
     run.brake = 0.0
+    run.push = float(arg.push)
     if run.race.state == "offer": run.race.decline()
     if run.ramp_drive.doing == "in": run.ramp_drive.skip()
     if arg.play == "idle": return

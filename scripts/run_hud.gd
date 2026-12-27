@@ -5,7 +5,7 @@ extends Control
 #           a trip line, and a black bar with the car's side view (damage by zone), an ammo can and a trailer lamp.
 #           The thin red line under the bar is the car's health.
 #   Bottom: seat swap, NOS and FIRE down the left edge, the camera button bottom right, and a see-through
-#           steering wheel (driver) or spade grips (gunner) to drag.
+#           steering wheel (driver) or spade grips (gunner) to drag. The wheel steers sideways, goes faster pushed forward and brakes pulled back.
 # It is laid out for a 390 wide screen and reads everything live from the run (scripts/run.gd) and Game.
 # Touches are tracked one finger at a time, so one thumb can hold FIRE while the other steers.
 # The picture of the car is data/hud_car.json, traced from the real model by tools/hud/make_hud_car.py.
@@ -39,6 +39,7 @@ var down := {}                       # widget -> true while it is held (drawn pr
 var safe_top := 0.0
 var safe_bottom := 0.0
 var wheel_turn := 0.0
+var wheel_lean := 0.0                # 1 = pulled all the way back, -1 = pushed all the way forward
 var t := 0.0
 var boxes := {}
 var splats := []                     # blood on the lens of the bumper camera: {at, r, pts, t}
@@ -160,7 +161,7 @@ func press(w: String, on: bool, inside := true) -> void:
         "skip":
             if not on and inside: run.guide.skip()
         "wheel":
-            if not on: run.brake = 0.0
+            if not on: _lean(0.0)      # it springs back to the middle
     if on and w in ["swap", "eye", "nos", "pause", "skip"]:
         Sfx.play("click", 0.05, 0.03)
 
@@ -172,9 +173,17 @@ func drag(held: Dictionary, rel: Vector2) -> void:
     match held.w:
         "wheel":
             run.steer_by(rel.x)
-            run.brake = clampf((held.p.y + rel.y - held.p0.y) / float(Game.CFG.hud.brake_pull), 0.0, 1.0)
+            _lean(held.p.y + rel.y - held.p0.y)
         "grips", "aimfire":
             run.aim_by(rel)
+
+# The wheel this many pixels nearer to you than where the thumb went down (less than 0: pushed away). A little either way is still the middle, so a thumb
+# that only steers neither brakes nor speeds up.
+func _lean(px: float) -> void:
+    var H: Dictionary = Game.CFG.hud
+    var rest := float(H.wheel_rest)
+    run.brake = clampf((px - rest) / (float(H.brake_pull) - rest), 0.0, 1.0)
+    run.push = clampf((-px - rest) / (float(H.push_reach) - rest), 0.0, 1.0)
 
 # The car was just hit from this side: that edge of the screen glows red for a moment (driver's seat only),
 # so you can tell which side something is hanging on or shooting from without reading the car picture.
@@ -222,7 +231,7 @@ func release_all() -> void:      # the seats swapped or the run ended: nothing s
     touches.clear()
     run.fire_held = false
     run.aim_down = false
-    run.brake = 0.0
+    _lean(0.0)
 
 func _process(dt: float) -> void:
     t += dt
@@ -233,6 +242,8 @@ func _process(dt: float) -> void:
     if run and is_instance_valid(run.rig):
         var want: float = clampf((run.car_tx - run.car_x) / 3.7, -1.0, 1.0) * 1.25
         wheel_turn = lerpf(wheel_turn, want, minf(1.0, dt * 10.0))
+        var keys: Vector2 = run._keys() if run.mode == "drive" and run.over == "" else Vector2.ZERO
+        wheel_lean = lerpf(wheel_lean, clampf(run.brake - run.push + keys.y, -1.0, 1.0), minf(1.0, dt * 22.0))
     queue_redraw()
 
 # ---------- drawing helpers
@@ -581,9 +592,9 @@ func _draw_bottom() -> void:
     _eye_icon(ec)
     # wheel or grips
     if inside and driving > 0.5:
-        _draw_drag_mark(_c_wheel() + Vector2(clampf(wheel_turn, -1.0, 1.0) * 26.0, 26.0 + 12.0 * run.brake))
+        _draw_drag_mark(_c_wheel() + Vector2(clampf(wheel_turn, -1.0, 1.0) * 26.0, 26.0 + 12.0 * wheel_lean))
     elif driving > 0.5:
-        _draw_wheel(_c_wheel() + Vector2(0, 12.0 * run.brake), wheel_turn)
+        _draw_wheel(_c_wheel() + Vector2(0, 12.0 * wheel_lean), wheel_turn)
     else:      # his real hands are on the real grips, so here too only the faint mark of where the thumb goes
         _draw_drag_mark(_c_grips() + Vector2(-run.aim.x * 10.0, 26.0 - run.aim.y * 30.0), false)
     draw_set_transform(Vector2.ZERO)
@@ -670,15 +681,16 @@ func _draw_wheel(c: Vector2, ang: float) -> void:      # see-through: the road s
     draw_circle(Vector2.ZERO, 17.5, Color(0.08, 0.08, 0.09, a + 0.12), true, -1.0, true)
     draw_circle(Vector2.ZERO, 8.0, Color(0.78, 0.15, 0.12, a + 0.2), true, -1.0, true)
 
-# From the driver's eye the real wheel turns in front of you, so there is only a faint mark where your thumb steers: left, right, and back to brake.
-func _draw_drag_mark(c: Vector2, brakes := true) -> void:      # (on the gun up and down aims, so no brake arrow)
+# From the driver's eye the real wheel turns in front of you, so there is only a faint mark where your thumb steers: left, right, forward to go faster (it
+# lights green) and back to brake (red).
+func _draw_drag_mark(c: Vector2, wheel := true) -> void:      # (on the gun up and down only aim)
     var held: bool = down.get("wheel", false) or down.get("grips", false)
     var col := Color(CREAM, 0.75 if held else 0.38)
     draw_set_transform(c)
     draw_circle(Vector2.ZERO, 21.0, Color(0.05, 0.05, 0.06, 0.4), true, -1.0, true)
     draw_arc(Vector2.ZERO, 21.0, 0, TAU, 40, col, 2.0, true)
     for s in [-1.0, 1.0]: draw_polyline(PackedVector2Array([Vector2(s * 34, -8), Vector2(s * 42, 0), Vector2(s * 34, 8)]), col, 2.6, true)
-    if not brakes:
-        for s in [-1.0, 1.0]: draw_polyline(PackedVector2Array([Vector2(-7, s * 30), Vector2(0, s * 37), Vector2(7, s * 30)]), col, 2.4, true)
-        return
-    draw_polyline(PackedVector2Array([Vector2(-7, 30), Vector2(0, 37), Vector2(7, 30)]), Color(RED.lightened(0.2), 0.9) if run.brake > 0.05 else Color(col, col.a * 0.8), 2.4, true)
+    for s in [-1.0, 1.0]:
+        var lit := Color(col, col.a * 0.8) if wheel else col
+        if wheel and s * wheel_lean > 0.05: lit = Color(RED.lightened(0.2) if s > 0.0 else GREEN, 0.9)
+        draw_polyline(PackedVector2Array([Vector2(-7, s * 30), Vector2(0, s * 37), Vector2(7, s * 30)]), lit, 2.4, true)

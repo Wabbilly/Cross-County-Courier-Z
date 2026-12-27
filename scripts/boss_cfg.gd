@@ -19,7 +19,7 @@ const DATA := {
         "boards": [640.0, 470.0],  # hand-painted warnings this far before it
         "show": 420.0,             # his rig comes into sight this far before it
         "after": 1000.0,           # road that is always left ahead of the fight
-        "fastest": 1.35,           # the fastest car for the length of the extra road, against world_speed
+        "fastest": 1.35,           # the fastest car for the length of the extra road, against world_speed (times Game.flat_out(), for the wheel pushed forward)
         "haze": 860.0,             # nothing nearer than this is moved when the rest is taken out
         "before_line": 40.0},      # the extra road goes in this far before the state line
     "patience": [130.0, 130.0, 135.0, 165.0],      # by danger tier: he has had enough after this long and pulls away (counts as turning back)

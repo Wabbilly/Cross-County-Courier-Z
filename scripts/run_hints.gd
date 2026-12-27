@@ -17,6 +17,7 @@ var secs := 0.0
 var told := {}                 # id -> seconds left in which something that just happened may still be explained
 var turned := 0.0              # what the player has done by himself, in seconds
 var braked := 0.0
+var pushed := 0.0
 var fired := 0.0
 var aside := false             # it stands under the exit's card, not under the gauges
 var shown := []                # what this run showed, in order (tests, pictures)
@@ -62,6 +63,7 @@ func now(what: String) -> bool:
         "steer": return driving
         "fire": return driving and Hints.seen("steer") and (secs > float(C.fire_by) or in_sights())
         "brake": return driving and Hints.seen("steer") and Hints.seen("fire") and not run.boss.busy()
+        "push": return driving and Hints.seen("brake") and not run.boss.busy() and run.brake <= 0.0
         "swap": return not driving
         "gas": return float(Game.state.gas) < Game.tank_gal() * float(Game.CFG.gas_low_warn)
         "ammo": return float(Game.state.ammo) < float(Game.CFG.ammo_max) * float(Game.CFG.hud.ammo_low)
@@ -85,6 +87,7 @@ func done(what: String) -> bool:      # he has got it
     match what:
         "steer": return turned >= float(C.turned)
         "brake": return braked >= float(C.braked)
+        "push": return pushed >= float(C.pushed)
         "fire": return fired >= float(C.fired)
     return run.guide.on and run.guide.done(what)
 
@@ -115,7 +118,7 @@ func _process(dt: float) -> void:
     else: behind += dt
     if done(id): did += dt
     if up >= float(run.guide.C.stay if led else C.show) or (up > 0.0 and did >= float(run.guide.C.did if led else C.did)): _end(true)
-    elif id in ["steer", "brake", "fire"]:
+    elif id in ["steer", "brake", "push", "fire"]:
         if run.mode != "drive": _end(up >= float(C.read))      # on the gun there is no wheel
     elif not now(id) and not (led and done(id)):      # its moment is over: whoever has started to read it can finish, one nobody has seen waits for the next time
         if up >= float(C.read): _end(true)
@@ -130,6 +133,7 @@ func _watch(dt: float) -> void:
     var keys: Vector2 = run._keys()
     if absf(keys.x) > 0.3 or absf(run.car_tx - run.car_x) > 0.7 and run.hud_ctl.down.get("wheel", false): turned += dt
     if maxf(run.brake, keys.y) > 0.3: braked += dt
+    if run.pushing() > 0.5: pushed += dt
     if run.fire_held: fired += dt
 
 func _first() -> String:
@@ -146,6 +150,7 @@ func _put(next: String) -> void:
     behind = 0.0
     turned = 0.0
     braked = 0.0
+    pushed = 0.0
     fired = 0.0
     put(Guide.road_line(id))
 

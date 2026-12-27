@@ -78,6 +78,7 @@ func _go() -> void:
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("garage_"): error = await _check_garage(name.trim_prefix("garage_"))
             elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
+            elif name.begins_with("push_"): error = await _check_push(name.trim_prefix("push_"))
             elif name.begins_with("early_"): error = await _check_early(name.trim_prefix("early_"))
             elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
@@ -128,6 +129,7 @@ func _go() -> void:
     if error == "": error = await _check_car()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
+    if error == "": error = await _check_push()
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_exits()
@@ -283,6 +285,7 @@ func _bot(run: Node, dt: float) -> void:
     for z in run.zs:
         if z.st == "grab":
             grabbed = true
+    run.push = 1.0 if run.race.state == "racing" else 0.0
     if run.race.state == "racing" and run.boost_cool <= 0.0:
         run._boost()
     if grabbed:
@@ -2192,6 +2195,7 @@ func _near(c: Color, hex: String) -> bool:
     return absf(c.r - h.r) + absf(c.g - h.g) + absf(c.b - h.b) < 0.03
 
 func _check_intro() -> String: return await load("res://scripts/trip_test_intro.gd").new(self).run()      # the studio's intro
+func _check_push(one := "") -> String: return await load("res://scripts/trip_test_push.gd").new(self).run(one)      # the wheel pushed forward
 func _check_ground() -> String: return await load("res://scripts/trip_test_ground.gd").new(self).run()
 func _check_far() -> String: return await load("res://scripts/trip_test_far.gd").new(self).run()      # what is far off: nothing floats, the painted country stands on the land
 

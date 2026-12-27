@@ -169,6 +169,7 @@ var CFG := {
     "run": {
         "steer_drag": 0.045,           # metres of lane change per pixel the wheel is dragged sideways
         "brake_min": 0.45, "brake_rate": 1.6,      # the wheel pulled all the way back: share of speed held, and speed lost per second getting there
+        "push_power": 0.12, "push_secs": 0.7, "push_ease": 0.4,      # the wheel pushed all the way forward: share of the engine's top speed that adds (nitrous comes on top), seconds until it is there, and until it is gone again
         # chase cameras the eye button steps through: height, how far behind, where it looks (height, distance ahead), field of view
         "cam_far": 760.0,              # metres: nothing is drawn beyond this (the haze is complete before it, CFG.scenery.see_ahead)
         "cams": [      # near: metres in front of the lens where the picture begins
@@ -230,7 +231,7 @@ var CFG := {
         "bend": 1.6,                   # how much it leans while it is held in a bend
         "yaw": 0.62, "yaw_lead": 0.0012, "yaw_max": 0.3, "yaw_quick": 13.0,      # how far the nose turns into a lane change, how much it leads, limit, how fast
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
-        "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens on nitrous, how far it drops back or closes in
+        "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_push": 2.5, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens with the wheel pushed forward and on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
         "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
@@ -271,10 +272,11 @@ var CFG := {
     "seat_way": {"round": 2.6, "level": 0.75, "down": 0.85, "over": 0.5, "via": [[-0.55, 1.3, 1.2], [0.3, 1.3, 1.2]], "across": [-0.25, 1.19, 0.5], "turn": [0.55, 0.7], "leaves": [0.55, 0.94], "secs": 0.45, "sill": 1.23, "frame": [0.76, 0.2], "near": 0.03},
     "gun_cam_change": 0.3,             # seconds from one to the other
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
-    # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake, when the ammo can and the trailer lamp start to flash,
+    # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake and of push for flat out, how far the thumb may drift either way and still
+    # be in the middle, when the ammo can and the trailer lamp start to flash,
     # and the cargo conditions (percent) at which the HUD says the trunk or back-seat load is getting hurt
     # and how long (seconds) a screen edge glows red after a hit from that side, and blood stays on the bumper camera
-    "hud": {"brake_pull": 70.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [75.0, 50.0, 25.0], "hit_glow": 0.45, "splat": 1.5},
+    "hud": {"brake_pull": 70.0, "push_reach": 70.0, "wheel_rest": 10.0, "ammo_low": 0.2, "trailer_flash": 15.0, "cargo_warn": [75.0, 50.0, 25.0], "hit_glow": 0.45, "splat": 1.5},
     "handgun_damage": 8.0, "handgun_rate": 1.1, "handgun_range": 11.0, "handgun_hit": 0.8,
     # things lying on the road. rate = how many per minute of driving on average
     "pickups": {
@@ -328,7 +330,8 @@ var CFG := {
     "race": {"chance": 0.45, "at": [0.18, 0.5], "stake": [60, 140], "seconds": 26.0, "offer_seconds": 7.0,
         "room": 1.5, "rub": 2.0,      # room: the road left must fit this many times the race, so a slow race still ends before the depot; rub: damage for leaning on the roadster
         "min_run_seconds": 70.0,
-        # the roadster against your own top speed: holding your lane loses. gunner: its pace while your crew drives and you shoot. wait, chase: it
+        "nudge": [1.4, 5.0],           # seconds of racing without the wheel pushed forward before the run says to, and before it says so again
+        # the roadster against your own top speed with the wheel pushed forward: holding your lane loses. gunner: its pace while your crew drives and you shoot. wait, chase: it
         # eases off once it is this far ahead, and pushes once it is this far behind (metres, share of speed), so it stays a race.
         "rival_pace": 1.01, "rival_surge": 0.012, "rival_accel": 0.22, "gunner": 0.95, "wait": [20.0, 0.035], "chase": [18.0, 0.02],
         "nitrous": {"at": [0.55, 0.75], "secs": 1.8, "power": 0.1},      # its one shot: somewhere in this part of the race
@@ -761,7 +764,7 @@ var SOUND_MIX := {
     "cabin": {"open_hz": 14000.0, "shut_hz": 900.0, "db": -3.0, "speed": 4.0, "gunner": 0.0},      # the world heard from inside the car; gunner = how much of it applies at the open gun window
     # the car's engine: share of top speed where each gear starts, and pitch of the recording at the bottom and top of a gear. A climb makes it work harder (climb) and rev a little more (climb_revs), a drop lets it ease off
     "engine": {"gears": [0.0, 0.3, 0.52, 0.76], "low": 0.42, "top_span": 0.75, "shift": 0.16, "wander": 0.02, "climb": 7.0, "climb_revs": 0.6,
-        "pitch": [0.78, 1.28], "idle_pitch": [0.95, 1.9], "pull_gain": 3.0, "cruise": 0.5,
+        "pitch": [0.78, 1.28], "idle_pitch": [0.95, 1.9], "pull_gain": 3.0, "cruise": 0.5, "push": 0.5,      # how hard it works: cruising, and that much more with the wheel pushed all the way forward
         "blower_pitch": [0.7, 1.35]},
     "wind_from": 0.35, "skid_from": 1.0, "thud_after": 0.28,
     "doppler": 0.0026,                 # how much the pitch of a passing vehicle bends per metre a second
@@ -823,6 +826,7 @@ func max_health() -> float: return float(CFG.base_health) + float(part("front").
 func tank_gal() -> float: return float(part("tank").gallons) + float(part("roof").cans_gal)
 func top_speed() -> float: return float(part("engine").speed) * perk("speed")
 func accel() -> float: return float(part("trans").accel)
+func flat_out() -> float: return 1.0 + float(CFG.run.push_power)      # top_speed() is with the wheel in the middle; with it pushed all the way forward the car goes this many times that
 func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer) * perk("steer")
 func shake() -> float: return float(CFG.shake_power) * float(part("gloves").shake) * perk("shake")
 func shoulder() -> float: return minf(1.0, float(stance().shoulder) * perk("shoulder"))      # share of top speed left off the asphalt

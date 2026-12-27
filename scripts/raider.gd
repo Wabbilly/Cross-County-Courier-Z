@@ -122,9 +122,9 @@ func drive_to(want_z: float, close: float, fall: float, top: float, dt: float, v
     own = move_toward(own, want, float(c.accel if want > own else c.brakes) * dt)
     z += (v - own) * dt
 
-# Flat out, without a run up to speed: the car's engine lifts it some of the way too.
+# Flat out, without a run up to speed: the car's engine lifts it some of the way too, and when you push the wheel forward it floors it as well.
 func top_speed() -> float:
-    return float(Game.CFG.world_speed) * (float(c.top) + (Game.top_speed() - 1.0) * float(c.top_share))
+    return float(Game.CFG.world_speed) * (float(c.top) + (Game.top_speed() - 1.0) * float(c.top_share) + run.floored())
 
 func back_of_car() -> float:
     return RunTrailer.Z1 if run.trailer else HALF_CAR

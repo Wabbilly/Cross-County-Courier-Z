@@ -15,7 +15,7 @@ const DATA := {
     "beside": {"raider": ["bike", "truck"], "gas": ["pump"], "ammo": ["shell"], "exit": ["pump", "exit"], "roadblock": ["barrier"], "mine": ["mine"], "trailer": ["trailer"]},
     "start": 1.0,                  # seconds into a run before the first one
     "tell": 6.0,                   # how long something that just happened may wait for its turn
-    "turned": 0.5, "braked": 0.4, "fired": 0.5,      # seconds of steering, braking and firing that count as having got it
+    "turned": 0.5, "braked": 0.4, "pushed": 0.7, "fired": 0.5,      # seconds of steering, braking, going faster and firing that count as having got it
     "fire_from": [-75.0, -14.0],   # how far ahead a zombie on the road brings up the one about FIRE, metres
     "fire_by": 14.0,               # and without one it comes after this many seconds
     "tow_after": 8.0,              # seconds into the first run with a trailer
@@ -41,7 +41,8 @@ const DATA := {
         {"id": "nitro", "icon": "bolt", "text": "Nitrous is sold under Engine", "miles": 600},
         {"id": "trailer", "icon": "trailer", "text": "A trailer turns slower, burns more gas", "miles": 600},
         {"id": "closed", "icon": "noexit", "text": "Blocked exit: just drive on", "miles": -1},
-        {"id": "brake", "icon": "wheelback", "text": "Pull the wheel back to brake", "keys": "Brake: down key, or pull the wheel back", "miles": 1}],
+        {"id": "brake", "icon": "wheelback", "text": "Pull the wheel back to brake", "keys": "Brake: down key, or pull the wheel back", "miles": 1},
+        {"id": "push", "icon": "wheelup", "text": "Push the wheel forward to go faster", "keys": "Faster: up key, or push the wheel forward", "miles": -1}],
     # in the menus: one line on top of the drawer. %d is filled in by Hints.text().
     # always: said once to everybody, also with the hints switched off, because it is about something the game does by itself
     "menu": [

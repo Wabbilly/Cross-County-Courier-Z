@@ -194,6 +194,7 @@ func _bot(run) -> void:
         return
     run.fire_held = false
     run.brake = 0.0
+    run.push = 1.0 if run.race.state == "racing" else 0.0      # (the run says so)
     if run.race.state == "offer":
         if _roll("bet", who.bets): run.race.accept()
         else: run.race.decline()

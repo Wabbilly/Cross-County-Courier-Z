@@ -60,7 +60,7 @@ func _engine(dt: float) -> void:
     var running: bool = run.over in ["", "arrive"]
     var hill: float = (run.bend.at(-24.0).y - run.bend.at(-2.0).y) / 22.0      # how steep the road is under the nose
     var foot := wobble.get_noise_1d(500.0 + clock * 0.4) * 0.25      # nobody holds a pedal perfectly still
-    var want := clampf(float(E.cruise) + foot + gain * float(E.pull_gain) + hill * float(E.climb), 0.0, 1.0) if running else 0.0
+    var want := clampf(float(E.cruise) + float(E.push) * run.throttle + foot + gain * float(E.pull_gain) + hill * float(E.climb), 0.0, 1.0) if running else 0.0
     if run.boost_t > 0.0 and running: want = 1.0
     pull = lerpf(pull, want, minf(1.0, dt * 6.0))
     var G: Array = E.gears

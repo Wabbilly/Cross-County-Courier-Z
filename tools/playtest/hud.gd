@@ -5,7 +5,7 @@ extends Node
 #       res://tools/playtest/hud.tscn -- --out=/tmp/hud [--only=busy,race] [--views=0,4,gun,seat] [--notch=55,30] [--list]
 # --views: which cameras to look through: 0 to 4 as in CFG.run.cams, "gun" over the gunner's shoulder, "seat" his own eyes. Only the scenes in MANY take more than the first.
 
-const MANY := ["busy", "quiet", "bikes", "boss", "hint"]      # looked at from every camera asked for
+const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint"]      # looked at from every camera asked for
 
 var main: Node
 var run
@@ -95,6 +95,25 @@ func _run(to := "ABQ", at := 0.3, loads := [], hints := false) -> void:
     await _frames(50)
 
 func at_quiet() -> void: await _run()
+
+func at_push() -> void:      # the wheel all the way forward, and (at_pull) all the way back
+    await _run()
+    run.hud_ctl.down["wheel"] = true
+    run.push = 1.0
+    await _frames(50)
+
+func at_pull() -> void:
+    await _run()
+    run.hud_ctl.down["wheel"] = true
+    run.brake = 1.0
+    await _frames(50)
+
+func at_push_hint() -> void:
+    await _run()
+    Game.state.settings.hints = true
+    Game.state.hints = Hints.all().map(func(x): return x.id).filter(func(x): return x != "push")
+    run.hud.hints.gap = 0.0
+    await _frames(24)
 
 func at_busy() -> void:      # a lot at once: bikes on both sides, something hanging on, three things said within two seconds
     await _run("ABQ", 0.3, [_job("trunk", "Medicine crate", "ABQ", 80.0)])

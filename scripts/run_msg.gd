@@ -16,7 +16,7 @@ const LOOK := [
     ["OUT OF AMMO", "shell", "danger"], ["AMMO +", "shell", "good"], ["NITROUS", "bolt", "info"], ["TOW TRUCK", "tow", "info"], ["TURNING BACK", "exit", "info"],
     ["NO MORE", "check", "good"], ["GONE", "check", "good"], ["TIRE FIXED", "check", "good"], ["FELL OFF", "check", "good"], ["HE MISSED", "check", "good"], ["BLOWN OPEN", "check", "good"], ["ARMOR IS COMING OFF", "check", "good"],
     ["OUTLASTED", "check", "good"], ["OUTRAN", "check", "good"], ["HELD OFF", "check", "good"], ["BROKE OFF", "check", "good"], ["GAVE UP", "check", "good"],
-    ["YOU WON", "flag", "good"], ["YOU LOST", "flag", "info"], ["GO!", "flag", "good"], ["ROADSTER", "flag", "info"],
+    ["YOU WON", "flag", "good"], ["YOU LOST", "flag", "info"], ["GO!", "flag", "good"], ["FLOOR IT", "flag", "good"], ["ROADSTER", "flag", "info"],
     ["SWERVE HARD", "hand", "danger"], ["ON THE TRAILER", "trailer", "danger"], ["ROADBLOCK", "barrier", "danger"], ["MINE", "mine", "danger"],
     ["SHOOT", "aim", "warn"], ["GET BEHIND", "aim", "warn"], ["RAMMER", "truck", "danger"], ["TRUCK", "truck", "danger"], ["TECHNICAL", "truck", "danger"], ["FLATBED", "truck", "danger"], ["HAULER", "truck", "danger"], ["TRAILER", "truck", "danger"],
     ["BIKE", "bike", "danger"], ["RIDER", "bike", "danger"], ["TORN OFF", "spanner", "info"], ["LOST", "cross", "danger"], ["%", "trunk", "warn"]]

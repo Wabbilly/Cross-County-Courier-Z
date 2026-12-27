@@ -83,7 +83,7 @@ func tail_z() -> float: return z + TAIL
 func gap() -> float: return -NOSE - tail_z()      # road between the car's nose and his tail
 func stand_at_gap(g: float) -> float: return -NOSE - g - TAIL
 
-func top_speed() -> float: return float(Game.CFG.world_speed) * Game.top_speed() * float(C.drive.top)
+func top_speed() -> float: return float(Game.CFG.world_speed) * (Game.top_speed() * float(C.drive.top) + run.floored())
 
 func drive_to(want_z: float, dt: float, v: float, close := -1.0, fall := -1.0) -> void:
     var D: Dictionary = C.drive

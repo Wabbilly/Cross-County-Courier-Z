@@ -1,6 +1,6 @@
 extends Node3D
 # The run. The car drives away from the camera (GTA-style chase view) and the world scrolls past.
-# Drag the wheel to steer (pull it back to brake). One button swaps to the gunner, who looks out the passenger
+# Drag the wheel to steer (push it forward to go faster, pull it back to brake). One button swaps to the gunner, who looks out the passenger
 # window down the gun. Everything on screen during a run is drawn by scripts/run_hud.gd.
 # World space: the car sits at z = 0 facing -Z; things ahead have negative z.
 
@@ -71,6 +71,8 @@ var win_y := 0.0
 var hud := {}
 var hud_ctl: RunHud             # the dash HUD: gauges on top, buttons and the wheel or grips at the bottom
 var brake := 0.0                # 0..1, how far the wheel is pulled back (or the down arrow)
+var push := 0.0                 # 0..1, how far it is pushed forward (or the up arrow)
+var throttle := 0.0             # 0..1, how much of that the car has picked up by now (floored)
 var cam_view := 0               # which chase camera (CFG.run.cams); the eye button steps through them
 var gun_view := 0               # which view from the gunner's seat (CFG.gun_cams)
 var gunview := RunGunView.new() # the camera in the gunner's seat (scripts/run_gunview.gd)
@@ -334,10 +336,25 @@ func _nearest_lane(x: float) -> int:
         if absf(LANES[i] - x) < absf(LANES[best] - x): best = i
     return best
 
-# Keys held, for playing on a Mac: arrows or WASD. x = steer, y = brake.
+# Keys held, for playing on a Mac: arrows or WASD. x = steer, y = the wheel: 1 pulled back (brake), -1 pushed forward (faster).
 func _keys() -> Vector2:
     var x := Input.get_axis("ui_left", "ui_right") + float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-    return Vector2(clampf(x, -1.0, 1.0), maxf(Input.get_action_strength("ui_down"), float(Input.is_physical_key_pressed(KEY_S))))
+    var y := Input.get_axis("ui_up", "ui_down") + float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
+    return Vector2(clampf(x, -1.0, 1.0), clampf(y, -1.0, 1.0))
+
+# How far the throttle is asked to open, 0 (the wheel in the middle) to 1. On the gun the AI driver cruises; in a street race he floors it.
+func pushing() -> float:
+    if over != "": return 0.0
+    if mode == "gun": return 1.0 if race.state == "racing" else 0.0
+    return maxf(push, -_keys().y)
+
+# What the wheel pushed forward adds right now, on the scale of Game.top_speed(). Whoever is after the car floors it as well and gets the same on top of his
+# own top speed (raiders, the boss, the street racer): so between two cars nothing changes, and pushing alone shakes nobody off. Nitrous does.
+func floored() -> float: return Game.top_speed() * float(R.push_power) * throttle
+
+# How much sooner than cruising the road comes up with the wheel pushed forward. What waits along it comes as much sooner (zombies, pickups), so a trip holds
+# as much of either however fast it is driven, and flooring it saves time but dodges nobody.
+func rush() -> float: return 1.0 + float(R.push_power) * throttle
 
 func _unhandled_input(ev: InputEvent) -> void:      # the other keys: Space fires (held, see _process)
     if ev is InputEventKey and ev.pressed and not ev.echo:
@@ -542,11 +559,13 @@ func _process(dt: float) -> void:
             drag += float(R.grab_drag.trailer)
     boost_t -= dt
     boost_cool -= dt
-    var target: float = Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) * (1.0 - minf(float(R.grab_drag.max), drag))
+    var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
+    var foot := pushing() if braking <= 0.0 else 0.0
+    throttle = move_toward(throttle, foot, dt / float(R.push_secs if foot > throttle else R.push_ease))
+    var target: float = (Game.top_speed() * (1.0 + (float(Game.part("boost").power) if boost_t > 0.0 else 0.0)) + floored()) * (1.0 - minf(float(R.grab_drag.max), drag))
     if exits.on_shoulder(): target *= Game.shoulder()
     target *= race.pull()      # in the roadster's slipstream
     if over in ["wreck", "gas", "quit"]: target = 0.0
-    var braking: float = (maxf(brake, _keys().y) if mode == "drive" else ai_brake) if over == "" else 0.0
     target *= lerpf(1.0, float(R.brake_min), braking)      # the wheel pulled back: slow down, to let something pass or pick a gap
     speed = move_toward(speed, target, ((Game.accel() * (float(R.boost_accel) if boost_t > 0.0 else 1.0)) if target > speed else (maxf(float(R.slow_down), float(R.brake_rate) * braking) if over != "gas" else float(R.coast_down))) * dt)
     var v: float = float(C.world_speed) * speed
@@ -603,11 +622,11 @@ func _process(dt: float) -> void:
         _danger()
         var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0) * boss.crowd()
         ramp = director.crowd(ramp, dt)
-        spawn_small -= dt * float(C.small_rate) * ramp * threat_n
+        spawn_small -= dt * float(C.small_rate) * ramp * threat_n * rush()
         if spawn_small <= 0.0:
             spawn_small += randf_range(0.6, 1.4)
             _small_one()
-        spawn_big -= dt * float(C.big_rate) * ramp * threat_n
+        spawn_big -= dt * float(C.big_rate) * ramp * threat_n * rush()
         if spawn_big <= 0.0:
             spawn_big += randf_range(0.6, 1.4)
             _spawn(true, "F" if randf() < float(R.big_front) else "R")
@@ -987,6 +1006,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
         if a.begins_with("--view="): cam_view = clampi(int(a.trim_prefix("--view=")), 0, R.cams.size() - 1)      # --view=1  a chase camera
         if a == "--wide": gunview.next()      # the second view from the gunner's seat
         if a == "--brake": brake = 1.0
+        if a == "--push": push = 1.0
         if a.begins_with("--trailer="):      # --trailer=45  a trailer load at that condition, for the HUD's trailer lamp
             Game.state.cargo.append({"id": 990003, "name": "Test trailer", "slot": "trailer", "trailer": "box", "person": "", "fragile": false, "from": Game.state.at,
                 "dest": run.to, "miles": miles, "pay": 100.0, "due": 99.0, "cond": float(a.trim_prefix("--trailer="))})

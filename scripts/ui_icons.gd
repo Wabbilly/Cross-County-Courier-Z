@@ -4,7 +4,7 @@ extends RefCounted
 # what the messages and hints of a run show, the switches in Settings, and the pin of a part you are saving for.
 
 static func has(id: String) -> bool:
-    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock"]
+    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock"]
 
 static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0
@@ -48,13 +48,14 @@ static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
             c.draw_polyline(_lens(at, k, 1.0), color, 1.7 * k, true)
             c.draw_circle(p.call(8, 8), 2.5 * k, color, true, -1.0, true)
         "bolt": fill.call([[9.6, 0.4], [2.8, 9.2], [7.2, 9.2], [5.8, 15.6], [13.2, 6.2], [8.6, 6.2]], color)
-        "wheel", "wheelback":
-            var y := 0.0 if id == "wheel" else -2.4
+        "wheel", "wheelback", "wheelup":      # the wheel; with an arrow below it pulled back, above it pushed forward
+            var y: float = {"wheel": 0.0, "wheelback": -2.4, "wheelup": 2.4}[id]
             var r := 6.6 if id == "wheel" else 5.0
             c.draw_arc(p.call(8, 8 + y), r * k, 0, TAU, 32, color, 1.9 * k, true)
             c.draw_circle(p.call(8, 8 + y), 1.9 * k, color, true, -1.0, true)
             for a in [PI, 0.0, PI / 2.0]: c.draw_line(p.call(8, 8 + y), p.call(8 + cos(a) * r, 8 + y + sin(a) * r), color, 1.5 * k, true)
             if id == "wheelback": fill.call([[8, 16.0], [3.8, 11.6], [12.2, 11.6]], color)
+            if id == "wheelup": fill.call([[8, 0.0], [12.2, 4.4], [3.8, 4.4]], color)
         "hand":      # a hand that has hold of something
             c.draw_rect(Rect2(p.call(3.6, 7.2), Vector2(8.6, 7.2) * k), color)
             for i in range(4): c.draw_line(p.call(4.6 + i * 2.2, 8), p.call(3.8 + i * 2.7, 1.8 + absf(i - 1.4) * 1.3), color, 1.9 * k, true)
