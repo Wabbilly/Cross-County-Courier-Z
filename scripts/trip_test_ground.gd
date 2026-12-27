@@ -13,7 +13,7 @@ func _init(test: Node) -> void: t = test
 
 func run() -> String:
     var at: String = Game.state.at
-    for check in [words, pictures, smooth, bodies]:
+    for check in [words, pictures, smooth, bodies, shadows]:
         var why: String = await check.call()
         if why != "": return why
     Game.state.at = at
@@ -97,6 +97,28 @@ func smooth() -> String:
             for m in [run.scenery.land.road, ramp]:
                 var got = m.get_shader_parameter("along")
                 if got == null or absf(float(got) - fposmod(at, 1600.0)) > 0.002: return "at %.2f m the road's surface is drawn for %s m" % [at, str(got)]
+    return ""
+
+# The sun's shadows are drawn on a computer exactly as on a phone, or nobody sees it when a phone gets them wrong (until Dec 26 the car's had teeth like a saw there). In one
+# picture, not two halves, and as long as every camera needs it.
+func shadows() -> String:
+    for key in ["directional_shadow/size", "directional_shadow/soft_shadow_filter_quality", "positional_shadow/soft_shadow_filter_quality"]:
+        var k: String = "rendering/lights_and_shadows/" + key
+        if ProjectSettings.get_setting(k + ".mobile") != ProjectSettings.get_setting(k): return "a phone draws shadows in another way than a computer: %s (project.godot)" % key
+    var run: Node = await _start("GJT", "DEN")
+    run.set_process(true)
+    var sun: DirectionalLight3D = run.scenery.sun
+    if sun.directional_shadow_mode != DirectionalLight3D.SHADOW_ORTHOGONAL: return "the sun's shadows are drawn in halves: the car goes into both of them and gets its shadow from the coarse one"
+    for v in range(run.R.cams.size() + 2):
+        if v < run.R.cams.size(): run.cam_view = v
+        elif v == run.R.cams.size(): run._swap_seat()
+        else: run.gun_view = 1
+        await t._frames(60)
+        var on_car: bool = v >= run.R.cams.size() or run.R.cams[v].has("on_car")
+        var far := sun.directional_shadow_max_distance
+        if on_car and far > 30.0: return "camera %d is on the car, and the shadows go %.0f m far: too coarse for the cabin" % [v, far]
+        if not on_car and far * sun.directional_shadow_fade_start < float(Game.CFG.zombies.shadow_far) - 0.1: return "in camera %d shadows fade before the zombies stop throwing one" % v
+        if far > 55.0: return "in camera %d shadows go %.0f m far: they get coarse" % [v, far]
     return ""
 
 # A body far behind the car is still drawn where it is, limb by limb.

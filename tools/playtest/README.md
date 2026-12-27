@@ -36,10 +36,12 @@ camera; add `--creep` to see whether anything far off jumps between two pictures
 the scenery alone. Run `--measure` after a new tall model or a change to the hills. The trip test checks a few roads the same way (`--only=far`).
 
 **As a phone shows it: `phone_view.sh <godot>`. Every chat that changes what a run or the garage looks like runs this before it pushes.** It takes 17 pictures (country, cameras, a full
-road, garage, map, title) twice: with what an iPhone's graphics chip cannot do switched off, and as a computer draws them. It puts them side by side in `/tmp/phone_view/sheet.jpg` and
+road, garage, map, title) twice: with what an iPhone's graphics chip cannot do switched off and with every setting Godot has another value for on a phone
+(`phone_settings.gd` writes them down from the project: coarser shadows and reflections, a simpler light), and as a computer draws them. It puts them side by side in `/tmp/phone_view/sheet.jpg` and
 fails on any error, any "not supported by hardware", any missing ground, any picture that is not the computer's, and a road that runs in jerks. `--only=rockies,garage` takes some of them, `--ride`
 plays the test app's whole ride that way too. Look at the sheet yourself as well. A new thing that only shows in one place needs a line in `SPOTS` (`phone_view.gd`).
 Why: from Dec 18 to 26 no iPhone drew the ground beside the road, and nothing on a computer could show it (note N50). The trip test refuses the picture formats that caused it (`--only=ground`).
+And until Dec 26 a phone drew the car's shadow with teeth like a saw, because Godot gives phones half the shadow picture and no soft edges: `--only=ground` compares those settings too.
 
 Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.

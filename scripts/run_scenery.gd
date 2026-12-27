@@ -180,11 +180,25 @@ func _build_sky() -> void:
     add_child(we)
     sun = DirectionalLight3D.new()
     sun.shadow_enabled = true
-    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-    sun.directional_shadow_max_distance = 60.0
-    sun.shadow_bias = float(S.sun_shadow[0])
-    sun.shadow_normal_bias = float(S.sun_shadow[1])
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one picture of all that throws a shadow: see _reach
+    sun.directional_shadow_fade_start = float(S.sun_shadow.fade)
+    sun.shadow_bias = float(S.sun_shadow.off)
+    sun.directional_shadow_max_distance = float(S.sun_shadow.behind[0])
+    sun.shadow_normal_bias = float(S.sun_shadow.behind[1])
     add_child(sun)
+
+func _process(_dt: float) -> void: _reach()
+
+# How far from the lens the sun's shadows go: the shorter, the finer. Until Dec 26 it was 60 metres in two halves, the near one 6 metres deep. Every camera behind the car
+# stands further off than that, so the car was drawn into both and got its shadow from the coarse one, and a phone, which keeps the picture at half a computer's size, gave
+# it teeth like a saw. (The two halves must not come back for some cameras only: a phone would stop and compile everything again at the first change.)
+func _reach() -> void:
+    if run.cam == null or run.rig == null or not run.rig.is_inside_tree(): return
+    var inside: bool = run.cam.global_position.distance_to(run.rig.global_position) < float(S.sun_shadow.near)
+    var how: Array = S.sun_shadow.inside if inside else S.sun_shadow.behind
+    if is_equal_approx(sun.directional_shadow_max_distance, float(how[0])): return
+    sun.directional_shadow_max_distance = float(how[0])
+    sun.shadow_normal_bias = float(how[1])
 
 func _air() -> void:
     var m := mix_at(run.prog)

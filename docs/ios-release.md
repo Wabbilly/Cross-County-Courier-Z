@@ -97,6 +97,25 @@ From three test rides of build 2026-12-20.075448, two in Low Power Mode. From no
 - 120 pictures a second: not settled whether this renderer can show them on an iPhone. The app of Dec 19 was allowed 120 and stayed at exactly 60 in every scene that drew
   something, the flat map and the 3D at half size included; with nothing drawn it ran at 120. The "120 check" is there to find out.
 
+### With the ground drawn (Dec 26, 2026)
+
+Build 2026-12-26.230739, the same phone, the test ride once normally and once in Low Power Mode (`Phone logs/ride-2026-12-26_184038.txt` and `ride-2026-12-26_184730.txt`). Every ride before it ran
+without the ground, and its "Full road" and "Empty road, plains" went another way, so do not compare those two.
+
+| | Low Power Mode off | Low Power Mode on |
+|---|---|---|
+| Empty roads, rain, city, every camera | 59.5 to 60 a second | 60 |
+| Full road / from the driver's seat | 59.2 / 60 | 59.6 / 60 |
+| Five bikes / boss / boss from the driver's seat | 60 / 60 / 59.9 | 60 / 59.9 / 60 |
+| Late frames, worst scene of those | 1.0% | 1.9% |
+| Errors and warnings | 0 | 0 |
+
+- The ground costs nothing that can be measured: the full road with it 59.2 to 60 a second in Low Power Mode, without it 58.6. Without scenery, without zombies or at half the picture size it was not
+  faster either. So Low Power Mode needs no lighter scenery. What runs short there is the time to hand over the draw calls, and the phone slows down by itself after some minutes.
+- The pictures of all 19 scenes were compared with a computer's, both modes: the same, but for the car's shadow. It had teeth like a saw. Fixed in the build after this one.
+- The long frames of the first ride (up to 134 ms) are all in the drawing step and at things seen for the first time after installing. The second ride did not have them. That is also what made the first
+  seconds of Dec 26's App Store build rough.
+
 ## Five-minute check on the phone
 
 1. Garage, all four tabs: nothing hidden by the camera cutout or the home bar, small words readable at arm's length.

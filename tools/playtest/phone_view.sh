@@ -17,8 +17,14 @@ rm -rf "$OUT/phone" "$OUT/computer"; mkdir -p "$OUT/phone" "$OUT/computer"
 LIMITS="-GL_OES_texture_float_linear -GL_EXT_texture_norm16 -GL_EXT_color_buffer_float"
 play() {      # who, driver, then what to play
   who="$1"; driver="$2"; shift 2
+  home="$(mktemp -d)"
+  if [ "$who" = phone ]; then      # and what Godot itself sets differently on a phone (coarser shadows, for one)
+    mkdir -p "$home/CrossCountryCourierZ"
+    XDG_DATA_HOME="$(mktemp -d)" "$GODOT" --headless --path . -s tools/playtest/phone_settings.gd -- --out="$home/CrossCountryCourierZ/display.cfg" | grep "ON A PHONE" > "$OUT/settings.txt"
+    [ -s "$home/CrossCountryCourierZ/display.cfg" ] || { echo "the phone's own settings could not be written down"; return 1; }
+  fi
   [ "$who" = phone ] && export MESA_EXTENSION_OVERRIDE="$LIMITS" || unset MESA_EXTENSION_OVERRIDE
-  XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a -s "-screen 0 800x1000x24" "$GODOT" --path . --audio-driver Dummy --rendering-driver "$driver" --fixed-fps 60 --resolution 390x844 "$@" > "$OUT/$who.log" 2>&1
+  XDG_DATA_HOME="$home" xvfb-run -a -s "-screen 0 800x1000x24" "$GODOT" --path . --audio-driver Dummy --rendering-driver "$driver" --fixed-fps 60 --resolution 390x844 "$@" > "$OUT/$who.log" 2>&1
   code=$?
   unset MESA_EXTENSION_OVERRIDE
   [ $code -eq 0 ] || { echo "the game stopped with code $code ($who):"; tail -5 "$OUT/$who.log"; return 1; }
