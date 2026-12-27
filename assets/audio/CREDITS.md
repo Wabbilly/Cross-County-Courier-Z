@@ -1,6 +1,6 @@
 # Sound credits
 
-187 files, 87 sounds, made from 106 recordings on Freesound. Every licence was read on the sound's own page. Nothing is generated.
+190 files, 89 sounds, made from 106 recordings on Freesound. Every licence was read on the sound's own page. Nothing is generated.
 
 Credit the game must show: none. Every recording in the game is CC0 (public domain).
 
@@ -187,6 +187,9 @@ The sources are the 192 kbps Ogg previews Freesound offers without signing in.
 | ricochet_1.ogg | [148837](https://freesound.org/s/148837/), [386129](https://freesound.org/s/386129/) | 2026-12-18 |
 | ricochet_2.ogg | [148837](https://freesound.org/s/148837/), [386129](https://freesound.org/s/386129/) | 2026-12-18 |
 | ricochet_3.ogg | [148837](https://freesound.org/s/148837/), [386129](https://freesound.org/s/386129/) | 2026-12-18 |
+| rocket_launch_1.ogg | [60007](https://freesound.org/s/60007/), [82110](https://freesound.org/s/82110/), [162265](https://freesound.org/s/162265/), [182359](https://freesound.org/s/182359/), [182429](https://freesound.org/s/182429/), [215447](https://freesound.org/s/215447/), [340579](https://freesound.org/s/340579/) | 2026-12-27 |
+| rocket_launch_2.ogg | [82110](https://freesound.org/s/82110/), [182359](https://freesound.org/s/182359/), [182429](https://freesound.org/s/182429/), [215447](https://freesound.org/s/215447/), [392997](https://freesound.org/s/392997/), [395265](https://freesound.org/s/395265/) | 2026-12-27 |
+| rocket_load.ogg | [14060](https://freesound.org/s/14060/), [60007](https://freesound.org/s/60007/), [200974](https://freesound.org/s/200974/), [340583](https://freesound.org/s/340583/), [340606](https://freesound.org/s/340606/), [386404](https://freesound.org/s/386404/), [399011](https://freesound.org/s/399011/), [406278](https://freesound.org/s/406278/) | 2026-12-27 |
 | skid.ogg | [71739](https://freesound.org/s/71739/) | 2026-12-18 |
 | tire_pop_1.ogg | [82110](https://freesound.org/s/82110/), [182359](https://freesound.org/s/182359/) | 2026-12-18 |
 | tire_pop_2.ogg | [82111](https://freesound.org/s/82111/), [182359](https://freesound.org/s/182359/) | 2026-12-18 |

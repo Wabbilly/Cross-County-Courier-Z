@@ -5,7 +5,7 @@ extends Node
 #       res://tools/playtest/hud.tscn -- --out=/tmp/hud [--only=busy,race] [--views=0,4,gun,seat] [--notch=55,30] [--list]
 # --views: which cameras to look through: 0 to 4 as in CFG.run.cams, "gun" over the gunner's shoulder, "seat" his own eyes. Only the scenes in MANY take more than the first.
 
-const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint"]      # looked at from every camera asked for
+const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint", "rocket_ready", "rocket_pack", "rocket_busy", "rocket_push", "rocket_pull"]      # looked at from every camera asked for
 
 var main: Node
 var run
@@ -82,6 +82,7 @@ func _run(to := "ABQ", at := 0.3, loads := [], hints := false) -> void:
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
@@ -169,6 +170,74 @@ func at_exit() -> void:
     for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
     Game.state.gas = 3.0
     await _frames(45)
+
+# The rocket's button (note N57): --launcher=2 --shots=4 are what is on the car. Ready, with a pack ahead, reloading, empty, no launcher yet, in a race.
+func _armed(loads := []) -> void:
+    await _run("ABQ", 0.3, loads)
+    var kit := [2, 1, 1]
+    var left := -1
+    for a in OS.get_cmdline_user_args():
+        if a.begins_with("--launcher="): kit = [int(a.trim_prefix("--launcher=")), 0, 3]
+        if a.begins_with("--shots="): left = int(a.trim_prefix("--shots="))
+    for i in range(3):
+        var slot: String = ["rocket", "warhead", "rack"][i]
+        Game.state.owned[slot] = range(kit[i] + 1)
+        Game.state.fit[slot] = kit[i]
+    Game.state.rockets = Game.rack() if left < 0 else left
+    run.rig.apply()
+    await _frames(4)
+
+func at_rocket_ready() -> void: await _armed()
+
+func at_rocket_pack() -> void:
+    await _armed()
+    run.packs.form(90.0)
+    await _frames(40)
+
+func at_rocket_reload() -> void:
+    await at_rocket_pack()
+    run.rockets.fire()
+    await _frames(48)
+
+func at_rocket_empty() -> void:
+    await _armed()
+    Game.state.rockets = 0
+    run.rockets.fire()
+    await _frames(20)
+
+func at_rocket_race() -> void:
+    await _armed()
+    run.race.at_miles = run.prog
+    run.race.stake = 80.0
+    await _frames(70)
+    run.race.accept()
+    await _frames(140)
+    run.rockets.fire()
+    await _frames(8)
+
+func at_rocket_push() -> void:
+    await at_rocket_pack()
+    run.hud_ctl.down["wheel"] = true
+    run.push = 1.0
+    await _frames(24)
+
+func at_rocket_pull() -> void:
+    await at_rocket_pack()
+    run.hud_ctl.down["wheel"] = true
+    run.brake = 1.0
+    await _frames(24)
+
+func at_rocket_busy() -> void:      # as in "busy", with the button lit over it
+    await _armed([_job("trunk", "Medicine crate", "ABQ", 80.0)])
+    run.packs.form(120.0)
+    run.raiders.spawn_pack(2, {"kinds": ["bike", "bike_smg"], "quiet": true})
+    for i in range(3):
+        run._spawn(false, "L")
+        run.zs[-1].z = -12.0 - 5.0 * i
+        run.zs[-1].x = run.car_x - 3.0
+    await _frames(60)
+    run._say("AMMO +103", 1.6)
+    await _frames(12)
 
 func at_boss() -> void:
     Game.new_game("FLG")

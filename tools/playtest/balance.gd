@@ -11,6 +11,8 @@ extends Node
 # --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
 # --set=hazards.on:0 is a run without wrecks and small stuff in the road ("lay" in the RUN line: what lay there and what became of it).
+# --kit=2:1:3 fits exactly this launcher, warhead and rack (0:0:0 = none). What is owned stays as it is, so the same zombies come with and without. The bot fires at
+# what a person would, a moment after he sees it; --rockets=never leaves them in their tubes. "rockets" and "packs" in the RUN line: what they did, and the packs met.
 # Every RUN line has "road": the quiet stretches of 3 seconds or more, what the road director brought and when, and its breathers. --set=director.on:0 is a run without it.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
@@ -20,6 +22,7 @@ var arg := {"car": "stock", "play": "all", "runs": "10", "to": "LAX", "seed": "1
 var aim_t := 1.0
 var swerve_t := 0.0
 var swerve_dir := 1.0
+var rocket_t := 0.0
 
 func _ready() -> void:
     for a in OS.get_cmdline_user_args():
@@ -58,6 +61,9 @@ func _prepare(sd: int) -> void:
             Game.buy_part(b.slot, int(b.i))
             bought.append("%s %d" % [b.slot, b.i])
         if sd % 1000 == 0: print("CHECKLIST ", ", ".join(bought))
+    if arg.has("kit"):
+        for q in [["rocket", 0], ["warhead", 1], ["rack", 2]]: Game.state.fit[q[0]] = int(String(arg.kit).get_slice(":", q[1]))
+    Game.state.rockets = Game.rack()
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
@@ -133,6 +139,7 @@ func _career(n: int) -> void:
         var earned: float = float(Game.state.cash) - cash0
         Game.repair()
         Game.buy_ammo()
+        Game.buy_rockets()
         for j in Game.state.cargo.duplicate(): Game.fix_cargo(int(j.id))      # a person looks after his loads too (a dollar a point)
         while true:      # the cheapest next part, as long as a little cash is left over: money for gas, bolts and belts comes first
             var slot := _buy_next(250.0)
@@ -166,7 +173,7 @@ func _fight(i: int) -> void:
         guard += 1
     var b = run.boss
     print("BOSS ", JSON.stringify({"odds": snappedf(odds, 0.01), "share": snappedf(Game.upgrade_share(), 0.01), "region": arg.boss, "car": arg.car, "play": arg.play, "i": i, "end": "won" if b.state == "won" else run.over, "secs": snappedf(b.fight_secs, 0.1), "last_from": at.get("last", -1), "hp": snappedf(float(Game.state.health) / Game.max_health(), 0.01),
-        "ammo": int(Game.state.ammo), "broken": b.order.size(), "order": b.order, "used": b.used, "landed": b.landed, "mines": [b.mines.hits, b.mines.laid], "hurt": run.log_hurt, "frames": guard}))
+        "ammo": int(Game.state.ammo), "broken": b.order.size(), "order": b.order, "used": b.used, "landed": b.landed, "mines": [b.mines.hits, b.mines.laid], "hurt": run.log_hurt, "rockets": run.rockets.log, "frames": guard}))
     run.queue_free()
     await get_tree().process_frame
     await get_tree().process_frame
@@ -207,7 +214,7 @@ func _go() -> void:
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
             "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": float(Game.CFG.ammo_max) - float(Game.state.ammo) + float(run.taken.ammo),
             "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0,
-            "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come, "lay": run.hazards.met_with}))
+            "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come, "lay": run.hazards.met_with, "rockets": run.rockets.log, "packs": run.packs.met}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame
@@ -258,6 +265,16 @@ func _bot(run) -> void:
             if (z.big or arg.play == "fire") and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
     if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0
+    _rocket(run)
+
+# Fires a rocket when there is something worth it: a pack, a raider, or what shuts the road at a roadblock. It takes him a moment to see it.
+func _rocket(run) -> void:
+    var it: Dictionary = run.rockets.aimed if arg.get("rockets", "") != "never" and run.rockets.ready_() else {}
+    if it.is_empty() or not (int(it.n) >= 5 or it.what == "raider" or run.roadblock.active()) or float(it.z) < -62.0:
+        rocket_t = 0.0
+        return
+    rocket_t += 1.0 / 30.0
+    if rocket_t > 0.4: run.rockets.fire()
 
 # Takes the exit where the plan needs gas, where the gas will not last, and where the car is badly hurt.
 func _exit(run) -> void:

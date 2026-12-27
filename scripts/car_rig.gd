@@ -93,6 +93,10 @@ const MG_TIP := [0.0, 0.8, 0.88, 1.06, 0.96]
 const MG_HOT := [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]]
 const MG_FLASH := 0.12          # the flash's middle, ahead of the muzzle
 const NOSE_TWIN := 0.027        # half the gap between T4's two barrels
+var rocket_out := false:
+    set(v):
+        rocket_out = v
+        if has_meta("rockets"): get_meta("rockets").out = v
 var nose_out := false
 var nose_k := 0.0
 var nose_seen := true           # false while the camera is behind the car: the car hides them, so they are not drawn
@@ -252,6 +256,8 @@ func apply(new_look: Dictionary = {}) -> void:
         hot.position.x = MG_HOT[mg_tier()][0]
         hot.scale = Vector3(MG_TIP[mg_tier()] / MG_TIP[2], MG_HOT[mg_tier()][1], MG_HOT[mg_tier()][1])
     if part("Flash_Gun"): part("Flash_Gun").position.x = mg_reach() + MG_FLASH
+    var rk := RocketRig.fit(self, look)
+    if rk: rk.out = rocket_out
     CarExtras.fit(self, look.get("extras", []))      # what only one region sells (scripts/car_extras.gd)
     _paint(Color(String(look.get("paint", Game.CFG.paints[0].color))))
     _stance(int(look.get("stance", 1)), int(look.get("roof", 0)))

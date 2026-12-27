@@ -205,6 +205,7 @@ func _scene(s: Dictionary) -> void:
     t0 = Time.get_ticks_usec()
     if s.has("screen"): main.go(s.screen)
     elif not s.get("same", false): _road(s)
+    if s.has("kit"): _kit(s.kit)
     if is_instance_valid(run): _view(int(s.get("view", 0)))
     var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
     phone.loading = true
@@ -285,6 +286,14 @@ func _fill() -> void:      # nothing ends a test run
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
     Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.rockets = Game.rack()
+
+func _kit(k: Array) -> void:      # [launcher, warhead, rack]
+    for i in range(3):
+        var slot: String = ["rocket", "warhead", "rack"][i]
+        Game.state.owned[slot] = range(int(k[i]) + 1)
+        Game.state.fit[slot] = int(k[i])
+    run.rig.apply()
 
 # What was playing stops: it must not go on with the next scene's car.
 func _put_down() -> void:
@@ -314,6 +323,7 @@ func _road(s: Dictionary) -> void:
     run = main.current
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
@@ -333,6 +343,7 @@ func _road(s: Dictionary) -> void:
             run.raiders.force("technical")
             _crowd(14)
         "pack": _pack()
+        "horde": run.packs.form(130.0)
 
 func _view(v: int) -> void:
     if (v < 0) != (run.mode == "gun"): run._swap_seat()
@@ -362,10 +373,13 @@ func _hands(dt: float) -> void:
             if run.zs.filter(func(z): return not z.has("veh")).size() < 16: _crowd(5)
             if run.raiders.cars.is_empty(): run.raiders.force("technical")
     if scene.get("play", "") == "pack" and run.raiders.cars.is_empty(): _pack()
+    if scene.get("play", "") == "horde":
+        if not run.packs.busy(): run.packs.form(130.0)
+        if run.rockets.hot() and float(run.rockets.aimed.z) > -52.0: run.rockets.fire()
     if run.mode == "drive": run._ai_drive()      # (the AI driver's own eyes: he keeps to a clear lane)
 
 # Every button, hit and effect once, spread over the scene. Each step is done when its share of the scene has passed.
-const TOUCH := ["fire", "boost", "view1", "view2", "view3", "view4", "splat", "view0", "gun", "aim", "drive", "grab", "ram", "gunfire", "tear", "smoke", "noammo", "roadblock", "pickups", "race"]
+const TOUCH := ["fire", "rocket", "boost", "view1", "view2", "view3", "view4", "splat", "view0", "gun", "aim", "drive", "grab", "ram", "gunfire", "tear", "smoke", "noammo", "roadblock", "pickups", "race"]
 func _touch(dt: float) -> void:
     if not taking: touch_t = 0.0
     else: touch_t += dt
@@ -380,6 +394,7 @@ func _touch(dt: float) -> void:
         phone.watch.step("first %s" % k)
         match k:
             "fire": run.fire_held = true
+            "rocket": run.rockets.fire()
             "boost": run._boost()
             "gun", "drive": run._swap_seat()
             "aim": run.aim_down = true

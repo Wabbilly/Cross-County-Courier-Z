@@ -144,6 +144,7 @@ func steering() -> String:
     run.hazards.clear()
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.speed = Game.top_speed()
     run.prog = (float(r.from) - 20.0) / run.ramps.mpm
     for q in [run.scenery, run.signs, run.ramps, run.exits]: q.jump()

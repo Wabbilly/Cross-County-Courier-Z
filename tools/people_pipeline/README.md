@@ -45,5 +45,10 @@ frame of every move as a row of bone matrices) and `data/zombies.json` (palette,
 - A look is rolled in the game (`ZombieCrowd._roll_looks`) from the page's own palette with the odds in `CFG.zombies.odds`: skin,
   clothes, hair, cap, torn sleeves, shorts, a missing forearm, eight wounds. Change a colour in `ZPAL` in people.html and export again.
 - Changed a move (`PAZ` in people.html)? Export again; nothing else needs touching as long as its id stays the same.
+- For a pack right across the road (note N57) there is a fourth, coarsest level of 180 triangles for each: `godot --headless --path ../.. -s tools/people_pipeline/bake_far.gd`
+  makes `zombie_small_3.res` and `zombie_big_3.res` out of the third. Run it after `bake_zombies.gd`.
+- A rocket can take ninety at once, and ten limp bodies are as many as a phone can work out. All the others play one of a few falls that were recorded from the same limp bodies:
+  `godot --headless --fixed-fps 60 --path ../.. res://tools/people_pipeline/bake_falls.tscn` makes `falls.res` and `data/zombie_falls.json`. Run it again after a change to the
+  bodies, the capsules or `scripts/zombie_ragdoll.gd`, and look at them with `zombies.tscn -- --falls`.
 - `scripts/zombie_crowd.gd` draws and moves them, `scripts/zombie_ragdoll.gd` is the limp body, `scripts/zombie.gdshader` poses them.
-- The trip test's "crowd" check covers looks, the ragdoll cap, bodies landing on the road, and that a long fight leaves nothing behind.
+- The trip test's "crowd" check covers looks, the ragdoll cap, bodies landing on the road, and that a long fight leaves nothing behind. "rockets_bodies" does the same for a pack that goes up at once.

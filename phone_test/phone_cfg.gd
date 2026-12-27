@@ -33,7 +33,9 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 # One after another. Roads are "A:B@mile" from data/world.json (spots from tools/playtest/looks.gd).
 #   same: stays on the road of the scene before, only the camera or the traffic changes
 #   view: 0 chase, 1 close, 2 high, 3 bumper, 4 driver, -1 the gunner's seat
-#   play: touch (every button, hit and effect once: what a phone has to get ready the first time shows up here as long frames), empty, full (zombies all round and a technical), pack (five bikes), boss
+#   play: touch (every button, hit and effect once: what a phone has to get ready the first time shows up here as long frames), empty, full (zombies all round and a technical), pack (five bikes),
+#         horde (one pack of zombies across the road after another, and rockets into them, note N57), boss
+#   kit: this launcher, warhead and rack on the car, whatever else it has
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
     {"id": "map", "name": "Map", "screen": "map", "secs": 6.0},
@@ -51,6 +53,9 @@ const SCENES := [
     {"id": "full", "name": "Full road", "road": "HOU:MSY@55", "play": "full", "secs": 14.0},
     {"id": "full_driver", "name": "Full road, Driver camera", "same": true, "play": "full", "view": 4, "secs": 8.0},
     {"id": "pack", "name": "Pack of five bikes", "road": "ATL:CAE@110", "play": "pack", "secs": 14.0},
+    {"id": "horde", "name": "Zombie packs, twin rockets", "road": "HOU:MSY@55", "play": "horde", "secs": 14.0},
+    {"id": "horde_max", "name": "Largest packs, largest rockets", "same": true, "play": "horde", "kit": [4, 3, 3], "secs": 14.0},
+    {"id": "horde_driver", "name": "The same, Driver camera", "same": true, "play": "horde", "kit": [4, 3, 3], "view": 4, "secs": 10.0},
     {"id": "boss", "name": "Boss fight", "boss": "heartland", "play": "boss", "secs": 24.0},
     {"id": "boss_driver", "name": "Boss fight, Driver camera", "boss": "heartland", "play": "boss", "view": 4, "secs": 16.0},
     {"id": "desert_again", "name": "Desert again, phone warm", "road": "PHX:TUS@70", "secs": 10.0},

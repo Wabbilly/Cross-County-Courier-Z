@@ -77,11 +77,12 @@ func now(what: String) -> bool:
             var b: RunRoadblock = run.roadblock
             var away: float = b.at_miles - float(run.prog)
             return b.state == "idle" and b.at_miles >= 0.0 and away > 0.0 and away < run.mi_per_sec * float(C.roadblock_ahead) and not run.race.busy() and not run.raiders.busy()
+        "rocket": return driving and run.rockets.hot() and not run.boss.busy()
         "mine": return run.boss.mines != null and (not run.boss.mines.rings.is_empty() or not run.boss.mines.items.is_empty())
         "bet": return run.race.state == "offer"
         "tuck": return run.race.state == "racing" and driving and float(run.race.rz) < float(C.tuck)
         "sway": return told.has(what) and Hints.seen("grab")      # how to shake one off comes before what that costs
-    return told.has(what)      # nitro
+    return told.has(what)      # nitro, launcher
 
 func done(what: String) -> bool:      # he has got it
     match what:
@@ -89,6 +90,7 @@ func done(what: String) -> bool:      # he has got it
         "brake": return braked >= float(C.braked)
         "push": return pushed >= float(C.pushed)
         "fire": return fired >= float(C.fired)
+        "rocket": return run.rockets.load_t > 0.0
     return run.guide.on and run.guide.done(what)
 
 func _process(dt: float) -> void:

@@ -164,6 +164,7 @@ func _roll(i: int) -> void:
     run.race.roll(float(s.from), float(s.to))
     run.roadblock.roll(float(s.from), float(s.to))
     run.raiders.roll(float(s.from), float(s.to))
+    run.packs.roll(float(s.from), float(s.to))
     run.hazards.roll(float(s.from), float(s.to))      # (last: it keeps clear of the others)
 
 # How far into its stretch the car is, 0 to 1: zombies thicken toward its end, and thin out again after a depot.

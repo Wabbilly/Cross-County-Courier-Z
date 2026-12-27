@@ -4,7 +4,7 @@ extends Control
 #   Top:    a speedometer with the gas gauge in its lower gap, a green highway sign (where to, miles left),
 #           a trip line, and a black bar with the car's side view (damage by zone), an ammo can and a trailer lamp.
 #           The thin red line under the bar is the car's health.
-#   Bottom: seat swap, NOS and FIRE down the left edge, the camera button bottom right, and a see-through
+#   Bottom: seat swap, NOS, the rocket and FIRE in the left corner, the camera button bottom right, and a see-through
 #           steering wheel (driver) or spade grips (gunner) to drag. The wheel steers sideways, goes faster pushed forward and brakes pulled back.
 # It is laid out for a 390 wide screen and reads everything live from the run (scripts/run.gd) and Game.
 # Touches are tracked one finger at a time, so one thumb can hold FIRE while the other steers.
@@ -26,6 +26,8 @@ const CAP_BLACK := Color("2b2b2e")
 const CAP_BLUE := Color("2360bd")
 const CAP_RED := Color("c42b21")
 const BEZEL := Color("9a9da3")
+const CAP_OLIVE := Color("55622c")
+const ROUND := Color("f5d547")      # the ammo can's own yellow
 # trailer lamp: health share -> colour, read top to bottom (it flashes below CFG.hud.trailer_flash)
 const TRAILER_SCALE := [[1.0, "7bc47f"], [0.85, "a6cf6a"], [0.7, "d4d455"], [0.55, "f2c230"], [0.4, "f29a2c"], [0.25, "e8612c"], [0.1, "b3261e"]]
 const ZONES := {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dRL", "dFR", "dRR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]}
@@ -44,6 +46,7 @@ var t := 0.0
 var boxes := {}
 var splats := []                     # blood on the lens of the bumper camera: {at, r, pts, t}
 var hits := {}                       # "left" / "right" / "front" / "rear" -> seconds its red edge glow has left
+var rocket := RunHudRocket.new(self) # the rocket's button
 
 func setup(r) -> void:
     run = r
@@ -92,8 +95,11 @@ func top_origin() -> Vector2: return Vector2(maxf(0.0, (size.x - 390.0) * 0.5), 
 func top_height() -> float: return 8.0 + 96.0 + 6.0
 func _bot() -> float: return size.y - safe_bottom - 844.0
 func _right() -> float: return size.x - 390.0
-func _c_swap() -> Vector2: return Vector2(36, 650 + _bot())
-func _c_nos() -> Vector2: return Vector2(37, 713 + _bot())
+# The corner under the left thumb (Billy, Dec 27: "short cap 7"). FIRE is where the thumb rests; the rocket is a cap on its shoulder, in the gap between the
+# screen's edge, NOS and FIRE (scripts/run_hud_rocket.gd); NOS stands beside it, one hop away; the seat swap is on top, the furthest from an accident. The places hold with
+# and without a launcher.
+func _c_swap() -> Vector2: return Vector2(42, 668 + _bot())
+func _c_nos() -> Vector2: return Vector2(97.3, 725 + _bot())
 func _c_fire() -> Vector2: return Vector2(48, 788 + _bot())
 func _c_eye() -> Vector2: return Vector2(355 + _right(), 791 + _bot())
 func _c_wheel() -> Vector2: return Vector2(243 + _right(), 716 + _bot())
@@ -106,6 +112,7 @@ func _has_nos() -> bool: return float(Game.part("boost").power) > 0.0
 func widget_at(p: Vector2) -> String:
     if _r_pause().grow(6).has_point(p): return "pause"
     if run.guide.on and run.guide.skip_rect().has_point(p): return "skip"
+    if rocket.hit(p): return "rocket"
     if p.distance_to(_c_fire()) < 38 + 10: return "fire"
     if p.distance_to(_c_swap()) < 26 + 8: return "swap"
     if p.distance_to(_c_eye()) < 25 + 8: return "eye"
@@ -152,6 +159,8 @@ func press(w: String, on: bool, inside := true) -> void:
         "aimfire": run.aim_down = on
         "nos":
             if on: run._boost()
+        "rocket":
+            if on: run.rockets.fire()
         "swap":
             if not on and inside: run._swap_seat()
         "eye":
@@ -575,6 +584,7 @@ func _draw_bottom() -> void:
             draw_circle(_c_nos(), 27.0, Color(0.07, 0.07, 0.075, 0.55), true, -1.0, true)
             for i in range(18):
                 draw_arc(_c_nos(), 27.0, TAU * i / 18.0, TAU * (i + 0.55) / 18.0, 4, Color("55585d"), 2.0, true)
+    rocket.draw()      # (scripts/run_hud_rocket.gd)
     # FIRE: the ring is the belt. It goes grey and refills while the gun cools, and stays empty with no ammo.
     var out: bool = float(Game.state.ammo) <= 0.0
     var cooling: bool = run.cool > 0.0

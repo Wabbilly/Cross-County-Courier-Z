@@ -1,6 +1,6 @@
 extends Node3D
-# Pictures of the game's own zombies up close: both bodies at each level of detail, every move, and a row of looks.
-#   xvfb-run -s "-screen 0 1400x900x24" godot --path . --rendering-driver opengl3 --resolution 1300x760 res://tools/playtest/zombies.tscn -- --out=/tmp/zombies
+# Pictures of the game's own zombies up close: both bodies at each level of detail, every move, and a row of looks. With --falls also every recorded fall, eight moments of each.
+#   xvfb-run -s "-screen 0 1400x900x24" godot --path . --rendering-driver opengl3 --resolution 1300x760 res://tools/playtest/zombies.tscn -- --out=/tmp/zombies [--falls]
 var crowd: ZombieCrowd
 var cam: Camera3D
 var speed := 0.0
@@ -36,7 +36,7 @@ func _ready() -> void:
     crowd.setup(self)
     for n in crowd.get_children(): if n is MultiMeshInstance3D: n.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 50, 100))
     # each level of detail, front and back
-    _row([[0, 0, 0.3], [0, 1, 0.3], [0, 2, 0.3], [0, 0, 3.4], [0, 1, 3.4], [1, 0, 0.3], [1, 1, 0.3], [1, 2, 0.3], [1, 0, 3.4]], "idle", 1.35)
+    _row([[0, 0, 0.3], [0, 1, 0.3], [0, 2, 0.3], [0, 3, 0.3], [0, 0, 3.4], [1, 0, 0.3], [1, 1, 0.3], [1, 2, 0.3], [1, 3, 0.3], [1, 0, 3.4]], "idle", 1.25)
     await _shot(out + "/levels.png")
     var i := 0
     for clip in ["shamble", "run", "reach", "hang", "hit"]:
@@ -45,11 +45,28 @@ func _ready() -> void:
         i += 1
     _row(range(12).map(func(k): return [0 if k < 8 else 1, 0, 0.4, 0.1 * k]), "idle", 1.0)
     await _shot(out + "/looks.png")
+    if OS.get_cmdline_user_args().has("--falls"):      # (tools/people_pipeline/bake_falls.gd)
+        for b in range(2):
+            for kind in ZombieCrowd.kit.falls[b]:
+                for k in range(ZombieCrowd.kit.falls[b][kind].size()):
+                    _fall(b, ZombieCrowd.kit.falls[b][kind][k])
+                    await _shot("%s/fall_%s_%s_%d.png" % [out, ["small", "big"][b], kind, k])
     get_tree().quit()
+
+func _fall(b: int, f: Dictionary) -> void:      # eight moments of one fall, one behind the other
+    for c in range(2): for l in range(crowd.mm[c].size()): crowd._show(crowd.mm[c][l], 0)
+    for k in range(8):
+        var i := mini(int(pow(k / 7.0, 1.5) * (int(f.frames) - 1)), int(f.frames) - 1)
+        var p: Vector3 = f.path[i]
+        crowd.mm[b][0].set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(p.x - 4.5 + k * 0.55, p.y, p.z)))
+        crowd.mm[b][0].set_instance_custom_data(k, Color(f.start + i, f.start + i, 0.0, k * 2.0 + 4.0 + b))
+    crowd._show(crowd.mm[b][0], 8)
+    cam.position = Vector3(0, 2.2, 15.0)
+    cam.look_at(Vector3(0, 1.4, 0))
 
 func _row(list: Array, clip: String, gap: float) -> void:
     for b in range(2):
-        for l in range(3): crowd._show(crowd.mm[b][l], 0)
+        for l in range(crowd.mm[b].size()): crowd._show(crowd.mm[b][l], 0)
     for k in range(list.size()):
         var q: Array = list[k]
         var c: Dictionary = ZombieCrowd.kit.bodies[q[0]].clips[clip]

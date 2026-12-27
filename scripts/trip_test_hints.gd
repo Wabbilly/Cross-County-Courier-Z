@@ -137,6 +137,7 @@ func _hint_run(depart := false) -> Node:      # an empty road, a stock car, no z
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
@@ -259,6 +260,7 @@ func _road() -> String:
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     Game.state.hints = Hints.all().map(func(x): return x.id).filter(func(x): return x != "trailer")

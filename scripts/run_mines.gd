@@ -109,12 +109,7 @@ func tick(dt: float, v: float) -> void:
 
 func blow(i: Dictionary) -> void:
     i.hit = true
-    var at: Vector3 = run.bend.point(Vector3(i.x, 0.3, i.z))
-    var run_shots: RunShots = run.shots
-    for k in range(3): run_shots.puff(at + Vector3(0, 0.5 * k, 0), Vector3.ZERO, 2.6 - 0.6 * k, 8.0, 0.14 + 0.05 * k, Color(1.0, 0.9, 0.65, 0.95), false, true)
-    for k in range(22): run_shots.puff(at + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0, 0.8), rng.randf_range(-0.6, 0.6)), Vector3(rng.randf_range(-6, 6), rng.randf_range(3, 11), rng.randf_range(-6, 4)), rng.randf_range(0.7, 1.4), 2.6, rng.randf_range(0.3, 0.7), Color(1.0, rng.randf_range(0.3, 0.6), 0.1, 0.95), true, true)
-    for k in range(10): run_shots.puff(at + Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(0.2, 1.0), 0), Vector3(rng.randf_range(-3, 3), rng.randf_range(3, 8), rng.randf_range(-2, 2)), rng.randf_range(0.6, 1.2), 3.0, rng.randf_range(0.7, 1.3), Color(0.2, 0.17, 0.14, 0.75))
-    Fx.sparks(run, at, run.road_v(), 40)
+    run.blast.boom(Vector3(i.x, 0.0, i.z), 3.4, 0.8, {"close": 1, "road": 0.8, "sparks": 40})      # (scripts/run_blast.gd)
     Sfx.play("mine_blast", 0.05, 0.0, 1.0, Vector3(i.x, 0.4, i.z))
     hits += 1
     var hurt: float = float(C.hurt) * run.boss.hurts() * lerpf(1.0, Game.ram_factor(), 0.5)      # a good front end takes some of it

@@ -43,6 +43,7 @@ func _end(kind: String, events := [], cash := 0.0) -> RunSummary:
     var run: Node = t.main.current
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     run.prog = run.miles * (1.0 if kind == "arrive" else 0.4)

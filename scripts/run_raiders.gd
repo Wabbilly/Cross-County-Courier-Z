@@ -144,7 +144,7 @@ func tick(dt: float, v: float) -> void:
     if cars.is_empty() and not plan.is_empty() and run.over == "" and run.prog >= float(plan[0].at):
         if run.exits.road_left() < run.mi_per_sec * float(C.quiet_end_seconds):
             plan.clear()      # too close to the depot to start anything
-        elif not run.race.busy() and not run.roadblock.active() and not run.hazards.in_way():
+        elif not run.race.busy() and not run.roadblock.active() and not run.packs.busy() and not run.hazards.in_way():
             var kind: String = plan.pop_front().kind
             if kind == "bike": spawn_pack(test_pack if test_pack > 0 else _pack_size(run.prog))
             else: spawn(kind)

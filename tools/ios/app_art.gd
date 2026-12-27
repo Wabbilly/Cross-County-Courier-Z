@@ -194,7 +194,7 @@ func _zombies(list: Array) -> void:
         crowd.mat.set_shader_parameter("looks", crowd._roll_looks())
         for n in crowd.get_children(): if n is MultiMeshInstance3D: n.custom_aabb = AABB(Vector3(-50, -5, -50), Vector3(100, 50, 100))
     for b in range(2):
-        for l in range(3): crowd._show(crowd.mm[b][l], 0)
+        for l in range(crowd.mm[b].size()): crowd._show(crowd.mm[b][l], 0)
     for q in list:
         var c: Dictionary = ZombieCrowd.kit.bodies[int(q.body)].clips[q.clip]
         var m: MultiMesh = crowd.mm[int(q.body)][0]

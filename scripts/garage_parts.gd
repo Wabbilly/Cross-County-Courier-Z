@@ -13,12 +13,17 @@ const SHORT := {
     "sight": ["Iron sights", "Ring sight", "Reflector", "Scope"],
     "belt": ["Short belt", "Long belt", "Ammo can", "Twin cans"],
     "headgun": ["None", "Pipe guns", "Jacketed .30s", "Heavy .50s", "Twin .50s"],
+    "rocket": ["None", "Stovepipe", "Twin pipes", "Big bore", "Twin big bore"],
+    "warhead": ["Black powder", "Frag case", "Thermite", "Fuel-air"],
+    "rack": ["Loose pair", "Ammo crate", "Side rack", "Trunk rack"],
     "engine": ["Tired 383", "Rebuilt 440", "Tri-carb 440", "Supercharged"],
     "boost": ["No boost", "Nitrous", "Two-stage", "Big bottle"],
     "trans": ["3-speed auto", "4-speed", "Close-ratio", "Race 5-speed"],
     "wheels": ["Steelies", "Mags", "Beadlocks"],
     "tank": ["Stock tank", "Bigger tank", "Fuel cell"],
     "handgun": ["None", "Handgun"], "gloves": ["Bare hands", "Gloves"], "shades": ["None", "Sunglasses"]}
+
+static var trying_head := 0      # which warhead is being looked at: each shows what is new about it
 
 static func short(slot: String, i: int) -> String:
     var names: Array = SHORT.get(slot, [])
@@ -38,12 +43,14 @@ static func number(slot: String, i: int) -> Array:
         "sight": return ["%d%%" % int(round(float(p.hit) * 100.0)), "hits"]
         "belt": return [str(int(p.capacity)), "rounds"]
         "boost": return ["-", "speed"] if float(p.power) <= 0.0 else ["+%d%%" % int(round(float(p.power) * 100.0)), "speed"]
+        "rack": return [str(int(p.shots)), "shots"]
         "trans": return ["%d%%" % int(round(float(p.accel) / float(Game.CFG.slots.trans.parts[0].accel) * 100.0)), "pickup"]
     return ["-", ""]
 
 # What changes when part i goes in: up to two rows of [what, now, then]. The values are the car's, not the part's alone.
 static func changes(slot: String, i: int) -> Array:
     var was: int = Game.fitted(slot)
+    trying_head = i if slot == "warhead" else 0
     var now := _car(slot)
     Game.state.fit[slot] = i
     var then := _car(slot)
@@ -66,6 +73,13 @@ static func _car(slot: String) -> Array:
         "sight": return [["Rounds that hit", pct(Game.gun_hit())], ["Reach", "%d m" % int(Game.gun_range())]]
         "belt": return [["Rounds before it cools", str(int(Game.belt()))]]
         "headgun": return [["Damage a second", "none" if float(p.damage) <= 0.0 else str(int(round(float(p.damage) * float(p.rate) * float(Game.part("ammo").mult))))], ["Ammo a second", "-" if float(p.damage) <= 0.0 else String.num(float(p.rate) * float(p.rounds), 1)]]
+        "rocket": return [["Blast across", "none" if float(p.damage) <= 0.0 else "%d m" % roundi(Game.blast_width())], ["Damage", "none" if float(p.damage) <= 0.0 else str(roundi(Game.rocket_damage() * int(p.tubes)))]]
+        "warhead":
+            var row: Array = ["Damage", str(roundi(Game.rocket_damage() * int(Game.part("rocket").tubes))) if Game.fitted("rocket") > 0 else "×" + String.num(float(p.hard), 2)]
+            if trying_head == 2: row = ["Road burns", "%d s" % int(p.burn) if p.has("burn") else "no"]
+            elif trying_head == 3: row = ["Shakes riders off", "yes" if p.has("shock") else "no"]
+            return [["Blast across", "%d m" % roundi(Game.blast_width()) if Game.fitted("rocket") > 0 else "×" + String.num(float(p.wide), 1)], row]
+        "rack": return [["Shots you carry", str(int(p.shots))], ["To fill it", UI.money(int(p.shots) * Game.shot_price())]]
         "engine": return [["Top speed", pct(Game.top_speed())]]
         "boost": return [["Burst of speed", "none" if float(p.power) <= 0.0 else "+" + pct(float(p.power))], ["Ready every", "-" if float(p.power) <= 0.0 else "%d s" % int(p.cooldown)]]
         "trans": return [["Speed back after a hit", pct(Game.accel() / float(Game.CFG.slots.trans.parts[0].accel))]]

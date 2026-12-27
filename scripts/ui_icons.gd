@@ -4,7 +4,7 @@ extends RefCounted
 # what the messages and hints of a run show, the switches in Settings, and the pin of a part you are saving for.
 
 static func has(id: String) -> bool:
-    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock"]
+    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket"]
 
 static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0
@@ -19,6 +19,12 @@ static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
         c.draw_colored_polygon(v, col)
     var hole := Color("1b1512") if color.get_luminance() > 0.3 else Color("d8d2c2")
     match id:
+        "rocket":
+            fill.call([[8.0, 0.2], [10.5, 3.4], [10.9, 5.8], [10.9, 11.8], [5.1, 11.8], [5.1, 5.8], [5.5, 3.4]], color)
+            fill.call([[5.1, 8.4], [5.1, 12.8], [2.0, 14.2], [2.0, 11.6]], color)
+            fill.call([[10.9, 8.4], [14.0, 11.6], [14.0, 14.2], [10.9, 12.8]], color)
+            fill.call([[6.3, 12.6], [9.7, 12.6], [8.0, 16.0]], Color(color, color.a * 0.7))
+            c.draw_rect(Rect2(p.call(5.1, 5.9), Vector2(5.8, 1.3) * k), hole)
         "swerve":      # hard left, hard right
             line.call([[11.6, 14.6], [11.6, 11.2], [4.4, 7.6], [4.4, 4.0]], 2.2)
             fill.call([[4.4, 0.4], [8.0, 5.2], [0.8, 5.2]], color)

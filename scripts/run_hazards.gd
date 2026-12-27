@@ -135,10 +135,10 @@ func _come() -> void:
 
 # An event is on, or would be before the car is past. Small stuff may lie there while raiders are about, now and then.
 func _busy(e: Dictionary, here: float) -> bool:
-    if run.race.busy() or run.roadblock.active() or run.boss.busy(): return true
+    if run.race.busy() or run.roadblock.active() or run.boss.busy() or run.packs.busy(): return true
     if not e.has("raid"): e.raid = not e.big and rng.randf() < float(C.small.in_raid)
     if run.raiders.busy() and not e.raid: return true
-    for what in [run.race, run.roadblock, run.raiders]:
+    for what in [run.race, run.roadblock, run.packs, run.raiders]:
         var m: float = float(what.due()) * mpm
         if m > here - 1.0 and m < float(e.d) + float(C.room) and not (e.raid and what == run.raiders): return true
     return false
@@ -694,23 +694,27 @@ func blow(g: Dictionary) -> void:
     met_with.blown += 1
     for p in g.parts: if shuts(p, g.lane, 1.0): _send(g, p, at)
     blast(at, float(F.reach))
-    for z in run.zs.duplicate():
-        if z.has("veh") or z.st == "dead": continue
-        if Vector2(z.x - at.x, z.z - at.z).length() < float(F.kills): run._kill(z, true, "ram", z.x - at.x)
+    run.blast.kill(at, float(F.kills))
     if at.z > -float(F.near) and at.z < float(F.near) and absf(at.x - run.car_x) < float(F.near): run._hurt(float(F.hurts), "fire", at.x - run.car_x)
     boom(at)
 
 # ---------- for anything that blows up (rockets): see the top of the file
 # Blows apart what lies in the road within "reach" metres of a point, sets off fuel there, and opens a roadblock. Returns how many pieces went.
-func blast(at: Vector3, reach: float) -> int:
+# o, for a rocket: line = how far across the road it flew: a wreck it hits goes whole as far as it shuts the car's way there, however long it is; fuel = how near fuel has
+# to be to go up with it, if that is further than reach.
+func blast(at: Vector3, reach: float, o := {}) -> int:
     var n := 0
+    var fuel := maxf(reach + 1.0, float(o.get("fuel", 0.0)))
     for g in groups:
+        var whole: bool = o.has("line") and g.parts.any(func(p): return _in_line(p, o.line) and not p.hit and away_from(p, at) < maxf(reach, 2.0))
         for p in g.parts:
-            if p.hit or p.thing.has("low") or away_from(p, at) > reach: continue
+            if p.hit or p.thing.has("low") or (away_from(p, at) > reach and not (whole and _in_line(p, o.line))): continue
             _send(g, p, at)
             n += 1
-        if g.drums and (g.drums.position * FLAT).distance_to(at * FLAT) < reach + 1.0: blow(g)
-    return n + run.roadblock.blast(at, reach)
+        if g.drums and (g.drums.position * FLAT).distance_to(at * FLAT) < fuel: blow(g)
+    return n + run.roadblock.blast(at, reach, run._nearest_lane(o.line) if o.has("line") else -1, fuel)
+
+func _in_line(p: Dictionary, x: float) -> bool: return p.big and p.x + p.wide.y > x - SIDE - 0.4 and p.x + p.wide.x < x + SIDE + 0.4      # does it stand in the way of a car that drives there?
 
 func away_from(p: Dictionary, at: Vector3) -> float:      # metres from a point to the nearest edge of it, on the ground; 0 = the point is in it
     var s: Array = RoadProp.info(p.id).solid
@@ -735,13 +739,9 @@ func _send(g: Dictionary, p: Dictionary, at: Vector3) -> void:
         p.body.material_override = RoadProp.material(p.tint, 0.15, p.black)
     _scatter(p, run.bend.point(Vector3(p.x, 0.9, p.z)), int(B.chunks), 12.0, 1.5)
 
-# What a blast looks and sounds like. size 1 = a barrel of fuel.
+# What a blast looks and sounds like. size 1 = a barrel of fuel. (How any blast looks: scripts/run_blast.gd)
 func boom(at: Vector3, size := 1.0) -> void:
-    var seen: Vector3 = run.bend.point(at + Vector3(0, 0.8, 0))
-    for i in range(3): run.shots.puff(seen + Vector3(0, 0.6 * i, 0), Vector3.ZERO, (4.0 - i) * size, 9.0 * size, 0.16 + 0.05 * i, Color(1.0, 0.9, 0.65, 0.95), false, true)      # the flash
-    for i in range(32): run.shots.puff(seen + Vector3(dice.randf_range(-0.8, 0.8), dice.randf_range(0, 1.0), dice.randf_range(-0.8, 0.8)) * size, Vector3(dice.randf_range(-7, 7), dice.randf_range(2, 10), dice.randf_range(-7, 7)) * size, dice.randf_range(1.2, 2.2) * size, 3.0 * size, dice.randf_range(0.4, 0.95), Color(1.0, dice.randf_range(0.28, 0.55), 0.08, 0.95), true, true)
-    for i in range(12): run.shots.puff(seen + Vector3(dice.randf_range(-1.2, 1.2), dice.randf_range(0.5, 2.0), dice.randf_range(-1.2, 1.2)) * size, Vector3(dice.randf_range(-3, 3), dice.randf_range(3, 7), dice.randf_range(-3, 3)) * size, dice.randf_range(0.8, 1.4) * size, 3.2 * size, dice.randf_range(0.9, 1.6), Color(0.13, 0.12, 0.12, 0.75))
-    Fx.sparks(run, seen, 10.0, 60)
+    run.blast.boom(at, 6.6 * size, 1.0, {"sparks": 60})
     Sfx.play("mine_blast", 0.05, 0.0, 0.85, at)
     run.feel.shake(float(Game.CFG.feel.knock.boost) * 1.4 * size)
 
@@ -750,9 +750,11 @@ func met(a: Vector3, b: Vector3, thick := 0.3) -> Dictionary:
     var best := 2.0
     var out := {}
     var solid := []
+    var front := minf(a.z, b.z) - thick - 1.0      # what lies wholly further on or further back is passed over at once: with a launcher on the car this is asked all the time
+    var back := maxf(a.z, b.z) + thick + 1.0
     for g in groups:
         for p in g.parts:
-            if p.hit or p.thing.has("low") or not p.big: continue
+            if p.hit or p.thing.has("low") or not p.big or p.z + p.near < front or p.z + p.far > back: continue
             var s: Array = RoadProp.info(p.id).solid
             solid.append([AABB(Vector3(s[0], 0.0, s[1]), Vector3(s[2] - s[0], s[4], s[3] - s[1])), Transform3D(Basis(Vector3.UP, p.turn), Vector3(p.x, 0.0, p.z)), p])
         if g.drums: solid.append([AABB(Vector3(-0.7, 0.0, -0.7), Vector3(1.4, 1.2, 1.4)), Transform3D(Basis.IDENTITY, g.drums.position), null])

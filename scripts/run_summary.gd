@@ -284,7 +284,7 @@ func _next() -> void:
     _save_button()
     var bill := Depot.bill()
     var b := UI.go_button("Service, %s" % UI.money(bill) if bill > 0.0 else "Service", "" if bill > 0.0 else "all good")
-    if bill > 0.0: UI.sub_line(b, Depot.rows().filter(func(r): return float(r.cost) >= 0.5).map(func(r): return [r.icon, UI.money(r.cost), UI.DARK_BAD if Depot.low(r.share) else UI.DARK]))
+    if bill > 0.0: UI.sub_line(b, Depot.rows().filter(func(r): return float(r.cost) >= 0.5).map(func(r): return [r.icon, UI.money(r.cost), UI.DARK_BAD if Depot.low(r.share) and r.id != "rockets" else UI.DARK]))
     b.pressed.connect(go.call("garage", {"tab": "service"}))
     frame.sheet.add_child(b)
     if Guide.up(): GuideCard.over(b, "Paid! Now get the car back in shape" if sum.kind == "arrive" and not sum.delivered.is_empty() else "Now get the car back in shape")

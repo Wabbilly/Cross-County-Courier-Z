@@ -12,7 +12,7 @@ const DATA := {
     "size": [20, 30.0],            # letters and height of the card on the road
     "below": 5.0,                  # on the road it stands right under the gauges, and the messages this far below it
     # any danger that is up sends a hint away, but for these: it may stand beside a warning (by its sign) that is about the same thing
-    "beside": {"raider": ["bike", "truck"], "gas": ["pump"], "ammo": ["shell"], "exit": ["pump", "exit"], "roadblock": ["barrier"], "mine": ["mine"], "trailer": ["trailer"]},
+    "beside": {"rocket": ["warn", "barrier", "bike", "truck"], "raider": ["bike", "truck"], "gas": ["pump"], "ammo": ["shell"], "exit": ["pump", "exit"], "roadblock": ["barrier"], "mine": ["mine"], "trailer": ["trailer"]},
     "start": 1.0,                  # seconds into a run before the first one
     "tell": 6.0,                   # how long something that just happened may wait for its turn
     "turned": 0.5, "braked": 0.4, "pushed": 0.7, "fired": 0.5,      # seconds of steering, braking, going faster and firing that count as having got it
@@ -29,6 +29,7 @@ const DATA := {
         {"id": "steer", "icon": "wheel", "text": "Drag the wheel to steer", "keys": "Steer: arrow keys, or drag the wheel", "miles": 1},
         {"id": "swap", "icon": "aim", "text": "Drag to aim, hold FIRE", "keys": "Drag to aim, hold FIRE or space", "miles": 1},
         {"id": "mine", "icon": "mine", "text": "Red ring: a mine lands there", "miles": -1},
+        {"id": "rocket", "icon": "rocket", "text": "Yellow ring: a rocket lands there", "miles": -1},
         {"id": "roadblock", "icon": "barrier", "text": "Roadblock ahead: one lane is open", "miles": 600},
         {"id": "raider", "icon": "bike", "text": "Raiders: shoot them, ram the bikes", "miles": 300},
         {"id": "fire", "icon": "shell", "text": "Hold FIRE to shoot what is ahead", "keys": "Hold FIRE or space to shoot ahead", "miles": 1},
@@ -39,6 +40,7 @@ const DATA := {
         {"id": "bet", "icon": "flag", "text": "First to the banner wins the bet", "miles": 600},
         {"id": "tuck", "icon": "flag", "text": "Tuck in behind it, pass late", "miles": -1},
         {"id": "nitro", "icon": "bolt", "text": "Nitrous is sold under Engine", "miles": 600},
+        {"id": "launcher", "icon": "rocket", "text": "Launchers are sold under Rockets", "miles": -1},
         {"id": "trailer", "icon": "trailer", "text": "A trailer turns slower, burns more gas", "miles": 600},
         {"id": "closed", "icon": "noexit", "text": "Blocked exit: just drive on", "miles": -1},
         {"id": "brake", "icon": "wheelback", "text": "Pull the wheel back to brake", "keys": "Brake: down key, or pull the wheel back", "miles": 1},

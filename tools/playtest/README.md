@@ -26,6 +26,11 @@ What lies in the road (note N56): `hazards.tscn` takes a picture of every kind o
 `--what=semi_side --row=1 --do=pass|hit|scrape|shoot|gun --fuel --die=3`. In `balance.tscn` every RUN line has `lay` (what lay there and what became of it), and `--set=hazards.on:0` is a run without any.
 A run started by hand takes `-- --hazard=pile:barrel`. The trip test: `--only=hazards`.
 
+Rockets, what blows up, and the packs of zombies (note N57): `rockets.tscn` films one shot (`--film=pack|wreck|block|fuel|mine|hauler|front|pass --lch=1..4 --head=0..3 --view=0..4|gun|seat`,
+`--still=20,40` keeps only those frames, `--low=3` as a phone on that picture level gets it). Without a screen `--table` counts how many of a pack each launcher takes and `--cost` times the
+scripts with 0 to 90 zombies on the road; `--draws` prints draw calls and triangles. In `balance.tscn`, `--kit=2:1:3` is the launcher, warhead and rack on the car, `--rockets=never` a player
+who does not use them, and every RUN line has `rockets` and `packs`. A run started by hand takes `-- --fit=rocket:2 --horde` (or `--horde=60`) and `--rocket`. The trip test: `--only=rockets`.
+
 Arrivals and departures: `depart`, `exit_stop` (a stop you must make), `exit_take` (low on gas, off at Albuquerque), `exit_pass`,
 `exit_low` (low on gas and driving on) and `exit_gunner`. `--tow` adds a trailer to any scene. Careers take `--style=home` (only jobs in the
 home region) and `--style=out` (the long haul and what is dropped on its way).

@@ -103,6 +103,7 @@ func _end(kind: String, events: Array, cash_on_road: float, load_it := true) -> 
     var run: Node = main.current
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     run.prog = run.miles * (1.0 if kind == "arrive" else 0.4)
@@ -392,6 +393,55 @@ func at_67_first_garage() -> void:
     await _garage("jobs")
 
 func at_68_settings() -> void: await _garage("jobs", "settings")
+
+# Rockets (note N57): the three pages under the nose, Service's fourth row, and the board after a run
+func _launcher(l: int, head := 0, rack := 1, left := -1) -> void:
+    for q in [["rocket", l], ["warhead", head], ["rack", rack]]:
+        Game.state.owned[q[0]] = range(int(q[1]) + 1)
+        Game.state.fit[q[0]] = int(q[1])
+    Game.state.rockets = Game.rack() if left < 0 else left
+
+func _rockets(slot: String, i := -1) -> void:
+    await _garage("custom", "rockets")
+    main.current.sub["rockets"] = slot
+    if i >= 0: main.current.choice[slot] = i
+    main.current._look_at_tab()
+    main.current.refresh()
+
+func at_70_rockets_first() -> void: await _rockets("rocket")
+
+func at_71_rockets_locked() -> void: await _rockets("warhead")
+
+func at_72_rockets_next() -> void:
+    _launcher(2, 1)
+    Game.state.cash = 1400.0
+    await _rockets("rocket")
+
+func at_73_rockets_last() -> void:
+    _launcher(3, 3, 3)
+    Game.state.cash = 2400.0
+    await _rockets("rocket", 4)
+
+func at_74_rockets_warhead() -> void:
+    _launcher(2, 1)
+    Game.state.cash = 1400.0
+    await _rockets("warhead")
+
+func at_75_rockets_rack() -> void:
+    _launcher(2, 1)
+    await _rockets("rack")
+
+func at_76_rockets_service() -> void:
+    _hurt()
+    _launcher(2, 1, 2, 1)
+    await _garage("service")
+
+func at_76b_ad_rockets_service() -> void: await at_76_rockets_service()      # with --store=mock
+
+func at_77_rockets_arrive() -> void:
+    _hurt()
+    _launcher(2, 1, 2, 1)
+    await _end("arrive", ["Wrecked a raider bike: +$40"], 40.0)
 
 # Part pay on the way (note N49): a long load at its fuel stop, on the map before that, and three of them
 func _long(slot: String, dest: String, name_: String, pay: float) -> Dictionary:

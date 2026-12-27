@@ -40,6 +40,7 @@ func _clear(r: Node) -> void:
     r.zs.clear()
     r.race.at_miles = -1.0
     r.roadblock.at_miles = -1.0
+    r.packs.at_miles = -1.0
     r.raiders.plan.clear()
     r.hazards.clear()
     r.spawn_small = 1e9
@@ -158,6 +159,8 @@ func _moves() -> String:
     if absf(r.roadblock.at_miles - here) > 0.001 or float(r.raiders.plan[0].at) < here + mps * 19.0: return "the wrong event was brought forward"
     # one that would have been dropped for want of road stays dropped
     var lane: float = float(r.exits.next.from) / r.ramps.mpm
+    Game.state.fit.rocket = 1      # (a pack only comes for who has a rocket)
+    Game.state.rockets = 1
     for k in RunDirector.EVENTS:
         _clear(r)
         var need: float = d._event(k).needs()
@@ -167,6 +170,7 @@ func _moves() -> String:
             else: d._event(k).at_miles = at
             r.prog = at - mps * 10.0
             if (d.next_event() == k) != (more > 0.0): return "a %s with %d seconds to spare: %s" % [k, int(more), "made up" if more < 0.0 else "not brought"]
+    Game.state.fit.rocket = 0
     r.prog = here
     if float(r.raiders.needs()) < 16.0: return "raiders may come in the last %d seconds" % int(r.raiders.needs())
     # pickups: brought forward or not, a run gets the same ones
@@ -372,6 +376,10 @@ func _log() -> String:
         r.director.quiet = 12.0
         r.kills += 1
         r.director.struck = true
+        if how == "wreck":      # (a launcher on the car, and a pack: the log says how the phone did meanwhile)
+            for slot in ["rocket", "rack"]: Game.state.fit[slot] = 1
+            r.packs.form(200.0, 12)
+            await t._frames(12)
         await t._frames(3)
         if how == "wreck": Game.state.health = 0.01
         if how == "wreck": r._hurt(5.0, "gunfire", 1.0)
@@ -385,6 +393,7 @@ func _log() -> String:
     if runs.size() != runs0 + 2: return "%d runs in the log after two" % (runs.size() - runs0)
     for want in ["out of gas", "ram_big", "Flagstaff to Albuquerque", "last town", "longest 12"]: if not runs[-2].contains(want): return "the log does not say %s:\n%s" % [want, runs[-2]]
     if not runs[-1].contains("wrecked") or not runs[-1].contains("last hit: gunfire"): return "the log does not say why the car was lost:\n%s" % runs[-1]
+    if not runs[-2].contains("rockets: no launcher") or not runs[-1].contains("1 packs met with 12 in them") or not runs[-1].contains("While one was out"): return "the log does not say how a pack went:\n%s" % runs[-1]
     if not "log-runs.txt".match("log-*"): return "the Mac does not fetch it"
     if phone:
         for i in range(20): FileAccess.open("user://perf/log-9%02d.csv" % i, FileAccess.WRITE).store_string("x")

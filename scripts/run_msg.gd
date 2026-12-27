@@ -13,7 +13,7 @@ const TONE := {"danger": Color("f0b41c"), "warn": Color("f0b41c"), "good": Color
 const LOOK := [
     ["VIEW: ", "eye", "info"], ["HOLDS ", "gate", "danger"], ["LAST EXIT", "exit", "warn"], ["IS OPEN", "gate", "good"], ["+$", "coin", "good"], ["-$", "coin", "info"], ["PAINT", "star", "good"], ["DEPOT", "exit", "good"],
     ["OUT OF GAS", "pump", "danger"], ["LOW FUEL", "pump", "danger"], ["LOW GAS", "pump", "danger"], ["TOO LITTLE GAS", "pump", "danger"], ["TANK FULL", "pump", "good"], ["GAS +", "pump", "good"],
-    ["OUT OF AMMO", "shell", "danger"], ["AMMO +", "shell", "good"], ["NITROUS", "bolt", "info"], ["TOW TRUCK", "tow", "info"], ["TURNING BACK", "exit", "info"],
+    ["PACK AHEAD", "warn", "danger"], ["ROCKET +", "rocket", "good"], ["NO ROCKETS", "rocket", "info"], ["OUT OF AMMO", "shell", "danger"], ["AMMO +", "shell", "good"], ["NITROUS", "bolt", "info"], ["TOW TRUCK", "tow", "info"], ["TURNING BACK", "exit", "info"],
     ["NO MORE", "check", "good"], ["GONE", "check", "good"], ["TIRE FIXED", "check", "good"], ["FELL OFF", "check", "good"], ["HE MISSED", "check", "good"], ["BLOWN OPEN", "check", "good"], ["ARMOR IS COMING OFF", "check", "good"],
     ["OUTLASTED", "check", "good"], ["OUTRAN", "check", "good"], ["HELD OFF", "check", "good"], ["BROKE OFF", "check", "good"], ["GAVE UP", "check", "good"],
     ["YOU WON", "flag", "good"], ["YOU LOST", "flag", "info"], ["GO!", "flag", "good"], ["FLOOR IT", "flag", "good"], ["ROADSTER", "flag", "info"],

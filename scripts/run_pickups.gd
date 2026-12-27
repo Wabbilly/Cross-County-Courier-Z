@@ -121,7 +121,8 @@ func _take(it: Dictionary) -> void:
             var r: float = minf(float(Game.CFG.pickups.ammo.rounds) * Game.perk("pickup"), float(Game.CFG.ammo_max) - float(Game.state.ammo))
             Game.state.ammo = float(Game.state.ammo) + r
             run.taken.ammo += r
-            run._say("AMMO +%d" % int(r), 1.6)
+            var rockets := Game.add_rockets(int(Game.CFG.rockets.crate))      # and a rocket, if there is a launcher and room in the rack
+            run._say("AMMO +%d%s" % [int(r), " · ROCKET +%d" % rockets if rockets > 0 else ""], 1.6)
         "paint":
             var p: Dictionary = Game.CFG.paints[paint_index]
             var done: bool = Game.add_paint_can(paint_index)

@@ -21,8 +21,8 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
 - The test app is the preset `iOS Test`: app ID `com.wabbilly.crosscountrycourierz.test`, name Courier Z Test, feature
   `phonetest`. The preset `iOS` is the release and leaves the folder `phone_test/` out. The trip test checks both.
 - In the test app: a readout (frames a second now and the worst of the last 5 seconds, frame time, the share of the scripts
-  and of drawing, draw calls, triangles, memory, build stamp). A tap hides it. "Test ride" plays 18 scenes by itself and then
-  leaves out one thing at a time (shadows, dash, scenery ...) to see what costs what, about five minutes in all. "10 min"
+  and of drawing, draw calls, triangles, memory, build stamp). A tap hides it. "Test ride" plays 22 scenes by itself and then
+  leaves out one thing at a time (shadows, dash, scenery ...) to see what costs what, about six minutes in all. "10 min"
   drives for ten minutes and writes a line for every 45 seconds, for heat and battery. The player's game is not touched.
 - Since Dec 22 the log and the table also hold every frame over 25 ms, with what happened in it (`phone_test/watch.gd`: buttons, sounds, buzzes, what was
   built or read) and who took the time: scripts, drawing, or waiting. The loading times are the game's own; what the ride needs to set a scene up stands beside them.

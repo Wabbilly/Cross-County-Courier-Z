@@ -260,6 +260,7 @@ func _over_mile_38(travel: RefCounted) -> String:
     run.hazards.clear()
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.prog = 36.0
     for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()

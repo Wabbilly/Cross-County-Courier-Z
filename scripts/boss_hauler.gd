@@ -220,9 +220,7 @@ func break_spot(k: String) -> void:
     s.tg.st = "dead"
     EnemyParts.weak(rig, k, "destroyed")
     var at: Vector3 = run.bend.point(rig.part("Hit_" + k).global_position)
-    for i in range(16): run.shots.puff(at, Vector3(randf_range(-5, 5), randf_range(0, 7), randf_range(-2, 7)), randf_range(0.5, 1.1), 2.4, randf_range(0.25, 0.6), Color(1.0, randf_range(0.35, 0.65), 0.12, 0.95), true, true)
-    for i in range(7): run.shots.puff(at, Vector3(randf_range(-2, 2), randf_range(1, 5), randf_range(0, 3)), 0.7, 2.6, randf_range(0.6, 1.2), Color(0.2, 0.19, 0.18, 0.7))
-    Fx.sparks(run, at, own, 34)
+    run.blast.boom(rig.part("Hit_" + k).global_position - Vector3(0, 0.6, 0), 2.6, 0.55, {"close": 1, "road": 0.4, "air": 1, "sparks": 34})      # (scripts/run_blast.gd)
     run.feel.shake(0.4)
     if k.begins_with("Wheel"):
         Sfx.play("tire_pop", 0.05, 0.0, 0.8, Vector3(s.tg.x, 0.5, s.tg.z))

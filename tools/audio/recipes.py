@@ -32,6 +32,19 @@ def mix(*parts):
     for c, d, g in parts:
         c = c * 10 ** ((-20 - loud(c) + g) / 20); s = int(d * SR); o[s:s + len(c)] += c
     return o
+def made(f, a=0., b=None, fa=.002, fb=.05, hi=None, lo=None, k=1.0):
+    """A stretch of a sound the game already has, for one that is put together from those: no new recording, and what it was made from counts for this one as well."""
+    import json, os
+    here = os.path.dirname(os.path.abspath(__file__)); USED.extend(json.load(open(here + '/built.json'))[f]['from'])
+    x = load(f'{here}/../../assets/audio/{f}')[int(a * SR):int(b * SR) if b else None]
+    if hi: x = hp(x, hi)
+    if lo: x = lp(x, lo)
+    return fade(pitch(x, k), fa, fb)
+def away(x, a, b, top=15000, low=900):
+    """It flies off: from a to b seconds the high end goes out of it, from under top Hz to under low."""
+    n = 1024; f, t, Z = S.stft(x, SR, nperseg=n, noverlap=n * 3 // 4); cut_ = top * (low / top) ** np.clip((t - a) / (b - a), 0, 1)
+    return S.istft(Z / np.sqrt(1 + (f[:, None] / cut_[None, :]) ** 4), SR, nperseg=n, noverlap=n * 3 // 4)[1][:len(x)]
+def _rocket(blast, k, throw): return lambda: fade(mix((made(blast, 0, .3, hi=110, fb=.22, k=1.45), 0, 0), (away(glide(made('boost.ogg', 0, 1.5, .002, .8, hi=260), 1.3 * k, .72 * k, .7), .12, 1.0), .012, 1), (made(throw, 0, .3, hi=500, fb=.2, k=1.3 * k), 0, -9)), .001, .5)
 def body_tail(i, t, body, tail_at, tail, hi=70, k=1.0):
     """A shot out of a burst: its own start, then the tail the last shot of the burst was free to have."""
     x = hp(raw(i), hi); s = at(x, t, .03) - 120; e = at(x, tail_at, .03) - 120; n = int(body * SR); c = int(.02 * SR)
@@ -131,6 +144,8 @@ SOUNDS = {
     'grab': [lambda: mix((cut(386404, .03, .35, hi=70, b=.25, k=1.2), 0, 0), (cut(405651, .8, .25, hi=200, b=.15), .02, -5)), lambda: mix((cut(340494, .49, .3, hi=70, b=.2, k=.8), 0, 0), (cut(405651, 1.22, .2, hi=200, b=.15), .03, -5)), lambda: mix((cut(386404, .03, .35, hi=70, b=.25, k=1.05), 0, 0), (cut(340494, .83, .2, hi=200, b=.15), .04, -4))],
     'bat_hit': [lambda t=t, w=w, k=k: mix((cut(w, .005, .3, hi=90, b=.2, k=k), 0, 0), (cut(340583, t, .4, hi=120, b=.3, k=1.1), .001, 1), (part(60007, .02, .12, .01, .03, hi=150), -0.0, -8)) for t, w, k in ((.25, 406278, .8), (1.05, 406271, .9), (2.92, 406278, .72))],
     # -------------------------------------------------------------- fire, mines, oil
+    'rocket_launch': [_rocket('mine_blast_1.ogg', 1.0, 'bottle_throw_1.ogg'), _rocket('mine_blast_2.ogg', 1.07, 'bottle_throw_2.ogg')],
+    'rocket_load': [lambda: mix((made('gun_deploy.ogg', .0, .24, hi=200, fb=.06, k=.86), 0, -2), (made('headgun_deploy.ogg', .155, .38, hi=90, fb=.14, k=.72), .3, 0), (made('bat_hit_1.ogg', 0, .16, hi=60, lo=900, fb=.1, k=.8), .3, -4))],
     'bottle_throw': [lambda: cut(60007, .03, .3, hi=90, b=.15, k=.8), lambda: cut(395265, .02, .3, hi=90, b=.15, k=.75)],
     'bottle_burst': [lambda g=g, t=t: mix((cut(g, t, .9, hi=150, b=.6), 0, 0), (cut(386163, .02, 1.7, hi=50, b=1.0, k=.8), .03, 0), (cut(386165, .02, 1.4, hi=50, b=.9, k=.75), .09, -3)) for g, t in ((401619, .06), (401619, 1.37), (273647, .59))],
     'mine_drop': [lambda: mix((cut(369924, 2.25, .5, hi=70, b=.35, k=1.1), 0, 0), (cut(386204, .03, .15, hi=300, b=.06), .34, -4))],
@@ -218,7 +233,8 @@ ABOUT = [
         ('engine_t3_idle', 'T3 engine, idle', 'rolling slowly'), ('engine_t3', 'T3 engine, pulling', 'driving'), ('engine_t3_off', 'T3 engine, easing off', 'braking, coasting'), ('engine_t4_idle', 'T4 engine, idle', 'rolling slowly'), ('engine_t4', 'T4 engine, pulling', 'driving'), ('engine_t4_off', 'T4 engine, easing off', 'braking, coasting'), ('blower', 'Blower whine', 'on top of the T4 engine'),
         ('gear', 'Gear change', 'changing up'), ('boost', 'Nitrous hit', 'the NOS button'), ('boost_burn', 'Nitrous burning', 'while the boost lasts'), ('skid', 'Tire skid', 'hard swerves and hard braking'), ('gravel', 'Gravel', 'tires on the shoulder'), ('wind', 'Wind', 'louder with speed')]),
     ('Your guns', [('mg_t1', 'Machine gun T1', 'salvaged .30 cal'), ('mg_t2', 'Machine gun T2', 'rebuilt .30 cal'), ('mg_t3', 'Machine gun T3', 'heavy-barrel .50'), ('mg_t4', 'Machine gun T4', 'twin-feed .50'), ('headgun_t1', 'Headlight guns T1', 'front guns'), ('headgun_t2', 'Headlight guns T2', 'front guns'), ('headgun_t3', 'Headlight guns T3', 'front guns'), ('headgun_t4', 'Headlight guns T4', 'front guns'),
-        ('headgun_deploy', 'Headlight guns come out', 'front guns'), ('gun_deploy', 'Main gun swings out', 'the gunner deploys or stows it'), ('pistol', 'Handgun', 'driver, gunner, armed passenger'), ('casing', 'Brass casing', 'after machine gun rounds'), ('empty', 'Dry fire', 'FIRE with no ammo')]),
+        ('headgun_deploy', 'Headlight guns come out', 'front guns'), ('gun_deploy', 'Main gun swings out', 'the gunner deploys or stows it'), ('pistol', 'Handgun', 'driver, gunner, armed passenger'), ('casing', 'Brass casing', 'after machine gun rounds'), ('empty', 'Dry fire', 'FIRE with no ammo'),
+        ('rocket_launch', 'Rocket leaves its tube', 'the rocket button'), ('rocket_load', 'The next rocket goes in', 'just before the rocket button lights up again')]),
     ('Impacts', [('hit', 'Car hits a zombie', 'small zombie'), ('big_hit', 'Car hits a big zombie', 'big zombie'), ('crash', 'Crash', 'roadblock, head-on, wreck'), ('ram_metal', 'Metal on metal', 'trading paint, rammed from behind'), ('panel_tear', 'Panel tears off', 'your car and raiders'), ('glass_crack', 'Glass cracks', 'a window cracks'), ('glass_shatter', 'Glass shatters', 'a window goes'), ('bullet_metal', 'Bullet on metal', 'hits on raiders and on you'), ('bullet_glass', 'Bullet on glass', 'waiting for a caller'), ('ricochet', 'Ricochet', 'raider gunfire'), ('body_thud', 'Body hits the road', 'ragdolls'),
         ('tire_pop', 'Tire goes', 'waiting for a caller'), ('caltrops', 'Caltrops', 'waiting for a caller'), ('oil', 'Oil spilled', 'waiting for a caller'), ('mine_drop', 'Mine dropped', 'boss'), ('mine_blast', 'Mine goes off', 'boss')]),
     ('Zombies', [('groan', 'Groan', 'zombies near the car'), ('big_groan', 'Big zombie groan', 'big ones near the car'), ('zombie_attack', 'Attack', 'grabs the car'), ('grab', 'Hands on the car', 'grabs car or trailer')]),

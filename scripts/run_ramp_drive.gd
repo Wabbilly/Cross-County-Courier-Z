@@ -218,7 +218,7 @@ func drive(dt: float) -> bool:
     run.rig.crew.steer_goal = 0.0
     run.rig.crew.roll(v * dt)
     run._fade_tracers(dt)
-    for e in [run.pickups, run.race, run.roadblock, run.raiders, run.hazards]: e.tick(dt, by)
+    for e in [run.shots, run.pickups, run.race, run.roadblock, run.raiders, run.hazards, run.rockets, run.blast]: e.tick(dt, by)      # (what is in the air comes down)
     if doing == "" and run.hud.has("done"): return true
     run._camera(1.0)
     run.crowd.tick(dt, by)

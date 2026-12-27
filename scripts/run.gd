@@ -89,6 +89,9 @@ var boss := RunBoss.new()       # the one who holds the road into a region (scri
 var director := RunDirector.new()      # brings the next thing forward when the road has been quiet too long (scripts/run_director.gd)
 var guide: RunGuide             # a new player's first run, step by step (scripts/run_guide.gd); idle on every other
 var wreck := RunWreck.new()     # what losing the car looks like (scripts/run_wreck.gd)
+var blast := RunBlast.new()     # what everything that blows up looks like, and who goes with it (scripts/run_blast.gd)
+var rockets := RunRockets.new() # the rockets from under the nose (scripts/run_rockets.gd)
+var packs := RunPacks.new()     # a pack of zombies right across the road, for who has a launcher (scripts/run_packs.gd)
 var shots: RunShots             # brass, sparks, the hot barrel, the aiming mark
 var trailer_grabs := 0
 var groan_t := 2.0
@@ -165,6 +168,12 @@ func _ready() -> void:
     shots = RunShots.new()
     add_child(shots)
     shots.setup(self)
+    add_child(blast)
+    blast.setup(self)
+    add_child(rockets)
+    rockets.setup(self)
+    add_child(packs)
+    packs.setup(self)
     add_child(depots)
     depots.setup(self)
     add_child(exits)
@@ -362,6 +371,7 @@ func _unhandled_input(ev: InputEvent) -> void:      # the other keys: Space fire
     if ev is InputEventKey and ev.pressed and not ev.echo:
         if ev.keycode == KEY_TAB or ev.keycode == KEY_G: hud_ctl.tap("swap")
         if ev.keycode == KEY_SHIFT or ev.keycode == KEY_B: _boost()
+        if ev.keycode == KEY_R: rockets.fire()
         if ev.keycode == KEY_V: hud_ctl.tap("eye")
         if ev.keycode == KEY_P or ev.keycode == KEY_ESCAPE: hud_ctl.tap("pause")
 
@@ -453,6 +463,16 @@ func _kill(z: Dictionary, mine := true, how := "shot", side := 0.0) -> void:
         kills += 1
     crowd.fall(z, how, side)
     Sfx.soon(float(Game.SOUND_MIX.thud_after), "body_thud", 0.12, 0.08, 0.8 if z.big else 1.0, Vector3(z.x, 0.3, z.z))
+
+# A blast takes all of these at once (scripts/run_blast.gd, scripts/run_rockets.gd): they die together and fly out from its middle, which costs far less than one by one.
+func blown(who: Array, at: Vector3, r: float) -> void:
+    who = who.filter(func(z): return z.st != "dead" and not z.has("veh"))
+    for z in who:
+        if z.st == "grabT": trailer_grabs -= 1
+        z.st = "dead"
+    kills += who.size()
+    crowd.blown(who, at, r)
+    for i in range(mini(who.size(), 4)): Sfx.soon(float(Game.SOUND_MIX.thud_after) * (1.0 + i), "body_thud", 0.14, 0.08, 0.8 if who[i].big else 1.0, Vector3(who[i].x, 0.3, who[i].z))
 
 func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets hold of the car's side
     z.st = "grab"
@@ -629,7 +649,7 @@ func _process(dt: float) -> void:
     # ----- spawns
     if over == "" and not calm:
         _danger()
-        var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0) * boss.crowd()
+        var ramp := (1.0 + exits.share() * float(R.spawn_ramp)) * (0.0 if exits.quiet() else 1.0) * boss.crowd() * packs.crowd()
         ramp = director.crowd(ramp, dt)
         spawn_small -= dt * float(C.small_rate) * ramp * threat_n * rush()
         if spawn_small <= 0.0:
@@ -721,6 +741,9 @@ func _process(dt: float) -> void:
     raiders.tick(dt, v)
     hazards.tick(dt, v)
     boss.tick(dt, v)
+    packs.tick(dt, v)
+    rockets.tick(dt, v)
+    blast.tick(dt, v)      # (last of these: whatever went off in this frame shows in it)
     # ----- scenery and signs (scripts/run_scenery.gd, scripts/run_signs.gd): both follow the miles driven
     scenery.tick(dt)
     signs.tick(dt)
@@ -971,6 +994,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             zs.clear()
             race.at_miles = -1.0
             roadblock.at_miles = -1.0
+            packs.at_miles = -1.0
             raiders.plan.clear()
             hazards.clear()
             for kind in pickups.timers: pickups.timers[kind] = 1e9
@@ -996,6 +1020,8 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             if rd.size() > 2: raiders.test_dir = rd[2]
             if rd.size() > 3: raiders.test_moves = Array(rd[3].split("+"))
         if a.begins_with("--pack="): raiders.test_pack = int(a.trim_prefix("--pack="))      # --raider=bike --pack=5
+        if a == "--horde" or a.begins_with("--horde="): packs.form(110.0, int(a.get_slice("=", 1)) if "=" in a else 0)      # --fit=rocket:2 --horde  a pack of zombies across the road now (note N57), --horde=60 that many
+        if a == "--rocket": rockets.fire()
         if a == "--noammo": Game.state.ammo = 0.0
         if a == "--nogas": Game.state.gas = 0.05
         if a == "--pause": _pause()

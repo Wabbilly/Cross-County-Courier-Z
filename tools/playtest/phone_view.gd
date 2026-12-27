@@ -6,7 +6,8 @@ extends Node
 const Pictures := preload("res://phone_test/pictures.gd")
 
 # road "A:B@mile". view: chase, close, high, bumper, driver, gunner, seat. play: empty or full (zombies all round, a technical, bodies on the road).
-# lies: a wreck in the road ahead (CFG.hazards.kinds). ground: at least so much of the picture has to be ground. even: film it as well
+# lies: a wreck in the road ahead (CFG.hazards.kinds). kit: launcher, warhead and rack on the car. pack: zombies across the road so many metres ahead when it starts, and
+# fire: a rocket into them right away, and so many frames more until the picture (note N57). ground: at least so much of the picture has to be ground. even: film it as well
 const SPOTS := [
     {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
     {"id": "redrock_gun", "road": "FLG:GAL@95", "view": "gunner", "ground": 0.05},
@@ -22,6 +23,8 @@ const SPOTS := [
     {"id": "fight", "road": "HOU:MSY@55", "view": "chase", "play": "full", "ground": 0.03},
     {"id": "fight_gun", "road": "HOU:MSY@55", "view": "gunner", "play": "full", "ground": 0.03},
     {"id": "wreck", "road": "DEN:SLN@200", "view": "chase", "lies": "heli", "ground": 0.02},      # what lies in the road, with its smoke and the fuel in front
+    {"id": "pack", "road": "GJT:DEN@120", "view": "chase", "kit": [2, 1, 1], "pack": 62.0, "ground": 0.02},      # with the ring where a rocket would land, and the button
+    {"id": "blast", "road": "DEN:SLN@200", "view": "chase", "kit": [4, 3, 3], "pack": 66.0, "fire": 30, "ground": 0.01},      # both trails, and the largest there is going up
     {"id": "even", "road": "FLG:GAL@85", "view": "chase", "ground": 0.05, "even": true},      # (here the car is past metre 1,024 of the road's 1,600)
     {"id": "garage", "screen": "garage"},
     {"id": "map", "screen": "map"},
@@ -66,11 +69,14 @@ func _spot(s: Dictionary) -> void:
     if s.has("screen"): main.go(s.screen)
     else: run = _road(s)
     RenderingServer.render_loop_enabled = false      # (nobody sees these, and they cost most of the time)
+    if s.has("fire"):
+        run.rockets.fire()
+        await _frames(int(s.fire))
     await _frames(45 if s.has("screen") or s.get("play", "") == "full" else 30)
     if run and s.get("play", "") != "full": run.prog = float(String(s.road).get_slice("@", 1))
     RenderingServer.render_loop_enabled = true
     await _frames(4)
-    if run: run.hud_ctl.visible = s.get("play", "") == "full"
+    if run: run.hud_ctl.visible = s.get("play", "") == "full" or s.has("pack")
     get_tree().paused = true      # the same moment for the picture and for the measuring
     var img := await Pictures.now(get_viewport())
     get_tree().paused = false
@@ -87,6 +93,11 @@ func _road(s: Dictionary) -> Node:
     Game.state.gas = Game.tank_gal()
     Game.state.ammo = float(Game.CFG.ammo_max)
     Game.pending_run = Game.route(ends[0], ends[1])
+    if s.has("kit"):
+        for q in [["rocket", 0], ["warhead", 1], ["rack", 2]]:
+            Game.state.owned[q[0]] = range(int(s.kit[q[1]]) + 1)
+            Game.state.fit[q[0]] = int(s.kit[q[1]])
+        Game.state.rockets = Game.rack()
     main.go("run")
     var run: Node = main.current
     run.crowd.rng.seed = 7      # (its dice are thrown anew for every run: here the zombies look the same both times)
@@ -94,6 +105,7 @@ func _road(s: Dictionary) -> Node:
     run.calm = s.get("play", "") != "full"
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
@@ -106,6 +118,9 @@ func _road(s: Dictionary) -> Node:
         run._swap_seat()
         run.gun_view = 1 if s.view == "seat" else 0
     else: run.cam_view = int(VIEWS[s.view])
+    if s.has("pack"):
+        for x in [run.packs, run.rockets, run.blast]: x.rng.seed = 7
+        run.packs.form(float(s.pack))
     if s.has("lies"): run.hazards.put({"d": 0.0, "big": true, "kind": s.lies, "seed": 7919, "look": run.scenery.look_now()}, -42.0, {"row": [0, 1], "barrel": true, "crowd": false})
     if s.get("play", "") == "full":
         run.raiders.force("technical")

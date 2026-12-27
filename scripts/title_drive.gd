@@ -25,6 +25,7 @@ func _ready() -> void:
     raiders.plan.clear()
     race.at_miles = -1.0
     roadblock.at_miles = -1.0
+    packs.at_miles = -1.0
     for kind in pickups.timers: pickups.timers[kind] = 1e9
     from = miles * float(T.start)
     prog = from

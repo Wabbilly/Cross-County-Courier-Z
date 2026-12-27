@@ -48,6 +48,7 @@ func _clear(r: Node) -> void:
     r.zs.clear()
     r.race.at_miles = -1.0
     r.roadblock.at_miles = -1.0
+    r.packs.at_miles = -1.0
     r.raiders.plan.clear()
     r.hazards.clear()
     r.hazards.last = {true: -INF, false: -INF}

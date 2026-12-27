@@ -8,10 +8,14 @@ extends RefCounted
 static func rows() -> Array:
     var c: Dictionary = Game.fill_cost()
     var s: Dictionary = Game.state
-    return [
+    var out := [
         {"id": "health", "icon": "heart", "name": "Health", "has": ceilf(float(s.health)), "full": Game.max_health(), "share": float(s.health) / Game.max_health(), "cost": float(c.repair), "does": "Fix"},
         {"id": "gas", "icon": "pump", "name": "Gas", "has": Game.range_miles(), "full": Game.full_range(), "share": float(s.gas) / Game.tank_gal(), "cost": float(c.gas), "does": "Fill"},
         {"id": "ammo", "icon": "shell", "name": "Ammo", "has": float(s.ammo), "full": float(Game.CFG.ammo_max), "share": float(s.ammo) / float(Game.CFG.ammo_max), "cost": float(c.ammo), "does": "Load"}]
+    if Game.rack() > 0:      # (only for who has a launcher)
+        var left := Game.rockets_left()
+        out.append({"id": "rockets", "icon": "rocket", "name": "Rockets", "has": float(left), "full": float(Game.rack()), "share": float(left) / Game.rack(), "cost": (Game.rack() - left) * Game.shot_price(), "does": "Load"})
+    return out
 
 static func bill() -> float:
     var total := 0.0
@@ -25,6 +29,7 @@ static func fill(id: String) -> void:
         "health": Game.repair()
         "gas": Game.buy_gas(Game.tank_gal())
         "ammo": Game.buy_ammo()
+        "rockets": Game.buy_rockets()
 
 # ---------- what you can afford (note N35)
 # The dearest upgrade on sale here that the cash still covers once Service is paid, or {}: {gid, slot, i, name, cost}, or {extra, name, cost} for
@@ -156,8 +161,8 @@ static func take(jobs: Array) -> void:      # the trailer first: it is what the 
         for j in jobs:
             if (j.slot == "trailer") == trailers: Game.take_job(int(j.id))
 
-# What makes a trip a rough one (note N34): health or ammo under half, by share. Gas is bought by the Drive button anyway.
-static func rough() -> Array: return rows().filter(func(r): return r.id != "gas" and low(r.share))
+# What makes a trip a rough one (note N34): health or ammo under half, by share. Gas is bought by the Drive button anyway, and nobody needs rockets to get there.
+static func rough() -> Array: return rows().filter(func(r): return not r.id in ["gas", "rockets"] and low(r.share))
 
 # ---------- for watching an ad (scripts/store.gd)
 # The boosted take (note N41): what a haul of this many dollars would pay on top, and what the button is called. {} when it is not worth an ad.
@@ -182,5 +187,6 @@ static func fill_free(id: String) -> void:
             Game.state.holed = false
         "gas": Game.state.gas = Game.tank_gal()
         "ammo": Game.state.ammo = float(Game.CFG.ammo_max)
+        "rockets": Game.state.rockets = Game.rack()
     Game.state.free_used.append(id)
     Game.save_game()

@@ -187,11 +187,11 @@ func setup(r: Node) -> void:
     dice.seed = randi()
     for x in run.ramps.list:
         if x.kind == "off" and String(x.name) == EXIT: exit = x
-    for e in [run.race, run.roadblock]:
+    for e in [run.race, run.roadblock, run.packs]:
         if holds(run.exits.at_part if run.exits.parts.size() > 0 else 0): e.at_miles = -1.0
     if holds(0): run.raiders.plan.clear()
 
-# The stretch between two depots he is on is his alone: no race, roadblock or other raiders.
+# The stretch between two depots he is on is his alone: no race, roadblock, pack or other raiders.
 func holds(part: int) -> bool:
     if G.is_empty(): return false
     var s: Dictionary = Game.stretches(run.run)[part]
@@ -794,13 +794,11 @@ func _lay_wreck(dt: float) -> void:      # it slides on, the trailer goes over
     if hauler.own > 3.0 and fposmod(end_t, 0.09) < dt: sparks(box.global_transform * Vector3(-8.0, -1.0, 1.2 * away))
 
 func _boom() -> void:
-    var at: Vector3 = run.bend.point(Vector3(hauler.x, 2.0, hauler.z + 3.0))
     for k in hauler.spots: EnemyParts.weak(hauler.rig, k, "destroyed")
     hauler.rig.set_state("wrecked", run, run.road_v())
-    for i in range(4): run.shots.puff(at + Vector3(0, 0.8 * i, 1.5 * i), Vector3.ZERO, 6.0 - i, 13.0, 0.18 + 0.06 * i, Color(1.0, 0.9, 0.65, 0.95), false, true)
-    for i in range(40): run.shots.puff(at + Vector3(randf_range(-1.5, 1.5), randf_range(-1, 2), randf_range(-5, 6)), Vector3(randf_range(-9, 9), randf_range(3, 14), randf_range(-8, 8)), randf_range(1.6, 3.2), 3.6, randf_range(0.5, 1.2), Color(1.0, randf_range(0.28, 0.6), 0.08, 0.95), false, true)
-    for i in range(16): run.shots.puff(at + Vector3(randf_range(-2, 2), randf_range(0.5, 3.0), randf_range(-5, 6)), Vector3(randf_range(-3, 3), randf_range(4, 9), randf_range(-3, 3)), randf_range(1.6, 2.8), 4.0, randf_range(1.2, 2.2), Color(0.13, 0.12, 0.12, 0.75), false)
-    Fx.sparks(run, at, hauler.own, 70)
+    run.blast.boom(Vector3(hauler.x, 0.8, hauler.z + 4.0), 10.0, 0.7, {"close": 1, "road": 0.3, "air": 1, "sparks": 70})      # the trailer (scripts/run_blast.gd)
+    for q in [[-4.5, 9.0, 0.2], [2.0, 7.0, 0.5]]:      # then the cab, and what was left in the trailer
+        run.blast.go(Vector3(hauler.x, 0.8, hauler.z + q[0]), q[1], 0.7, {"close": 1, "road": 0.3, "air": 1, "wait": q[2]})
     run.feel.shake(1.0)
     Sfx.play("mine_blast", 0.03, 0.0, 0.75, Vector3(hauler.x, 1.0, hauler.z))
     Sfx.play("crash", 0.03, 0.0, 0.75, Vector3(hauler.x, 1.0, hauler.z))

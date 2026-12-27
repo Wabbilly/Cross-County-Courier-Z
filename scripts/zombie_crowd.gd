@@ -2,27 +2,31 @@ class_name ZombieCrowd
 extends Node3D
 # Draws every zombie in a run, moves their bodies and throws them about when they die. The run (scripts/run.gd) decides where each one is
 # and what state it is in; this decides what that looks like. Nothing here changes the game.
-# - No zombie owns a mesh. There are two bodies (small, big) at three levels of detail, so the whole crowd is at most six draws plus
-#   shadows, however many there are. scripts/zombie.gdshader poses and colours each one.
+# - No zombie owns a mesh. There are two bodies (small, big) at four levels of detail, so the whole crowd is at most eight draws plus
+#   shadows, however many there are: a pack of a hundred (scripts/run_packs.gd) is no more draws than three. scripts/zombie.gdshader poses and colours each one.
 # - Looks are rolled once per run from data/zombies.json (the colours come from the Dev Tool's People tab) and handed out at random.
-# - Clips are baked; the dead go to a small pool of ragdolls (scripts/zombie_ragdoll.gd), CFG.zombies.ragdolls at once at most.
+# - Clips are baked; the dead go to a small pool of ragdolls (scripts/zombie_ragdoll.gd), CFG.zombies.ragdolls at once at most. When a blast takes many at once,
+#   and when one is shot down far off with the pool in use, the rest play falls that were recorded from the same ragdolls: poses in the same picture, no physics.
 
-const MAX := 64                 # instances per mesh: far more than a run puts on screen
+const MAX := 128                # instances per mesh: a whole pack, with room to spare
 const LOOKS := 64
 const COLS := 18
 const LIVE := 1000              # pose rows from here up are ragdolls
+const AHEAD := CarRig.ON_CAR | CarRig.ON_NOSE | CarRig.ON_CABIN | CarRig.ON_SHOULDER | CarRig.ON_SEAT      # seen from every camera but not in the driver's mirror
 
 static var kit := {}            # meshes, poses and the JSON, loaded once and kept
 
 var run: Node
 var C: Dictionary
 var mm := []                    # [body][level] -> MultiMesh
-var shade := []                 # [body] -> MultiMesh that only casts shadows, from the far mesh
+var shade := []                 # [body] -> two MultiMeshes that only cast shadows: from the third level, and from the coarsest for when there are many
 var node_of := {}               # MultiMesh -> the node that draws it
+var behind := {}                # the MultiMeshes with somebody beside or behind the car this frame: only those are worth drawing in the driver's mirror as well
 var mat: ShaderMaterial
 var live_img: Image
 var live_tex: ImageTexture
 var dolls: Array[ZombieRagdoll] = []
+var flung: Array = []           # bodies that play a recorded fall: {b, look, f (the fall), t, x, z (where it was let go), k (how far it goes, against the recording), turn}
 var road: StaticBody3D          # the physics road: it runs backwards under the bodies, as the real one does
 var hull: StaticBody3D          # the car, as boxes
 var drops: MultiMesh            # blood
@@ -33,10 +37,26 @@ var rng := RandomNumberGenerator.new()      # its own dice, so how zombies look 
 static func load_kit() -> Dictionary:
     if kit.is_empty():
         kit = JSON.parse_string(FileAccess.get_file_as_string("res://data/zombies.json"))
-        kit.mesh = kit.bodies.map(func(b): return range(3).map(func(l): return load("res://assets/zombies/zombie_%s_%d.res" % [b.name, l])))
-        kit.poses = load("res://assets/zombies/poses.res")
+        kit.mesh = kit.bodies.map(func(b): return range(4).map(func(l): return load("res://assets/zombies/zombie_%s_%d.res" % [b.name, l])))
+        kit.poses = _with_falls(load("res://assets/zombies/poses.res"))
         kit.tex = ImageTexture.create_from_image(kit.poses)
     return kit
+
+# The recorded falls (tools/people_pipeline/bake_falls.gd) go under the moves in the one picture of all poses.
+static func _with_falls(moves: Image) -> Image:
+    kit.falls = []
+    if not FileAccess.file_exists("res://data/zombie_falls.json"): return moves      # (only while they are being recorded)
+    var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/zombie_falls.json"))
+    var rows: Image = load("res://assets/zombies/falls.res")
+    var all := Image.create(moves.get_width(), moves.get_height() + rows.get_height(), false, moves.get_format())
+    all.blit_rect(moves, Rect2i(Vector2i.ZERO, moves.get_size()), Vector2i.ZERO)
+    all.blit_rect(rows, Rect2i(Vector2i.ZERO, rows.get_size()), Vector2i(0, moves.get_height()))
+    kit.fps = float(d.fps)
+    for b in d.bodies:
+        var by := {"blown": [], "drop": []}
+        for f in b.falls: by[f.kind].append({"start": int(f.start) + moves.get_height(), "frames": int(f.frames), "path": PackedVector3Array(f.path.map(func(p): return Vector3(p[0], p[1], p[2])))})
+        kit.falls.append(by)
+    return all
 
 func setup(r: Node) -> void:
     run = r
@@ -54,8 +74,8 @@ func setup(r: Node) -> void:
     mat.set_shader_parameter("live", live_tex)
     for b in range(2):
         mm.append([])
-        for l in range(3): mm[b].append(_multi(kit.mesh[b][l], false))
-        shade.append(_multi(kit.mesh[b][2], true))
+        for l in range(4): mm[b].append(_multi(kit.mesh[b][l], false))
+        shade.append([_multi(kit.mesh[b][2], true), _multi(kit.mesh[b][3], true)])
     _physics()
     _blood()
 
@@ -160,12 +180,47 @@ func fall(z: Dictionary, how: String, side := 0.0) -> void:
         "shot":
             push = Vector3(signf(z.x - run.car_x) * 2.4, 1.2, -1.0 if z.z < 0.0 else 1.0) * k
             splat(Vector3(z.x, 1.8 if big else 1.4, z.z), 12, push)
+            if bodies() >= int(C.ragdolls) and run.cam.global_position.distance_to(z.xf.origin) > float(C.flung.from):      # far off and no ragdoll free: rather than have a body vanish from the road
+                fling(z, "drop", atan2(-push.z, push.x), 1.0)
+                return
         "shake":
             vel = Vector3(side * (rng.randf_range(4.0, 6.0) * k + maxf(0.0, run.car_vx * side)), rng.randf_range(1.2, 2.6) * k * up, rng.randf_range(3.0, 7.0) * on)
             spin = Vector3(rng.randf_range(1.0, 4.0), rng.randf_range(-3.0, 3.0), -side * 4.0)
     var doll := _doll(z.b)
     if doll == null: return
     doll.go(z.xf, kit.poses, int(z.row), vel, spin, push, z.look, rng)
+
+# A blast took all of these: they are thrown out from its middle, the nearest to it hardest. A few that are close to the camera are real ragdolls, as far as any are
+# free; the others play recorded falls. at = on the straight road, r = how far it reached.
+func blown(who: Array, at: Vector3, r: float) -> void:
+    if who.is_empty(): return
+    var F: Dictionary = C.flung
+    var eye: Vector3 = run.cam.global_position
+    var by := who.map(func(z): return [eye.distance_squared_to(z.xf.origin), z])
+    by.sort_custom(func(a, b): return a[0] < b[0])
+    var real: int = mini(int(F.real), int(C.ragdolls) - bodies())
+    var drops := maxi(2, int(F.blood) / by.size())
+    for i in range(by.size()):
+        var z: Dictionary = by[i][1]
+        var out := Vector2(z.x - at.x, z.z - at.z)
+        var hard := lerpf(float(F.hard[0]), float(F.hard[1]), clampf(out.length() / r, 0.0, 1.0)) * rng.randf_range(0.85, 1.15)
+        out = Vector2.from_angle(rng.randf() * TAU) if out.length() < 0.2 else out.normalized()
+        if i * drops < int(F.blood): splat(Vector3(z.x, 1.2, z.z), drops, Vector3(out.x * 4.0, 3.0, out.y * 4.0) * hard)
+        if real <= 0 or by[i][0] > float(F.near) * float(F.near):
+            fling(z, "blown", atan2(-out.y, out.x), hard)
+            continue
+        real -= 1
+        var k := (0.75 if z.big else 1.0) * hard
+        var spin := Vector3(out.y, 0.0, -out.x) * rng.randf_range(3.0, 9.0) + Vector3(0, rng.randf_range(-4.0, 4.0), 0)
+        var doll := _doll(z.b)
+        if doll: doll.go(z.xf, kit.poses, int(z.row), Vector3(out.x * rng.randf_range(6.0, 9.0) * k, rng.randf_range(6.5, 10.0) * k, out.y * rng.randf_range(6.0, 9.0) * k + run.road_v()), spin * k, Vector3.ZERO, z.look, rng)
+
+# One body on a recorded fall. toward = the way it goes, turned round the road's up from +x; k = how far, against the recording.
+func fling(z: Dictionary, kind: String, toward: float, k: float) -> void:
+    if kit.falls.is_empty(): return
+    if flung.size() >= MAX: flung.pop_front()
+    var all: Array = kit.falls[z.b][kind]
+    flung.append({"b": z.b, "look": z.look, "f": all[rng.randi() % all.size()], "t": 0.0, "x": float(z.x), "z": float(z.z), "k": k, "turn": Basis(Vector3.UP, toward)})
 
 # One cap for every body on the road, zombies and raiders together: at the cap the one that has been there longest goes.
 func make_room() -> void:
@@ -201,15 +256,19 @@ func _doll(body: int) -> ZombieRagdoll:
 # ---------- every frame, after the run has moved everything
 func tick(dt: float, v: float) -> void:
     var eye: Vector3 = run.cam.global_position
-    var n := [[0, 0, 0], [0, 0, 0]]
+    var n := [[0, 0, 0, 0], [0, 0, 0, 0]]
     var ns := [0, 0]
+    var many: int = run.zs.size() + flung.size()
+    var middle := lerpf(float(C.lod[1]), float(C.many.lod), smoothstep(float(C.many.from), float(C.many.full), float(many)))      # in a big pack each gets by with less
+    var dark: int = 1 if many > int(C.many.from) else 0      # and so do their shadows
     for z in run.zs:
         if z.has("veh") or z.st == "dead": continue
         _move(z, dt, v)
         var d: float = eye.distance_to(z.xf.origin)
-        var l := 0 if d < float(C.lod[0]) else (1 if d < float(C.lod[1]) else 2)
+        var l := 0 if d < float(C.lod[0]) else (1 if d < middle else (2 if d < float(C.lod[2]) else 3))
         if d < 5.0 or run.cam.is_position_in_frustum(run.bend.point(z.xf * Vector3(0, 1.0, 0))): _put(mm[z.b][l], n[z.b], l, z.xf, Color(z.row, z.row2, z.mix, z.look))
-        if d < float(C.shadow_far): _put(shade[z.b], ns, z.b, z.xf, Color(z.row, z.row2, z.mix, z.look))
+        if d < float(C.shadow_far): _put(shade[z.b][dark], ns, z.b, z.xf, Color(z.row, z.row2, z.mix, z.look))
+    if not flung.is_empty(): _fall_on(dt, v, eye, middle, n, ns, dark)
     var i := 0
     for doll in dolls:
         if doll.on and doll.tick(dt, v, run.car_x):
@@ -217,17 +276,50 @@ func tick(dt: float, v: float) -> void:
             var l := 0 if eye.distance_to(doll.middle()) < float(C.lod[0]) else 1
             var who := Color(LIVE + i, LIVE + i, 0.0, doll.look)
             _put(mm[doll.body][l], n[doll.body], l, from, who)
-            _put(shade[doll.body], ns, doll.body, from, who)
+            _put(shade[doll.body][dark], ns, doll.body, from, who)
         i += 1
     if not dolls.is_empty(): live_tex.update(live_img)
     for b in range(2):
-        for l in range(3): _show(mm[b][l], n[b][l])
-        _show(shade[b], ns[b])
+        for l in range(4):
+            _show(mm[b][l], n[b][l])
+            var on: int = 1 if behind.has(mm[b][l]) else AHEAD
+            if node_of[mm[b][l]].layers != on: node_of[mm[b][l]].layers = on
+        for k in range(2): _show(shade[b][k], ns[b] if k == dark else 0)
+    behind.clear()
     road.constant_linear_velocity = Vector3(0, 0, v)
     hull.position.x = run.car_x
     hull.rotation.y = run.rig.rotation.y
     _tick_blood(dt, v)
     warm -= 1
+
+# The recorded falls: where the hips were and the pose of that moment, between two pictures of the recording, and the road carries them off. A body lies there until it is
+# out of sight, or sinks away after a while if the car stands still.
+func _fall_on(dt: float, v: float, eye: Vector3, middle: float, n: Array, ns: Array, dark: int) -> void:
+    var gone := false
+    for q in flung:
+        q.t += dt
+        q.z += v * dt
+        var f: Dictionary = q.f
+        var at: float = q.t * float(kit.fps)
+        var last: int = f.frames - 1
+        var a := mini(int(at), last)
+        var b := mini(a + 1, last)
+        var mix := at - a if a < last else 0.0
+        var p: Vector3 = f.path[a].lerp(f.path[b], mix)
+        var low := maxf(0.0, q.t - float(C.flung.lies)) * 0.4
+        var turn: Basis = q.turn
+        var spot := Vector3(q.x, p.y - low, q.z) + turn * Vector3(p.x * q.k, 0.0, p.z * q.k)
+        if spot.z > float(C.gone_behind) or low > 0.6:
+            q.t = INF
+            gone = true
+            continue
+        var xf := Transform3D(turn, spot)
+        var who := Color(f.start + a, f.start + b, mix, q.look)
+        var d := eye.distance_to(spot)
+        var l := 1 if d < middle else (2 if d < float(C.lod[2]) else 3)
+        if d < 5.0 or run.cam.is_position_in_frustum(run.bend.point(spot)): _put(mm[q.b][l], n[q.b], l, xf, who)
+        if d < float(C.shadow_far): _put(shade[q.b][dark], ns, q.b, xf, who)
+    if gone: flung = flung.filter(func(q): return q.t < INF)
 
 func _show(m: MultiMesh, count: int) -> void:
     if count == 0 and warm > 0:      # the first frames draw one of everything under the road, so the shader is ready before the first zombie is
@@ -241,6 +333,7 @@ func _put(m: MultiMesh, count: Array, i: int, xf: Transform3D, data: Color) -> v
     m.set_instance_transform(count[i], xf)
     m.set_instance_custom_data(count[i], data)
     count[i] += 1
+    if xf.origin.z > -2.0: behind[m] = true
 
 func _clip(z: Dictionary, name: String) -> Dictionary:
     return kit.bodies[z.b].clips[name]
@@ -260,7 +353,7 @@ func _move(z: Dictionary, dt: float, v: float) -> void:
     var roll := 0.0
     if z.st == "wait":
         want = "idle"
-        face = 0.0
+        face = float(z.get("away", 0.0)) if z.z < -float(Game.CFG.packs.notice) else 0.0      # (some of a pack have not seen the car yet)
     elif z.st == "grab" or z.st == "grabT":
         want = "hang"
         z.hang = minf(1.0, z.hang + dt * 5.0)

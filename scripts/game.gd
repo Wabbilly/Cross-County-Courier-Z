@@ -64,6 +64,7 @@ var CFG := {
     "groups": [
         {"id": "armor", "name": "Armor", "slots": ["front", "plate", "win", "roof"]},
         {"id": "gun", "name": "Gun", "slots": ["gun", "ammo", "sight", "belt", "headgun"]},
+        {"id": "rockets", "name": "Rockets", "slots": ["rocket", "warhead", "rack"]},
         {"id": "engine", "name": "Engine", "slots": ["engine", "boost", "trans"]},
         {"id": "wheels", "name": "Wheels", "slots": ["wheels", "tank"]},
         {"id": "crew", "name": "Crew", "slots": ["handgun", "gloves", "shades"]}],
@@ -120,6 +121,23 @@ var CFG := {
             {"name": "T2 · Jacketed .30s", "cost": 540, "damage": 9.0, "rate": 9.5, "rounds": 1, "range": 38.0, "through": 0, "tracer": "ffd27a"},
             {"name": "T3 · Heavy .50s", "cost": 1000, "damage": 16.0, "rate": 9.0, "rounds": 1, "range": 42.0, "through": 1, "tracer": "ffb84a"},
             {"name": "T4 · Twin .50s", "cost": 1700, "damage": 24.0, "rate": 8.0, "rounds": 2, "range": 46.0, "through": 2, "tracer": "ff8a3c"}]},
+        # a shot = everything the launcher throws at once (one tube or two). blast in metres from the middle, apart = between two that land side by side, price = one shot at an average depot
+        "rocket": {"name": "Rocket launcher", "short": "Launcher", "what": "Fires straight ahead from under the nose.", "parts": [
+            {"name": "None", "cost": 0, "tubes": 0, "big": false, "blast": 0.0, "damage": 0.0, "reload": 1.0, "apart": 0.0, "price": 0.0},
+            {"name": "T1 · Stovepipe", "cost": 320, "tubes": 1, "big": false, "blast": 5.0, "damage": 160.0, "reload": 5.0, "apart": 0.0, "price": 10.0},
+            {"name": "T2 · Twin stovepipes", "cost": 680, "tubes": 2, "big": false, "blast": 5.0, "damage": 160.0, "reload": 5.0, "apart": 3.7, "price": 15.0},
+            {"name": "T3 · Big bore", "cost": 1250, "tubes": 1, "big": true, "blast": 8.0, "damage": 420.0, "reload": 7.0, "apart": 0.0, "price": 20.0},
+            {"name": "T4 · Twin big bore", "cost": 2000, "tubes": 2, "big": true, "blast": 8.0, "damage": 420.0, "reload": 7.0, "apart": 3.7, "price": 30.0}]},
+        "warhead": {"name": "Warhead", "short": "Warhead", "what": "Blast size and damage. The two dear ones do more than that.", "parts": [
+            {"name": "Black powder", "cost": 0, "wide": 1.0, "hard": 1.0},
+            {"name": "Frag case", "cost": 300, "wide": 1.2, "hard": 1.15},
+            {"name": "Thermite", "cost": 700, "wide": 1.3, "hard": 1.35, "burn": 3.0},
+            {"name": "Fuel-air", "cost": 1300, "wide": 1.5, "hard": 1.6, "burn": 3.0, "shock": true}]},
+        "rack": {"name": "Rocket rack", "short": "Rack", "what": "How many shots you carry.", "parts": [
+            {"name": "Loose pair", "cost": 0, "shots": 2},
+            {"name": "Ammo crate", "cost": 250, "shots": 4},
+            {"name": "Side rack", "cost": 600, "shots": 6},
+            {"name": "Trunk magazine", "cost": 1100, "shots": 8}]},
         "engine": {"name": "Engine", "short": "Engine", "what": "Top speed.", "parts": [
             {"name": "T1 · Tired 383", "cost": 0, "speed": 1.0},
             {"name": "T2 · Rebuilt 440", "cost": 350, "speed": 1.08},
@@ -233,7 +251,7 @@ var CFG := {
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
         "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_push": 2.5, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens with the wheel pushed forward and on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
-        "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "wreckage": 0.85, "junk": 0.14, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
+        "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "wreckage": 0.85, "junk": 0.14, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016, "rocket": 0.3, "rocket_big": 0.45},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
         "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
@@ -286,7 +304,11 @@ var CFG := {
     # How zombies look, move and fall (scripts/zombie_crowd.gd). Their colours are in data/zombies.json, made in the Dev Tool's People tab.
     "zombies": {
         "ragdolls": 10,                # limp bodies at once, zombies and raiders together; the oldest is used again when there are more
-        "lod": [6.5, 32.0],            # metres from the camera: full detail up to the first, middle up to the second, far after that
+        "lod": [6.5, 32.0, 55.0],      # metres from the camera: full detail up to the first, middle up to the second, coarse up to the third, coarser still after that
+        "many": {"from": 24, "full": 70, "lod": 18.0},      # with more than so many about (a pack, note N57) the middle one only reaches so far, all the way at "full", and shadows are thrown by the coarsest
+        # bodies that play a recorded fall instead of being physics: when a blast takes many (scripts/zombie_crowd.gd, blown). real = so many at most are ragdolls all the same, and only this near;
+        # hard = how hard it throws them, in the middle and at its edge; from = one shot down further off than this plays one too when every ragdoll is in use; lies = seconds until it sinks away
+        "flung": {"real": 5, "near": 30.0, "hard": [1.25, 0.7], "blood": 60, "from": 18.0, "lies": 7.0},
         "shadow_far": 45.0,
         "lift": 1.45,                  # how much brighter than their palette, so they stand out from the road
         "blend": 0.16,                 # seconds from one move into the next
@@ -614,6 +636,8 @@ var CFG := {
     "director": DirectorCfg.DATA.duplicate(true),
     # what lies in the road: wrecks to steer round, small stuff, and the fuel in front of some (scripts/run_hazards.gd)
     "hazards": HazardsCfg.DATA.duplicate(true),
+    # the rockets under the nose, what an explosion looks like, and the packs of zombies they are for (note N57): every number is in scripts/rockets_cfg.gd
+    "rockets": RocketsCfg.ROCKETS.duplicate(true), "blast": RocketsCfg.BLAST.duplicate(true), "packs": RocketsCfg.PACKS.duplicate(true),
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
     "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd
@@ -723,7 +747,7 @@ var SOUND := {
     "blower": -18.5, "boost": -5.0, "boost_burn": -9.0, "wind": -15.5, "skid": -6.0, "gravel": -8.0, "gear": -14.0,
     # your guns
     "mg_t1": -4.5, "mg_t2": -6.5, "mg_t3": -5.5, "mg_t4": -6.0, "headgun_t1": -9.0, "headgun_t2": -9.0, "headgun_t3": -9.0, "headgun_t4": -9.5,
-    "headgun_deploy": -10.0, "gun_deploy": -10.0, "pistol": -7.0, "casing": -24.0, "empty": -8.0,
+    "headgun_deploy": -10.0, "gun_deploy": -10.0, "pistol": -7.0, "casing": -24.0, "empty": -8.0, "rocket_launch": -3.5, "rocket_load": -11.0,
     # what gets hit
     "ricochet": -11.0, "bullet_metal": -12.0, "bullet_glass": -10.0, "glass_crack": -7.0, "glass_shatter": -5.0, "hit": -6.0, "big_hit": -4.0,
     "crash": -3.0, "ram_metal": -5.0, "panel_tear": -5.0, "body_thud": -11.0, "grab": -9.0,
@@ -750,7 +774,7 @@ var SOUND_MIX := {
     "once": 0.45,                      # a loop played as a one-shot sounds this long, seconds
     "menu": ["click", "buy", "fit", "load", "error", "cash", "beep", "win", "lose"],      # never muffled by the cabin and never stopped by the pause menu
     # 1 to 9, higher wins a voice. Everything not named is 4.
-    "priority": {"rammer_roar": 9, "boss_horn": 9, "horn": 9, "bike_rev": 8, "beep": 9, "mine_blast": 8, "crash": 8, "error": 8, "win": 8, "lose": 8, "click": 7,
+    "priority": {"rammer_roar": 9, "boss_horn": 9, "horn": 9, "bike_rev": 8, "beep": 9, "mine_blast": 8, "rocket_launch": 8, "crash": 8, "error": 8, "win": 8, "lose": 8, "click": 7,
         "mg_t1": 7, "mg_t2": 7, "mg_t3": 7, "mg_t4": 7, "headgun_t1": 7, "headgun_t2": 7, "headgun_t3": 7, "headgun_t4": 7, "pistol": 6, "empty": 7, "boost": 7,
         "glass_shatter": 7, "glass_crack": 6, "panel_tear": 7, "ram_metal": 7, "tire_pop": 8, "bottle_burst": 7, "bat_hit": 7, "big_hit": 7, "hit": 6, "bike_crash": 7,
         "casing": 1, "bullet_metal": 2, "ricochet": 3, "groan": 2, "big_groan": 4, "body_thud": 2,
@@ -1182,7 +1206,7 @@ func look() -> Dictionary:
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
-        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1}
+        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1, "rocket": fitted("rocket"), "warhead": fitted("warhead")}
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)
@@ -1263,6 +1287,7 @@ func damage_report() -> Array:
 # ---------- parts: buy the next one in a slot, fit anything you own for free
 #   "fitted" | "owned" | "buy" (next in line and you can pay) | "short" (next in line, not enough cash) | "locked" (needs the one before it)
 func part_state(slot: String, i: int) -> String:
+    if i > 0 and needs_launcher(slot): return "locked"
     if fitted(slot) == i:
         return "fitted"
     if owns(slot, i):
@@ -1285,6 +1310,7 @@ func buy_part(slot: String, i: int) -> bool:
         state.owned[slot] = [0]
     state.owned[slot].append(i)
     _refit(slot, i)
+    if slot == "rocket" and i == 1 or slot == "rack": state.rockets = rack()      # it comes loaded
     Savings.tidy()
     Guide.bought(slot)
     save_game()
@@ -1993,6 +2019,23 @@ func fix_cargo(id: int) -> bool:
             return true
     return false
 
+# ---------- rockets (note N57, scripts/run_rockets.gd). A shot is everything the launcher throws at once: a twin's two count as one.
+func rack() -> int: return int(part("rack").shots) if fitted("rocket") > 0 else 0      # shots it holds
+func rockets_left() -> int: return clampi(int(state.rockets), 0, rack())      # (with an older, smaller rack on, the others stay in the garage)
+func shot_price() -> float: return maxf(1.0, roundf(float(part("rocket").price) * float(towns[state.at].ammo) / float(CFG.rockets.ammo_price)))      # goes up and down with the town's price of ammo
+func blast() -> float: return float(part("rocket").blast) * float(part("warhead").wide)      # metres from the middle
+func blast_width() -> float: return 0.0 if fitted("rocket") == 0 else blast() * 2.0 + float(part("rocket").apart)
+func rocket_damage() -> float: return float(part("rocket").damage) * float(part("warhead").hard)      # one rocket's
+func needs_launcher(slot: String) -> bool: return slot in ["warhead", "rack"] and not owns("rocket", 1)      # nothing to put them in yet
+func add_rockets(n: int) -> int:      # as many as there is room for; returns how many went in
+    n = clampi(n, 0, rack() - rockets_left())
+    if n > 0: state.rockets = rockets_left() + n
+    return n
+func buy_rockets() -> void:      # the rack full, or as many as there is cash for
+    var n := add_rockets(int(maxf(0.0, state.cash) / shot_price()))
+    state.cash = float(state.cash) - n * shot_price()
+    save_game()
+
 # ---------- money
 func fill_cost() -> Dictionary:
     var t: Dictionary = towns[state.at]
@@ -2128,7 +2171,7 @@ const SAVE_TEMP := "user://save.tmp"
 # A brand-new save, before the car is filled up.
 func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
-        "cargo": [], "board": [], "seq": 0, "runs": 0,
+        "cargo": [], "board": [], "seq": 0, "runs": 0, "rockets": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},

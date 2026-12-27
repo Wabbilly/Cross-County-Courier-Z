@@ -32,11 +32,15 @@ static func owned(p: Dictionary) -> bool: return Game.owns(p.slot, int(p.i)) if 
 static func steps(p: Dictionary) -> Array:      # the tiers still to buy, in order
     return range(1, int(p.i) + 1).filter(func(i): return not Game.owns(p.slot, i)) if p.has("slot") else []
 
+# What has to be bought first of all: the lowest tier still missing, or a launcher, for what goes into one (note N57).
+static func next(p: Dictionary) -> Dictionary: return {"slot": "rocket", "i": 1} if Game.needs_launcher(p.slot) else {"slot": p.slot, "i": int(steps(p)[0])}
+
 static func cost(p: Dictionary) -> float:      # everything still to pay for it
     if p.is_empty(): return 0.0
     if p.has("extra"): return float(Game.extra_def(p.extra, p.id).cost)
     var sum := 0.0
     for i in steps(p): sum += float(Game.CFG.slots[p.slot].parts[i].cost)
+    if Game.needs_launcher(p.slot): sum += float(Game.CFG.slots.rocket.parts[1].cost)
     return sum
 
 static func title(p: Dictionary) -> String: return GarageParts.short(p.slot, int(p.i)) if p.has("slot") else String(Game.extra_def(p.extra, p.id).name)
@@ -54,13 +58,14 @@ static func afford(cash: float) -> Dictionary:
     var p := pin()
     if p.is_empty() or not here(p) or cost(p) > cash: return {}
     if p.has("extra"): return {"extra": p.id, "what": p.extra, "name": title(p), "cost": cost(p), "pin": true}
+    if Game.needs_launcher(p.slot): p = next(p)      # (the launcher first)
     return {"gid": group(p.slot), "slot": p.slot, "i": int(steps(p)[0]), "show": int(p.i), "name": title(p), "cost": cost(p), "pin": true}
 
 # Where a tap on the bar leads: what the garage opens on, or {} for something this depot does not sell.
 static func opens() -> Dictionary:
     var p := pin()
     if p.is_empty() or not here(p): return {}
-    return {"extra": p.id, "what": p.extra} if p.has("extra") else {"gid": group(p.slot), "slot": p.slot, "i": int(steps(p)[0])}
+    return {"extra": p.id, "what": p.extra} if p.has("extra") else {"gid": group(p.slot), "slot": next(p).slot, "i": next(p).i}
 
 # The bar: a pin, what it is for, and how much of it is there. Green when it can be paid.
 static func meter(act: Callable) -> Button:

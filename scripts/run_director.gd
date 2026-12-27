@@ -6,7 +6,7 @@ extends Node3D
 #
 # It changes WHEN things come, never how many or how hard:
 #   - a pickup or zombie brought forward is taken off what was due later (the clock gets the time back),
-#   - an event is only moved, never made, and only if it would have come anyway; the order of events stays,
+#   - an event (a raider, a race, a roadblock, a pack) is only moved, never made, and only if it would have come anyway; the order of events stays,
 #   - zombies held back in a breather come afterward.
 # It leaves alone: the last seconds before a depot, a race, a roadblock, raiders on the road, and the whole stretch of a boss.
 # It reads the road and nothing else: not ads, not purchases, not cash. Numbers: CFG.director (scripts/director_cfg.gd).
@@ -16,7 +16,7 @@ signal stepped_in(what: String, secs: float)    # it brought this forward after 
 signal was_hit(source: String, lost: float)     # the car lost this much health to this
 signal breather_began(lost: float)
 
-const EVENTS := ["raider", "race", "roadblock"]
+const EVENTS := ["raider", "race", "roadblock", "pack"]
 
 var run: Node
 var C: Dictionary = Game.CFG.director
@@ -80,7 +80,7 @@ func _something() -> bool:
 
 func _crew_only() -> bool: return not bool(C.crew_counts) and run.mode == "drive" and not run.fire_held and not Input.is_key_pressed(KEY_SPACE)      # (running one down is a hit, shaking one off a swerve: those always count)
 
-func event_on() -> bool: return run.race.busy() or run.roadblock.active() or run.raiders.busy() or run.boss.busy()
+func event_on() -> bool: return run.race.busy() or run.roadblock.active() or run.raiders.busy() or run.packs.busy() or run.boss.busy()
 
 func hands_off() -> bool:      # not its business: a run that is over, a test that wants an empty road, a boss's stretch
     return not bool(C.on) or run.calm or run.over != "" or run.boss.holds(run.exits.at_part)
@@ -174,7 +174,7 @@ func bring(what: String) -> void:
     since = 0.0
 
 # ---------- events: only the one that is next, only if it would have come by itself, only if it was due soon
-func _event(what: String) -> Node: return {"raider": run.raiders, "race": run.race, "roadblock": run.roadblock}[what]
+func _event(what: String) -> Node: return {"raider": run.raiders, "race": run.race, "roadblock": run.roadblock, "pack": run.packs}[what]
 
 func next_event() -> String:
     if run.hazards.in_way(): return ""      # (it could not start before the car is past that)

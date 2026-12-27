@@ -16,6 +16,7 @@ const SPOTS := [
     ["armor", "Armor", Vector3(-0.6, 0.62, 1.05), "group", "custom", 1],
     ["crew", "Crew", Vector3(0.55, 1.2, -0.1), "group", "custom", 1],
     ["wheels", "Wheels", Vector3(1.55, 0.4, 1.02), "group", "custom", 1],
+    ["rockets", "Rockets", Vector3(2.66, 0.3, 0.0), "group", "custom", 1],
     ["parts", "Parts you own", Vector3.ZERO, "inventory", "custom", 0],
     ["settings", "Settings", Vector3.ZERO, "settings", "", 0],
 ]
@@ -31,6 +32,7 @@ const VIEWS := {
     "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.02, 0.3, 3.7, Vector3(0.9, 1.0, -0.72)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
     "wheels": [2.2, 0.12, 6.6, Vector3(0.1, 0.6, -0.5)], "tank": [0.75, 0.24, 7.0, Vector3(0, 0.75, 1.2)], "paint": [2.45, 0.22, 7.8, Vector3(0, 0.7, 0.0)],
     "headgun": [2.72, 0.08, 3.3, Vector3(0.1, 0.72, -2.2)],
+    "rocket": [2.46, 0.06, 2.9, Vector3(0.02, 0.25, -2.35)], "warhead": [2.36, 0.07, 1.9, Vector3(0.0, 0.2, -2.62)], "rack": [2.46, 0.06, 2.9, Vector3(0.02, 0.3, -2.35)],
     "tail": [0.42, 0.3, 5.6, Vector3(0.0, 0.75, 1.7)], "nose": [2.75, 0.24, 5.4, Vector3(0.1, 0.75, -1.6)], "flank": [0.95, 0.1, 6.8, Vector3(0.1, 0.55, 0.2)],      # the extras
     "crew": [2.82, 0.06, 5.6, Vector3(1.75, 1.0, -2.2)]}
 const CAR_BOX := AABB(Vector3(-3.1, 0.0, -1.1), Vector3(5.7, 1.5, 2.3))      # what the car fills: placards stand clear of it
@@ -232,9 +234,10 @@ func _hints() -> Array:
                 out.append("late")
         "service":
             if float(Game.state.cash) < 0.0: out.append("owe")
+            var about := {"health": "health", "ammo": "handgun", "gas": "topup"}
             for r in Depot.rows():
-                if float(r.share) < 0.995: out.append({"health": "health", "ammo": "handgun", "gas": "topup"}[r.id])
-        "custom", "armor", "engine", "gun", "wheels", "crew":
+                if float(r.share) < 0.995 and about.has(r.id): out.append(about[r.id])
+        "custom", "armor", "engine", "gun", "rockets", "wheels", "crew":
             if sel != "" or Game.CFG.slots.keys().any(func(s): return Game.owned_count(s) > 1): out.append("parts")
             if sel != "" and Savings.pin().is_empty() and int(Game.state.runs) > 0: out.append("pin")
         "extras": out.append("exclusive")
@@ -251,7 +254,7 @@ func _show_car() -> void:
     if _guide_home():      # the lit one is tried on
         var it := _guide_pick()
         if look.has(it.slot): look[it.slot] = int(it.i) + (1 if it.slot in ["engine", "gun"] else 0)
-    if sel in ["armor", "engine", "gun", "wheels", "crew"] and trying:
+    if sel in ["armor", "engine", "gun", "rockets", "wheels", "crew"] and trying:
         var slot := _open_slot(sel)
         if slot == "stance":
             look.stance = int(choice.get("stance", Game.state.stance))
@@ -265,6 +268,7 @@ func _show_car() -> void:
                 "gloves", "shades": look[slot] = i == 1
                 _:
                     if look.has(slot): look[slot] = i      # front, plate, win, roof
+                    if slot == "warhead" and int(look.rocket) == 0: look.rocket = 1
     elif sel == "paint" and trying:
         if paint_page == "color":
             look.paint = String(Game.CFG.paints[_picked_paint()].color)
@@ -280,6 +284,7 @@ func _show_car() -> void:
     var back := were_off.filter(func(z): return not off.has(z))
     were_off = off
     if not back.is_empty(): rig.bolt_on(back)
+    rig.rocket_out = sel == "rockets"
     rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
         var c := rig.part(id)
@@ -400,7 +405,7 @@ func _look_at_tab() -> void:
     rig.open_part("Door_RL", into == "seat")
     var guided: String = _guide_pick().slot if _guide_home() else ""
     rig.open_part("Hood", open == "engine" or guided in ["engine", "boost", "trans"])
-    if open in ["armor", "engine", "gun", "wheels", "crew"]:
+    if open in ["armor", "engine", "gun", "rockets", "wheels", "crew"]:
         var slot := _open_slot(open)
         _view(slot if VIEWS.has(slot) else open)
     elif guided != "":
@@ -939,10 +944,11 @@ func _group_sheet(gid: String) -> void:
         return
     var parts: Array = Game.CFG.slots[slot].parts
     var at := _picked(slot)
+    var lone := Game.needs_launcher(slot)      # a warhead or a rack, and no launcher to put it in yet (note N57)
     var tiles := []
     for i in range(parts.size()):
         var st: String = Game.part_state(slot, i)
-        var note: String = {"fitted": "worn" if gid == "crew" else ("torn off" if slot == "front" and Game.zone_torn("bumpF") else "on the car"), "owned": "yours", "buy": UI.money(parts[i].cost), "short": UI.money(parts[i].cost), "locked": "locked"}[st]
+        var note: String = {"fitted": "worn" if gid == "crew" else ("torn off" if slot == "front" and Game.zone_torn("bumpF") else ("comes with one" if lone else "on the car")), "owned": "yours", "buy": UI.money(parts[i].cost), "short": UI.money(parts[i].cost), "locked": "locked"}[st]
         tiles.append(_part_tile(slot, i, i == at, GarageParts.short(slot, i), note, {"fitted": UI.GOOD if note != "torn off" else UI.BAD, "owned": UI.GOOD, "buy": UI.WARN}.get(st, UI.MUT), func():
             choice[slot] = i
             trying = true
@@ -959,6 +965,11 @@ func _group_sheet(gid: String) -> void:
         _go("Not with this load", "too little range to deliver the %s" % needed.to_lower(), func(): pass, false)
         return
     match st:
+        _ when lone: _go("See the launchers", "you need one first", func():
+            sub[gid] = "rocket"
+            choice = {}
+            _look_at_tab()
+            refresh())
         "buy": _go("Buy and fit it", "%s, leaves you %s" % [UI.money(cost), UI.money(cash - cost)], func():
             if Game.buy_part(slot, at):
                 Sfx.play("buy")
@@ -1185,7 +1196,9 @@ func _service() -> void:
     var t: Dictionary = Game.towns[Game.state.at]
     var cash: float = Game.state.cash
     var total := Depot.bill()
-    _button_row("Service", UI.signs([["pump", "$%.2f" % float(t.gas), UI.MUT], ["shell", "%s per 100" % UI.money(t.ammo), UI.MUT]]))
+    var costs := [["pump", "$%.2f" % float(t.gas), UI.MUT], ["shell", "%s per 100" % UI.money(t.ammo), UI.MUT]]
+    if Game.rack() > 0: costs.append(["rocket", UI.money(Game.shot_price()), UI.MUT])
+    _button_row("Service", UI.signs(costs))
     for r in Depot.rows(): sheet.add_child(_service_plate(r, cash))
     if total <= 0.0 or cash < 1.0:      # nothing to do here, or nothing to do it with: on to the jobs, and from there to the map. With auto-pick on Jobs is next only while there is something new to see there, or nothing on board
         var why := "" if total <= 0.0 else ("no cash for this" if cash >= 0.0 else "you owe %s" % UI.money(-cash))

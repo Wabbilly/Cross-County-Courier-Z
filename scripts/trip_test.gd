@@ -84,6 +84,7 @@ func _go() -> void:
             elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
+            elif name.begins_with("rockets_"): error = await _check_rockets(name.trim_prefix("rockets_"))
             else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
@@ -152,6 +153,7 @@ func _go() -> void:
     if error == "": error = await _check_hints()
     if error == "": error = await _check_director()
     if error == "": error = await _check_hazards()
+    if error == "": error = await _check_rockets()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -589,6 +591,7 @@ func _check_raiders() -> String:
         var run: Node = main.current
         run.race.at_miles = -1.0
         run.roadblock.at_miles = -1.0
+        run.packs.at_miles = -1.0
         run.raiders.plan.clear()
         run.hazards.clear()
         run.raiders.force(kind)
@@ -881,6 +884,7 @@ func _check_packs() -> String:
     var away := {"pace": 0, "wind": 0}
     var steering := {"wheels": Game.fitted("wheels"), "gloves": Game.fitted("gloves")}      # (better steering catches more of them)
     for s in steering: Game.fit_part(s, 0)
+    seed(6)      # (the same dice every time: with others he got away from all twelve about once in a hundred tests)
     for when in away:
         for i in range(12):
             run = await _stage()
@@ -1239,6 +1243,7 @@ func _check_hud() -> String:
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
@@ -1491,6 +1496,7 @@ func _stage() -> Node:      # a quiet run at full speed, nothing on the road, th
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
@@ -2147,6 +2153,7 @@ func _check_run_end() -> String:
     var run: Node = main.current
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     var hwys := []
@@ -2273,6 +2280,7 @@ func _road_by_states() -> String:
     var run: Node = main.current
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     run.calm = true
@@ -2447,6 +2455,9 @@ func _check_hints(one := "") -> String:      # Settings, calling a run off, drop
 
 func _check_hazards(one := "") -> String:      # wrecks and small stuff in the road, the fuel in front of some
     return await load("res://scripts/trip_test_hazards.gd").new(self).run(one)
+
+func _check_rockets(one := "") -> String:      # the launchers, what a blast does, the packs of zombies
+    return await load("res://scripts/trip_test_rockets.gd").new(self).run(one)
 
 func _check_director(one := "") -> String:      # the road director, its log in the test app, Save the load
     return await load("res://scripts/trip_test_director.gd").new(self).run(one)

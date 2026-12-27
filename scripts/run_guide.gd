@@ -32,6 +32,7 @@ func clear_road() -> void:      # (once the run's events have been rolled)
     if not on: return
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
     run.raiders.plan.clear()
 
 func skip() -> void:

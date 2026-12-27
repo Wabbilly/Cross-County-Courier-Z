@@ -17,6 +17,7 @@ var blockers := []           # {node, lanes, hit, half, depth, weight, vel, spin
 var dressing: Array = []     # barrels and what else stands about: nothing you can hit
 var open_lanes := []
 var warn_t := 0.0
+var strips := {}             # lane -> the green strip on one that was blown open
 var drums: Node3D            # the fuel
 var tg := {}                 # its entry in run.zs, so every gun on the car can hit it
 var blown := false
@@ -56,7 +57,7 @@ func blocked_lanes() -> Array:
 func tick(dt: float, v: float) -> void:
     if state == "idle":
         var room: bool = run.exits.road_left() > run.mi_per_sec * needs()      # never right on top of the depot
-        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and not run.hazards.in_way() and room:
+        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and not run.packs.busy() and not run.hazards.in_way() and room:
             state = "warned"
             warn_t = float(C.warn_seconds)
             _build()
@@ -145,7 +146,7 @@ func shot(amount: float) -> void:
     tg.hp = float(tg.hp) - amount
     if float(tg.hp) <= 0.0: blow()
 
-func blow() -> void:
+func blow(says := true) -> void:
     var F: Dictionary = C.fuel
     blown = true
     var at := drums.position
@@ -160,35 +161,44 @@ func blow() -> void:
         var clear := signf(at.x - float(run.LANES[open_lanes[0]]))      # away from the lane that was open
         if absf(off) > 1.5 and signf(off) != clear and b.lanes.size() < 2: continue      # it would land in that lane: it stays where it is
         _throw(b, Vector3(clear * 15.0, 9.0, -12.0) * pow(float(b.weight), 0.7), Vector3(-2.2, clear * -3.0, clear * -2.5))
-        for l in b.lanes: opened[l] = true
-    for z in run.zs.duplicate():
-        if z.has("veh") or z.st == "dead": continue
-        if Vector2(z.x - at.x, z.z - at.z).length() < float(F.kills): run._kill(z, true, "ram", z.x - at.x)
+        for l in b.lanes:
+            opened[l] = true
+            _green(l)
+    run.blast.kill(at, float(F.kills))
     if at.z > -float(F.near) and absf(at.x - run.car_x) < float(F.near): run._hurt(float(F.hurts), "fire", at.x - run.car_x)
-    var seen: Vector3 = run.bend.point(at + Vector3(0, 0.8, 0))
-    for i in range(3): run.shots.puff(seen + Vector3(0, 0.6 * i, 0), Vector3.ZERO, 4.0 - i, 9.0, 0.16 + 0.05 * i, Color(1.0, 0.9, 0.65, 0.95), false, true)      # the flash
-    for i in range(34): run.shots.puff(seen + Vector3(randf_range(-0.8, 0.8), randf_range(0, 1.0), randf_range(-0.8, 0.8)), Vector3(randf_range(-7, 7), randf_range(2, 10), randf_range(-7, 7)), randf_range(1.2, 2.2), 3.0, randf_range(0.4, 0.95), Color(1.0, randf_range(0.28, 0.55), 0.08, 0.95), true, true)
-    for i in range(12): run.shots.puff(seen + Vector3(randf_range(-1.2, 1.2), randf_range(0.5, 2.0), randf_range(-1.2, 1.2)), Vector3(randf_range(-3, 3), randf_range(3, 7), randf_range(-3, 3)), randf_range(0.8, 1.4), 3.2, randf_range(0.9, 1.6), Color(0.13, 0.12, 0.12, 0.75))
-    Fx.sparks(run, seen, 10.0, 60)
+    run.blast.boom(at, 6.6, 1.0, {"sparks": 60})      # (scripts/run_blast.gd)
     Sfx.play("mine_blast", 0.05, 0.0, 0.85, at)
     run.feel.shake(float(Game.CFG.feel.knock.boost) * 1.4)
+    if not says: return
     run.events.append("Blew a hole in a roadblock")
     run._say("ROADBLOCK BLOWN OPEN" if not opened.is_empty() else "DRUMS GONE", 1.8)
 
-# Something else blew up within "reach" metres of a point (run.hazards.blast: rockets). The fuel goes up with it, or the wrecks there are thrown clear. Returns how many went.
-func blast(at: Vector3, reach: float) -> int:
+# Something else blew up within "reach" metres of a point (run.hazards.blast: rockets). The fuel goes up with it, or the wrecks there are thrown clear. What shuts "lane"
+# goes whole, however far it reaches. fuel = how near the drums have to be. The lanes that are open now turn green as well. Returns how many went.
+func blast(at: Vector3, reach: float, lane := -1, fuel := -1.0) -> int:
     if not active(): return 0
-    if drums and (drums.position - at).length() < reach + 1.0:
-        blow()
-        return 1
     var n := 0
     for b in blockers:
         var off: float = b.node.position.x - at.x
-        if b.hit or Vector2(maxf(0.0, absf(off) - b.half), maxf(0.0, absf(b.node.position.z - at.z) - b.depth)).length() > reach: continue
+        var far: bool = Vector2(maxf(0.0, absf(off) - b.half), maxf(0.0, absf(b.node.position.z - at.z) - b.depth)).length() > reach
+        if b.hit or far and not (b.lanes.has(lane) and absf(b.node.position.z - at.z) < b.depth + 9.0): continue
         var clear := signf(at.x - float(run.LANES[open_lanes[0]])) if absf(at.x - float(run.LANES[open_lanes[0]])) > 0.5 else signf(off + 0.01)
         _throw(b, Vector3(clear * 15.0, 9.0, -12.0) * pow(float(b.weight), 0.7), Vector3(-2.2, clear * -3.0, clear * -2.5))
         n += 1
+        for l in b.lanes: _green(l)
+    if drums and (drums.position - at).length() < maxf(reach + 1.0, fuel):
+        blow(false)
+        n += 1
     return n
+
+# A lane that nothing shuts any more: a green strip like the one that was open from the start.
+func _green(l: int) -> void:
+    if open_lanes.has(l) or strips.has(l) or blockers.any(func(b): return not b.hit and b.lanes.has(l)): return
+    var strip: MeshInstance3D = mark.duplicate()
+    add_child(strip)
+    strip.position = Vector3(float(run.LANES[l]), mark.position.y, mark.position.z)
+    strips[l] = strip
+    dressing.append(strip)
 
 # What stands in the way, for whatever flies along the road (run.hazards.met): [its box, where it is, null].
 func solid() -> Array:
@@ -210,6 +220,7 @@ func _build() -> void:
     open_lanes = lanes.slice(0, int(C.open_lanes))
     open_lanes.sort()
     blown = false
+    strips = {}
     var z0: float = -float(Game.CFG.world_speed) * float(C.warn_seconds) * maxf(0.6, run.speed) - 60.0
     var shut := range(4).filter(func(l): return not open_lanes.has(l))
     # lanes that lie together get something big across them
@@ -244,6 +255,7 @@ func _build() -> void:
     mark = MeshInstance3D.new()
     mark.mesh = RunBend.strip(2.2, 70.0)
     mark.material_override = RunBend.paint(Color(Color("4fd17a"), 0.4), true, true)
+    mark.material_override.render_priority = -1      # (on the road: under the smoke of a rocket)
     mark.position = Vector3(float(run.LANES[open_lanes[0]]), 0.035, z0 + 35.0)
     mark.extra_cull_margin = 60.0
     add_child(mark)
