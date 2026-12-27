@@ -56,7 +56,7 @@ func blocked_lanes() -> Array:
 func tick(dt: float, v: float) -> void:
     if state == "idle":
         var room: bool = run.exits.road_left() > run.mi_per_sec * needs()      # never right on top of the depot
-        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and room:
+        if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.race.busy() and not run.raiders.busy() and not run.hazards.in_way() and room:
             state = "warned"
             warn_t = float(C.warn_seconds)
             _build()
@@ -174,6 +174,29 @@ func blow() -> void:
     run.feel.shake(float(Game.CFG.feel.knock.boost) * 1.4)
     run.events.append("Blew a hole in a roadblock")
     run._say("ROADBLOCK BLOWN OPEN" if not opened.is_empty() else "DRUMS GONE", 1.8)
+
+# Something else blew up within "reach" metres of a point (run.hazards.blast: rockets). The fuel goes up with it, or the wrecks there are thrown clear. Returns how many went.
+func blast(at: Vector3, reach: float) -> int:
+    if not active(): return 0
+    if drums and (drums.position - at).length() < reach + 1.0:
+        blow()
+        return 1
+    var n := 0
+    for b in blockers:
+        var off: float = b.node.position.x - at.x
+        if b.hit or Vector2(maxf(0.0, absf(off) - b.half), maxf(0.0, absf(b.node.position.z - at.z) - b.depth)).length() > reach: continue
+        var clear := signf(at.x - float(run.LANES[open_lanes[0]])) if absf(at.x - float(run.LANES[open_lanes[0]])) > 0.5 else signf(off + 0.01)
+        _throw(b, Vector3(clear * 15.0, 9.0, -12.0) * pow(float(b.weight), 0.7), Vector3(-2.2, clear * -3.0, clear * -2.5))
+        n += 1
+    return n
+
+# What stands in the way, for whatever flies along the road (run.hazards.met): [its box, where it is, null].
+func solid() -> Array:
+    var out := []
+    if not active(): return out
+    for b in blockers: if not b.hit: out.append([AABB(Vector3(-b.half, 0.0, -b.depth), Vector3(b.half * 2.0, b.box.end.y, b.depth * 2.0)), Transform3D(Basis.IDENTITY, b.node.position), null])
+    if drums: out.append([AABB(Vector3(-0.7, 0.0, -0.7), Vector3(1.4, 1.2, 1.4)), Transform3D(Basis.IDENTITY, drums.position), null])
+    return out
 
 func _forget() -> void:
     if tg.is_empty(): return

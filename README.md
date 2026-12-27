@@ -47,6 +47,10 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - On the road: gas cans, ammo packs and paint cans to drive over; the street race against the roadster
   (`scripts/run_race.gd`); roadblock ambushes (`scripts/run_roadblock.gd`); zombies that grab the trailer; the gunner's
   handgun when the machine gun runs dry; running out of gas and getting towed back.
+- In the road (`scripts/run_hazards.gd`, every number in `CFG.hazards`, `scripts/hazards_cfg.gd`): wrecks to steer round (cars on their wheels, side or
+  roof, pile-ups, trailers, semis, buses, a helicopter, rockfall, a fallen tree) and small stuff between them. One lane is always free. Red fuel drums in
+  front of some clear the way when they are shot, and nothing says so. `run.hazards.blast()` does the same for anything else that blows up. The models
+  come from `tools/scenery_pipeline/models_road.py`; `tools/playtest/hazards.tscn` takes a picture of each.
 - Damage you can see: every hit lands on a zone of the body (`CFG.damage` in `scripts/game.gd`). Panels dent, bolt-on
   parts (bumpers, hood, trunk lid, front fenders) tear off and tumble away, welded ones (doors, rear quarters, roof)
   dent and rip but stay on, glass cracks and shatters, and a tired car picks up bullet holes, soot and engine smoke.

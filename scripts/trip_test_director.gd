@@ -41,6 +41,7 @@ func _clear(r: Node) -> void:
     r.race.at_miles = -1.0
     r.roadblock.at_miles = -1.0
     r.raiders.plan.clear()
+    r.hazards.clear()
     r.spawn_small = 1e9
     r.spawn_big = 1e9
     for k in r.pickups.timers: r.pickups.timers[k] = 1e9

@@ -6,9 +6,9 @@ extends "res://tools/playtest/balance.gd"
 # spend: keep (the cheapest next part, always $250 left over, as balance.tscn) | tag (the upgrade the game names after a run, down to the last dollar)
 # rough = a worse driver still. One FIRSTRUNS line per run; "loads" counts what was paid on the way too. --ads=all watches every ad there is (the load after a wreck, the bigger take, the three free fills). --boost=1 watches the ad after every run.
 
-var who := {"late": 0.0, "miss": 0.0, "weak": 6.0, "sees": 1.0, "fires": 1.0, "brakes": 1.0, "bikes": 1.0, "bets": 0.0}
-const SOSO := {"late": 0.6, "miss": 0.15, "weak": 5.2, "sees": 0.85, "fires": 0.7, "brakes": 0.5, "bikes": 0.5, "bets": 0.3}      # loses about 42% of a new car on 330 miles, the usual bot 20 to 28%
-const ROUGH := {"late": 0.7, "miss": 0.2, "weak": 5.2, "sees": 0.8, "fires": 0.6, "brakes": 0.5, "bikes": 0.4, "bets": 0.3}      # and this one about 58%
+var who := {"late": 0.0, "miss": 0.0, "weak": 6.0, "sees": 1.0, "fires": 1.0, "brakes": 1.0, "bikes": 1.0, "bets": 0.0, "wrecks": 0.0, "junk": 0.0}      # wrecks, junk: the share of what lies in the road that he does not see in time
+const SOSO := {"late": 0.6, "miss": 0.15, "weak": 5.2, "sees": 0.85, "fires": 0.7, "brakes": 0.5, "bikes": 0.5, "bets": 0.3, "wrecks": 0.12, "junk": 0.5}      # loses about 42% of a new car on 330 miles, the usual bot 20 to 28%
+const ROUGH := {"late": 0.7, "miss": 0.2, "weak": 5.2, "sees": 0.8, "fires": 0.6, "brakes": 0.5, "bikes": 0.4, "bets": 0.3, "wrecks": 0.2, "junk": 0.7}      # and this one about 58%
 var rolls := {}      # what this player makes of each thing on the road, rolled once per thing
 var rng := RandomNumberGenerator.new()
 
@@ -200,6 +200,7 @@ func _bot(run) -> void:
         else: run.race.decline()
     if run.ramp_drive.doing == "in": run.ramp_drive.skip()
     var dt := 1.0 / 30.0
+    for g in run.hazards.groups: if not g.has("unseen"): g.unseen = rng.randf() < float(who.wrecks if g.big else who.junk)
     var shake: bool = run.raiders.boarded() > 0.25 + float(who.late)
     for z in run.zs:
         if not z.st in ["grab", "grabT"]: continue
@@ -216,7 +217,7 @@ func _bot(run) -> void:
         if swerve_t <= 0.0:
             swerve_t = 0.34
             swerve_dir = -swerve_dir
-        run.car_tx = clampf(run.car_x + swerve_dir * float(who.weak), -run.ROAD_HALF, run.ROAD_HALF)
+        run.car_tx = run.hazards.hold(clampf(run.car_x + swerve_dir * float(who.weak), -run.ROAD_HALF, run.ROAD_HALF))
     elif prey:
         run.car_tx = clampf(prey.x + signf(prey.x - run.car_x) * 2.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
     else:      # dodges what he has seen

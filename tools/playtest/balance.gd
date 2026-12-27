@@ -10,6 +10,7 @@ extends Node
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
 # --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
+# --set=hazards.on:0 is a run without wrecks and small stuff in the road ("lay" in the RUN line: what lay there and what became of it).
 # Every RUN line has "road": the quiet stretches of 3 seconds or more, what the road director brought and when, and its breathers. --set=director.on:0 is a run without it.
 # Never touches your save: run it with XDG_DATA_HOME pointed at an empty folder, as tools/trip_test.sh does.
 
@@ -206,7 +207,7 @@ func _go() -> void:
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
             "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": float(Game.CFG.ammo_max) - float(Game.state.ammo) + float(run.taken.ammo),
             "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0,
-            "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come}))
+            "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come, "lay": run.hazards.met_with}))
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame
@@ -246,7 +247,7 @@ func _bot(run) -> void:
         if swerve_t <= 0.0:
             swerve_t = 0.28
             swerve_dir = -swerve_dir
-        run.car_tx = clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF)
+        run.car_tx = run.hazards.hold(clampf(run.car_x + swerve_dir * 6.0, -run.ROAD_HALF, run.ROAD_HALF))
     elif prey and arg.play != "noswerve":
         run.car_tx = clampf(prey.x + signf(prey.x - run.car_x) * 2.0, -run.ROAD_HALF - 0.6, run.ROAD_HALF)
     else:

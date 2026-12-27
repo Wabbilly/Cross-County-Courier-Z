@@ -104,6 +104,7 @@ func _end(kind: String, events: Array, cash_on_road: float, load_it := true) -> 
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     run.prog = run.miles * (1.0 if kind == "arrive" else 0.4)
     run.over = kind
     run.events = events

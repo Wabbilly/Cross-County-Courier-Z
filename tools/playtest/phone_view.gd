@@ -6,7 +6,7 @@ extends Node
 const Pictures := preload("res://phone_test/pictures.gd")
 
 # road "A:B@mile". view: chase, close, high, bumper, driver, gunner, seat. play: empty or full (zombies all round, a technical, bodies on the road).
-# ground: at least so much of the picture has to be ground. even: film it as well
+# lies: a wreck in the road ahead (CFG.hazards.kinds). ground: at least so much of the picture has to be ground. even: film it as well
 const SPOTS := [
     {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
     {"id": "redrock_gun", "road": "FLG:GAL@95", "view": "gunner", "ground": 0.05},
@@ -21,6 +21,7 @@ const SPOTS := [
     {"id": "city", "road": "CHI:TOL@5", "view": "chase", "ground": 0.02},
     {"id": "fight", "road": "HOU:MSY@55", "view": "chase", "play": "full", "ground": 0.03},
     {"id": "fight_gun", "road": "HOU:MSY@55", "view": "gunner", "play": "full", "ground": 0.03},
+    {"id": "wreck", "road": "DEN:SLN@200", "view": "chase", "lies": "heli", "ground": 0.02},      # what lies in the road, with its smoke and the fuel in front
     {"id": "even", "road": "FLG:GAL@85", "view": "chase", "ground": 0.05, "even": true},      # (here the car is past metre 1,024 of the road's 1,600)
     {"id": "garage", "screen": "garage"},
     {"id": "map", "screen": "map"},
@@ -94,6 +95,7 @@ func _road(s: Dictionary) -> Node:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.speed = Game.top_speed()
     run.prog = float(String(s.road).get_slice("@", 1))
@@ -104,6 +106,7 @@ func _road(s: Dictionary) -> Node:
         run._swap_seat()
         run.gun_view = 1 if s.view == "seat" else 0
     else: run.cam_view = int(VIEWS[s.view])
+    if s.has("lies"): run.hazards.put({"d": 0.0, "big": true, "kind": s.lies, "seed": 7919, "look": run.scenery.look_now()}, -42.0, {"row": [0, 1], "barrel": true, "crowd": false})
     if s.get("play", "") == "full":
         run.raiders.force("technical")
         for i in range(14):

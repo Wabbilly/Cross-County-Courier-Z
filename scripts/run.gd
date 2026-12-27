@@ -84,6 +84,7 @@ var pickups: RunPickups
 var race: RunRace
 var roadblock: RunRoadblock
 var raiders: RunRaiders
+var hazards: RunHazards         # wrecks and small stuff in the road, and the fuel in front of some (scripts/run_hazards.gd)
 var boss := RunBoss.new()       # the one who holds the road into a region (scripts/run_boss.gd); idle on every run that does not go through his gate
 var director := RunDirector.new()      # brings the next thing forward when the road has been quiet too long (scripts/run_director.gd)
 var guide: RunGuide             # a new player's first run, step by step (scripts/run_guide.gd); idle on every other
@@ -157,7 +158,8 @@ func _ready() -> void:
     race = RunRace.new()
     roadblock = RunRoadblock.new()
     raiders = RunRaiders.new()
-    for m in [pickups, race, roadblock, raiders]:
+    hazards = RunHazards.new()
+    for m in [pickups, race, roadblock, raiders, hazards]:
         add_child(m)
         m.setup(self)
     shots = RunShots.new()
@@ -402,6 +404,13 @@ func small_ones(n: int) -> void:
             zs[-1].x += float(LANES[_nearest_lane(car_x)]) - float(LANES[_nearest_lane(zs[-1].x)])
             lane_later += 1
 
+# The next small one waits there, behind a wreck, instead of coming down the road (scripts/run_hazards.gd). The clock gets its time back, the sides stay as they were.
+func wait_here(x: float, z: float) -> void:
+    spawn_small += randf_range(0.6, 1.4)
+    var side := _small_side()
+    if side != "F": small_later.append(side)
+    _spawn(false, "W", x, z)
+
 # The next small one comes now, from the side and close enough to take hold of the car (the guided run asks, scripts/run_guide.gd). The clock gets its time back.
 func side_one(from_z: float) -> void:
     spawn_small += randf_range(0.6, 1.4)
@@ -627,7 +636,7 @@ func _process(dt: float) -> void:
             spawn_small += randf_range(0.6, 1.4)
             _small_one()
         spawn_big -= dt * float(C.big_rate) * ramp * threat_n * rush()
-        if spawn_big <= 0.0:
+        if spawn_big <= 0.0 and not hazards.beside(-150.0, float(Game.CFG.hazards.big_ones)):      # (a big one never stands in the gap beside a wreck: it comes a moment later)
             spawn_big += randf_range(0.6, 1.4)
             _spawn(true, "F" if randf() < float(R.big_front) else "R")
     # ----- zombies
@@ -710,6 +719,7 @@ func _process(dt: float) -> void:
     race.tick(dt, v)
     roadblock.tick(dt, v)
     raiders.tick(dt, v)
+    hazards.tick(dt, v)
     boss.tick(dt, v)
     # ----- scenery and signs (scripts/run_scenery.gd, scripts/run_signs.gd): both follow the miles driven
     scenery.tick(dt)
@@ -770,7 +780,7 @@ func _hurt(amount: float, source: String, side: float) -> void:
     if over != "" or boss.safe():      # the run is decided: the car takes no more damage while the summary is up
         return
     if not boss.busy(): amount *= threat_hurt
-    var head_on: bool = source in ["ram", "ram_big", "roadblock", "mine"]
+    var head_on: bool = source in ["ram", "ram_big", "roadblock", "mine", "wreckage", "junk"]
     feel.hit(source, side)
     rig.crew.hit(0.0 if (head_on or source == "rear") else side, head_on, amount)
     hud_ctl.hit_from("front" if head_on else ("rear" if source == "rear" else ("left" if side < 0.0 else "right")))
@@ -840,7 +850,7 @@ func _ai_drive() -> void:
             ai_shake_t = 0.3
             ai_shake_dir = -ai_shake_dir
         if absf(car_x) > ROAD_HALF - 2.0: ai_shake_dir = -signf(car_x)
-        car_tx = clampf(car_x + ai_shake_dir * 5.0, -ROAD_HALF + 0.6, ROAD_HALF - 0.6)
+        car_tx = hazards.hold(clampf(car_x + ai_shake_dir * 5.0, -ROAD_HALF + 0.6, ROAD_HALF - 0.6))
         ai_lane = _nearest_lane(car_x)
         return
     var danger := [0.0, 0.0, 0.0, 0.0]
@@ -856,6 +866,7 @@ func _ai_drive() -> void:
         danger[lane] += 100.0
     for lane in raiders.danger_lanes():
         danger[lane] += 60.0
+    hazards.danger(danger)
     boss.danger(danger)
     var best := ai_lane
     for i in range(4):
@@ -944,7 +955,7 @@ func _summary() -> void:
     hud.mid.get_parent().add_child(card)
     card.open(self)
 
-func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --raider=kind --noammo --nogas --pickups --at=miles --calm
+func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblock --hazard=kind --raider=kind --noammo --nogas --pickups --at=miles --calm
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--at="):       # --at=150  start this many miles into the trip (--at=0.5x = half way), to look at a stretch of road
             var where := a.trim_prefix("--at=")
@@ -961,6 +972,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             race.at_miles = -1.0
             roadblock.at_miles = -1.0
             raiders.plan.clear()
+            hazards.clear()
             for kind in pickups.timers: pickups.timers[kind] = 1e9
         if a == "--gunner": _swap_seat()
         if a == "--finish": prog = miles - 0.2
@@ -973,6 +985,10 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             race.tick(0.0, 0.0)
             race.accept()
         if a == "--roadblock": roadblock.at_miles = prog
+        if a.begins_with("--hazard="):      # --hazard=heli  a wreck (or small stuff: small_tyre) in the road now, optionally :barrel, e.g. --hazard=pile:barrel (kinds: CFG.hazards.kinds and .bits)
+            var hz := a.trim_prefix("--hazard=").split(":")
+            hazards.clear()
+            hazards.put({"d": 0.0, "big": Game.CFG.hazards.kinds.has(hz[0]), "kind": hz[0], "seed": randi(), "look": scenery.look_now()}, -260.0, {"barrel": true} if hz.size() > 1 else {})
         if a.begins_with("--raider="):      # --raider=bike | technical | rammer, optionally :hp share, e.g. --raider=technical:0.4, then :front or :rear, then :move+move for the rammer (swipe, block, push, charge)
             var rd := a.trim_prefix("--raider=").split(":")
             raiders.force(rd[0])

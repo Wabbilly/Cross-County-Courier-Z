@@ -28,6 +28,16 @@ The blockades on the exits nobody can use are built by `models_exits.py`, straig
 It says so when one comes too near to the road, reaches too far up the ramp or gets heavy. A new one also needs a line in `scripts/blocks_cfg.gd` (how often, in which country). Their hand-painted letters are in `data/brush_font.json`, which the signs use too.
 Looking at them: `tools/playtest/exits.tscn` (`--kinds=all`, `--exits=FLG:ABQ@Winslow`, `--at=290,60,0`, `--views=`), and `--headless -- --list` prints what stands at every exit of the country.
 
+## What lies in the road
+The wrecks, the small stuff and what a blast leaves (`scripts/run_hazards.gd`, note N56) are built by `models_road.py`, one file for each variant, and packed into `assets/road` and `data/road_models.json`:
+
+    python3 tools/scenery_pipeline/models_road.py /tmp/mr
+    godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=/tmp/mr --to=res://assets/road/ --index=res://data/road_models.json
+
+With names behind the folder it makes only those, for looking at; pack all of them, or the others are gone from the game. How far each reaches is measured from the model (`solid`), and that is what the car hits.
+A new one needs a line in `things` in `scripts/hazards_cfg.gd` (what it costs, how heavy it is) and a place in `compose()` in `scripts/run_hazards.gd`.
+Looking at them: `view_road.tscn` (`--models=car_roof_2:30,heli_1 --out=/tmp/m.jpg`, `:30` = turned) and in the game `tools/playtest/hazards.tscn`.
+
 ## The Dev Tool's scenery page
 `scenery.html` in the Dev Tool flies along any road. Its data is written by the game, so make it again after a change to looks, models or `data/world.json`:
 

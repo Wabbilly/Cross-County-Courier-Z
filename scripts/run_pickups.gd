@@ -35,6 +35,7 @@ func _free_lane() -> float:
     for it in items:
         if it.kind != "" and it.node.position.z < -150.0:
             lanes.erase(run.LANES[run._nearest_lane(it.node.position.x)])
+    for l in run.hazards.taken(-190.0, 12.0): lanes.erase(run.LANES[l])      # nor in a wreck
     return float(lanes.pick_random() if not lanes.is_empty() else run.LANES.pick_random())
 
 static func word(text: String) -> Label3D:      # what it is, over it (scripts/run_warm.gd makes one ahead of time)

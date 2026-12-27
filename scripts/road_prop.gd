@@ -1,8 +1,10 @@
 class_name RoadProp
-# Hands out the models of assets/cargo (tools/scenery_pipeline/models_cargo.py), and those of the roadside that get used on the road itself
-# (wrecks in a roadblock): one mesh and one material each, so one draw call. A model that holds several variants gives just the one asked for.
+# Hands out the models of assets/cargo (tools/scenery_pipeline/models_cargo.py), those of assets/road (models_road.py: what lies on the road to be steered
+# round) and those of the roadside that get used on the road itself (wrecks in a roadblock): one mesh and one material each, so one draw call. A model that
+# holds several variants gives just the one asked for.
 
 static var _index := {}
+static var _road := {}
 static var _meshes := {}
 static var _mats := {}
 
@@ -10,12 +12,18 @@ static func models() -> Dictionary:
     if _index.is_empty(): _index = JSON.parse_string(FileAccess.get_file_as_string("res://data/cargo_models.json"))
     return _index
 
-static func info(id: String) -> Dictionary: return models().get(id, RunScenery.models().get(id, {}))
+static func road() -> Dictionary:
+    if _road.is_empty(): _road = JSON.parse_string(FileAccess.get_file_as_string("res://data/road_models.json"))
+    return _road
+
+static func info(id: String) -> Dictionary: return models().get(id, road().get(id, RunScenery.models().get(id, {})))
+
+static func file(id: String) -> String: return "res://assets/%s/%s.res" % ["cargo" if models().has(id) else ("road" if road().has(id) else "scenery/models"), id]
 
 static func mesh(id: String, variant := 1) -> Mesh:
     var key := "%s %d" % [id, variant]
     if not _meshes.has(key):
-        var all: ArrayMesh = load("res://assets/%s/%s.res" % ["cargo" if models().has(id) else "scenery/models", id])
+        var all: ArrayMesh = load(file(id))
         _meshes[key] = all if int(info(id).get("variants", 1)) < 2 else _only(all, variant)
     return _meshes[key]
 

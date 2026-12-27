@@ -38,6 +38,13 @@ var quiet := false             # --quiet  no first-time hints
 var paint := ""                # --paint="Sunset orange"  --livery=Stripes  --extras=horns,sidepipes  how the car looks
 var livery := ""
 var extras := []
+var what := "pile"             # the hazard scene: --what=heli  what lies in the road (CFG.hazards.kinds or .bits), --row=1 its first lane, --die=3 which one of its kind, --fuel with fuel in front of it, --off=170 metres ahead
+var row := 0
+var die := 1
+var fuel := false
+var off := 170.0
+var does := "pass"             # --do=pass | hit | scrape | shoot | gun  steer round it, into it, along it, shoot the fuel from the driver's seat or from the gunner's
+var lies := {}
 var draws := []
 var tris := []
 
@@ -48,7 +55,7 @@ const SCENES := ["drive", "swerve", "brake", "push", "shoulder", "cam_close", "c
     "bend_right", "bend_left", "crest", "dip", "exit", "bend_gunner",
     "nose", "nose_ai",
     "boss", "boss_road", "boss_exit", "boss_zombies", "boss_bikes", "boss_gunmen", "boss_swing", "boss_mines", "boss_last", "boss_crash", "boss_lost", "boss_busy",
-    "look_wreck", "quiet_on", "quiet_off", "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
+    "hazard", "look_wreck", "quiet_on", "quiet_off", "depart", "exit_stop", "exit_take", "exit_pass", "exit_low", "exit_gunner"]
 
 func go(_to: String) -> void: pass
 
@@ -79,6 +86,12 @@ func _ready() -> void:
         if a == "--bend": in_bend = true
         if a.begins_with("--how="): how = a.trim_prefix("--how=")
         if a.begins_with("--region="): region = a.trim_prefix("--region=")
+        if a.begins_with("--what="): what = a.trim_prefix("--what=")
+        if a.begins_with("--row="): row = int(a.trim_prefix("--row="))
+        if a.begins_with("--die="): die = int(a.trim_prefix("--die="))
+        if a.begins_with("--off="): off = float(a.trim_prefix("--off="))
+        if a == "--fuel": fuel = true
+        if a.begins_with("--do="): does = a.trim_prefix("--do=")
         if a.begins_with("--frames="): long = int(a.trim_prefix("--frames="))
         if a.begins_with("--keep="): keep = Array(a.trim_prefix("--keep=").split(",")).map(func(n): return int(n))
         if a == "--quiet": quiet = true
@@ -111,6 +124,9 @@ func _go() -> void:
         for s in Game.CFG.slots: _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
     for pair in fit.split(",", false): _own(pair.get_slice(":", 0), int(pair.get_slice(":", 1)))
     if scene in ["nose", "nose_ai"] and Game.fitted("headgun") == 0: _own("headgun", 2)
+    if scene == "hazard":      # (on any road)
+        Game.state.gates = Game.regions.guarded()
+        Game.gates_changed()
     if quiet: Game.state.settings.hints = false
     if paint != "": Game.state.paint = Game.paint_named(paint)
     if livery != "": Game.state.livery = livery
@@ -138,6 +154,7 @@ func _go() -> void:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     if not scene in ["start", "depart"]:
         run.speed = Game.top_speed()
@@ -362,6 +379,10 @@ func _scene() -> int:
             run.race.at_miles = run.prog
             run.race.stake = 80.0
             return 330 if scene == "race" else 930
+        "hazard":
+            var big: bool = Game.CFG.hazards.kinds.has(what)
+            lies = run.hazards.put({"d": 0.0, "big": big, "kind": what, "seed": 7919 * die, "look": run.scenery.look_now()}, -off, {"row": range(row, row + int(Game.CFG.hazards.kinds[what].lanes)) if big else [row], "barrel": fuel, "crowd": false})
+            return int((off + 60.0) / run.road_v() * 30.0) + 20
         "roadblock", "roadblock_hit", "roadblock_fuel", "roadblock_gun":
             run.roadblock.C = Game.CFG.roadblock.duplicate(true)
             run.roadblock.C.fuel.chance = 0.0 if scene == "roadblock_hit" else 1.0
@@ -546,6 +567,24 @@ func _hands(i: int) -> void:
                 if race.rz > -4.0: run.car_tx = run.car_x if absf(run.car_x - race.rx) > 2.0 or race.rz > 5.0 else out
                 elif (race.draft > 0.95 or absf(run.car_x - race.rx) > 2.0) and race.rz > -12.0 and race.draft > 0.15: run.car_tx = out
                 else: run.car_tx = race.rx
+        "hazard":
+            var lane: float = run.LANES[row]
+            match does:
+                "pass": run._ai_drive()
+                "hit": run.car_tx = lane if lies.is_empty() or lies.parts[0].z < 8.0 else run.car_x
+                "scrape":      # beside it first, then into its side
+                    run._ai_drive()
+                    if not lies.parts.is_empty() and lies.parts[0].z > -4.0 and lies.parts[0].z < 6.0: run.car_tx = lane
+                "shoot", "gun":
+                    if lies.drums:
+                        if does == "shoot": run.car_tx = lies.drums.position.x
+                        else:
+                            run.car_tx = run.LANES[lies.open[0]]
+                            if run.mode != "gun": run._swap_seat()
+                            var d: Vector3 = run.bend.point(lies.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
+                            run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.R.aim_swing[0]), float(run.R.aim_swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
+                        run.fire_held = lies.drums.position.z > -44.0
+                    else: run.fire_held = false
         "roadblock_fuel", "roadblock_gun":      # at the drums: from the driver's seat straight at them, or from the gunner's seat from the open lane
             var b: RunRoadblock = run.roadblock
             if b.drums:

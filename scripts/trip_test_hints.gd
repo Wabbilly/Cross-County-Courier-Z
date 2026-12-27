@@ -138,6 +138,7 @@ func _hint_run(depart := false) -> Node:      # an empty road, a stock car, no z
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
     return run
 
@@ -259,6 +260,7 @@ func _road() -> String:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     Game.state.hints = Hints.all().map(func(x): return x.id).filter(func(x): return x != "trailer")
     if not await _wait_for(run, "trailer", 16.0): return "the first trailer has no hint"
     # switched off, nothing shows

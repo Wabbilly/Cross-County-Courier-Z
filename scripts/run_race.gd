@@ -191,7 +191,7 @@ func tick(dt: float, v: float) -> void:
     var c: Dictionary = Game.CFG.race
     match state:
         "idle":
-            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and run.exits.road_left() > run.mi_per_sec * needs():
+            if at_miles >= 0.0 and run.over == "" and run.prog >= at_miles and not run.roadblock.active() and not run.raiders.busy() and not run.hazards.in_way() and run.exits.road_left() > run.mi_per_sec * needs():
                 state = "offer"
                 t = 0.0
                 _spawn_rival()

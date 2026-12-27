@@ -144,7 +144,7 @@ func tick(dt: float, v: float) -> void:
     if cars.is_empty() and not plan.is_empty() and run.over == "" and run.prog >= float(plan[0].at):
         if run.exits.road_left() < run.mi_per_sec * float(C.quiet_end_seconds):
             plan.clear()      # too close to the depot to start anything
-        elif not run.race.busy() and not run.roadblock.active():
+        elif not run.race.busy() and not run.roadblock.active() and not run.hazards.in_way():
             var kind: String = plan.pop_front().kind
             if kind == "bike": spawn_pack(test_pack if test_pack > 0 else _pack_size(run.prog))
             else: spawn(kind)
@@ -247,6 +247,9 @@ func on_kill(tg: Dictionary) -> void:
 func on_hit(tg: Dictionary, amount: float) -> void:
     if tg.has("boss"):      # a part of the boss's rig
         tg.boss.hauler.shot(tg, amount)
+        return
+    if tg.has("prop"):      # fuel in front of a wreck (scripts/run_hazards.gd)
+        tg.prop.shot(tg, amount)
         return
     if tg.has("drums"):      # fuel in a roadblock
         run.roadblock.shot(amount)

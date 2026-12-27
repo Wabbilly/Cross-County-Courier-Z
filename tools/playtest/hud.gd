@@ -83,6 +83,7 @@ func _run(to := "ABQ", at := 0.3, loads := [], hints := false) -> void:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.speed = Game.top_speed()
     if at > 0.0: run.prog = run.miles * at if at < 1.0 else at

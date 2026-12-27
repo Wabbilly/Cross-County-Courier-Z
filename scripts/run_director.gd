@@ -69,7 +69,7 @@ func _something() -> bool:
     var out := struck
     struck = false
     var shot: bool = run.kills != kills or float(Game.state.ammo) < ammo
-    if run.thrown > float(Game.CFG.swerve_speed) or run.trailer_grabs > 0: out = true
+    if run.thrown > float(Game.CFG.swerve_speed) or run.trailer_grabs > 0 or run.hazards.near(): out = true      # (getting round a wreck is something)
     var now := [run.guns.gun_t, run.guns.hand_t, run.guns.back_t]      # the handguns use no ammo, but their clocks jump up with a shot
     for i in range(3): if float(now[i]) > float(guns[i]) + 0.01: shot = true
     if shot and not _crew_only(): out = true
@@ -111,7 +111,7 @@ func tick(dt: float) -> void:
 # Seconds until something happens by itself: the nearest zombie coming down the road, the next one due, the next event.
 func ahead() -> float:
     var v: float = maxf(4.0, run.road_v())
-    var out := INF
+    var out: float = run.hazards.ahead_secs()
     for z in run.zs:
         if z.has("veh") or z.z > 0.0 or (_crew_only() and z.x > run.car_x and z.from != "F"): continue      # (the gunner sees to those on his side)
         out = minf(out, _secs_off(-float(z.z), z.x > run.car_x, float(z.k) if z.from != "F" else 1.0, v))
@@ -177,6 +177,7 @@ func bring(what: String) -> void:
 func _event(what: String) -> Node: return {"raider": run.raiders, "race": run.race, "roadblock": run.roadblock}[what]
 
 func next_event() -> String:
+    if run.hazards.in_way(): return ""      # (it could not start before the car is past that)
     var best := ""
     for k in EVENTS:
         if _event(k).due() >= 0.0 and (best == "" or _event(k).due() < _event(best).due()): best = k

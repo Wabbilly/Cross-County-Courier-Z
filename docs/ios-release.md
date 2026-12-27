@@ -129,6 +129,8 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
 6. In a drive, close the app for good and open it: the car is at the depot it left from, loads and cash as they were at the start of that drive.
 7. The eye button through every view, the seat swap, aiming and shooting from the gun.
 8. After ten minutes: is the phone warm or hot, how much battery did it take.
+9. Drive until a wreck lies in the road: do you see early enough which lane is free? The small stuff (tires, crates, cones, holes) too? When red drums stand
+   in front of one, get into that lane and hold FIRE.
 
 How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). A drive itself is not
 saved, only what was there when it began.

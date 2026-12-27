@@ -78,6 +78,7 @@ func _go() -> void:
         run.race.at_miles = -1.0
         run.roadblock.at_miles = -1.0
         run.raiders.plan.clear()
+        run.hazards.clear()
         for k in run.pickups.timers: run.pickups.timers[k] = 1e9
         if flat: run.bend.flat = true
         var r := {}

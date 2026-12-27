@@ -76,6 +76,7 @@ func _go() -> void:
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
+            elif name.begins_with("hazards_"): error = await _check_hazards(name.trim_prefix("hazards_"))
             elif name.begins_with("garage_"): error = await _check_garage(name.trim_prefix("garage_"))
             elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
             elif name.begins_with("push_"): error = await _check_push(name.trim_prefix("push_"))
@@ -150,6 +151,7 @@ func _go() -> void:
     if error == "": error = await _check_balance()
     if error == "": error = await _check_hints()
     if error == "": error = await _check_director()
+    if error == "": error = await _check_hazards()
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
@@ -588,6 +590,7 @@ func _check_raiders() -> String:
         run.race.at_miles = -1.0
         run.roadblock.at_miles = -1.0
         run.raiders.plan.clear()
+        run.hazards.clear()
         run.raiders.force(kind)
         var health0: float = Game.state.health
         var states := {}
@@ -1237,6 +1240,7 @@ func _check_hud() -> String:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for kind in run.pickups.timers: run.pickups.timers[kind] = 1e9
     var h: RunHud = run.hud_ctl
     if h == null:
@@ -1488,6 +1492,7 @@ func _stage() -> Node:      # a quiet run at full speed, nothing on the road, th
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.speed = Game.top_speed()
     run.cool = 1e9
@@ -2143,6 +2148,7 @@ func _check_run_end() -> String:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     var hwys := []
     for leg in route.legs:
         hwys.append(String(leg.hwy))
@@ -2268,6 +2274,7 @@ func _road_by_states() -> String:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     run.calm = true
     var L: Dictionary = Game.CFG.scenery.looks
     if run.scenery.look_now() != looks[0] or not run.scenery.env.fog_light_color.is_equal_approx(run.scenery.fog_of(looks[0])) or not _near(run.scenery.ground_under_car(), L[looks[0]].ground):
@@ -2437,6 +2444,9 @@ func _check_depot(one := "") -> String:      # the way through a depot: the boar
 
 func _check_hints(one := "") -> String:      # Settings, calling a run off, dropping a load, the words of a run, hints, saving up, the boss checklist, the title screen
     return await load("res://scripts/trip_test_hints.gd").new(self).run(one)
+
+func _check_hazards(one := "") -> String:      # wrecks and small stuff in the road, the fuel in front of some
+    return await load("res://scripts/trip_test_hazards.gd").new(self).run(one)
 
 func _check_director(one := "") -> String:      # the road director, its log in the test app, Save the load
     return await load("res://scripts/trip_test_director.gd").new(self).run(one)

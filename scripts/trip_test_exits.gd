@@ -141,6 +141,7 @@ func steering() -> String:
     var r: Dictionary = run.ramps.list.filter(func(x): return x.kind == "off" and not RunBlocks.open(x))[0]
     run.zs.clear()
     run.raiders.plan.clear()
+    run.hazards.clear()
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.speed = Game.top_speed()

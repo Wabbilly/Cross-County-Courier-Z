@@ -315,6 +315,7 @@ func _road(s: Dictionary) -> void:
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.raiders.plan.clear()
+    run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
     run.calm = not s.get("play", "empty") in ["full", "boss"]
     run.speed = Game.top_speed()

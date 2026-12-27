@@ -233,7 +233,7 @@ var CFG := {
         "bump": {"road": 0.02, "shoulder": 0.07},      # metres the body rides up and down
         "cam": {"follow": 6.5, "tilt": 0.0035, "tilt_bend": 9.0, "fov_speed": 9.0, "fov_push": 2.5, "fov_boost": 11.0, "back": 0.035},      # how closely the camera follows sideways, its tilt, degrees the view narrows when slow and widens with the wheel pushed forward and on nitrous, how far it drops back or closes in
         "shake": 1.0, "shake_speed": 11.0, "calm_down": 1.7,      # strength (0 = none), how fast it jitters, how much dies away a second. The switch is settings.shake in the save
-        "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
+        "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "wreckage": 0.85, "junk": 0.14, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
         "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
@@ -494,6 +494,8 @@ var CFG := {
             "ram": {"zones": [["bumpF", 0.75], ["hood", 0.25]], "glass": ["ws", 0.08]},
             "ram_big": {"zones": [["bumpF", 0.55], ["hood", 0.45]], "glass": ["ws", 0.3]},
             "roadblock": {"zones": [["bumpF", 0.6], ["fen?", 0.4]], "glass": ["ws", 0.15]},
+            "wreckage": {"zones": [["bumpF", 0.6], ["fen?", 0.4]], "glass": ["ws", 0.15]},      # a wreck in the road, and the small stuff (scripts/run_hazards.gd)
+            "junk": {"zones": [["bumpF", 0.8], ["fen?", 0.2]]},
             "mine": {"zones": [["bumpF", 0.45], ["fen?", 0.35], ["hood", 0.2]], "glass": ["ws", 0.1]},
             "rear": {"zones": [["bumpR", 0.6], ["lid", 0.4]], "glass": ["rw", 0.25]},
             "side_front": {"zones": [["fen?", 1.0]]},
@@ -610,6 +612,8 @@ var CFG := {
         "early": ["res://scripts/title_drive.gd"]},      # read while the studio's intro plays
     # ---- the road director (note N42): when things come, never how many. Every number is in scripts/director_cfg.gd
     "director": DirectorCfg.DATA.duplicate(true),
+    # what lies in the road: wrecks to steer round, small stuff, and the fuel in front of some (scripts/run_hazards.gd)
+    "hazards": HazardsCfg.DATA.duplicate(true),
     # ---- closed exits and the lamps at the open ones (note N25): every number is in scripts/blocks_cfg.gd
     "blocks": BlocksCfg.DATA,
     # ---- scenery by region: every look, prop and landmark is in scripts/scenery_cfg.gd

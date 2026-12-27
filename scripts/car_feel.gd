@@ -153,7 +153,7 @@ func hit(source: String, side: float) -> void:
     shake(k)
     if source == "rear":
         pitch[1] += k * 1.2
-    elif source in ["ram", "ram_big", "roadblock"]:
+    elif source in ["ram", "ram_big", "roadblock", "wreckage", "junk"]:
         pitch[1] -= k * 1.6
         heave[1] += k * 1.1
     else:

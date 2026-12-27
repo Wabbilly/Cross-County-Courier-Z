@@ -22,6 +22,10 @@ Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.
 Curves and hills: `film.tscn`'s `bend_right`, `bend_left`, `crest`, `dip`, `exit` and `bend_gunner` start just before the strongest one on
 the trip. `--bend` starts any other scene inside the tightest bend, `--flat` straightens the road, `--road=A:B` and `--at=miles` pick the spot.
 
+What lies in the road (note N56): `hazards.tscn` takes a picture of every kind of wreck and of the small stuff (`--kinds=pile,heli --dice=3 --fuel --road=FLG:ABQ --at=180`). `film.tscn`'s `hazard` films one:
+`--what=semi_side --row=1 --do=pass|hit|scrape|shoot|gun --fuel --die=3`. In `balance.tscn` every RUN line has `lay` (what lay there and what became of it), and `--set=hazards.on:0` is a run without any.
+A run started by hand takes `-- --hazard=pile:barrel`. The trip test: `--only=hazards`.
+
 Arrivals and departures: `depart`, `exit_stop` (a stop you must make), `exit_take` (low on gas, off at Albuquerque), `exit_pass`,
 `exit_low` (low on gas and driving on) and `exit_gunner`. `--tow` adds a trailer to any scene. Careers take `--style=home` (only jobs in the
 home region) and `--style=out` (the long haul and what is dropped on its way).

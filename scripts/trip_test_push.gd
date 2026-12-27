@@ -174,6 +174,7 @@ func _road() -> String:
 # ----- whoever is after the car floors it as well: pushing alone shakes nobody off, nitrous still loses the rammer
 func _chase() -> String:
     var said := []
+    Game.state.at = "FLG"      # a long road: from Santa Fe it is so short that they break off before the depot, which is not being outrun
     for slot in ["gun", "ammo", "sight", "belt", "headgun"]: Game.fit_part(slot, 0)
     for tier in [0, 3]:
         for i in range(1, tier + 1): Game.buy_part("engine", i)

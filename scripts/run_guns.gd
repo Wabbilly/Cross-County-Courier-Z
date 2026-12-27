@@ -8,6 +8,7 @@ extends RefCounted
 
 const HIT_WIDE := 0.55          # from the gunner's seat a round hits this far beside a target's edge
 const NOSE := 2.9               # how far ahead of the car's middle the headlight guns' muzzles are
+const METAL := {"veh": true}    # what a round struck that only sparks (scripts/run_shots.gd, landed)
 
 var run: Node
 var R: Dictionary = Game.CFG.run
@@ -144,8 +145,9 @@ func _main_gun(dt: float, firing: bool) -> void:
                     best = t
                     hit = z
             if hit == null and dir.y < -0.01: best = minf(best, muzzle.y / -dir.y)      # into the road
-            run._tracer(run.rig.crew.mg_tip().move_toward(muzzle + dir * best, 0.1), muzzle + dir * best, look_color(), true, look_wide())      # seen to leave the barrel
-            run.shots.landed(muzzle + dir * best, hit)
+            var wall: float = run.hazards.stops(muzzle, dir, best, true) if hit == null else best      # or into a wreck
+            run._tracer(run.rig.crew.mg_tip().move_toward(muzzle + dir * wall, 0.1), muzzle + dir * wall, look_color(), true, look_wide())      # seen to leave the barrel
+            run.shots.landed(muzzle + dir * wall, hit if wall >= best else METAL)
             if hit != null: run.shots.strike(hit, Game.gun_damage(), muzzle)
     elif tgt != null:             # AI gunner covers the passenger side
         deployed = true
@@ -170,8 +172,11 @@ func _main_gun(dt: float, firing: bool) -> void:
                     best = -z.z
                     hit = z
             var end := Vector3(line.call(best) if hit == null else float(hit.x), 0.05 if hit == null else 1.0, -best)
+            var goes := end - muzzle
+            var wall: float = run.hazards.stops(muzzle, goes.normalized(), goes.length(), false) if hit == null else goes.length()      # a round that hits nobody ends on a wreck
+            end = muzzle + goes.normalized() * wall
             run._tracer(muzzle, end, look_color(), false, look_wide())
-            run.shots.landed(run.bend.point(end), hit)
+            run.shots.landed(run.bend.point(end), hit if wall >= goes.length() - 0.01 else METAL)
             if hit != null: run.shots.strike(hit, Game.gun_damage(), muzzle)
     if out_of_ammo and firing and run.mode == "drive":
         Sfx.play("empty", 0.05, 0.35)

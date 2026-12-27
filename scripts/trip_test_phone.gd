@@ -257,6 +257,7 @@ func _over_mile_38(travel: RefCounted) -> String:
     Game.state.settings.vibrate = true
     run.calm = true
     run.raiders.plan.clear()
+    run.hazards.clear()
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
