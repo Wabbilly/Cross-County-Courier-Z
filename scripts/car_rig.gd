@@ -44,6 +44,7 @@ var close_up := false    # set before it is added: the garage and the screens af
 var whole := []          # zones drawn as if nothing had hit them: the panel that carries a part which is only being tried on
 var bolting := []        # torn parts on their way back: [{node, to, off, at}] (bolt_on)
 var bolt_time := 0.0
+var landing := []        # the zones they belong to: what is behind a panel shows until it is on again
 var dirt := -1.0         # how much of it is on the car (CarWear.soil), and the picture that says so to every material
 var dirt_mask: ImageTexture
 var smoke: CPUParticles3D
@@ -79,6 +80,7 @@ func _ready() -> void:
     if gh and body:
         gh.reparent(body)
     _crew_colours(model)
+    for id in mats: if String(id).begins_with("flat_lit") or id in ["flat", "flat_2s", "band"]: mats[id].vertex_color_is_srgb = true      # (a car whose plain surfaces are one material keeps its colours the way the crew's are kept)
     _layers(model, [])
     for id in car.parts.put:
         if part(id): part(id).position = car.parts.put[id]
@@ -188,6 +190,8 @@ func apply(new_look: Dictionary = {}) -> void:
             show = 1 if id.begins_with("Win_T%d_" % int(look.get("win", 0))) else 0
         elif id.begins_with("Engine_T"):
             show = 1 if id == "Engine_T%d" % int(look.get("engine", 1)) else 0
+        elif id.begins_with("EngineTop_T"):      # (what stands up through the hood, where the model has it apart from the engine: it stays when the hood is gone)
+            show = 1 if id == "EngineTop_T%d" % int(look.get("engine", 1)) else 0
         elif id.begins_with("Hood_T"):
             show = 1 if id == "Hood_T%d" % int(look.get("engine", 1)) else 0
         elif id.begins_with("Fuel_"):
@@ -245,7 +249,14 @@ func cutaway() -> void:
                 if n is Node3D: n.visible = false
 
 func _paint(c: Color) -> void:
-    c = c.lerp(Color(0.05, 0.05, 0.05), float(Game.CFG.damage.soot[Game.wear()]))      # battle wear: soot over the paint
+    var soot := func(q: Color) -> Color: return q.lerp(Color(0.05, 0.05, 0.05), float(Game.CFG.damage.soot[Game.wear()]))      # battle wear: soot over the paint
+    c = soot.call(c)
+    for id in car.parts.coats: if mats.has(id): mats[id].albedo_color = soot.call(Color(String(car.parts.coats[id])))
+    var bands: Dictionary = car.parts.bands
+    if not bands.is_empty() and mats.has(bands.mat):      # stripes that are part of the panels: without them those rows are painted like the rest
+        var on: bool = String(look.get("livery", "")) == String(bands.livery)
+        mats[bands.mat].vertex_color_use_as_albedo = on
+        mats[bands.mat].albedo_color = soot.call(Color.WHITE) if on else c
     for id in PAINT_MATS:
         if mats.has(id):
             mats[id].albedo_color = c
@@ -257,21 +268,28 @@ func _paint(c: Color) -> void:
             mats[id].albedo_color = stripe
 
 func _stance(s: int, roof_tier: int) -> void:
-    var st: Dictionary = Game.CFG.stances[clampi(s, 0, Game.CFG.stances.size() - 1)]
+    var st := stand(s)      # radius, width, how much higher the body sits
+    var stock := stand(1)
     if body:
-        body.position.y = float(st.body)
+        body.position.y = st.z
     for id in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
         var w := part(id)
         if w:
             if not base_y.has(id):
                 base_y[id] = w.position.y
-            var k: float = float(st.radius) / float(Game.CFG.stances[1].radius)
-            w.scale = Vector3(k, k, float(st.width) / float(Game.CFG.stances[1].width))
-            w.position.y = float(st.radius)
+            var k: float = st.x / stock.x
+            w.scale = Vector3(k, k, st.y / stock.y)
+            w.position.y = st.x
+    for id in ["Axle_F", "Axle_R"]: if part(id): part(id).position.y = st.x      # (on a car that shows them)
     for id in car.parts.roof_signs.parts:      # roof signs sit on top of whatever roof armor is fitted
         var n := part(id)
         if n:
             n.position.y = float(car.parts.roof_signs.lift[clampi(roof_tier, 0, 4)])
+
+# How the car stands in this stance (CFG.stances): its wheels' radius and width, and how much higher or lower the body sits.
+func stand(s: int) -> Vector3:
+    var row: Array = car.parts.stand[clampi(s, 0, car.parts.stand.size() - 1)]
+    return Vector3(row[0], row[1], row[2])
 
 # The engine and its bay are hidden while the hood is shut: nothing can see them, so the phone skips drawing them.
 # The two big engines stand up through a hole in their hood (the shaker and the blower), so those stay.
@@ -283,6 +301,17 @@ func engine_bay(on: bool) -> void:
         if id == bay or id == "Engine_T%d" % tier:
             for n in by_name[id]:
                 n.visible = on or (tier >= int(car.parts.through_hood) and id != bay)
+    var dark := part(String(car.engine.dark)) if car.engine.dark != "" else null
+    if dark: dark.visible = not on
+
+# Is anything off that lets one see into the engine bay?
+func _bay_open_by_damage() -> bool: return _off(car.engine.seen)
+func _off(zones: Array) -> bool: return zones.any(func(z): return gone(z) or landing.has(z))
+
+# What shows where a panel is missing, and what is hidden then.
+func _behind_panels() -> void:
+    for id in car.parts.under: for n in all(id): n.visible = _off(car.parts.under[id])
+    for id in car.parts.over: for n in all(id): n.visible = not _off(car.parts.over[id])
 
 # What opens in the garage: hinge, angle and speed are the Dev Tool's (the car's "lids").
 func open_part(id: String, open: bool) -> void:
@@ -315,7 +344,7 @@ func _swing(dt: float) -> void:
             l.going = after < 0.5
         if not l.going: l.k = 1.0 if l.open else 0.0
         _hang(id)
-        if id == car.engine.lid and not l.going and not l.open: engine_bay(gone(car.lids[id].zone))      # (a torn-off hood shows the engine for good)
+        if id == car.engine.lid and not l.going and not l.open: engine_bay(_bay_open_by_damage())      # (a torn-off hood shows the engine for good)
 
 # Puts a hinged part where it belongs: how far it stands open, from where a dent leaves it hanging.
 func _hang(id: String) -> void:
@@ -468,7 +497,8 @@ func show_damage(debris_parent: Node, drift := 0.0) -> void:
                 n.transform = rest[n] * (Transform3D(Basis(), at) * Transform3D(Basis(Vector3.RIGHT, float(def.sag)), Vector3.ZERO) * Transform3D(Basis(), -at)) if st > 0 else rest[n]
     if close_up: _set_worn_front()
     var hood: String = car.engine.lid
-    if gone(car.lids[hood].zone):
+    _behind_panels()
+    if _bay_open_by_damage():
         engine_bay(true)
     elif not is_open(hood) and not (lids.has(hood) and lids[hood].going):
         engine_bay(false)
@@ -635,7 +665,9 @@ func bolt_on(zones: Array) -> void:
             if pivots.has(n.get_parent()): continue      # (it rides on the one before)
             bolting.append({"node": n, "to": n.position, "off": throw.normalized() * float(M.from), "at": k * float(M.gap)})
         k += 1
-    if zones.has(car.lids[car.engine.lid].zone): engine_bay(true)      # seen until the hood is over it
+    landing = zones.duplicate()
+    _behind_panels()
+    if _bay_open_by_damage(): engine_bay(true)      # seen until the hood is over it
     _bolt(0.0)
 
 func _bolt(dt: float) -> void:
@@ -651,17 +683,20 @@ func _bolt(dt: float) -> void:
             landed = true
     if landed:
         bolting = bolting.filter(func(b): return not b.has("done"))
-        if bolting.is_empty(): _shut_bay()
+        if bolting.is_empty(): _landed()
         Sfx.play("fit", 0.08, 0.05)
 
 func finish_bolts() -> void:
     for b in bolting:
         b.node.position = b.to
         b.node.visible = true
-    if not bolting.is_empty(): _shut_bay()
+    if not bolting.is_empty(): _landed()
     bolting = []
 
-func _shut_bay() -> void: engine_bay(is_open(car.engine.lid) or gone(car.lids[car.engine.lid].zone))
+func _landed() -> void:
+    landing = []
+    _behind_panels()
+    engine_bay(is_open(car.engine.lid) or _bay_open_by_damage())
 
 func _dented(src: Mesh, dents: Array) -> ArrayMesh:
     var out := ArrayMesh.new()

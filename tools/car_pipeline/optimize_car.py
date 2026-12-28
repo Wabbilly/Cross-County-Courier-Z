@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the raw garage export into the phone-ready car the game ships.
 
-  python3 optimize_car.py raw_car.glb raw_meta.json out.glb out_rig.json
+  python3 optimize_car.py raw_car.glb raw_meta.json out.glb out_rig.json [--profile=<a car's own settings>] [--report]
 
 What it does:
   * keeps every named node (moving pivots, swappable groups, breakable panels) and its place in the tree
@@ -9,6 +9,7 @@ What it does:
   * welds vertices, then simplifies each node to a size-based error budget (tighter outside, looser inside)
   * drops UVs where the material has no texture, merges duplicate materials and images, shrinks textures
   * shares identical meshes (the four wheels)
+A profile (pickup/profile.py) replaces the numbers under "tuning" for its car, and can switch on ONE_FLAT: every untextured surface of a part in one draw call.
 """
 import io, json, re, struct, sys, hashlib
 import numpy as np
@@ -24,6 +25,8 @@ _simp.argtypes = [_u32p, _u32p, ctypes.c_size_t, _f32p, ctypes.c_size_t, ctypes.
                   ctypes.POINTER(ctypes.c_ubyte), ctypes.c_size_t, ctypes.c_float, ctypes.c_uint, _f32p]
 
 RAW, META, OUT, OUT_RIG = sys.argv[1:5]
+import runpy
+PRO = next((runpy.run_path(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--profile=")), {})      # a car's own tuning (without one: the first car's, below)
 
 # ---------------------------------------------------------------- tuning
 # Error budget in metres and a triangle floor, by the first rule whose prefix matches the node path.
@@ -45,6 +48,10 @@ DEFAULT_RULE = (0.004, 0, False)
 TEX_MAX = 512            # longest side of any texture after shrinking
 TEX_SCALE = 0.5          # every texture is halved first (they were authored for a desktop browser)
 KEEP_SEPARATE = {"paint", "paintD", "stripe", "stripeD", "glass", "crack", "holeD", "holeR"}   # the game recolours or fades these
+RULES = PRO.get("RULES", RULES); KEEP_SEPARATE = PRO.get("KEEP_SEPARATE", KEEP_SEPARATE); TEX_SIZE = PRO.get("TEX_SIZE", {})
+# ONE_FLAT: how shiny and how bright a surface is comes from a tiny picture (one square a kind of surface), its colour from its corners, so all of a part's untextured surfaces are one draw call.
+# FOLD = textured materials that are given up for vertex colour everywhere; FOLD_AREA = and those that cover less than this many square metres of a part
+ONE_FLAT = PRO.get("ONE_FLAT", False); FOLD = PRO.get("FOLD", set()); FOLD_AREA = PRO.get("FOLD_AREA", 0.0)
 
 # The two leads (Crew_Driver, Crew_Gunner and everything under them) get an error budget per piece: the legs are barely
 # seen and go furthest, the hands are what the eye lands on and go least.
@@ -117,7 +124,7 @@ for i, m in enumerate(g["materials"]):
     if k not in seen:
         seen[k] = len(out_mats); out_mats.append(json.loads(json.dumps(m)))
     mat_map[i] = seen[k]
-AUTHORED = {"cabFace", "paint", "paintD", "stripe", "stripeD", "white", "whiteD", "plate", "grille", "glass", "crack", "holeD", "holeR", "gap", "tail", "lensD"}
+AUTHORED = PRO.get("AUTHORED") or {"cabFace", "paint", "paintD", "stripe", "stripeD", "white", "whiteD", "plate", "grille", "glass", "crack", "holeD", "holeR", "gap", "tail", "lensD"}
 # The two leads' materials are named crew_<what> by the Dev Tool (data/crew_seated.json, tools/crew_pipeline). To keep their
 # draw calls down, only the textures that carry a picture stay textures: the painted faces, the 70s shirt print, the football
 # pad's stripes and the bandana's dots. Every other crew texture (leather, suede, denim with its wear, cords, hair, tee, tire
@@ -175,8 +182,26 @@ def has_tex(mi):
 # share a handful of materials bucketed by metalness and roughness, so one node draws in far fewer calls.
 M_STEPS, R_STEPS = [0.0, 0.25, 0.5, 0.75, 0.9], [0.3, 0.5, 0.7, 0.9]
 flat_of, flat_color = {}, {}
+palette, cells = {}, []          # ONE_FLAT: (metal, rough, glow) -> its square in the picture
+for k in PRO.get("CELLS", []):
+    palette[k] = len(cells); cells.append(k)      # (room for parts that come from another car's model: graft.py)
+def cell_of(m):
+    pbr = m.get("pbrMetallicRoughness", {})
+    k = (round(pbr.get("metallicFactor", 1.0) * 20) / 20, round(pbr.get("roughnessFactor", 1.0) * 20) / 20, tuple(round(float(c), 2) for c in m.get("emissiveFactor", [0, 0, 0])))
+    if k not in palette:
+        palette[k] = len(cells); cells.append(k)
+    return palette[k]
+def folds(i):      # a textured material that goes into the corners' colours
+    m = out_mats[i]
+    return ONE_FLAT and m.get("name") in FOLD
 for i, m in enumerate(out_mats):
     pbr = m.get("pbrMetallicRoughness", {})
+    if ONE_FLAT:
+        if ("baseColorTexture" in pbr and not folds(i)) or m.get("alphaMode", "OPAQUE") != "OPAQUE" or "extensions" in m or m.get("name") in KEEP_SEPARATE:
+            continue
+        flat_of[i] = ("one", cell_of(m), bool(m.get("doubleSided", False)))
+        flat_color[i] = pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]
+        continue
     if "baseColorTexture" in pbr or m.get("alphaMode", "OPAQUE") != "OPAQUE" or "extensions" in m or m.get("name") in KEEP_SEPARATE:
         continue
     if any(v > 0 for v in m.get("emissiveFactor", [0, 0, 0])):
@@ -188,11 +213,18 @@ for i, m in enumerate(out_mats):
 flat_ids = {}
 if any((m.get("name") or "").startswith("crew_") for m in out_mats):
     flat_ids[CREW_FLAT] = len(out_mats)
-for i, k in flat_of.items():
+for i, k in ([] if ONE_FLAT else flat_of.items()):
     if k not in flat_ids:
         flat_ids[k] = len(out_mats) + len(flat_ids)
+if ONE_FLAT:      # (glowing, seen from both sides): a part takes the one that covers all it has
+    for lit in (False, True):
+        for two in (False, True): flat_ids[("one", lit, two)] = len(out_mats) + len(flat_ids)
 flat_mats = [None] * len(flat_ids)
 for k, idx in flat_ids.items():
+    if k[0] == "one":
+        flat_mats[idx - len(out_mats)] = {"name": "flat%s%s" % ("_lit" if k[1] else "", "_2s" if k[2] else ""), "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 1.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": "mr"}},
+            **({"emissiveFactor": [1, 1, 1], "emissiveTexture": {"index": "glow"}} if k[1] else {}), **({"doubleSided": True} if k[2] else {})}
+        continue
     if k == CREW_FLAT:
         flat_mats[idx - len(out_mats)] = {"name": "crew_flat", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.7}, "doubleSided": True}
         continue
@@ -205,7 +237,7 @@ out_mats.extend(flat_mats)
 class Out:
     def __init__(self, name, src, parent):
         self.name, self.src, self.parent, self.kids, self.geo = name, src, parent, [], {}     # geo: material -> list of (P, N, UV)
-        self.merge_kids = {}
+        self.merge_kids = {}; self.exact = {}      # exact: the same, but not one corner is taken out (a profile's cars: "exact" on a mesh)
 kept, hidden = [], set(meta["hidden"])
 
 def path_of(o):
@@ -214,7 +246,7 @@ def path_of(o):
         p.append(o.name); o = o.parent
     return p[::-1]
 
-def add_mesh(target, mesh_i, M):
+def add_mesh(target, mesh_i, M, exact=False):
     R = M[:3, :3]
     NM = np.linalg.inv(R).T
     flip = np.linalg.det(R) < 0
@@ -223,6 +255,7 @@ def add_mesh(target, mesh_i, M):
         P = read_acc(at["POSITION"]).astype(np.float64)
         N = read_acc(at["NORMAL"]).astype(np.float64) if "NORMAL" in at else None
         UV = read_acc(at["TEXCOORD_0"]).astype(np.float32) if "TEXCOORD_0" in at else None
+        C = read_acc(at["COLOR_0"]).astype(np.float32)[:, :3] if "COLOR_0" in at and ONE_FLAT else None
         idx = read_acc(prim["indices"]).reshape(-1).astype(np.int64) if "indices" in prim else np.arange(len(P))
         P = (P @ R.T + M[:3, 3])[idx]
         if N is None:
@@ -231,9 +264,10 @@ def add_mesh(target, mesh_i, M):
             N = (N @ NM.T)[idx]
         N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
         UV = UV[idx] if UV is not None else np.zeros((len(P), 2), np.float32)
+        C = C[idx] if C is not None else np.full((len(P), 3), -1.0, np.float32)      # -1: it has none of its own
         if flip:
-            P = P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); UV = UV.reshape(-1, 3, 2)[:, ::-1].reshape(-1, 2)
-        target.geo.setdefault(mat_map[prim.get("material", 0)], []).append((P.astype(np.float32), N.astype(np.float32), UV))
+            P = P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3); UV = UV.reshape(-1, 3, 2)[:, ::-1].reshape(-1, 2); C = C.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)
+        (target.exact if exact and ONE_FLAT else target.geo).setdefault(mat_map[prim.get("material", 0)], []).append((P.astype(np.float32), N.astype(np.float32), UV, C))
 
 dropped_hidden = 0
 def walk(ni, target, M):
@@ -241,7 +275,7 @@ def walk(ni, target, M):
     global dropped_hidden
     n = nodes[ni]
     if "mesh" in n:
-        add_mesh(target, n["mesh"], M)
+        add_mesh(target, n["mesh"], M, bool(n.get("extras", {}).get("exact")))
     for c in n.get("children", []):
         cn = nodes[c]
         ex = cn.get("extras", {})
@@ -364,11 +398,94 @@ def compact(P, N, UV, idx):
             order[v] = nxt; remap[nxt] = v; nxt += 1
     return P[used][remap], N[used][remap], UV[used][remap], order[out].astype(np.uint32)
 
+# ---------------------------------------------------------------- ONE_FLAT: a part's plain surfaces in one draw call
+_soft = {}
+def tex_colors(mi, UV):
+    """What a texture shows at each corner, blurred to patches of a few centimetres, times the material's colour; stored sRGB-encoded (see crew_colors)."""
+    pbr = out_mats[mi]["pbrMetallicRoughness"]; ti = pbr["baseColorTexture"]
+    if mi not in _soft:
+        im = g["images"][g["textures"][ti["index"]]["source"]]; v = views[im["bufferView"]]; o = v.get("byteOffset", 0)
+        px = Image.open(io.BytesIO(BIN[o:o + v["byteLength"]])).convert("RGB")
+        px = px.resize((max(1, px.width // 32), max(1, px.height // 32)), Image.BOX)
+        a = np.asarray(px, np.float64) / 255.0
+        _soft[mi] = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    lin = _soft[mi]; h, w = lin.shape[:2]
+    x = np.floor((UV[:, 0].astype(np.float64) % 1.0) * w).astype(int) % w; y = np.floor((UV[:, 1].astype(np.float64) % 1.0) * h).astype(int) % h
+    return to_srgb(lin[y, x] * np.array(pbr.get("baseColorFactor", [1, 1, 1, 1])[:3]))
+def rgba(c):
+    return np.concatenate([np.round(np.clip(c, 0, 1) * 255).astype(np.uint8), np.full((len(c), 1), 255, np.uint8)], 1)
+def square(c, n):      # where in the little picture this kind of surface is
+    return np.tile(np.array([((c % 8) + 0.5) / 8, ((c // 8) + 0.5) / 8], np.float32), (n, 1))
+def weld_c(P, N, UV, C, use_uv):
+    key = np.concatenate([np.round(P * 20000).astype(np.int64), np.round(N * 64).astype(np.int64), np.round(C * 512).astype(np.int64)] + ([np.round(UV * 2048).astype(np.int64)] if use_uv else []), axis=1)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return P[first], N[first], UV[first], C[first], inv.reshape(-1).astype(np.uint32)
+def area_of(P):
+    t = P.reshape(-1, 3, 3); return float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+PAINT_UV = PRO.get("PAINT_UV", {})      # material -> its picture's place from a point in car space: then its corners are free to go, like any plain surface's
+def car_space(o, P):
+    M = np.eye(4)
+    while o is not None:
+        M = o.rel @ M; o = o.parent
+    return P @ M[:3, :3].T + M[:3, 3]
+def one_flat(o, err, floor, prune):
+    """Fills o.surfaces and returns (triangles before, after)."""
+    before = after = 0; plain = []; two = False; lit = False
+    total = sum(sum(len(p[0]) for p in parts) for parts in o.geo.values()) // 3
+    allowed = err
+    for mi, parts, exact in [(k, v, True) for k, v in o.exact.items()] + [(k, v, False) for k, v in o.geo.items()]:
+        err = 0.0 if exact else allowed
+        P, N, UV, C = (np.concatenate([p[k] for p in parts]) for k in range(4))
+        before += len(P) // 3
+        own = bool(C.min() >= 0)      # it brings colours of its own
+        flat = mi in flat_of; tex = has_tex(mi)
+        small = not flat and tex and not authored(mi) and out_mats[mi].get("name") not in KEEP_SEPARATE and area_of(P) < FOLD_AREA
+        placed = PAINT_UV.get(out_mats[mi].get("name"))
+        if err > 0 and floor == 0 and not own and (placed or not authored(mi)):
+            r = rebuild(P, err, prune, tex)
+            if r is None: continue
+            P, N, UV, idx = r; C = np.full((len(P), 3), -1.0, np.float32)
+            if placed: UV = placed(car_space(o, P)).astype(np.float32)
+        else:
+            P, N, UV, C, idx = weld_c(P, N, UV, C, tex)
+            idx = drop_degenerate(idx); share = len(idx) / 3 / max(1, total)
+            if not own: idx = drop_degenerate(simplify(P, N, UV, idx, err, floor * share, tex, prune))
+            if len(idx) == 0: continue
+        used, inv = np.unique(idx, return_inverse=True)
+        P, N, UV, C, idx = P[used], N[used], UV[used], C[used], inv.reshape(-1).astype(np.uint32)
+        N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        after += len(idx) // 3
+        if flat or small:
+            col = to_srgb(C) if own else (tex_colors(mi, UV) if tex else np.tile(to_srgb(flat_color[mi]), (len(P), 1)))
+            c = cell_of(out_mats[mi])
+            plain.append((P, N, square(c, len(P)), rgba(col), idx)); two |= bool(out_mats[mi].get("doubleSided", False)); lit |= any(v > 0 for v in cells[c][2])
+        else:
+            out_i = np.zeros_like(idx); mo.optimize_vertex_cache(out_i, idx, len(idx), len(P))
+            new = (mi, P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32) if tex else None, out_i, rgba(to_srgb(C)) if own else None)
+            same = next((k for k, q in enumerate(o.surfaces) if q[0] == mi and (q[5] is None) == (new[5] is None)), None)
+            if same is None: o.surfaces.append(new)
+            else:
+                q = o.surfaces[same]
+                o.surfaces[same] = (mi, np.concatenate([q[1], new[1]]), np.concatenate([q[2], new[2]]), np.concatenate([q[3], new[3]]) if tex else None, np.concatenate([q[4], new[4] + len(q[1])]).astype(np.uint32), np.concatenate([q[5], new[5]]) if own else None)
+    if plain:
+        off, L = 0, [[], [], [], [], []]
+        for part in plain:
+            for k in range(4): L[k].append(part[k])
+            L[4].append(part[4] + off); off += len(part[0])
+        P, N, UV, col = (np.concatenate(L[k]) for k in range(4)); idx = np.concatenate(L[4]).astype(np.uint32)
+        out_i = np.zeros_like(idx); mo.optimize_vertex_cache(out_i, idx, len(idx), len(P))
+        o.surfaces.append((flat_ids[("one", lit, two)], P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32), out_i, col))
+    return before, after
+
 report = []
 for o in kept:
     path = path_of(o) if not getattr(o, "is_merge", False) else path_of(o.owner) + [o.name]
     err, floor, prune = rule_for(path)
     o.surfaces = []
+    if ONE_FLAT:
+        before, o.tris = one_flat(o, err, floor, prune)
+        report.append((before, o.tris, "/".join(path), err))
+        continue
     pending = {}
     before = after = 0
     total_before = sum(sum(len(p[0]) for p in parts) for parts in o.geo.values()) // 3
@@ -439,6 +556,18 @@ for m in used_mats:
     pbr = mm.get("pbrMetallicRoughness", {})
     for slot_owner, slot in ((pbr, "baseColorTexture"), (mm, "emissiveTexture"), (mm, "normalTexture"), (mm, "occlusionTexture"), (pbr, "metallicRoughnessTexture")):
         if slot in slot_owner:
+            if isinstance(slot_owner[slot]["index"], str):      # the little picture of ONE_FLAT: eight by eight squares of eight points
+                what = slot_owner[slot]["index"]
+                if what not in img_cache:
+                    px = np.zeros((64, 64, 3), np.uint8)
+                    for c, (metal, rough, glow) in enumerate(cells):
+                        y, x = c // 8 * 8, c % 8 * 8
+                        px[y:y + 8, x:x + 8] = [255, round(rough * 255), round(metal * 255)] if what == "mr" else np.round(to_srgb(np.array(glow)) * 255)
+                    buf = io.BytesIO(); Image.fromarray(px).save(buf, "PNG"); data = buf.getvalue(); tex_bytes += len(data)
+                    out["images"].append({"bufferView": add_view(data), "mimeType": "image/png"}); out["textures"].append({"sampler": 0, "source": len(out["images"]) - 1})
+                    img_cache[what] = len(out["textures"]) - 1
+                slot_owner[slot]["index"] = img_cache[what]
+                continue
             src = g["textures"][slot_owner[slot]["index"]]["source"]
             if slot != "baseColorTexture":
                 del slot_owner[slot]; continue
@@ -449,6 +578,7 @@ for m in used_mats:
                 im = Image.open(io.BytesIO(raw)); w, hgt = im.size
                 s = TEX_SCALE if max(w, hgt) > 64 else 1.0
                 s = min(s, TEX_MAX / max(w, hgt))
+                if mm.get("name") in TEX_SIZE: s = min(1.0, TEX_SIZE[mm["name"]] / max(w, hgt))
                 if s < 1.0:
                     im = im.resize((max(4, round(w * s)), max(4, round(hgt * s))), Image.LANCZOS)
                 if im.mode == "RGBA" and im.getextrema()[3][0] == 255:
@@ -533,8 +663,9 @@ names = [o.name for o in kept]
 dups = sorted({n for n in names if names.count(n) > 1})
 total = sum(o.tris for o in kept)
 vis_default = sum(o.tris for o in kept if not any(p in hidden for p in (path_of(o) if not getattr(o, "is_merge", False) else path_of(o.owner) + [o.name])))
-rig = {"hidden": sorted(h for h in hidden if h in names), "pieces": meta["pieces"], "breakables": meta["breakables"], "glass": meta["glass"], "win": meta["win"],
+rig = {"hidden": sorted(h for h in hidden if h in names), "pieces": meta["pieces"], "breakables": meta["breakables"], "glass": meta["glass"], "win": meta.get("win"),
        "triangles": total, "triangles_default_look": vis_default, "nodes": len(kept), "materials": len(out["materials"]), "surfaces": sum(len(o.surfaces) for o in kept)}
+if ONE_FLAT: rig["cells"] = cells
 json.dump(rig, open(OUT_RIG, "w"), separators=(",", ":"))
 report.sort(reverse=True)
 if "--report" in sys.argv:

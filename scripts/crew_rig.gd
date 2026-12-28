@@ -547,6 +547,7 @@ func mg_shot(kick := 1.0) -> void:      # kick: how hard this gun shoves, 1 = th
     flash_mg_t = 0.05
 
 func _gunner(dt: float) -> void:
+    if G.kind == "ring": return _gunner_in_ring(dt)
     var c: Dictionary = Game.CFG.crew
     var left: Dictionary = GN.arms[0]
     var right: Dictionary = GN.arms[1]
@@ -608,6 +609,34 @@ func _gunner(dt: float) -> void:
         right.mix = br
         left.arc = 0.06
         right.arc = 0.06
+    _gunner_gun(dt)
+
+# On a ring in the bed: seat, man and gun are one piece that turns, so he sits behind his gun whichever way it points, and never lets go of it for long. Which way it points and how far up
+# (tilt, lifted over the cab already) is up to scripts/run_guns.gd.
+var tilt := 0.0                  # the barrel, radians, + = up
+func _gunner_in_ring(dt: float) -> void:
+    var left: Dictionary = GN.arms[0]
+    var right: Dictionary = GN.arms[1]
+    fired_v += dt
+    recoil *= pow(0.8, dt * 60.0)
+    rumble = move_toward(rumble, 1.0 if fired_v < 0.15 else 0.0, dt * (14.0 if fired_v < 0.15 else 5.0))
+    pitch.position.x = pitch_x0 - recoil
+    pitch.position.y = pitch_y0
+    pitch.rotation.z = tilt
+    flash_mg_t -= dt
+    if flash_mg: flash_mg.visible = flash_mg_t > 0.0
+    torso(GN, 0.03 - (recoil * 1.5 + rumble * 0.02) - tilt * 0.12, 0.0, rumble * 0.012 * sin(t * 83.0))
+    head(GN, -0.02 - tilt * 0.55 + recoil * 1.4 - rumble * 0.03, rumble * 0.012 * sin(t * 67.0), 0.0)
+    GN.U.position.x -= recoil * 0.35
+    for a in [left, right]:
+        on_grip(a.A, a.s)
+        a.pole = yaw.global_transform.basis.orthonormalized() * Vector3(-0.15, -1.0, 0.55 * float(a.s))
+        a.pole = to_body.basis * (a.pole as Vector3)
+        if br > 0.0:      # something big is about to hit: both hands on the rail in front of him, and his head down
+            var hold_on: Vector3 = C.gunner.brace[0 if a.s < 0.0 else 1]
+            put(a.B, yaw, hold_on, Vector3(0.5, -0.3, 0.2 * float(a.s)))
+            a.mix = br
+            a.arc = 0.05
     _gunner_gun(dt)
 
 # You are on the gun: his hips go behind it (on the window's edge, or in the seat), his chest over it, his hands on its grips or round his

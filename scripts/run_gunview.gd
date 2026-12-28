@@ -21,15 +21,7 @@ var roof_state := 0             # the roof it was last hung for
 func setup(r: Node) -> void:
     run = r
     S = run.rig.car.gunner
-    liner = MeshInstance3D.new()
-    var m := StandardMaterial3D.new()
-    m.vertex_color_use_as_albedo = true
-    m.roughness = 1.0
-    liner.material_override = m
-    liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    liner.layers = CarRig.ON_SEAT
-    run.rig.body.add_child(liner)
-    _headliner(float(S.liner.y))
+    if not S.liner.is_empty(): _hang_liner()      # (a gunner who sits in the open has no roof over him)
     for id in ["Gun_Pitch", "Gun_ChargeHandle"] + range(1, 5).map(func(i): return "Gun_T%d" % i) + range(1, 5).map(func(i): return "Gun_T%d_Cover" % i):      # this close, the low sun turned the top of the gun into a white mirror
         var n = run.rig.part(id)
         if not (n is MeshInstance3D): continue
@@ -43,6 +35,17 @@ func setup(r: Node) -> void:
     var saved = Game.state.get("settings", {}).get("gun_cam", 0)
     run.gun_view = clampi(int(saved), 0, cams().size() - 1) if saved is float or saved is int else 0
     mix = float(run.gun_view)
+
+func _hang_liner() -> void:
+    liner = MeshInstance3D.new()
+    var m := StandardMaterial3D.new()
+    m.vertex_color_use_as_albedo = true
+    m.roughness = 1.0
+    liner.material_override = m
+    liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    liner.layers = CarRig.ON_SEAT
+    run.rig.body.add_child(liner)
+    _headliner(float(S.liner.y))
 
 # The roof seen from inside is bare painted steel with a gap round it, which nobody saw before. The seat gets a cloth headliner: one mesh, only drawn there.
 # y is where it hangs: lower over a roof that has been beaten in.
@@ -182,7 +185,7 @@ func tick(view: float, cabin := false) -> String:
     crew.pistol_k = dry if view > 0.5 else 0.0
     crew.lean_aim = run.aim
     crew.lean_x = gx
-    if view > 0.0 and mix > 0.0 and roof_state != Game.zone_state("roof"):
+    if liner and view > 0.0 and mix > 0.0 and roof_state != Game.zone_state("roof"):
         roof_state = Game.zone_state("roof")
         var y := _under_roof()
         if not is_equal_approx(y, liner_y): _headliner(y)

@@ -533,10 +533,10 @@ var CFG := {
         {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Only sold in the Deep South"},
         {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Only sold in the Northeast"},
         {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Only sold in Florida"}],
-    # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt
-    "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
-        {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
-        {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17, "steer": 0.93, "shoulder": 0.94, "note": "Barely slows on the shoulder, slower steering"}],
+    # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt. How the car stands in each is in its file ("parts", "stand")
+    "stances": [{"name": "Lowered", "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
+        {"name": "Stock", "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
+        {"name": "Lifted", "steer": 0.93, "shoulder": 0.94, "note": "Barely slows on the shoulder, slower steering"}],
     # the cockpit from the driver's seat (scripts/run_cabin.gd); what is measured on the car is in its file ("cabin")
     "cabin": {
         "head": {"lean": 0.0042, "nod": 0.003, "most": Vector3(0.04, 0.0, 0.06), "stiff": 60.0, "damp": 11.0,      # metres his head is thrown per m/s2, and the limit

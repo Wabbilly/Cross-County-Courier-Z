@@ -36,6 +36,10 @@ const CAR := {
         "put": {"Window_FL_Mesh": Vector3.ZERO, "Window_RL_Mesh": Vector3.ZERO, "Window_R_Long_Mesh": Vector3.ZERO},      # parts that stand somewhere else than in the model: it was exported with the side windows a metre too low
         "through_hood": 3,      # from this engine tier on, it sticks out of the hood
         "roof_signs": {"parts": ["Livery_Taxi_RoofSign", "Livery_Police_Lightbar"], "lift": [0.0, 0.0, 0.17, 0.045, 0.095]},      # they sit on top of whatever roof armor is fitted, by its tier
+        "stand": [[0.34, 0.27, -0.06], [0.36, 0.26, 0.0], [0.41, 0.32, 0.17]],      # how it stands in each of CFG.stances: its wheels' radius and width, how much higher the body sits
+        "coats": {},      # materials painted in a colour of their own, whatever colour you pick: name -> colour
+        "bands": {},      # stripes that are part of the panels: {"mat": their material, "livery": the livery of this car that shows them}. Without it they are painted like the rest
+        "under": {}, "over": {},      # what is behind a panel and only shows once one of these zones is off, and what is hidden then: part -> zones
         # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
         # ("Body", the sixteen pieces inside the shell, is left out on purpose: the shell throws the same shadow, and it cost 32 draw calls.)
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"],
@@ -99,7 +103,7 @@ const CAR := {
     "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"zone": "lid", "turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
         "Door_RL": {"zone": "dRL", "turn": Vector3(0, -PI / 3.0, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035, "behind": "DoorHole_RL",
             "light": {"at": Vector3(-0.35, 1.3, -0.5), "turn": Vector3(-38, 90, 0), "color": "ffe2b0", "energy": 3.2, "angle": 62.0, "range": 1.7}}},
-    "engine": {"lid": "Hood", "bay": "EngineBay", "smoke": Vector3(1.75, 1.02, 0.0), "fire": Vector3(1.75, 1.0, 0.0), "column": Vector3(1.5, 0.9, 0.0)},      # what covers it, what is hidden with it while that is shut, where it smokes; of a wreck, where the fire is and the thick smoke
+    "engine": {"lid": "Hood", "bay": "EngineBay", "seen": ["hood"], "dark": "", "smoke": Vector3(1.75, 1.02, 0.0), "fire": Vector3(1.75, 1.0, 0.0), "column": Vector3(1.5, 0.9, 0.0)},      # what covers it, what is hidden with it while that is shut, the zones that show both once they are off, a dark sheet that is there while nothing does; where it smokes; of a wreck, where the fire is and the thick smoke
 
     # ---------- guns
     # The machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.

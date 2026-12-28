@@ -1,6 +1,7 @@
 # Car pipeline: Dev Tool garage to the game's car
 
-This is the muscle car. Every car has a folder of its own in `assets/cars` and a file of its own in `scripts/cars`: claude/new-car-playbook.md, "How a car's file works".
+Most of this is the muscle car. A car with a page of its own in the Dev Tool (the pickup) goes another, shorter way: "A car with a page of its own" at the end.
+Every car has a folder of its own in `assets/cars` and a file of its own in `scripts/cars`: claude/new-car-playbook.md, "How a car's file works".
 
 The car is built from code in the Dev Tool's Garage tab (`garage.html`, three.js r128). These three scripts turn
 that page into `assets/cars/muscle/road_runner_z.glb` plus `assets/cars/muscle/car_rig.json`.
@@ -63,3 +64,28 @@ out of the gunner's eyes' way. Each muzzle (`MGTIP` in the page) is also `gun.ti
 The cockpit (`Cabin_*`) is exported hidden and switched on by `scripts/car_rig.gd` on the driver's render layer. The gauge faces are one
 picture on the material `cabFace`; materials listed in `AUTHORED` in `optimize_car.py` keep the texture layout they were built with, and a
 new textured part that is not a plain surface has to be added there. The mirror glass gets its picture in the game.
+
+## A car with a page of its own (the pickup)
+
+```
+tools/car_pipeline/build_car.sh pickup /tmp/car /path/to/godot      # page -> model, rig and the little picture on the dash, then the import. A minute
+```
+
+`tools/car_pipeline/pickup/` has everything about this one car, and the four scripts are the same for the next one:
+
+- `page/`: the page and its scripts exactly as they are in the Dev Tool (`pickup.html`, `pickup/*.js`). Change them there and here together.
+- `prep.js` runs in the page before the export (`export_page.py`). It puts the car into its plainest state, gives parts the names the game knows (list below), takes out what the game draws
+  itself (soot, smoke, flashes), builds the panels that dent anew at the density they shall have in the game, and hides what is not on a new car.
+- `profile.py`: the error budget of every part (`RULES`), which materials keep a picture (everything else ends up in ONE vertex-coloured material, so a part costs one draw call), and what
+  `graft.py` takes over from the first car.
+- `optimize_car.py --profile=`: the same script as for the muscle car. Meshes with `exact` in their userData are left as they are.
+- `graft.py` copies from the muscle car's model what is the same on every car: the two leads with all their tiers of gear, the four machine guns, the headlight guns, the handguns. So those four
+  things have to be right in ONE model only. After a change to them run it again for every other car.
+- `hud.args`: how the car is cut up for the little picture on the dash (`tools/hud/make_hud_car.py`).
+
+Names the game goes by, beyond the muscle car's: `Ring_T1` to `_T4` (stand still) and `Ring_T1_Turn` (turn with the gun, under `Gun_Yaw`), `RingBase`, `RingFloor`, `EngineTop_T3` (what comes through
+the hood, a part of its own, so it stays when the hood is gone), `DoorHole_FL` (the dark sheet behind a door), `Window_FL` (the glass that goes down, with its crack and its guards), `Under_*` (seen once
+the panel in front is gone, `parts.under` in the car's file), `Axle_F`, `Holes_L1` and `_L2` on every panel. Outside panels are one mesh with the paint of the upper half, the lower half and the
+stripes as three materials (`paint`, `paint2`, `band`): a stripe that is switched off is painted like what is round it, so a dent never tears the stripe off the panel.
+
+To see how heavy a build of it is: pieces and triangles at once are in claude/pickup-concept.md, "In the game".

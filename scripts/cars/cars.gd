@@ -3,7 +3,7 @@ extends RefCounted
 # Every car the game knows (note N58): one file each in this folder, in the order they are shown. Game.car() is the file of the one you drive.
 # How a file works and how to add one: claude/new-car-playbook.md, "How a car's file works". The trip test (--only=cars) reads every file against its model.
 
-const FILES := {"muscle": CarMuscle.CAR}
+const FILES := {"muscle": CarMuscle.CAR, "pickup": CarPickup.CAR}
 const FIRST := "muscle"      # what everybody starts with, and what an old save drives
 
 static var _open := {}      # id -> its file, once it was asked for: a copy, so that a tool can try another number (tools/playtest/balance.tscn -- --set=car.share.health:0.8)

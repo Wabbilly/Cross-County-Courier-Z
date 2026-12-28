@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickup concept</title>
+<meta name="claude:search" content="A 3D concept of a weathered, original mid-1980s style compact two-door pickup for a post-apocalyptic courier game, with a gunner in a turning ring in the bed. Spin the truck, turn the gun through 360 degrees, see what it cannot hit, load the front seat, hitch a trailer, bolt on four tiers of upgrades in the same looks as the first car, change paint, and park it next to the game's first car. Dark garage look.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141517;--pan:#1c1e21;--line:#2e3135;--ink:#efece6;--mut:#a4a9ae;--acc:#e8352b;--chip:#26292d;--car:#6f757c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{height:100%;display:grid;grid-template-rows:54% minmax(0,1fr)}
+@media(min-width:900px),(orientation:landscape) and (min-width:620px){#app{grid-template-rows:100%;grid-template-columns:minmax(0,1fr) clamp(320px,38vw,480px)}}
+#stage{position:relative;overflow:hidden}
+#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.hud{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.hud>*{pointer-events:auto}
+.tl{top:0}.bl{bottom:0;align-items:flex-end}
+h1{font:600 clamp(20px,5.4vw,30px)/1.05 Oswald,Impact,sans-serif;margin:0;white-space:nowrap}
+.sub{color:var(--mut);font-size:13px;margin-top:3px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(20,21,23,.8);border:1px solid var(--line)}
+.seg button{min-height:44px;padding:0 clamp(8px,2.5vw,12px);border:0;border-radius:9px;background:none;color:var(--mut);font:600 15px Oswald,sans-serif}
+.seg button.on{background:var(--ink);color:#141517}
+@media(max-width:899px){#ttl{display:none}#views{width:100%;justify-content:space-between}}
+.big{flex:none;min-height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 17px Oswald,sans-serif}
+.fires{display:flex;gap:8px}[hidden]{display:none!important}
+.ghost{background:rgba(20,21,23,.82);border:1px solid var(--line);color:var(--ink)}
+#hint{align-self:center;color:var(--ink);font-size:14px;text-align:center;text-shadow:0 1px 4px #000}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+#panel{overflow:auto;background:var(--pan);padding:0 16px 32px;border-top:1px solid var(--line)}
+#tabs{position:sticky;top:0;z-index:2;display:flex;margin:0 -16px;padding:0 8px;background:var(--pan);border-bottom:1px solid var(--line)}
+#tabs button{flex:1 1 auto;min-height:48px;padding:0 4px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);font:600 16px Oswald,sans-serif}
+#tabs button.on{color:var(--ink);border-color:var(--acc)}
+.grp{margin-top:20px}
+.grp h3{margin:0 0 4px;font:600 18px/1.2 Oswald,sans-serif}
+.grp h4{margin:14px 0 6px;font-weight:500;font-size:15px;color:var(--mut)}
+.grp p{margin:0 0 10px;color:var(--mut)}.grp p.nm{color:var(--ink)}
+#nextNote:empty{display:none}#nextNote{margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips+.chips{margin-top:8px}
+.chip{min-height:44px;min-width:54px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-weight:500}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:56px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);text-align:left}
+.tile b{font-weight:500;font-size:14px;line-height:1.2}.tile span{font-size:13px;color:var(--mut)}
+.tile.t1{border-color:#c9902e}.tile.t1 span{color:#e8ad48}.tile.t2{border-color:var(--acc)}.tile.t2 span{color:#ff7a68}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.sw button{display:flex;flex-direction:column;gap:6px;min-height:74px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--chip);font-size:13px;text-align:left}
+.sw span{height:32px;border-radius:7px;box-shadow:inset 0 -10px 14px rgba(0,0,0,.28),inset 0 6px 8px rgba(255,255,255,.18)}
+.sw button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.slh{display:flex;justify-content:space-between;gap:10px;color:var(--mut)}.slh b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acc)}
+#read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+#read div{display:flex;flex-direction:column}
+#read span,#read small{color:var(--mut);font-size:13px;line-height:1.25}#read b{font:600 20px/1.25 Oswald,sans-serif}
+@media(max-width:520px),(min-width:620px) and (max-width:1100px){#read{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.vs>div{display:grid;grid-template-columns:minmax(0,1fr) 74px 74px;column-gap:8px;align-items:baseline;padding:9px 0 10px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.vs b,.vs i{text-align:right;font-style:normal}.vs b{font-weight:600}.vs i{color:var(--mut)}
+.vs>.hd{border:0;padding:0 0 8px}.vs .hd h3{margin:0}.vs .hd b,.vs .hd i{font-size:13px;font-weight:500}
+.vs .hd b::before,.vs .hd i::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px;background:var(--ink)}.vs .hd i::before{background:var(--car)}
+.vs em{grid-column:1/-1;margin-top:7px}.vs u,.vs s{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--ink);transition:width .25s}.vs s{margin-top:2px;background:var(--car)}
+#note{margin-top:22px;width:100%}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="stage">
+  <canvas id="cv" aria-label="3D view of the pickup. Drag to spin, pinch or scroll to zoom."></canvas>
+  <div id="load">Loading the pickup…</div>
+  <div class="hud tl"><div id="ttl"><h1>Pickup</h1><div class="sub">Not in the game yet</div></div>
+    <div class="seg" id="views"><button data-v="orbit" class="on" aria-pressed="true">360°</button><button data-v="side">Side</button><button data-v="above">Above</button><button data-v="gunner">Gunner</button><button data-v="chase">Chase</button></div></div>
+  <div class="hud bl"><button class="big ghost" id="bReset">Reset</button><span id="hint" role="status"></span><div class="fires"><button class="big ghost" id="bRocket" hidden>Rocket</button><button class="big" id="bFire">Fire</button></div></div>
+</div>
+<section id="panel" aria-label="Pickup settings"><div id="tabs" role="group" aria-label="Settings"></div><div id="pane"></div></section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>const SIZE={len:5.0,high:1.95,low:.52,belt:1.17,axles:[1.55,-1.37],axleY:.385,arch:.53,noseGunZ:.34};</script>
+<script src="pickup/kit.js"></script>
+<script src="pickup/pickup.js"></script>
+<script src="pickup/engine.js"></script>
+<script src="pickup/tiers.js"></script>
+<script src="pickup/under.js"></script>
+<script src="pickup/stats.js"></script>
+<script src="pickup/damage.js"></script>
+<script src="pickup/app.js"></script>
+</body>
+</html>

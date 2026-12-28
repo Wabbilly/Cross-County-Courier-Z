@@ -3,11 +3,13 @@
 
     pip install trimesh opencv-python-headless numpy
     python3 tools/hud/make_hud_car.py [muscle] [--cuts=-0.995,0.945] [--glass=pl]
+    python3 tools/hud/make_hud_car.py pickup --cuts=-0.56,0.972 "--glass=.815,1.200;.495,1.648;-.122,1.668;-.122,1.200" --left=2.75 --top=2.32 --body=Ring
 
 It loads the model in assets/cars/<car>, leaves out everything car_rig.json starts hidden (plus the crew, the
 tow hitch and effects), draws the car from the gun side onto a mask and traces three zones (rear, cabin,
 front), the gun, the gun-side window and the wheels. cuts = where along the car (metres) the cabin begins and
-ends, glass = the pane of car_rig.json's "win" that is the window on the gun side ("" for none).
+ends, glass = the pane of car_rig.json's "win" that is the window on the gun side ("" for none), or its corners (x,y;x,y;...).
+left, top = where the picture's edges are (metres), body = parts that belong to the car's outline although they hang on the gun.
 Units in the JSON: 20 per metre, y down, nose to the right. Re-run it whenever the car model changes shape.
 """
 import glob, json, re, os, sys
@@ -18,12 +20,13 @@ CAR = os.path.join(ROOT, "assets", "cars", ([a for a in sys.argv[1:] if not a.st
 opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
 CUTS = [float(c) for c in opts.get("cuts", "-0.995,0.945").split(",")]
 GLASS = opts.get("glass", "pl")
+WITH = tuple(opts["body"].split(",")) if "body" in opts else ()
 rig = json.load(open(os.path.join(CAR, "car_rig.json")))
 hidden = set(rig["hidden"])
 sc = trimesh.load(glob.glob(os.path.join(CAR, "*.glb"))[0])
 g = sc.graph
 par = g.transforms.parents
-SKIP = ("Flash_", "FX_", "Window_", "Crew_", "Seat_Gunner", "Steering_Wheel", "Shifter", "Boost_Button", "TowHitch")
+SKIP = ("Flash_", "FX_", "Window_", "BackSeat_", "Driver_Handgun", "Crew_", "Seat_Gunner", "Steering_Wheel", "Shifter", "Boost_Button", "TowHitch")
 
 def chain(n):
     out = []
@@ -37,7 +40,7 @@ def is_hidden(c):
 
 S = 300.0                      # pixels per metre while tracing
 X0, Y0 = -3.3, -0.15
-W, H = int(6.6 * S), int(2.0 * S)
+W, H = int(6.6 * S), int(max(2.0, float(opts.get("top", 0)) + 0.4) * S)
 body = np.zeros((H, W), np.uint8)
 gun = np.zeros((H, W), np.uint8)
 wheel_pts = {}
@@ -54,7 +57,7 @@ for n in g.nodes_geometry:
     if is_hidden(c) or v[:, 1].min() < 0.05:      # glass that rides at floor level in the file is left out
         continue
     p = np.stack([(v[:, 0] - X0) * S, (H - (v[:, 1] - Y0) * S)], 1)
-    cv2.fillPoly(gun if any(a.startswith("Gun_") for a in c) else body, list(p[m.faces].astype(np.int32)), 255)
+    cv2.fillPoly(gun if any(a.startswith("Gun_") for a in c) and not any(a.startswith(WITH) for a in c if WITH) else body, list(p[m.faces].astype(np.int32)), 255)
 
 def px(x, y):
     return int((x - X0) * S), int(H - (y - Y0) * S)
@@ -72,7 +75,7 @@ for k in ("Wheel_FR", "Wheel_RR"):
     cv2.circle(solid, px(cx, cy), int(r * S), 255, -1)
 
 SC = 20.0
-LEFT, TOP = 3.2, 1.52          # metres: where the picture's left and top edges sit
+LEFT, TOP = float(opts.get("left", 3.2)), float(opts.get("top", 1.52))          # metres: where the picture's left and top edges sit
 
 def pts_of(cnt, eps):
     ap = cv2.approxPolyDP(cnt, eps, True)[:, 0, :]
@@ -88,7 +91,7 @@ def zone(xa, xb, eps=2.4):
 out = {"rear": zone(-3.3, CUTS[0] - 0.025), "cabin": zone(CUTS[0] + 0.025, CUTS[1] - 0.025), "front": zone(CUTS[1] + 0.025, 3.0)}      # (5 cm of nothing between them)
 gs, _ = cv2.findContours(cv2.morphologyEx(gun, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 out["gun"] = [pts_of(c, 2.0) for c in gs if cv2.contourArea(c) > 300]
-out["glass"] = [[[round((p[0] + LEFT) * SC, 1), round((TOP - p[1]) * SC, 1)] for p in rig["win"][GLASS]["p"]]] if GLASS else []
+out["glass"] = [[[round((p[0] + LEFT) * SC, 1), round((TOP - p[1]) * SC, 1)] for p in ([[float(v) for v in q.split(",")] for q in GLASS.split(";")] if ";" in GLASS else rig["win"][GLASS]["p"])]] if GLASS else []
 out["wheels"] = [[round((x + LEFT) * SC, 1), round((TOP - y) * SC, 1), round(r * SC, 1)] for x, y, r in wheels]
 ys, xs = np.nonzero(solid)
 out["w"] = round((xs.max() / S + X0 + LEFT) * SC + 0.6, 1)

@@ -192,7 +192,7 @@ func tick(dt: float, v: float, braking: float) -> void:
         _spring(heave, bump, float(F.stiff) * 1.6, float(F.damp), dt / 2.0)
     var body: Node3D = run.rig.body
     body.rotation = Vector3(clampf(roll[0], -0.14, 0.14) * calm, 0.0, clampf(pitch[0], -0.1, 0.1) * calm)
-    body.position.y = float(Game.stance().body) + clampf(heave[0], -0.07, 0.12) * calm
+    body.position.y = run.rig.stand(int(Game.state.stance)).z + clampf(heave[0], -0.07, 0.12) * calm
     var swing := atan2(vx, maxf(v, 9.0)) * float(F.yaw) + side_g * float(F.yaw_lead)      # the nose goes first, the tail follows
     yaw = lerpf(yaw, -clampf(swing, -float(F.yaw_max), float(F.yaw_max)) * calm, minf(1.0, dt * float(F.yaw_quick)))
     run.rig.rotation = Vector3(0.0, yaw, 0.0)

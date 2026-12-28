@@ -485,11 +485,12 @@ func zone_color(v: float) -> Color:
     if v >= float(D.dent_at): return YELLOW
     return CREAM
 
+const CAR_HIGH := 31.0
 func _draw_car(at: Vector2, width: float) -> void:
     if not car.has("w"):
         return
-    var k: float = width / float(car.w)
-    draw_set_transform(at, 0.0, Vector2(k, k))
+    var k := minf(width / float(car.w), CAR_HIGH / float(car.h))      # (a tall car is drawn smaller, in the middle of its place)
+    draw_set_transform(at + Vector2((width - float(car.w) * k) * 0.5, 0.0), 0.0, Vector2(k, k))
     for zone in ["rear", "cabin", "front"]:
         var look := zone_look(zone)
         var col := zone_color(look.v)

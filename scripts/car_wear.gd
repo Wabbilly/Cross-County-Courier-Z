@@ -53,15 +53,18 @@ static func dress(rig: CarRig) -> void:      # once, when the car is put up
     rig.dirt_mask = _point(0.0)
     var mine := {}
     _dress(rig.model, rig, mine, false)
-    for id in PAINTS:
+    for id in painted(rig):
         if rig.mats.has(id): rig.mats[id] = mine.get(rig.mats[id], rig.mats[id])
+
+static func painted(rig: CarRig) -> Array:      # all that is painted on this car: what takes the colour you pick, and what has one of its own
+    return PAINTS + rig.car.parts.coats.keys() + ([] if rig.car.parts.bands.is_empty() else [rig.car.parts.bands.mat])
 
 static func _dress(n: Node, rig: CarRig, mine: Dictionary, armor: bool) -> void:
     armor = armor or rig.car.parts.grime.any(func(p): return String(n.name).begins_with(p))
     if n is MeshInstance3D and n.mesh:
         for i in range(n.mesh.get_surface_count()):
             var m := n.mesh.surface_get_material(i) as StandardMaterial3D
-            if m == null or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.emission_enabled or not (armor or m.resource_name in PAINTS): continue
+            if m == null or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.emission_enabled or not (armor or m.resource_name in painted(rig)): continue
             if not mine.has(m): mine[m] = dirty(m, rig.dirt_mask)
             n.set_surface_override_material(i, mine[m])
     for c in n.get_children(): _dress(c, rig, mine, armor)

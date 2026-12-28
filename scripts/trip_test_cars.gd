@@ -80,7 +80,7 @@ static func _take_back() -> void:
 
 # ---------- a file says nothing that is not so: every part it names is in the model, every place is on the car, and nothing is left out
 const STYLES := ["had", "extras", "instead"]      # what a car may do without, or with less of than the first one
-const GUNS := ["side"]      # the kinds of gun there is code for (RunGuns._main_gun)
+const GUNS := ["side", "ring"]      # the kinds of gun there is code for (RunGuns._main_gun)
 
 func _file() -> String:
     var first: Dictionary = Cars.of(Cars.FIRST)
@@ -111,7 +111,7 @@ func _less(a: Dictionary, b: Dictionary, at: String) -> String:
         if at in ["zones", "panes", "lids", "garage.pins", "garage.views", "parts.put", "parts.tiers"]:      # (a car has its own of these; what each of them needs is looked at below)
             continue
         if not b.has(k): return (at + "." if at != "" else "") + String(k)
-        if a[k] is Dictionary and b[k] is Dictionary:
+        if a[k] is Dictionary and b[k] is Dictionary and not b[k].is_empty():      # (empty: it has none of that, like a gunner in the open who needs no cloth over his head)
             var less := _less(a[k], b[k], (at + "." if at != "" else "") + String(k))
             if less != "": return less
     return ""
@@ -127,7 +127,10 @@ func _parts_of(rig: CarRig) -> String:
         var slot: String = P.tiers[pre]
         for i in range(Game.CFG.slots[slot].parts.size()):
             if not any.call(pre + CarRig.tier_name(i)) and not (i == 0): return "there is no %s for %s %d" % [pre + CarRig.tier_name(i), slot, i]
-    for n in P.put.keys() + P.roof_signs.parts + [car.engine.bay, car.engine.lid]: if rig.part(n) == null: return "there is no part %s" % n
+    for n in P.put.keys() + P.roof_signs.parts + P.under.keys() + P.over.keys() + [car.engine.bay, car.engine.lid] + ([car.engine.dark] if car.engine.dark != "" else []): if rig.part(n) == null: return "there is no part %s" % n
+    for z in car.engine.seen + P.under.values().reduce(func(l, q): return l + q, []) + P.over.values().reduce(func(l, q): return l + q, []): if not car.zones.has(z) or not car.zones[z].bolt_on: return "something shows once zone %s is off, and that one never comes off" % z
+    for m in P.coats.keys() + ([P.bands.mat] if not P.bands.is_empty() else []): if not rig.mats.has(m): return "no material in the model is called \"%s\"" % m
+    if P.stand.size() != Game.CFG.stances.size(): return "it does not say how it stands in every stance"
     if not CarRig.PAINT_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so no paint would show on it" % CarRig.PAINT_MATS[0]
     if not car.liveries.is_empty() and not CarRig.STRIPE_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so its stripes would have no colour" % CarRig.STRIPE_MATS[0]
     if P.roof_signs.lift.size() != Game.CFG.slots.roof.parts.size(): return "the roof signs' height is not given for every roof"
@@ -169,7 +172,7 @@ func _parts_of(rig: CarRig) -> String:
 func _places_of(rig: CarRig) -> String:
     var car: Dictionary = rig.car
     var box := AABB()
-    for id in ["Body_Shell", "Roof", "Front_Stock", "Bumper_Rear"]:
+    for id in ["Body_Shell", "Roof", "Front_Stock", "Bumper_Rear", "RingFloor"]:
         var n := rig.part(id) as MeshInstance3D
         if n: box = box.merge(rig.model.global_transform.affine_inverse() * n.global_transform * n.get_aabb())
     box = box.grow(0.25)

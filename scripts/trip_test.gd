@@ -77,6 +77,7 @@ func _go() -> void:
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             elif name.begins_with("cars_"): error = await _check_cars(name.trim_prefix("cars_"))
+            elif name.begins_with("pickup_"): error = await _check_pickup(name.trim_prefix("pickup_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("hazards_"): error = await _check_hazards(name.trim_prefix("hazards_"))
@@ -135,6 +136,7 @@ func _go() -> void:
     if error == "": error = await _check_cabin()
     if error == "": error = await _check_car()
     if error == "": error = await _check_cars()
+    if error == "": error = await _check_pickup()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_push()
@@ -2081,6 +2083,8 @@ func _check_cams() -> String:
 func _check_car(one := "") -> String: return await load("res://scripts/trip_test_car.gd").new(self).run(one)      # the driver's mirror, the bolt-on extras
 
 func _check_cars(one := "") -> String: return await load("res://scripts/trip_test_cars.gd").new(self).run(one)      # every car's file, and a car that is nothing like the first one (note N58)
+
+func _check_pickup(one := "") -> String: return await load("res://scripts/trip_test_pickup.gd").new(self).run(one)      # the second car
 
 func _check_cabin() -> String:
     var cabin := _cam_named("cabin")
