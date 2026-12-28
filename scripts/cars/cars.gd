@@ -30,6 +30,11 @@ static func slots(car: Dictionary) -> Array:
 static func groups(car: Dictionary) -> Array:
     return _once(car, "groups", func(): return Game.CFG.groups.map(func(g): return {"id": g.id, "name": g.name, "slots": car.upgrades.get(g.id, [])}))
 
+# Which cars something fits that does not fit them all, for a sentence: "muscle car". kind = "part" (a bolt-on) | "livery"
+static func only_on(kind: String, id: String) -> String:
+    var fits: Array = ids().filter(func(c): return of(c).extras.has(id) if kind == "part" else of(c).liveries.has(id))
+    return " and the ".join(fits.map(func(c): return String(of(c).name).to_lower()))
+
 static func _once(car: Dictionary, what: String, make: Callable) -> Array:
     var had: Dictionary = _made.get_or_add(car.id, {})
     if not had.has(what): had[what] = make.call()

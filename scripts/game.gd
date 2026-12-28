@@ -1708,11 +1708,13 @@ func paint_owned(i: int) -> bool:      # saved numbers come back as floats, so c
     for p in state.paints:
         if int(p) == i:
             return true
-    return false
+    return MyCars.ids().any(func(id): return Cars.of(id).paint.get("name", "") == CFG.paints[i].name)      # (it came on one of your cars)
 func cans_of(i: int) -> int: return int(state.cans.get(str(i), 0))
-func livery_owned(id: String) -> bool: return state.liveries.has(id)
+func liveries() -> Array: return car().comes + CFG.liveries.filter(func(l): return car().liveries.has(l.id))      # all there are for this car: its own, then those that fit
+func its_livery(id: String) -> bool: return car().comes.any(func(l): return l.id == id)
+func livery_owned(id: String) -> bool: return state.liveries.has(id) or its_livery(id)
 func fits_car(kind: String, id: String) -> bool:      # is there a place on this car for a bolt-on or a livery? (any paint goes on any car)
-    return kind == "paint" or id == "" or (car().extras.has(id) if kind == "part" else car().liveries.has(id))
+    return kind == "paint" or id == "" or (car().extras.has(id) if kind == "part" else car().liveries.has(id) or its_livery(id))
 
 func add_paint_can(i: int) -> bool:      # true when this can completed the colour
     if paint_owned(i):
@@ -1732,7 +1734,7 @@ func paint_for_region(region: String) -> int:
     return -1 if options.is_empty() else int(options.pick_random())
 
 func livery_progress(l: Dictionary) -> float:
-    match String(l.how):
+    match String(l.get("how", "")):
         "race": return float(state.stats.races_won)
         "passengers": return float(state.stats.passengers)
         "miles": return float(state.stats.miles)

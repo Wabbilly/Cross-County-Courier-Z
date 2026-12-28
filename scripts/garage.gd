@@ -1085,7 +1085,7 @@ func open_paint(what: String, id: String) -> void:
     _pick("paint")
     paint_page = "color" if what == "paint" else "livery"
     paint_at = -1
-    choice[what] = Game.paint_named(id) if what == "paint" else id
+    choice[what] = (-1 if id == Game.car().paint.get("name", "") else Game.paint_named(id)) if what == "paint" else id
     refresh()
 
 # ---------- the region's exclusives: what only this region sells, and the bolt-on parts you own from the others. Its paint and livery hang here
@@ -1126,6 +1126,8 @@ func _extras_sheet() -> void:
             _look_at_tab()
             refresh(), func(b: Button, r: Rect2): GaragePaint.thing(b, r, what, id)))
     _board(here, 3)
+    var bolt_on: String = Game.regions.sells(Game.state.at, "part")
+    if bolt_on != "" and not Game.fits_car("part", bolt_on): sheet.add_child(UI.line("%s: only fits the %s" % [Game.extra_def("part", bolt_on).name, Cars.only_on("part", bolt_on)], 17, UI.MUT))
     if not mine.is_empty():      # from the other regions: one row that slides
         sheet.add_child(UI.line("Yours from other regions", 17, UI.MUT, "bold"))
         var strip := UI.space(mine.size() * 92.0 - 4.0, 92)

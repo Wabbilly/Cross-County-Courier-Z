@@ -14,7 +14,8 @@ static func ids() -> Array: return Cars.ids().filter(has)      # the ones you ow
 
 # A new one: whole, full, and nothing on it but what it comes with.
 static func stock(id: String) -> Dictionary:
-    var its := {"health": 0.0, "gas": 0.0, "ammo": 0.0, "rockets": 0, "owned": {}, "fit": {}, "stance": 1, "paint": 0 if Cars.of(id).paint.is_empty() else -1, "livery": "", "extras_on": [], "dmg": {}, "glass": {}, "holed": false, "pin": {}}
+    var its := {"health": 0.0, "gas": 0.0, "ammo": 0.0, "rockets": 0, "owned": {}, "fit": {}, "stance": 1, "paint": 0 if Cars.of(id).paint.is_empty() else -1,
+        "livery": "" if Cars.of(id).comes.is_empty() else String(Cars.of(id).comes[0].id), "extras_on": [], "dmg": {}, "glass": {}, "holed": false, "pin": {}}
     for slot in Cars.slots(Cars.of(id)):
         its.owned[slot] = [0]
         its.fit[slot] = 0

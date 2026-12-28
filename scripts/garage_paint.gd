@@ -17,13 +17,14 @@ static func groups(page: String) -> Array:
     var sold := []
     if page == "color":
         for i in range(0 if Game.car().paint.is_empty() else -1, Game.CFG.paints.size()):      # (-1 = the colour this car came in)
+            if i >= 0 and Game.CFG.paints[i].name == Game.car().paint.get("name", ""): continue      # (that one again)
             var p: Dictionary = Game.paint_def(i)
             _sort({"what": "paint", "key": i, "id": String(p.name), "name": String(p.name).trim_prefix("Factory ").left(1).to_upper() + String(p.name).trim_prefix("Factory ").substr(1), "def": p, "mine": Game.paint_owned(i), "on": i == int(Game.state.paint), "sold": p.has("cost"),
                 "note": "%d of %d" % [Game.cans_of(i), int(Game.CFG.paint_cans_needed)]}, yours, find, sold)
     else:
-        for l in [{"id": "", "name": "None"}] + Game.CFG.liveries.filter(func(q): return Game.fits_car("livery", q.id)):
+        for l in [{"id": "", "name": "None"}] + Game.liveries():
             _sort({"what": "livery", "key": String(l.id), "id": String(l.id), "name": "None" if l.id == "" else String(l.id), "def": l, "mine": l.id == "" or Game.livery_owned(l.id), "on": String(Game.state.livery) == l.id, "sold": l.has("cost"),
-                "note": "" if l.id == "" else progress(l)}, yours, find, sold)
+                "note": "" if l.id == "" or not l.has("how") else progress(l)}, yours, find, sold)
     sold.sort_custom(func(a, b): return a.st != "elsewhere" and b.st == "elsewhere")      # what this depot sells comes first
     return [["Yours", yours], ["%d cans each" % int(Game.CFG.paint_cans_needed) if page == "color" else "Earn", find], ["Regional exclusives", sold]].filter(func(g): return not g[1].is_empty())
 
@@ -57,6 +58,7 @@ static func fill(g: Node) -> void:
         for it in gr[1]:
             if it.key == at: cur = it
     g.sheet.add_child(_list(g, all, page, at))
+    if page == "livery" and Game.car().liveries.is_empty(): g.sheet.add_child(UI.line("All other liveries only fit the %s" % Cars.only_on("livery", String(Game.CFG.liveries[0].id)), 17, UI.MUT))
     if cur.st != "on": g._switch(String(cur.def.name))
     var put := func(title: String, sub: String, buy: bool): g._go(title, sub, func():
         if buy:
@@ -184,6 +186,11 @@ static func livery(b: CanvasItem, r: Rect2, id: String, mine: bool) -> void:
     id = Game.livery_look(id)[0]
     b.draw_rect(Rect2(h.position + Vector2(4, 5), h.size), Color(0, 0, 0, 0.35))
     b.draw_rect(h, base)
+    if not Game.car().comes.is_empty():      # (a car with stripes of its own wears them on its side: a piece of that, over its second colour)
+        var below: Array = Game.car().parts.coats.values()
+        if not below.is_empty(): b.draw_rect(Rect2(h.position + Vector2(0, h.size.y * 0.62), Vector2(h.size.x, h.size.y * 0.38)), Color(String(below[0])))
+        for l in Game.car().comes:
+            if l.id == id: for i in range(l.colors.size()): b.draw_rect(Rect2(h.position + Vector2(0, h.size.y * 0.62 - 15.0 + i * 5.0), Vector2(h.size.x, 4.0)), Color(String(l.colors[i])))
     match id:
         "Stripes":
             for x in [-11.0, 4.0]: b.draw_rect(Rect2(h.position.x + 32 + x, h.position.y, 8, h.size.y), own if own.a > 0.0 else Color("e9e6da"))

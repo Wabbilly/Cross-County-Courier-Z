@@ -10,7 +10,7 @@ const CAR := {
     "id": "pickup", "name": "Pickup",
     "ready": false,
     "had": {"how": "cash", "price": 15000},
-    "paint": {"name": "Barn red", "color": "#7a1d18"}, "liveries": [],
+    "paint": {"name": "Barn red", "color": "#7a1d18"}, "comes": [{"id": "Side stripes", "name": "Side stripes", "colors": ["#d8a03a", "#c9602a", "#7e2a22"]}], "liveries": [],
 
     # ---------- pros and cons (claude/pickup-concept.md, "Pros and cons")
     "share": {"health": 0.8, "speed": 0.92, "accel": 1.0, "steer": 1.0, "shoulder": 1.2, "ram": 1.3, "mpg": 28.0 / 22.0, "tank": 1.0, "ammo": 1.5, "rockets": 1.5, "belt": 1.5},

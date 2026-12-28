@@ -491,7 +491,8 @@ func _check_parts() -> String:
     await _frames(3)
     if Game.fitted("plate") != 1 or not Game.owns("plate", 1) or Game.state.cash >= 5000.0:
         return "buying the first plating upgrade did not fit it or did not cost anything"
-    if Game.look().plate != 1 or not main.current.rig.part("Plate_T1").visible:
+    var rig_: CarRig = main.current.rig
+    if Game.look().plate != 1 or not rig_.by_name.keys().any(func(id): return String(id).begins_with("Plate_T1") and rig_.part(id).visible):
         return "the bought plating does not show on the car"
     var paid: float = Game.state.cash
     main.current.choice["plate"] = 0

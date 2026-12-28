@@ -3,7 +3,7 @@ extends RefCounted
 #   -- --trip-test --only=pickup      or one of them:  --only=pickup_drive      The whole test in it: --drive=pickup
 
 const CAR := "pickup"
-const CHECKS := ["drive", "ring", "hands", "alone", "tow"]
+const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit"]
 var t: Node
 
 func _init(test: Node) -> void: t = test
@@ -284,4 +284,72 @@ func _tow() -> String:
             if absf(run.trailer.position.x - run.car_x - run.trailer.ball * sin(run.rig.rotation.y)) > 0.02: return "the trailer comes off its ball in a lane change"
     Game.state.cargo = []
     print("TRIP pickup, tow: at 12 m a loaded flatbed hides %.0f degrees behind the truck, a box %.0f; both stay on the ball" % told)
+    return ""
+
+# ---------- what can be bought for it: every part of every slot goes on by its own name and shows, the first car's bolt-ons and liveries stay on that one, its own stripes and colour are there from the start,
+# and the launcher hangs clear of every front end
+func _kit() -> String:
+    t.main.go("garage", {"tab": "custom"})
+    await t._frames(4)
+    var g = t.main.current
+    var rig: CarRig = g.rig
+    var first: Dictionary = Cars.of(Cars.FIRST)
+    if Game.slots() != Cars.slots(first): return "it has other slots than the first car: %s" % str(Game.slots())
+    var shown := func(pre: String) -> bool: return rig.by_name.keys().any(func(id): return (String(id) == pre or String(id).begins_with(pre + "_")) and rig.part(id).is_visible_in_tree())
+    var looks := {"front": "Front_T%d", "plate": "Plate_T%d", "win": "Win_T%d", "roof": "Ring_T%d"}
+    for slot in Game.slots():
+        for i in range(1, Game.CFG.slots[slot].parts.size()):
+            var cash: float = Game.state.cash
+            var asks: float = Game.CFG.slots[slot].parts[i].cost
+            if not Game.buy_part(slot, i) or absf(cash - float(Game.state.cash) - asks) > 0.01: return "%s %d cannot be bought for the first car's price" % [slot, i]
+            Game.state.cash = 99999.0
+            rig.apply(Game.look())
+            if looks.has(slot):
+                for k in range(1, 5): if shown.call(looks[slot] % k) != (k == i): return "with %s %d on, %s is %s" % [slot, i, looks[slot] % k, "missing" if k == i else "there as well"]
+            if slot == "engine" and i >= 2 and not rig.part("EngineTop_T%d" % (i + 1)).is_visible_in_tree(): return "engine %d does not come through the hood" % (i + 1)
+            if GarageParts.short(slot, i) == "" or GarageParts.changes(slot, i).size() != GarageParts.changes(slot, i - 1).size(): return "%s %d has no name, or does not say what it changes" % [slot, i]
+    if GarageParts.short("roof", 4) != "Composite tub" or GarageParts.short("rack", 3) != "Bed magazine" or GarageParts.short("front", 3) != "Spiked plow": return "its parts are called %s, %s and %s" % [GarageParts.short("roof", 4), GarageParts.short("rack", 3), GarageParts.short("front", 3)]
+    if Game.upgrade_share() != 1.0 or absf(Game.max_health() - 306.0 * 0.8) > 1.0 or Game.belt() != 195.0: return "finished it has %.0f health and fires %.0f rounds before it is too hot" % [Game.max_health(), Game.belt()]
+    # colours
+    if Game.paint().name != "Barn red" or Game.state.livery != "Side stripes" or not rig.mats.has("band"): return "it does not come in barn red with its side stripes on"
+    for i in range(Game.CFG.paints.size()):
+        Game.state.paints.append(i)
+        Game.set_paint(i)
+        rig.apply(Game.look())
+        if (rig.mats.paint as BaseMaterial3D).albedo_color.get_luminance() > Color(String(Game.CFG.paints[i].color)).get_luminance() + 0.01 or not (rig.mats.paint2 as BaseMaterial3D).albedo_color.is_equal_approx(Color("e4e1d8")): return "with %s on top its lower half is not bone white any more" % Game.CFG.paints[i].name
+    for id in ["Stripes", "Taxi"]:
+        Game.state.liveries = [id]
+        Game.set_livery(id)
+        if Game.state.livery != "Side stripes": return "the first car's %s went on" % id
+    Game.set_livery("")
+    if Game.state.livery != "" or not Game.livery_owned("Side stripes"): return "its stripes do not come off, or are gone then"
+    Game.set_livery("Side stripes")
+    Game.state.extras = first.extras.keys()
+    for id in first.extras:
+        Game.fit_extra(id, true)
+        if Game.state.extras_on.has(id): return "the first car's %s went on" % id
+    # the launcher: under every front end at least a centimetre of air, and well off the road
+    var tight := 9.0
+    var low := 9.0
+    for front in range(5): for launcher in range(1, 5):
+        Game.state.fit.front = front
+        Game.state.fit.rocket = launcher
+        Game.state.stance = 0
+        rig.apply(Game.look())
+        await t._frames(1)
+        var rockets: RocketRig = rig.get_meta("rockets")
+        var body: Transform3D = rig.part("Body").global_transform
+        var over := []
+        for m in rig.find_children("*", "MeshInstance3D", true, false):
+            if m.is_visible_in_tree() and not rockets.is_ancestor_of(m) and (String(m.name).begins_with("Front_") or String(m.name) in ["Body", "Body_Shell", "Axle_F"] or String(m.name).begins_with("Under_")): over.append([m, m.mesh.generate_triangle_mesh()])
+        low = minf(low, (rockets.mesh.global_transform * rockets.mesh.mesh.get_aabb()).position.y)
+        for mouth in RocketRig.mouths(rig.car, rig.look):
+            for k in range(14):
+                var top: Vector3 = body * Vector3(float(rig.car.rockets.tip) - 0.01 - k * 0.05, mouth.y + float(RocketRig.R[launcher]), mouth.x)
+                for c in over:
+                    var inv: Transform3D = c[0].global_transform.affine_inverse()
+                    var hit: Dictionary = c[1].intersect_segment(inv * top, inv * (top + Vector3.UP))
+                    if not hit.is_empty(): tight = minf(tight, (c[0].global_transform * hit.position).y - top.y)
+    if tight < 0.01 or low < 0.1: return "a launcher has %.1f cm above it and hangs %.1f cm over the road" % [tight * 100.0, low * 100.0]
+    print("TRIP pickup, kit: %d upgrades at the first car's prices, by their own names, each shows; barn red and side stripes from the start, bone white below every paint; every launcher has %.1f cm above it and hangs %.0f cm over the road" % [MyCars.upgrades(CAR)[1], tight * 100.0, low * 100.0])
     return ""

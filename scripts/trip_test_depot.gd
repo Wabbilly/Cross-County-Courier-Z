@@ -122,12 +122,12 @@ func _paint() -> String:
     _fresh("ABQ", 5000.0)
     for i in range(Game.CFG.paints.size()):      # every colour is on the page, once
         var n := 0
-        for g in GaragePaint.groups("color"): n += g[1].filter(func(it): return it.key == i).size()
+        for g in GaragePaint.groups("color"): n += g[1].filter(func(it): return it.key == i or it.key == -1 and it.id == Game.CFG.paints[i].name).size()
         if n != 1: return "%s hangs on the paint page %d times" % [Game.CFG.paints[i].name, n]
         if UI.text_width(String(Game.CFG.paints[i].name).trim_prefix("Factory "), 13, "bold") > (390.0 - 12.0) / 5.0 - 5.0: return "%s is too long for its tile" % Game.CFG.paints[i].name
     var liveries := 0
     for g in GaragePaint.groups("livery"): liveries += g[1].size()
-    if liveries != Game.CFG.liveries.filter(func(l): return Game.car().liveries.has(l.id)).size() + 1: return "%d liveries on the page" % liveries
+    if liveries != Game.liveries().size() + 1: return "%d liveries on the page" % liveries
     for c in [["paint", "Turquoise", "ABQ"], ["livery", "Surfline", "LAX"], ["paint", "Flamingo", "ORL"], ["livery", "Midnight", "NYC"]].filter(func(x): return Game.fits_car(x[0], x[1])):
         _fresh("SLC", 5000.0)
         t.main.go("garage", {"tab": "custom"})

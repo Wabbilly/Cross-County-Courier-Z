@@ -8,8 +8,9 @@ const CAR := {
     "id": "muscle", "name": "Muscle car",
     "ready": true,                # false while it is being built: only the tests drive it, no player gets to see it
     "had": {"how": "start"},      # how it becomes yours: "start" (everybody has it), "cash" with a "price", or "store" with the App Store's "product"
-    # its colours: paint = the one it comes in, {"name", "color"}, where that is none of CFG.paints ({} = the first of them; every paint you own goes on every car); liveries = those of CFG.liveries its model has the stripes and signs for
-    "paint": {}, "liveries": ["Stripes", "Bumblebee", "Taxi", "Police", "Surfline", "Nightrider", "Midnight", "Sunburst"],
+    # its colours: paint = the one it comes in, {"name", "color"} ({} = the first of CFG.paints; every paint you own goes on every car, and who has this car owns the paint of that name as well);
+    #   comes = stripes of its own that it comes with, on from the start: [{"id", "name", "colors"}] (the first one is on a new one); liveries = those of CFG.liveries its model has the stripes and signs for
+    "paint": {}, "comes": [], "liveries": ["Stripes", "Bumblebee", "Taxi", "Police", "Surfline", "Nightrider", "Midnight", "Sunburst"],
 
     # ---------- pros and cons (scripts/game.gd, "derived numbers"). Each is a share of what the first car would have with the same parts on it, so here they are all 1
     #   speed = top speed; accel = speeding up; steer = changing lanes; shoulder = speed kept off the asphalt (never more than all of it); ram = what running into something costs it (more is worse); tank = its own, not the cans on the roof;

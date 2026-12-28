@@ -533,7 +533,7 @@ func _seats() -> String:
         var box: AABB = rig.mesh.mesh.get_aabb()
         box.position += r.rig.car.rockets.at
         for m in RocketRig.mouths(r.rig.car, r.rig.look):
-            if absf(-m.z - float(r.rig.car.rockets.tip)) > 0.001 or m.y < 0.1 or m.y > 0.3 or absf(m.x) > 0.25: return "launcher %d ends at %s" % [launcher, str(m)]
+            if absf(-m.z - float(r.rig.car.rockets.tip)) > 0.001 or m.y < 0.1 or m.y > RocketRig._top(r.rig.car.rockets, Game.fitted("front")) or absf(m.x) > 0.25: return "launcher %d ends at %s" % [launcher, str(m)]
         if box.position.y < 0.09 or box.end.x > 3.0: return "launcher %d hangs to %.2f m over the road and reaches %.2f m forward" % [launcher, box.position.y, box.end.x]
     print("TRIP rockets: fired from both seats, never by the crew; all four launchers hang on the car, the lowest %d cm over the road" % 9)
     return ""
