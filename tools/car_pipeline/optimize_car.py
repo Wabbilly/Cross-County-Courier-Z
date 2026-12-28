@@ -477,6 +477,23 @@ def one_flat(o, err, floor, prune):
         o.surfaces.append((flat_ids[("one", lit, two)], P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32), out_i, col))
     return before, after
 
+def drop_hidden(o):
+    """Takes out the triangles that nobody can ever see, because the part itself lies right on them (hidden.py). Returns how many."""
+    from hidden import hidden
+    solid = [k for k, q in enumerate(o.surfaces) if out_mats[q[0]].get("alphaMode") != "BLEND"]
+    if not solid: return 0
+    T = np.concatenate([o.surfaces[k][1][o.surfaces[k][4].reshape(-1, 3)] for k in solid]).astype(np.float64)
+    two = np.concatenate([np.full(len(o.surfaces[k][4]) // 3, bool(out_mats[o.surfaces[k][0]].get("doubleSided", False))) for k in solid])
+    gone = hidden(T, two); off = 0; left = []
+    for k, q in enumerate(o.surfaces):
+        if k not in solid: left.append(q); continue
+        n = len(q[4]) // 3; idx = q[4].reshape(-1, 3)[~gone[off:off + n]].reshape(-1); off += n
+        if len(idx) == 0: continue
+        used, inv = np.unique(idx, return_inverse=True)
+        left.append((q[0], q[1][used], q[2][used], q[3][used] if q[3] is not None else None, inv.reshape(-1).astype(np.uint32), q[5][used] if q[5] is not None else None))
+    o.surfaces = left
+    return int(gone.sum())
+
 report = []
 for o in kept:
     path = path_of(o) if not getattr(o, "is_merge", False) else path_of(o.owner) + [o.name]
@@ -484,6 +501,7 @@ for o in kept:
     o.surfaces = []
     if ONE_FLAT:
         before, o.tris = one_flat(o, err, floor, prune)
+        if err > 0 and PRO.get("HIDDEN") and not re.search(PRO["HIDDEN"], o.name or ""): o.tris -= drop_hidden(o)
         report.append((before, o.tris, "/".join(path), err))
         continue
     pending = {}

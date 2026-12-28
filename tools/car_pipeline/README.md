@@ -13,7 +13,7 @@ python3 export_car.py                                 # headless Chrome (Playwri
 python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/cars/muscle/road_runner_z.glb ../../assets/cars/muscle/car_rig.json --report
 ```
 
-Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer` and `playwright` (with Chrome), and Node for the `three` package.
+Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer`, `embreex` (for a car with a profile) and `playwright` (with Chrome), and Node for the `three` package.
 
 The crew: `garage.html` loads the two leads' seated look from `data/crew_seated.json` (made by `tools/crew_pipeline`) before it
 builds anything. Put that file in a `data/` folder beside `page.html` before `export_car.py`, and check that
@@ -79,6 +79,10 @@ tools/car_pipeline/build_car.sh pickup /tmp/car /path/to/godot      # page -> mo
 - `profile.py`: the error budget of every part (`RULES`), which materials keep a picture (everything else ends up in ONE vertex-coloured material, so a part costs one draw call), and what
   `graft.py` takes over from the first car.
 - `optimize_car.py --profile=`: the same script as for the muscle car. Meshes with `exact` in their userData are left as they are.
+- `hidden.py` (switched on by `HIDDEN` in the profile): after the corners are taken out it also takes out every triangle that nobody can ever see, because the part itself lies on it: the back of a
+  rivet, the end of a bar that stands on a plate. On the pickup that is 6 in 100, and 54 pictures with and without them are the same.
+- A part's budget decides how it looks from close up. What sits a few millimetres in front of a surface (a lamp's glass, a stud) sinks into it when the budget is larger than that: look at the
+  bumpers, the rims and the antenna after every change of a budget. Only the heaviest tier of a slot counts for the limit, so the others can be finer.
 - `graft.py` copies from the muscle car's model what is the same on every car: the two leads with all their tiers of gear, the four machine guns, the headlight guns, the handguns. So those four
   things have to be right in ONE model only. After a change to them run it again for every other car.
 - `hud.args`: how the car is cut up for the little picture on the dash (`tools/hud/make_hud_car.py`).

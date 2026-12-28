@@ -129,6 +129,8 @@
  every(find('Spare'), o => { o.name = '' });
  // ---------- everything that never moves: painted sheets in the shell, the rest in the body itself
  for (const n of ['Nose_Bars', 'Nose_Lamp', 'Nose_Beaten']) { const o = find(n); o.parent.remove(o); flattenAll(o); const g = group(body, n); o.name = ''; g.add(o); g.visible = n !== 'Nose_Beaten'; o.visible = true }
+ // the antenna is thinner than the body may be off, so it goes with the finer piece it stands beside
+ { const a = []; car.updateMatrixWorld(true); body.traverse(o => { if (o.isMesh && !o.name && o.geometry.parameters && o.geometry.parameters.radiusTop === .0028 && o.geometry.parameters.height > .6) a.push(o) }); if (a.length !== 1) throw new Error('antennas: ' + a.length); find('Fender_Back_R').attach(a[0]) }
  for (const n of ['Nose', 'Roll_Bar']) { const o = find(n); flattenAll(o); o.name = '' }
  every(body, o => { if (/^(Rocker_|Pillar_|Lamp_Rear_|Seat_Bench|Cab_Corner_)/.test(o.name)) o.name = '' });
  for (const n of ['Steering_Wheel', 'TowHitch', 'Wiper_L_Mesh', 'Wiper_R_Mesh']) every(find(n), o => { if (o.name !== n && o.name !== 'TowBall' && !/^Cabin_/.test(o.name)) o.name = '' });
@@ -138,10 +140,12 @@
  for (const n of ['Fuel_Stock', 'Fuel_BigTank', 'Fuel_Cell']) flattenAll(find(n));
  // ---------- bolts, rivets and weld beads: as plain meshes with a handful of corners each
  const LOW = new Map([[BEAD, [new T.SphereGeometry(.0085, 3, 2), 3]], [RIV, [new T.SphereGeometry(.0108, 4, 2), 1]], [BOLT, [new T.CylinderGeometry(.0085, .0115, .012, 5, 1, true).rotateX(PI / 2), 1]]]), cap = new T.CircleGeometry(.0085, 5).translate(0, 0, .006);
+ // the studs round the beadlock rims are what makes them: four sides each, and they stay as they are
+ const STUD = [new T.CylinderGeometry(.0085, .0125, .012, 4, 1, true).rotateX(PI / 2), new T.CircleGeometry(.0085, 4).rotateZ(PI / 2).translate(0, 0, .006)], onRim = o => { for (let p = o; p; p = p.parent) if (/^Rim2_/.test(p.name)) return true; return false };
  const m4 = new T.Matrix4(), m3 = new T.Matrix3(), v = V(0, 0, 0); let inst0 = 0;
  const ims = []; car.traverse(o => { if (o.isInstancedMesh) ims.push(o) });
- ims.forEach(im => { const low = LOW.get(im.geometry), geos = low ? (im.geometry === BOLT ? [low[0], cap] : [low[0]]) : [im.geometry], step = low ? low[1] : 1, p = [], n = []; for (let i = 0; i < im.count; i += step) { im.getMatrixAt(i, m4); m3.getNormalMatrix(m4); inst0++; for (const g0 of geos) { const g = g0.index ? g0.toNonIndexed() : g0, A = g.attributes.position, N = g.attributes.normal; for (let k = 0; k < A.count; k++) { v.fromBufferAttribute(A, k).applyMatrix4(m4); p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, k).applyMatrix3(m3).normalize(); n.push(v.x, v.y, v.z) } } }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); const m = new T.Mesh(g, im.material); m.position.copy(im.position); m.quaternion.copy(im.quaternion); m.scale.copy(im.scale); im.parent.add(m); im.parent.remove(im) });
+ ims.forEach(im => { const low = LOW.get(im.geometry), stud = im.geometry === BOLT && onRim(im), geos = stud ? STUD : low ? (im.geometry === BOLT ? [low[0], cap] : [low[0]]) : [im.geometry], step = low ? low[1] : 1, p = [], n = []; for (let i = 0; i < im.count; i += step) { im.getMatrixAt(i, m4); m3.getNormalMatrix(m4); inst0++; for (const g0 of geos) { const g = g0.index ? g0.toNonIndexed() : g0, A = g.attributes.position, N = g.attributes.normal; for (let k = 0; k < A.count; k++) { v.fromBufferAttribute(A, k).applyMatrix4(m4); p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, k).applyMatrix3(m3).normalize(); n.push(v.x, v.y, v.z) } } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); const m = new T.Mesh(g, im.material); if (stud) m.userData.exact = 1; m.position.copy(im.position); m.quaternion.copy(im.quaternion); m.scale.copy(im.scale); im.parent.add(m); im.parent.remove(im) });
  meta.instances = inst0;
  // ---------- what is hidden to begin with
  for (const n of ['Engine_Bay', 'Under_Front', 'Under_Rear', 'Under_Tail', 'Under_Fender_FL', 'Under_Fender_FR', 'Nose_Beaten']) find(n).visible = false;

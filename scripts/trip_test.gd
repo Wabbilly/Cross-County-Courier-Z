@@ -671,6 +671,10 @@ func _raider_ready(kind: String) -> Array:
         if r and r.st == "pace": break
     return [run, r]
 
+func _point(run: Node, at: Vector3) -> void:      # the main gun straight at a place, also where a gun in a window could not turn to: these ask what a round hits, not how far the gun goes
+    var to: Vector3 = (at - run.guns.gun_at()).normalized()
+    run.aim = run.guns.aim_at(at) if run.guns.ring else Vector2(atan2(-to.z, to.x), asin(to.y))
+
 func _check_people() -> String:
     var told := []
     for kind in ["bike", "technical"]:
@@ -685,11 +689,11 @@ func _check_people() -> String:
             run._swap_seat()
             await _frames(45)
             var man: RaiderPerson = r.people[0]
-            run.aim = run.guns.aim_at(run.bend.point(man.spot()))
+            _point(run, run.bend.point(man.spot()))
             var body: float = r.tg.hp
             run._damage(r.tg, 10.0)
             if man.hp >= man.hp_max: return "a round aimed at the bed gunner missed him"
-            run.aim = run.guns.aim_at(run.bend.point(Vector3(r.tg.x, 0.3, r.tg.z)))      # low into its side, under both of them
+            _point(run, run.bend.point(Vector3(r.tg.x, 0.3, r.tg.z)))      # low into its side, under both of them
             run._damage(r.tg, 10.0)
             if float(r.tg.hp) != body - 10.0: return "a round into the truck's side did not hurt the truck (%.0f of %.0f)" % [r.tg.hp, body]
             run._swap_seat()
@@ -1606,7 +1610,7 @@ func _check_shape() -> String:
         z.z = -26.0
         z.x = run.car_x + 7.0
         var seen := b.point(Vector3(z.x, 1.0, z.z))
-        run.aim = run.guns.aim_at(seen)
+        _point(run, seen)
         await _frames(1)
     run.aim_down = false
     if float(z.hp) > 1e9 - Game.gun_damage() * 8.0:
