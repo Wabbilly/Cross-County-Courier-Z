@@ -204,7 +204,8 @@ func _places_of(rig: CarRig) -> String:
     if S.ball < S.long - 0.1 or S.ball > S.long + 0.6: return "its tow ball is %.2f behind its middle, and its tail at %.2f" % [S.ball, S.long]
     if not box.has_point(car.size.fire): return "a fire bottle burns at %s, beside the car" % car.size.fire
     if absf(float(car.size.pipes.x)) > S.long + 0.2 or float(car.size.pipes.x) > 0.0: return "its tailpipes end at %s" % car.size.pipes
-    if absf(float(car.size.trunk[2])) > S.long - 0.4 or float(car.size.trunk[1]) < 0.6: return "a raider who jumps on lies at %s, and that is not on the car" % [car.size.trunk]
+    var reach: float = S.long + (0.1 if car.size.lid == "tailgate" else -0.4)      # (over a tailgate he hangs on from behind)
+    if absf(float(car.size.trunk[2])) > reach or float(car.size.trunk[1]) < 0.6: return "a raider who jumps on lies at %s, and that is not on the car" % [car.size.trunk]
     var names: Array = Game.CFG.run.cams.map(func(c): return c.name)
     for n in car.cams: if not names.has(n): return "it has something to say about a camera called %s, and there is none" % n
     for c in Cars.cams(car):
