@@ -480,7 +480,7 @@ func _built(at: String, paint: String, livery := "") -> void:
     Game.state.day = 34.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = Game.CFG.ammo_max
+    Game.state.ammo = Game.ammo_max()
     Game.refresh_board()
 
 func at_80_store_garage() -> void:

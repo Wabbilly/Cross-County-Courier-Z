@@ -24,7 +24,7 @@ static func tidy() -> void:
     if not p is Dictionary or not _real(p) or owned(p): Game.state.pin = {}
 
 static func _real(p: Dictionary) -> bool:
-    if p.has("slot"): return Game.CFG.slots.has(p.slot) and p.has("i") and int(p.i) > 0 and int(p.i) < Game.CFG.slots[p.slot].parts.size()
+    if p.has("slot"): return Game.slots().has(p.slot) and p.has("i") and int(p.i) > 0 and int(p.i) < Game.CFG.slots[p.slot].parts.size()
     return p.get("extra", "") in ["part", "paint", "livery"] and not Game.extra_def(p.extra, String(p.get("id", ""))).is_empty() and Game.extra_def(p.extra, p.id).has("cost")
 
 static func owned(p: Dictionary) -> bool: return Game.owns(p.slot, int(p.i)) if p.has("slot") else Game.extra_owned(p.extra, p.id)
@@ -49,7 +49,7 @@ static func share() -> float: return clampf(float(Game.state.cash) / maxf(1.0, c
 static func here(p: Dictionary) -> bool: return p.has("slot") or Game.regions.sells(Game.state.at, p.extra) == p.id      # can this depot sell it
 
 static func group(slot: String) -> String:
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         if g.slots.has(slot): return g.id
     return ""
 

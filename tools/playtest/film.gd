@@ -121,7 +121,7 @@ func _go() -> void:
     if scene in ["boost", "busy"]: _own("boost", 1)
     if scene in ["z_left", "bike", "busy"]: _own("handgun", 1)
     if car > 0.0:
-        for s in Game.CFG.slots: _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
+        for s in Game.slots(): _own(s, int(round((Game.CFG.slots[s].parts.size() - 1) * car)))
     for pair in fit.split(",", false): _own(pair.get_slice(":", 0), int(pair.get_slice(":", 1)))
     if scene in ["nose", "nose_ai"] and Game.fitted("headgun") == 0: _own("headgun", 2)
     if scene == "hazard":      # (on any road)

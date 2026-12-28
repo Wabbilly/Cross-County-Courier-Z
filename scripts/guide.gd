@@ -60,7 +60,7 @@ static func offer(cash: float) -> Array:
     var out := []
     for slot in GROUPS: out += _parts(slot, [slot], cash)
     if not out.is_empty(): return out
-    for g in Game.CFG.groups: if g.id in GROUPS: out += _parts(g.id, g.slots, cash)
+    for g in Game.groups(): if g.id in GROUPS: out += _parts(g.id, g.slots, cash)
     out.sort_custom(func(a, b): return float(a.cost) > float(b.cost))
     return out.slice(0, 1)
 
@@ -76,7 +76,7 @@ static func does(slot: String) -> String: return String(Game.CFG.guide.does.get(
 
 static func _slots() -> Array:
     var out := []
-    for g in Game.CFG.groups: if g.id in GROUPS: out += g.slots
+    for g in Game.groups(): if g.id in GROUPS: out += g.slots
     return out
 static func has_one() -> bool: return _slots().any(func(s): return Game.owned_count(s) > 1)      # he bought an engine or gun part before he was asked to
 

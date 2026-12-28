@@ -12,7 +12,7 @@ static func guns() -> float:      # damage a second over a long fight: the main 
     return Game.gun_damage() * rate * burst / (burst + float(Game.CFG.gun_cooldown)) + float(nose.damage) * float(nose.rate) * mult * float(Game.CFG.boss.odds.nose)
 
 static func armor() -> float:      # health, and more of it where the front end takes part of a hit
-    return Game.max_health() / lerpf(1.0, float(Game.part("front").ram), float(Game.CFG.boss.odds.front))
+    return Game.max_health() / lerpf(1.0, float(Game.part("front").ram), float(Game.CFG.boss.odds.front)) / float(Game.car().share.ram)
 
 static func odds(region: String) -> float:
     var B: Dictionary = Game.CFG.boss
@@ -27,7 +27,7 @@ static func share(region: String) -> float:
     var owned: Dictionary = Game.state.owned
     Game.state.fit = {}
     Game.state.owned = {}
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         Game.state.fit[slot] = 0
         Game.state.owned[slot] = [0]
     var stock := odds(region)
@@ -43,7 +43,7 @@ static func chance(region: String) -> int:      # 0 far from ready, 1 close, 2 r
 static func buys(region: String, most := 3) -> Array:
     var now := odds(region)
     var out := []
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         for slot in g.slots:
             var parts: Array = Game.CFG.slots[slot].parts
             for i in range(1, parts.size()):

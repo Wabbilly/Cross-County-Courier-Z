@@ -213,7 +213,7 @@ func _hints() -> Array:
             for r in Depot.rows():
                 if float(r.share) < 0.995 and about.has(r.id): out.append(about[r.id])
         "custom", "armor", "engine", "gun", "rockets", "wheels", "crew":
-            if sel != "" or Game.CFG.slots.keys().any(func(s): return Game.owned_count(s) > 1): out.append("parts")
+            if sel != "" or Game.slots().any(func(s): return Game.owned_count(s) > 1): out.append("parts")
             if sel != "" and Savings.pin().is_empty() and int(Game.state.runs) > 0: out.append("pin")
         "extras": out.append("exclusive")
     return out
@@ -246,7 +246,7 @@ func _show_car() -> void:
                     if slot == "warhead" and int(look.rocket) == 0: look.rocket = 1
     elif sel == "paint" and trying:
         if paint_page == "color":
-            look.paint = String(Game.CFG.paints[_picked_paint()].color)
+            look.paint = String(Game.paint_def(_picked_paint()).color)
         else:
             look.livery = Game.livery_look(_picked_livery())[0]
             look.stripe = Game.livery_look(_picked_livery())[1]
@@ -720,7 +720,7 @@ func _cargo_care(j: Dictionary) -> void:
 
 # ---------- Customize
 func _group(id: String) -> Dictionary:
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         if g.id == id:
             return g
     return {}
@@ -745,7 +745,7 @@ func _custom_home() -> void:
         _guide_wait()
     var owned := 0
     var total := 0
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         owned += Game.owned_count(slot) - 1
         total += Game.CFG.slots[slot].parts.size() - 1
     var all := UI.button("%d of %d owned" % [owned, total], false, 17)
@@ -758,7 +758,7 @@ func _custom_home() -> void:
     all.pressed.connect(_pick.bind("parts"))
     _button_row("", place)
     var best := []      # the cheapest upgrade you can pay for right now
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         var n := _next_part(g.id)
         if n.is_empty(): continue
         var cost: float = Game.CFG.slots[n[0]].parts[n[1]].cost
@@ -905,7 +905,7 @@ func _chips(options: Array, on: String, act: Callable) -> void:      # back, the
 # One group (Armor, Gun, Engine, Wheels, Crew): a page per slot, its parts on the pegboard, what the picked one changes, and buying or fitting it.
 func _group_sheet(gid: String) -> void:
     var slot := _open_slot(gid)
-    var pages: Array = _group(gid).slots.map(func(s): return [s, String(Game.CFG.slots[s].short)])
+    var pages: Array = _group(gid).slots.map(func(s): return [s, String(Game.slot_def(s).short)])
     if gid == "wheels": pages.append(["stance", "Stance"])
     _chips(pages, slot, func(id: String):
         sub[gid] = id
@@ -1055,10 +1055,10 @@ func _inventory_sheet() -> void:
     var list := UI.grow(UI.vbox(4))
     scroll.add_child(list)
     sheet.add_child(scroll)
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         list.add_child(UI.line(String(g.name), 18, UI.WARN, "bold"))
         for slot in g.slots:
-            var def: Dictionary = Game.CFG.slots[slot]
+            var def: Dictionary = Game.slot_def(slot)
             var b := UI.skin_button("spot", "%s: %s" % [def.name, GarageParts.short(slot, Game.fitted(slot))])
             b.mouse_filter = Control.MOUSE_FILTER_PASS
             b.custom_minimum_size = Vector2(0, 46)
@@ -1094,9 +1094,9 @@ func _exclusives() -> Array:      # [[kind, id], ...], this region's first
     var out := []
     for what in ["part", "paint", "livery"]:
         var id: String = Game.regions.sells(Game.state.at, what)
-        if id != "": out.append([what, id])
+        if id != "" and Game.fits_car(what, id): out.append([what, id])
     for id in Game.state.extras:
-        if not out.has(["part", String(id)]): out.append(["part", String(id)])
+        if not out.has(["part", String(id)]) and Game.fits_car("part", id): out.append(["part", String(id)])
     return out
 
 func _picked_extra() -> Array:

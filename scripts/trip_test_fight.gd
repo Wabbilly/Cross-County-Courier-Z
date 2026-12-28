@@ -224,7 +224,7 @@ func _race() -> String:
     var by := {"hold": [], "draft": [], "late": []}
     var each := 6
     if OS.get_cmdline_user_args().has("--maxed"):
-        for slot in Game.CFG.slots: Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
+        for slot in Game.slots(): Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
     for how in won:
         for i in range(each):
             Game.state.fit.boost = 0

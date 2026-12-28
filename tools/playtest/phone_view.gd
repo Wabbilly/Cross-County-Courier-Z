@@ -91,7 +91,7 @@ func _spot(s: Dictionary) -> void:
 func _road(s: Dictionary) -> Node:
     var ends: PackedStringArray = String(s.road).get_slice("@", 0).split(":")
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.pending_run = Game.route(ends[0], ends[1])
     if s.has("kit"):
         for q in [["rocket", 0], ["warhead", 1], ["rack", 2]]:

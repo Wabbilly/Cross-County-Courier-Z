@@ -267,7 +267,7 @@ func _boss() -> String:
     var region := ""
     for id in Game.regions.guarded():
         if region == "" or int(Game.regions.by_id[id].tier) > int(Game.regions.by_id[region].tier): region = id
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         for i in range(1, Game.CFG.slots[slot].parts.size()): Game.buy_part(slot, i)
         Game.fit_part(slot, Game.CFG.slots[slot].parts.size() - 1)
     Game.state.extras_on = ["sidepipes"]

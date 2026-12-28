@@ -491,7 +491,7 @@ func _ram(z: Dictionary, c: Dictionary) -> bool:
     var fast := lerpf(float(R.ram_slow), 1.0, clampf(speed, 0.0, 1.0))      # braking first softens it
     _hurt(float(c.hit) * soft * fast * threat_t * (threat_big * (float(R.ai_ram) if mode == "gun" else 1.0) if z.big else 1.0) * Game.ram_factor(), "ram_big" if z.big else "ram", 0.0)
     if z.big:
-        z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - Game.ram_factor())
+        z.hp = float(z.hp) - float(R.ram_power) * speed * (2.0 - minf(1.0, Game.ram_factor()))
         _hurt_cargo(float(R.big_ram_cargo) * soft, float(R.big_ram_cargo) * soft)
     speed *= lerpf(1.0, float(R.ram_keep.big), soft) if z.big else float(R.ram_keep.small)
     cams.ran_down(z.big)
@@ -614,7 +614,7 @@ func _process(dt: float) -> void:
     if over == "":
         if mode == "drive":
             # in a bend the car runs wide unless it is held in
-            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt - bend.curve * v * v * float(R.bend_pull) * dt, -ROAD_HALF - 0.6, exits.right())
+            car_tx = clampf(car_tx + _keys().x * float(R.steer_keys) * dt - bend.curve * v * v * float(R.bend_pull) * Game.own("bend") * dt, -ROAD_HALF - 0.6, exits.right())
         else:
             _ai_drive()
         exits.steer()
@@ -841,7 +841,7 @@ func _hurt_trailer(amount: float) -> void:
 # instead of through the pillars. Metres along the road from the middle of the rail, negative = forward.
 func _rail() -> float:
     var K: Array = rig.car.gun.rail
-    return clampf(-sin(aim.x) * float(K[0]), float(K[1]), float(K[2])) if mode == "gun" else 0.0      # (any further forward and his inside elbow is in the front pillar)
+    return clampf(float(K[3]) - sin(aim.x) * float(K[0]), float(K[1]), float(K[2])) if mode == "gun" else 0.0      # (any further forward and his inside elbow is in the front pillar)
 
 # Sideways speed for this frame. The car has weight: it takes a moment to get going and it starts to straighten out before it is there,
 # so it neither snaps to your thumb nor swings past the spot you steered to. Tires, gloves and stance set how hard it can turn.

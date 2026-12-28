@@ -235,7 +235,7 @@ func _headlight_guns(dt: float, firing: bool) -> void:
     if run.over == "" and ammo > 0.0:
         if run.mode == "drive":
             want = firing
-        elif ammo > float(Game.CFG.ammo_max) * float(c.ai.floor):      # you are on the main gun: the AI driver fires short bursts at what is in his lane
+        elif ammo > Game.ammo_max() * float(c.ai.floor):      # you are on the main gun: the AI driver fires short bursts at what is in his lane
             nose_burst -= dt
             if nose_burst < -float(c.ai.wait) and not _ahead(float(c.ai.reach), 0.2, 1).is_empty(): nose_burst = float(c.ai.burst) + (0.0 if run.rig.nose_k >= 1.0 else float(c.deploy))
             want = nose_burst > 0.0

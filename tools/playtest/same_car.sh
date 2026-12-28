@@ -1,6 +1,6 @@
 #!/bin/bash
 # Does a car still look and stand the same after a change to the code (note N58)?
-#   tools/playtest/same_car.sh <godot> <a checkout of the older build> [--numbers] [--only=garage,parts,run,tow] [--car=muscle]
+#   tools/playtest/same_car.sh <godot> <a checkout of the older build> [--numbers] [--only=garage,parts,run,tow] [--drive=<id of another car>]
 # Takes the same moments on both builds (same_car.gd), compares them (same_car.py) and says what differs; pictures that differ go into /tmp/same_car/sheet.jpg, old beside new.
 # --numbers: no pictures, only where every part stands, which cameras draw it and what colour it is: a minute, and it needs no screen. With pictures it takes about half an hour,
 # and the older build is taken twice: smoke and sparks never look the same twice, and what already differs there does not count.

@@ -29,7 +29,7 @@ func _road(from := "FLG", to := "ABQ", runs := 50, cargo := []) -> Node:
     Game.state.runs = runs
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.pending_run = Game.route(from, to)
     t.main.go("run")
     await t._frames(3)
@@ -42,7 +42,7 @@ func _road(from := "FLG", to := "ABQ", runs := 50, cargo := []) -> Node:
 
 func _finish() -> void:      # every part there is: faster, and hit twice as hard
     Game.state.cash = 999999.0
-    for slot in Game.CFG.slots: for k in range(1, Game.CFG.slots[slot].parts.size()): Game.buy_part(slot, k)
+    for slot in Game.slots(): for k in range(1, Game.CFG.slots[slot].parts.size()): Game.buy_part(slot, k)
 
 func _clear(r: Node) -> void:
     r.zs.clear()

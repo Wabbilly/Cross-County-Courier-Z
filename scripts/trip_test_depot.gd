@@ -109,7 +109,7 @@ func _after() -> String:
     if _named("You can buy") != null: return "the tag offers something for $20"
     # a regional part counts where it is sold
     _fresh("ABQ", 100000.0)
-    for slot in Game.CFG.slots: Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
+    for slot in Game.slots(): Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
     if Depot.afford().get("extra", "") != Game.regions.sells("ABQ", "part"): return "with every part bought the tag does not name the region's own"
     Game.state.extras = [Game.regions.sells("ABQ", "part")]
     if not Depot.afford().is_empty(): return "the tag names something that is owned"
@@ -317,7 +317,7 @@ func _set_up(shape: Dictionary, along: bool) -> bool:      # a depot with (or wi
     return false
 
 func _rough() -> String:
-    var full: float = float(Game.CFG.ammo_max)
+    var full: float = Game.ammo_max()
     for c in [[{"health": 90.0, "ammo": full}, 0], [{"health": 30.0, "ammo": full}, 1], [{"health": 100.0, "ammo": full * 0.4}, 1], [{"health": 49.0, "ammo": full * 0.49}, 2], [{"health": 51.0, "ammo": full * 0.51}, 0]]:
         for along in [false, true]:
             if not await _set_up(c[0], along): return "no board to try it on"

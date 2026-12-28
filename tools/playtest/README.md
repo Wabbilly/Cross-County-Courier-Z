@@ -2,6 +2,8 @@
 
 They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes notes) and never touch a save if `XDG_DATA_HOME` points at an empty folder. None of this is packed into the phone build.
 
+All of them, the trip test too: `--drive=<id>` plays in another car (the ids are in `scripts/cars/cars.gd`), and `--set=car.share.health:0.8;car.size.wide:0.9` in `balance.tscn` tries other numbers of that car without touching its file.
+
 - `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes. `--car=0.62` is any share of the parts,
   `--parts=19` the first 19 a career would buy (always the cheapest next one), `--tier=3` the danger, `--hp=0.6 --ammo=288` a start as a broke player. In careers `--style=home|out|fill` is
   how jobs are picked, `--gates=open` a player who has beaten every boss, `--boost=1` one who watches the ad after every run, `--save=1` one who saves the load after every wreck (note N43). `--set=threat.hurt:1,2;big_rate:0.1` tries other numbers without
@@ -14,7 +16,7 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
   how raiders move.
 - `proofs.tscn`: small staged situations that show whether a suspected rule problem is real.
 - `same_car.sh <godot> <an older checkout>`: does the car still look the same? 350 fixed moments (every garage page, every part tried on, every camera, both gunner's views, every trailer and load; stock, half and finished, whole
-  and badly damaged) on both builds, compared as pictures and as numbers. `--numbers` is a minute and needs no screen: run it after any change to the code of the car.
+  and badly damaged) on both builds, compared as pictures and as numbers. `--numbers` is a minute and needs no screen: run it after any change to the code of the car. `same_car.tscn` alone, with `--drive=<id>`, takes the same pictures of another car.
 
 Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.
 

@@ -521,7 +521,7 @@ func _draw_can(at: Vector2) -> void:      # the ammo can: what is left of the re
     draw_rect(Rect2(3, 16, 50, 28), Color("3f4a22"))
     draw_rect(Rect2(3, 16, 50, 28), edge, false, 1.0)
     draw_rect(Rect2(25, 12, 6, 7), Color("2c3418"))
-    var share: float = float(Game.state.ammo) / float(Game.CFG.ammo_max)
+    var share: float = float(Game.state.ammo) / Game.ammo_max()
     var low: bool = share < float(Game.CFG.hud.ammo_low)
     _text(Vector2(28, 39), "%d%%" % int(ceil(share * 100.0)), 23, Color(RED.lightened(0.25), _flash()) if low else Color("f5d547"), 1)
 

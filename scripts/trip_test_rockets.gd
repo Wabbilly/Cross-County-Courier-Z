@@ -38,7 +38,7 @@ func _road(launcher := 1, head := 0, from := "FLG", to := "ABQ") -> Node:
     Game.state.runs = 50
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.state.settings.hints = false
     _kit(launcher, head)
     Game.pending_run = Game.route(from, to)
@@ -94,7 +94,7 @@ func _until_off(r: Node, most := 90) -> bool:      # until the shot that is in t
 func _shop() -> String:
     var all := 0
     var dear := 0.0
-    for slot in Game.CFG.slots: all += Game.CFG.slots[slot].parts.size() - 1
+    for slot in Game.slots(): all += Game.CFG.slots[slot].parts.size() - 1
     for slot in ["rocket", "warhead", "rack"]: for p in Game.CFG.slots[slot].parts: dear += float(p.cost)
     if all != 58 or dear != 8500.0: return "%d upgrades, and those for the rockets cost %d" % [all, int(dear)]
     Game.state.cash = 99999.0
@@ -118,7 +118,7 @@ func _shop() -> String:
     Game.state.rockets = 0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     if ScreenFrame.needs_service() or not Depot.rough().is_empty(): return "an empty rack makes the game worry"
     Game.state.free_used = []
     Depot.fill_free("rockets")

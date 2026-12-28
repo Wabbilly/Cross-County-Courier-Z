@@ -151,7 +151,7 @@ func _readings() -> Dictionary:
     var hurt: float = clampf(1.0 - float(Game.state.health) / Game.max_health(), 0.0, 1.0)
     return {"speed": run.speed * float(Game.CFG.world_speed) * 2.237 / 120.0, "tach": 0.0 if dead else revs, "fuel": float(Game.state.gas) / Game.tank_gal(),
         "temp": lerpf(float(K.temp[0]), float(K.temp[1]), hurt), "oil": 0.0 if dead else lerpf(float(K.oil[0]), float(K.oil[1]), hurt) * lerpf(0.6, 1.0, clampf(revs * 1.6, 0.0, 1.0)),
-        "nos": bottle, "ammo": float(Game.state.ammo) / float(Game.CFG.ammo_max)}
+        "nos": bottle, "ammo": float(Game.state.ammo) / Game.ammo_max()}
 
 func _dials(dt: float) -> void:
     var now := _readings()

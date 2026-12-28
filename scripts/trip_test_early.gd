@@ -33,7 +33,7 @@ func _boards() -> String:
     for at in _depots():
         Game.new_game(at)
         var tier: int = Game.regions.tier_of(at)
-        var tank := Game.tank_gal() * float(Game.CFG.mpg)
+        var tank := Game.tank_gal() * Game.mpg()
         var near: Array = _depots().filter(func(id): return id != at and Game.depot_miles(at, id) >= float(Game.CFG.job_min_miles) and Game.depot_miles(at, id) <= tank and Game.regions.tier_of(id) <= tier and Game.distances(at).dist.has(id))
         for i in range(12):
             Game.refresh_board()

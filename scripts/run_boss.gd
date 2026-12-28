@@ -350,7 +350,7 @@ func _going_on(dt: float, v: float) -> bool:
     crumb_t -= dt
     if crumb_t <= 0.0:
         crumb_t = float(C.crumbs.every)
-        if float(Game.state.ammo) < float(Game.CFG.ammo_max) * float(C.crumbs.ammo_below): run.pickups._spawn("ammo")
+        if float(Game.state.ammo) < Game.ammo_max() * float(C.crumbs.ammo_below): run.pickups._spawn("ammo")
     return true
 
 func _weave(dt: float, speed: float, wide: float) -> void:
@@ -654,7 +654,7 @@ func broke(k: String) -> void:
     if String(d.shuts) == "mines":
         for r in mines.rings: r.t = r.all
         mine_spots = []
-    if float(Game.state.ammo) < float(Game.CFG.ammo_max) * float(C.crumbs.spot): run.pickups._spawn("ammo")
+    if float(Game.state.ammo) < Game.ammo_max() * float(C.crumbs.spot): run.pickups._spawn("ammo")
 
 # ---------- second half: the driver
 func _expose() -> void:

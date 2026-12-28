@@ -119,7 +119,7 @@ func _gauges() -> Array:
     return [
         {"x": 24.0, "icon": "heart", "text": "%d of %d" % [int(ceil(float(s.health))), int(Game.max_health())], "share": float(s.health) / Game.max_health()},
         {"x": 143.0, "icon": "pump", "text": "%d miles" % int(Game.range_miles()), "share": float(s.gas) / Game.tank_gal()},
-        {"x": 262.0, "icon": "shell", "text": "%d rounds" % int(s.ammo), "share": float(s.ammo) / float(Game.CFG.ammo_max)}]
+        {"x": 262.0, "icon": "shell", "text": "%d rounds" % int(s.ammo), "share": float(s.ammo) / Game.ammo_max()}]
 
 func _fill_plate() -> void:
     for c in plate.get_children():
@@ -188,4 +188,4 @@ func _fill_rail() -> void:
 # Running low on something Service sells, or body work to do.
 static func needs_service() -> bool:
     var low: float = Game.CFG.service_low
-    return Game.state.health < Game.max_health() * low or Game.range_miles() < Game.full_range() * low or Game.state.ammo < float(Game.CFG.ammo_max) * low
+    return Game.state.health < Game.max_health() * low or Game.range_miles() < Game.full_range() * low or Game.state.ammo < Game.ammo_max() * low

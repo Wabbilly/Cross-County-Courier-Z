@@ -80,7 +80,7 @@ static func best() -> Dictionary:
         while i > 0 and not Game.owns(slot, i): i -= 1
         return i
     var l: Dictionary = Game.look()
-    for slot in ["front", "plate", "win", "roof", "headgun"]: l[slot] = top.call(slot)
+    for slot in ["front", "plate", "win", "roof", "headgun"] + Game.car().only: l[slot] = top.call(slot)
     for pair in [["engine", "engine"], ["gun", "gun"]]: l[pair[0]] = top.call(pair[1]) + 1
     l.fuel = top.call("tank")
     l.rim = top.call("wheels")

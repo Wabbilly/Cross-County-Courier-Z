@@ -5,6 +5,7 @@ extends Node
 # Then it checks the systems around the trip: paint, parts, damage and repair, raiders, crew, store, the end of a run,
 # the dash HUD and its controls, the road (world data, scenery by region, signs), cargo care and the save.
 # Prints TRIP TEST PASS or TRIP TEST FAIL and quits. tools/trip_test.sh wraps it and scans the log for errors.
+# --drive=<id> plays all of it in another car (scripts/cars); --drive=test in one that is nothing like the first (scripts/trip_test_cars.gd).
 
 const TRIES := 6          # a wreck is a fair ending for the bot; it gets a few jobs to land one delivery
 
@@ -21,6 +22,7 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--seed="):
             sd = int(a.trim_prefix("--seed="))
+    if OS.get_cmdline_user_args().has("--drive=test"): load("res://scripts/trip_test_cars.gd").lend()
     seed(sd)
     Game.new_game(Game.start_town)
     _go.call_deferred()
@@ -179,13 +181,13 @@ func _trip() -> String:
     for j in Game.state.board:              # the shortest haul keeps the test quick
         if float(j.miles) < float(job.miles):
             job = j
-    main.current._pick(job.slot)
+    var slot: String = Spots.of(job)
+    main.current._pick(slot)
     await _frames(3)
     if not _press("Load"):
         error = "could not load a job from the garage sheet"
         return ""
     await _frames(3)
-    var slot: String = job.slot
     if Game.slot_job(slot) == null:
         error = "the Load button did not put a job on the car"
         return ""
@@ -365,7 +367,7 @@ func _test_job(slot: String, dest: String) -> Dictionary:
 func _check_range() -> String:
     var before: Dictionary = Game.state.duplicate(true)
     var depots: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot)
-    var tank: float = Game.CFG.slots.tank.parts[0].gallons * Game.CFG.mpg
+    var tank: float = Game.CFG.slots.tank.parts[0].gallons * Game.mpg()
     Game.state.fit["tank"] = 0
     Game.state.fit["roof"] = 0
     Game.state.cargo = []
@@ -375,7 +377,7 @@ func _check_range() -> String:
     var found := false
     for a in depots:
         for b in depots:
-            if a == b or found or not Game._fair_chain(a, b, towing).is_empty() or Game._fair_chain(a, b, Game.CFG.slots.tank.parts[2].gallons * Game.CFG.mpg / Game.CFG.trailer_burn).is_empty():
+            if a == b or found or not Game._fair_chain(a, b, towing).is_empty() or Game._fair_chain(a, b, Game.CFG.slots.tank.parts[2].gallons * Game.mpg() / Game.CFG.trailer_burn).is_empty():
                 continue
             found = true
             Game.state.at = a
@@ -482,7 +484,7 @@ func _check_parts() -> String:
     if Game.upgrade_share() != 0.0 or Game.zombie_count_mult() != float(Game.CFG.threat.count[0]) or Game.zombie_tough_mult() != float(Game.CFG.threat.tough[0]):
         return "a stock car does not get the easiest zombies"
     Game.state.owned = owned_before
-    for slot in Game.CFG.slots:              # every slot climbs to the top by itself
+    for slot in Game.slots():              # every slot climbs to the top by itself
         for i in range(1, Game.CFG.slots[slot].parts.size()):
             Game.state.cash = 99999.0
             if not Game.owns(slot, i) and not Game.buy_part(slot, i):
@@ -1716,7 +1718,7 @@ func _check_crowd() -> String:
 
 func _check_rules() -> String:
     var fitted: Dictionary = Game.state.fit.duplicate()      # stock parts for this check: the numbers below are a new car's
-    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    for slot in Game.slots(): Game.fit_part(slot, 0)
     var run: Node = await _stage()
     # a car that holds its lane is not safe: one running in from the side gets hold of it
     for at in [1.85, -1.85, 5.55]:
@@ -1903,10 +1905,10 @@ func _held(run: Node, frames: int, ahead: float, side: bool) -> Dictionary:     
 
 func _check_headguns() -> String:
     var fitted: Dictionary = Game.state.fit.duplicate()
-    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    for slot in Game.slots(): Game.fit_part(slot, 0)
     Game.state.cash = 99999.0
     for i in range(1, 5): Game.buy_part("headgun", i)
-    for slot in Game.CFG.slots: Game.fit_part(slot, 0)
+    for slot in Game.slots(): Game.fit_part(slot, 0)
     # none fitted: FIRE still takes the main gun for the front, and nothing shows in the grille
     var run: Node = await _stage()
     if run.rig.part("HeadlightGun_L") == null or run.rig.part("HeadlightGun_L").visible:
@@ -1964,7 +1966,7 @@ func _check_headguns() -> String:
     var ai: Dictionary = await _held(run, 120, 20.0, false)
     if ai.shots < 6 or ai.shots > 32:
         return "the AI driver fired the headlight guns %d times in 4 seconds" % ai.shots
-    Game.state.ammo = float(Game.CFG.ammo_max) * float(Game.CFG.headgun.ai.floor) - 1.0
+    Game.state.ammo = Game.ammo_max() * float(Game.CFG.headgun.ai.floor) - 1.0
     var low := _put(run, true, "F", run.car_x, -20.0)
     var before: int = run.guns.nose_shots
     for i in range(60):
@@ -2089,7 +2091,7 @@ func _check_cabin() -> String:
     Game.state.ammo = 150.0
     Game.state.gas = Game.tank_gal() * 0.5
     await _frames(90)
-    for e in [["speed", run.speed * float(Game.CFG.world_speed) * 2.237 / 120.0, -135.0, 270.0], ["fuel", float(Game.state.gas) / Game.tank_gal(), -120.0, 240.0], ["ammo", float(Game.state.ammo) / float(Game.CFG.ammo_max), -120.0, 240.0]]:
+    for e in [["speed", run.speed * float(Game.CFG.world_speed) * 2.237 / 120.0, -135.0, 270.0], ["fuel", float(Game.state.gas) / Game.tank_gal(), -120.0, 240.0], ["ammo", float(Game.state.ammo) / Game.ammo_max(), -120.0, 240.0]]:
         var shows: float = (-rad_to_deg(rig.part("Cabin_Needle_" + e[0]).rotation.z) - e[2]) / e[3]
         if absf(wrapf(shows - e[1], -0.5, 0.5)) > 0.04: return "the %s needle shows %.2f, it should be %.2f" % [e[0], shows, e[1]]
     # blood on the windscreen, wiped off again
@@ -2236,7 +2238,7 @@ func _road_by_states() -> String:
     if Game.route_number("I-40") != 40 or Game.route_number("FL Turnpike") != 0:
         return "route numbers are not read from the highway names"
     # Tallahassee is a depot (Dec 14), so Florida can be reached from the start on the stock tank
-    var stock_tank: float = float(Game.CFG.slots.tank.parts[0].gallons) * float(Game.CFG.mpg)
+    var stock_tank: float = float(Game.CFG.slots.tank.parts[0].gallons) * Game.mpg()
     if not Game.towns.TLH.depot or Game.hops(Game.start_town, "ORL", stock_tank).is_empty() or Game.hops(Game.start_town, "MIA", stock_tank).is_empty():
         return "Orlando and Miami cannot be reached from the start on the stock tank (%d miles a leg)" % int(stock_tank)
     Game.state.cash = 99999.0
@@ -2355,7 +2357,7 @@ func _marks() -> String:
     for cash in [0.0, 150.0, 99999.0, -1.0]:
         Game.new_game("FLG")
         if cash < 0.0:
-            for slot in Game.CFG.slots: Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
+            for slot in Game.slots(): Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
         Game.state.cash = absf(cash) if cash >= 0.0 else 99999.0
         main.go("garage", {"tab": "custom"})
         await _frames(3)
@@ -2363,7 +2365,7 @@ func _marks() -> String:
         var any: bool = cash > 0.0
         if Game.can_upgrade() != any: return "with $%d the game says an upgrade can%s be bought" % [int(cash), "not" if any else ""]
         if marked.call(g.frame.rail.get_child(1)) != any: return "the green mark on Customize is wrong with $%d" % int(cash)
-        for group in Game.CFG.groups:
+        for group in Game.groups():
             if marked.call(g.pins[group.id]) != Game.can_upgrade(group.slots): return "the green mark on %s is wrong with $%d" % [group.id, int(cash)]
     return ""
 
@@ -2531,7 +2533,7 @@ func _check_screens() -> String:
             "debt": Game.state.merge({"cash": -320.0, "health": 9.0, "day": 112.5}, true)
             "rich":
                 Game.state.cash = 123456.0
-                for slot in Game.CFG.slots:
+                for slot in Game.slots():
                     Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
                     Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
                 Game.state.liveries = Game.CFG.liveries.map(func(l): return l.id)
@@ -2557,7 +2559,7 @@ func _check_screens() -> String:
             var bad := _menu_ok("%s, %s" % [mood, id if id != "" else "jobs"], g.frame.sheet, g.frame.open_rect())
             if bad != "": return bad
             looked += 1
-        for gr in Game.CFG.groups:
+        for gr in Game.groups():
             for slot in gr.slots + (["stance"] if gr.id == "wheels" else []):
                 var n: int = Game.CFG.slots[slot].parts.size() if slot != "stance" else 3
                 for i in range(n):

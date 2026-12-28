@@ -18,7 +18,7 @@ func network() -> String:
         var got: Dictionary = Game.route(ends[0], ends[1])
         if absf(float(got.miles) - float(via[k])) > 12.0:
             return "%s to %s is %d miles by road, not about %d" % [Game.towns[ends[0]].name, Game.towns[ends[1]].name, int(got.miles), int(via[k])]
-    var tow: float = float(Game.CFG.slots.tank.parts[0].gallons) * float(Game.CFG.mpg) / float(Game.CFG.trailer_burn)
+    var tow: float = float(Game.CFG.slots.tank.parts[0].gallons) * Game.mpg() / float(Game.CFG.trailer_burn)
     for id in ["LAS", "LAX", "SAN"]:
         if Game.hops("FLG", id, tow).is_empty():
             return "%s cannot be reached from Flagstaff with a trailer on the stock tank" % Game.towns[id].name

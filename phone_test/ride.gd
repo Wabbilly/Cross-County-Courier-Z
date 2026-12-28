@@ -276,7 +276,7 @@ func _car(town: String) -> void:
     seed(7)
     Game.new_game(town)
     Game.state.cash = 1e7
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         for k in range(1, int(round((Game.CFG.slots[slot].parts.size() - 1) * CFG.CAR)) + 1): Game.buy_part(slot, k)
     Game.state.cash = 500.0
     Game.state.stats.miles = 2000.0
@@ -285,7 +285,7 @@ func _car(town: String) -> void:
 func _fill() -> void:      # nothing ends a test run
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.state.rockets = Game.rack()
 
 func _kit(k: Array) -> void:      # [launcher, warhead, rack]

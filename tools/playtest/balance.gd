@@ -33,6 +33,9 @@ func _ready() -> void:
             for one in a.trim_prefix("--set=").split(";", false):
                 var at: Variant = Game.CFG
                 var path := one.get_slice(":", 0).split(".")
+                if path[0] == "car":      # --set=car.share.health:0.8;car.size.wide:0.9  other numbers in the file of the car it drives (scripts/cars)
+                    at = Game.car()
+                    path = path.slice(1)
                 for k in path.slice(0, -1): at = at[k]
                 var v := one.get_slice(":", 1).split_floats(",")
                 at[path[-1]] = Array(v) if v.size() > 1 else v[0]
@@ -53,7 +56,7 @@ func _prepare(sd: int) -> void:
     seed(sd)
     Game.new_game(Game.start_town)
     var lv: float = LEVEL[arg.car] if LEVEL.has(arg.car) else float(arg.car)
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         var top: int = Game.CFG.slots[slot].parts.size() - 1
         Game.state.cash = 999999.0
         for i in range(1, int(round(top * lv)) + 1): Game.buy_part(slot, i)
@@ -75,7 +78,7 @@ func _prepare(sd: int) -> void:
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     if arg.has("hp"): Game.state.health = Game.max_health() * float(arg.hp)
     if arg.has("ammo"): Game.state.ammo = float(arg.ammo)
     Game.state.stats.miles = MILES[arg.car] if MILES.has(arg.car) else lv * 4000.0
@@ -91,7 +94,7 @@ func _buy_next(keep: float) -> String:
     var best := ""
     var at := 0
     var cost := INF
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         for k in range(Game.CFG.slots[slot].parts.size()):
             if Game.part_state(slot, k) == "buy" and float(Game.CFG.slots[slot].parts[k].cost) < cost:
                 best = slot
@@ -223,7 +226,7 @@ func _go() -> void:
         var conds := {}
         for j in Game.state.cargo: conds[j.name] = int(j.cond)
         print("RUN ", JSON.stringify({"car": arg.car, "play": arg.play, "i": i, "end": run.over, "share": run.prog / run.miles, "secs": run.secs, "hurt": run.log_hurt,
-            "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": float(Game.CFG.ammo_max) - float(Game.state.ammo) + float(run.taken.ammo),
+            "hp": float(Game.state.health), "max": Game.max_health(), "out": run.log_out, "cargo_lost": run.lost.size(), "conds": conds, "ammo": Game.ammo_max() - float(Game.state.ammo) + float(run.taken.ammo),
             "fired": run.fired, "hits": run.hits, "kills": run.kills, "swerve": run.swerve_secs, "events": run.events, "cash": float(Game.state.cash) - 500.0,
             "road": road, "raiders": run.raiders.seen.size(), "race": int(run.race.state != "idle"), "roadblock": int(run.roadblock.state != "idle"), "zombies": run.come, "lay": run.hazards.met_with, "rockets": run.rockets.log, "packs": run.packs.met}))
         run.queue_free()

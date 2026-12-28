@@ -26,7 +26,7 @@ const SHORT := {
 static var trying_head := 0      # which warhead is being looked at: each shows what is new about it
 
 static func short(slot: String, i: int) -> String:
-    var names: Array = SHORT.get(slot, [])
+    var names: Array = Game.car().called.get(slot, {}).get("parts", SHORT.get(slot, []))      # (the car may have words of its own)
     return names[i] if i < names.size() else String(Game.CFG.slots[slot].parts[i].name).get_slice(" · ", 1)
 
 # The cut-out picture of a part, or null for the ones with no model (they hang as a tag with their number on it).
@@ -43,9 +43,9 @@ static func number(slot: String, i: int) -> Array:
         "gun": return [str(int(p.damage)), "damage"]
         "ammo": return ["×%s" % String.num(float(p.mult), 2).trim_suffix("0").trim_suffix("."), "damage"]
         "sight": return ["%d%%" % int(round(float(p.hit) * 100.0)), "hits"]
-        "belt": return [str(int(p.capacity)), "rounds"]
+        "belt": return [str(int(float(p.capacity) * float(Game.car().share.belt))), "rounds"]
         "boost": return ["-", "speed"] if float(p.power) <= 0.0 else ["+%d%%" % int(round(float(p.power) * 100.0)), "speed"]
-        "rack": return [str(int(p.shots)), "shots"]
+        "rack": return [str(_shots(p)), "shots"]
         "trans": return ["%d%%" % int(round(float(p.accel) / float(Game.CFG.slots.trans.parts[0].accel) * 100.0)), "pickup"]
     return ["-", ""]
 
@@ -67,7 +67,7 @@ static func pct(n: float) -> String: return "%d%%" % int(round(n * 100.0))
 static func _car(slot: String) -> Array:
     var p: Dictionary = Game.part(slot)
     match slot:
-        "front": return [["Ram damage to you", pct(float(p.ram))], ["Car health", str(int(Game.max_health()))]]
+        "front": return [["Ram damage to you", pct(float(p.ram) * float(Game.car().share.ram))], ["Car health", str(int(Game.max_health()))]]
         "plate": return [["Car health", str(int(Game.max_health()))]]
         "win": return [["Hurt by zombies hanging on", pct(float(p.grab))]]
         "roof": return [["Car health", str(int(Game.max_health()))], ["Miles on a tank", str(int(Game.full_range()))]]
@@ -81,7 +81,7 @@ static func _car(slot: String) -> Array:
             if trying_head == 2: row = ["Road burns", "%d s" % int(p.burn) if p.has("burn") else "no"]
             elif trying_head == 3: row = ["Shakes riders off", "yes" if p.has("shock") else "no"]
             return [["Blast across", "%d m" % roundi(Game.blast_width()) if Game.fitted("rocket") > 0 else "×" + String.num(float(p.wide), 1)], row]
-        "rack": return [["Shots you carry", str(int(p.shots))], ["To fill it", UI.money(int(p.shots) * Game.shot_price())]]
+        "rack": return [["Shots you carry", str(_shots(p))], ["To fill it", UI.money(_shots(p) * Game.shot_price())]]
         "engine": return [["Top speed", pct(Game.top_speed())]]
         "boost": return [["Burst of speed", "none" if float(p.power) <= 0.0 else "+" + pct(float(p.power))], ["Ready every", "-" if float(p.power) <= 0.0 else "%d s" % int(p.cooldown)]]
         "trans": return [["Speed back after a hit", pct(Game.accel() / float(Game.CFG.slots.trans.parts[0].accel))]]
@@ -90,4 +90,9 @@ static func _car(slot: String) -> Array:
         "handgun": return [["Driver shoots his side", "yes" if p.on else "no"]]
         "gloves": return [["Lane changes", pct(Game.steer())], ["Shaking them off", pct(float(p.shake))]]
         "shades": return [["Rounds that hit", pct(Game.gun_hit())]]
-    return []
+    var out := []      # a slot only this car has: what its parts say they change (Game.own)
+    if p.has("bend"): out.append(["Pushed wide in bends", pct(Game.own("bend"))])
+    if p.has("steer"): out.append(["Lane changes", pct(Game.steer())])
+    return out
+
+static func _shots(rack: Dictionary) -> int: return roundi(int(rack.shots) * float(Game.car().share.rockets))

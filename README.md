@@ -17,8 +17,9 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   `assets/cars/muscle/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
 - `scripts/cars/`: one file per car with everything the game knows about that car and no other (note N58): its parts and which camera sees them, its
-  cargo spots, damage zones, guns, where things are bolted on, the garage's cameras. `Game.car()` is the file of the car you drive, `scripts/cars/cars.gd`
-  the list of all of them. No other script holds a number of a car. How to add one: claude/new-car-playbook.md in the project.
+  cargo spots, damage zones, guns, where things are bolted on, the garage's cameras, its pros and cons. `Game.car()` is the file of the car you drive,
+  `scripts/cars/cars.gd` the list of all of them. No other script holds a number of a car. How to add one: claude/new-car-playbook.md in the project.
+  `scripts/my_cars.gd` has the ones you own and changes between them, `scripts/spots.gd` its cargo spots, `scripts/car_size.gd` how big it is in a run.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
   depot's board. Tap Armor, Gun, Rockets, Engine, Wheels or Crew for parts: 20 slots that each climb on their own (the next
   part needs only the one before it in that slot; warheads and racks also need a launcher). Everything bought stays owned and refits for free; "Parts you own"

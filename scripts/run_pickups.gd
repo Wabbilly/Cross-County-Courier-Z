@@ -118,7 +118,7 @@ func _take(it: Dictionary) -> void:
             run.taken.gas += g
             run._say("GAS +%.1f GAL" % g if g > 0.05 else "TANK FULL", 1.6)
         "ammo":
-            var r: float = minf(float(Game.CFG.pickups.ammo.rounds) * Game.perk("pickup"), float(Game.CFG.ammo_max) - float(Game.state.ammo))
+            var r: float = minf(float(Game.CFG.pickups.ammo.rounds) * Game.perk("pickup"), Game.ammo_max() - float(Game.state.ammo))
             Game.state.ammo = float(Game.state.ammo) + r
             run.taken.ammo += r
             var rockets := Game.add_rockets(int(Game.CFG.rockets.crate))      # and a rocket, if there is a launcher and room in the rack

@@ -41,7 +41,7 @@ func _regions() -> String:
     if seen.size() != 4: return "Flagstaff to Boston meets tiers %s" % str(seen.keys())
     var last := Vector2.ZERO
     for owned in [0.0, 1.0]:
-        for slot in Game.CFG.slots: Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size()) if owned > 0.0 else [0]
+        for slot in Game.slots(): Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size()) if owned > 0.0 else [0]
         last = Vector2.ZERO
         for k in [1, 2, 3, 4]:
             var z: Vector2 = Game.zombie_threat(k)
@@ -102,7 +102,7 @@ func _boards() -> String:
 
 # ----- extras: one region sells each, they are kept, go on and off for free anywhere, do what they say, and no T1 to T4 part needs one
 func _extras() -> String:
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         for q in Game.CFG.slots[slot].parts:
             if q.has("region") or q.has("extra"): return "a %s part is tied to a region" % slot
     Game.state.cash = 99999.0

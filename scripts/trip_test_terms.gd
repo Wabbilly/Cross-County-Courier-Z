@@ -31,23 +31,23 @@ func _ammo() -> String:
     for c in [["reserve", fresh.ammo_max, Game.CFG.ammo_max], ["pack", fresh.pickups.ammo.rounds, Game.CFG.pickups.ammo.rounds], ["broke", fresh.broke.ammo, Game.CFG.broke.ammo]]:
         if not _near(float(c[2]), float(c[1]) * more, 0.51): return "the %s is %s rounds, not %s times %.2f" % [c[0], c[2], c[1], more]
     Game.state.ammo = 0.0
-    if not _near(Game.fill_cost().ammo, float(Game.CFG.ammo_max) / 100.0 * float(Game.towns[Game.state.at].ammo)): return "a refill is not charged by the round"
+    if not _near(Game.fill_cost().ammo, Game.ammo_max() / 100.0 * float(Game.towns[Game.state.at].ammo)): return "a refill is not charged by the round"
     Game.save_game()
     for share in [0.0, 0.19, 0.5, 1.0]:
         for old in [600.0, 480.0, 0.0]:      # a save from before the field, saves from a build with another multiplier
             var s: Dictionary = Game.state.duplicate(true)
             if old == 600.0: s.erase("ammo_full")
-            else: s.ammo_full = maxf(old, 1.0) if old > 0.0 else float(Game.CFG.ammo_max)
+            else: s.ammo_full = maxf(old, 1.0) if old > 0.0 else Game.ammo_max()
             var full: float = 600.0 if old == 600.0 else float(s.ammo_full)
             s.ammo = full * share
             var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
             f.store_string(JSON.stringify(s))
             f.close()
             if not Game.load_game(): return "a save with another reserve does not load"
-            if not _near(float(Game.state.ammo) / float(Game.CFG.ammo_max), share, 0.001): return "a save at %d%% of %d rounds came back at %d of %d" % [int(share * 100), int(full), int(Game.state.ammo), int(Game.CFG.ammo_max)]
+            if not _near(float(Game.state.ammo) / Game.ammo_max(), share, 0.001): return "a save at %d%% of %d rounds came back at %d of %d" % [int(share * 100), int(full), int(Game.state.ammo), int(Game.CFG.ammo_max)]
             Game.save_game()
             Game.load_game()
-            if not _near(float(Game.state.ammo) / float(Game.CFG.ammo_max), share, 0.001): return "the ammo creeps when a save is loaded twice"
+            if not _near(float(Game.state.ammo) / Game.ammo_max(), share, 0.001): return "the ammo creeps when a save is loaded twice"
     print("TRIP ammo: reserve %d, pack %d, broke %d; saves keep their share" % [int(Game.CFG.ammo_max), int(Game.CFG.pickups.ammo.rounds), int(Game.CFG.broke.ammo)])
     return ""
 

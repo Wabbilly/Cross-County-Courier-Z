@@ -16,12 +16,12 @@ static func groups(page: String) -> Array:
     var find := []
     var sold := []
     if page == "color":
-        for i in range(Game.CFG.paints.size()):
-            var p: Dictionary = Game.CFG.paints[i]
+        for i in range(0 if Game.car().paint.is_empty() else -1, Game.CFG.paints.size()):      # (-1 = the colour this car came in)
+            var p: Dictionary = Game.paint_def(i)
             _sort({"what": "paint", "key": i, "id": String(p.name), "name": String(p.name).trim_prefix("Factory ").left(1).to_upper() + String(p.name).trim_prefix("Factory ").substr(1), "def": p, "mine": Game.paint_owned(i), "on": i == int(Game.state.paint), "sold": p.has("cost"),
                 "note": "%d of %d" % [Game.cans_of(i), int(Game.CFG.paint_cans_needed)]}, yours, find, sold)
     else:
-        for l in [{"id": "", "name": "None"}] + Game.CFG.liveries:
+        for l in [{"id": "", "name": "None"}] + Game.CFG.liveries.filter(func(q): return Game.fits_car("livery", q.id)):
             _sort({"what": "livery", "key": String(l.id), "id": String(l.id), "name": "None" if l.id == "" else String(l.id), "def": l, "mine": l.id == "" or Game.livery_owned(l.id), "on": String(Game.state.livery) == l.id, "sold": l.has("cost"),
                 "note": "" if l.id == "" else progress(l)}, yours, find, sold)
     sold.sort_custom(func(a, b): return a.st != "elsewhere" and b.st == "elsewhere")      # what this depot sells comes first

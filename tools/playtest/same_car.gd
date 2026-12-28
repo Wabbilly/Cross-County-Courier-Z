@@ -2,7 +2,7 @@ extends Node
 # Does a car still look the same after a change to the code (note N58)? The same moments every time, each as a picture and as numbers: where every part of the car stands,
 # whether it shows, which cameras draw it, its colour, and where the camera is. Run it on two builds and compare them: tools/playtest/same_car.sh does all of that.
 #   XDG_DATA_HOME=$(mktemp -d) xvfb-run -a -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 \
-#       res://tools/playtest/same_car.tscn -- --out=/tmp/same [--only=garage,parts,run,tow] [--car=muscle] [--numbers]
+#       res://tools/playtest/same_car.tscn -- --out=/tmp/same [--only=garage,parts,run,tow] [--drive=<id of another car>] [--numbers]
 # Writes <out>/<moment>.png and <out>/numbers.json. --numbers: no pictures (works with --headless too, and takes a minute).
 #   garage  every page with the car stock, half upgraded and finished, whole and badly damaged, and what stands open
 #   parts   every part there is, tried on in the garage on a stock car
@@ -15,20 +15,23 @@ const AIMS := {"fwd": 1.5, "half": 0.7, "side": 0.0, "back": -1.3}
 var main: Node
 var out := "/tmp/same"
 var only := []
-var car := ""
 var numbers := false
 var told := {}
 var shapes := {}      # mesh -> what it is made of, in a few numbers
 var pics := 0
-var cams: Array:      # (an older build keeps them all in CFG.run)
+# (what an older build keeps somewhere else)
+var cams: Array:
     get: return Game.call("cams") if Game.has_method("cams") else Game.CFG.run.cams
+var groups: Array:
+    get: return Game.call("groups") if Game.has_method("groups") else Game.CFG.groups
+var slots: Array:
+    get: return Game.call("slots") if Game.has_method("slots") else Game.CFG.slots.keys()
 
 func _ready() -> void:
     for a in OS.get_cmdline_user_args():
         var v := a.get_slice("=", 1)
         if a.begins_with("--out="): out = v
         if a.begins_with("--only="): only = Array(v.split(","))
-        if a.begins_with("--car="): car = v
         if a == "--numbers": numbers = true
     if DisplayServer.get_name() == "headless": numbers = true
     DirAccess.make_dir_recursive_absolute(out)
@@ -52,21 +55,22 @@ func _frames(n: int) -> void: for i in range(n): await get_tree().process_frame
 func put(kit: String, hurt: bool) -> void:
     seed(108)
     Game.new_game("ABQ")
-    if car != "": Game.call("have_car", car)      # (a build that knows more than one)
     var S: Dictionary = Game.state
     S.cash = 2000.0
     S.settings.hints = false
     S.settings.auto_pick = false
     S.stats.miles = 2000.0
-    for slot in Game.CFG.slots:
+    for slot in slots:
         var top: int = Game.CFG.slots[slot].parts.size() - 1
         S.owned[slot] = range(top + 1)
         S.fit[slot] = {"stock": 0, "half": ceili(top * 0.5), "done": top}[kit]
     S.extras = Game.CFG.extras.keys()
     S.extras_on = {"stock": [], "half": ["horns", "spare", "toolbox", "sidepipes"], "done": Game.CFG.extras.keys()}[kit]
+    if Game.has_method("fits_car"): S.extras_on = S.extras_on.filter(func(id): return Game.call("fits_car", "part", id))
     S.stance = {"stock": 1, "half": 0, "done": 2}[kit]
     S.paint = {"stock": 0, "half": 4, "done": 9}[kit]
     S.livery = {"stock": "", "half": "Stripes", "done": "Taxi"}[kit]
+    if Game.has_method("fits_car") and not Game.call("fits_car", "livery", S.livery): S.livery = ""
     S.health = Game.max_health()
     S.gas = Game.tank_gal()
     S.rockets = Game.rack()
@@ -89,7 +93,7 @@ func _garage() -> void:
             await _home(tab)
             await _take("%s_%s" % [id, tab], main.current.rig, main.current.cam)
         var home: Node = main.current
-        for g in Game.CFG.groups:
+        for g in groups:
             for slot in g.slots + (["stance"] if g.id == "wheels" else []):
                 _page(home, g.id, slot)
                 home.trying = false
@@ -127,7 +131,7 @@ func _parts() -> void:
     put("stock", false)
     await _home("custom")
     var home: Node = main.current
-    for g in Game.CFG.groups:
+    for g in groups:
         for slot in g.slots:
             for i in range(Game.CFG.slots[slot].parts.size()):
                 _page(home, g.id, slot)

@@ -35,13 +35,13 @@ func _shut_all() -> void:
     Game.gates_changed()
 
 func _car(share: float) -> void:
-    for slot in Game.CFG.slots:
+    for slot in Game.slots():
         var n := int(round((Game.CFG.slots[slot].parts.size() - 1) * share))
         Game.state.owned[slot] = range(n + 1)
         Game.state.fit[slot] = n
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.state.day = 1.0
 
 # Every closed way a route drives, as [road, to].

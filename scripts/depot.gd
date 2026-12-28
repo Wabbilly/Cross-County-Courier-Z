@@ -11,7 +11,7 @@ static func rows() -> Array:
     var out := [
         {"id": "health", "icon": "heart", "name": "Health", "has": ceilf(float(s.health)), "full": Game.max_health(), "share": float(s.health) / Game.max_health(), "cost": float(c.repair), "does": "Fix"},
         {"id": "gas", "icon": "pump", "name": "Gas", "has": Game.range_miles(), "full": Game.full_range(), "share": float(s.gas) / Game.tank_gal(), "cost": float(c.gas), "does": "Fill"},
-        {"id": "ammo", "icon": "shell", "name": "Ammo", "has": float(s.ammo), "full": float(Game.CFG.ammo_max), "share": float(s.ammo) / float(Game.CFG.ammo_max), "cost": float(c.ammo), "does": "Load"}]
+        {"id": "ammo", "icon": "shell", "name": "Ammo", "has": float(s.ammo), "full": Game.ammo_max(), "share": float(s.ammo) / Game.ammo_max(), "cost": float(c.ammo), "does": "Load"}]
     if Game.rack() > 0:      # (only for who has a launcher)
         var left := Game.rockets_left()
         out.append({"id": "rockets", "icon": "rocket", "name": "Rockets", "has": float(left), "full": float(Game.rack()), "share": float(left) / Game.rack(), "cost": (Game.rack() - left) * Game.shot_price(), "does": "Load"})
@@ -41,7 +41,7 @@ static func afford() -> Dictionary:
     if not saved.is_empty(): return saved
     cash -= float(Game.CFG.early.keep)      # and never the last dollar: the next stop has a bill too
     var best := {}
-    for g in Game.CFG.groups:
+    for g in Game.groups():
         for slot in g.slots:
             for i in range(Game.CFG.slots[slot].parts.size()):
                 var cost := float(Game.CFG.slots[slot].parts[i].cost)
@@ -95,7 +95,7 @@ static func tour(jobs: Array, known := {}) -> Dictionary:
         if j.slot == "trailer": trailer = String(j.dest)
     var at: String = Game.state.at
     var day := float(Game.state.day)
-    var tank := Game.tank_gal() * float(Game.CFG.mpg)
+    var tank := Game.tank_gal() * Game.mpg()
     while not left.is_empty():
         var to := ""
         for id in left:
@@ -191,7 +191,7 @@ static func fill_free(id: String) -> void:
             for k in Game.state.glass: Game.state.glass[k] = 0.0
             Game.state.holed = false
         "gas": Game.state.gas = Game.tank_gal()
-        "ammo": Game.state.ammo = float(Game.CFG.ammo_max)
+        "ammo": Game.state.ammo = Game.ammo_max()
         "rockets": Game.state.rockets = Game.rack()
     Game.state.free_used.append(id)
     Game.save_game()

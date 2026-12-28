@@ -66,7 +66,7 @@ func now(what: String) -> bool:
         "push": return driving and Hints.seen("brake") and not run.boss.busy() and run.brake <= 0.0
         "swap": return not driving
         "gas": return float(Game.state.gas) < Game.tank_gal() * float(Game.CFG.gas_low_warn)
-        "ammo": return float(Game.state.ammo) < float(Game.CFG.ammo_max) * float(Game.CFG.hud.ammo_low)
+        "ammo": return float(Game.state.ammo) < Game.ammo_max() * float(Game.CFG.hud.ammo_low)
         "raider": return run.raiders.busy() and run.raiders.first() != null and not run.boss.busy()
         "exit": return driving and run.exits.near() and not run.exits.steers_in(run.exits.next)
         "closed":

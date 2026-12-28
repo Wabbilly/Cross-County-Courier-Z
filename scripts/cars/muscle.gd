@@ -6,6 +6,22 @@ extends RefCounted
 
 const CAR := {
     "id": "muscle", "name": "Muscle car",
+    "ready": true,                # false while it is being built: only the tests drive it, no player gets to see it
+    "had": {"how": "start"},      # how it becomes yours: "start" (everybody has it), "cash" with a "price", or "store" with the App Store's "product"
+    # its colours: paint = the one it comes in, {"name", "color"}, where that is none of CFG.paints ({} = the first of them; every paint you own goes on every car); liveries = those of CFG.liveries its model has the stripes and signs for
+    "paint": {}, "liveries": ["Stripes", "Bumblebee", "Taxi", "Police", "Surfline", "Nightrider", "Midnight", "Sunburst"],
+
+    # ---------- pros and cons (scripts/game.gd, "derived numbers"). Each is a share of what the first car would have with the same parts on it, so here they are all 1
+    #   speed = top speed; accel = speeding up; steer = changing lanes; shoulder = speed kept off the asphalt (never more than all of it); ram = what running into something costs it (more is worse); tank = its own, not the cans on the roof;
+    #   ammo = rounds on board; rockets = shots in the rack; belt = rounds before a pause
+    "share": {"health": 1.0, "speed": 1.0, "accel": 1.0, "steer": 1.0, "shoulder": 1.0, "ram": 1.0, "mpg": 1.0, "tank": 1.0, "ammo": 1.0, "rockets": 1.0, "belt": 1.0},
+
+    # ---------- what can be bought for it: the slots on each page of Customize (CFG.groups). What the parts do and cost is in CFG.slots, once for all cars
+    #   called = what this car calls a slot, where it is not what CFG.slots and GarageParts call it: {"roof": {"name": "Gun ring", "short": "Ring", "parts": ["Bare ring", ...]}}
+    #   only = slots no other car has. They stand in "upgrades" too. What their parts say about "steer" and "bend" (the push in a bend) counts on top (Game.own)
+    "upgrades": {"armor": ["front", "plate", "win", "roof"], "gun": ["gun", "ammo", "sight", "belt", "headgun"], "rockets": ["rocket", "warhead", "rack"], "engine": ["engine", "boost", "trans"],
+        "wheels": ["wheels", "tank"], "crew": ["handgun", "gloves", "shades"]},
+    "called": {}, "only": [],
 
     # ---------- its files
     "model": "res://assets/cars/muscle/road_runner_z.glb",      # tools/car_pipeline. What every part is called there is a promise: scripts/car_rig.gd shows and moves them by name
@@ -88,11 +104,11 @@ const CAR := {
     # The machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.
     # kind = how it is mounted. "side": in the gun-side window, on a rail along the door; it reaches one side of the car, front and back, and what comes for the gunner comes to that side.
     # swing = how far it turns in your hands, from straight out (radians: back, and forward along the car); back = how far past straight out the AI gunner swings to the rear; cross = stowed, its line crosses the middle of the car's lane this far ahead;
-    # from = where its rounds count as leaving (how far out, how high); rest = and how far along the road while it is stowed; rail = in your hands it slides this much with your aim, but no further forward and back than; ends = where it is parked when it is empty;
+    # from = where its rounds count as leaving (how far out, how high); rest = and how far along the road while it is stowed; rail = in your hands it slides this much with your aim, but no further forward and back than, and where it is with the gun straight out (metres along the road, front = minus); ends = where it is parked when it is empty;
     # brass = where it throws its cases out (how far out, how high, behind its mount)
     # grips = the two behind the pitch pivot (the gun side's, the other is its mirror image); pivot = how high that pivot is and how far out from the middle of the car; sink = how far the grips may come below their place when it aims down;
     # tip = its muzzle ahead of the pitch pivot; hot = where its barrel glows: middle, and how much thicker than the glow was made (a 0.64 m tube, 0.02 thin); flash = the flash's middle, ahead of the muzzle
-    "gun": {"kind": "side", "swing": [-1.3, 1.5], "back": 1.35, "cross": 18.0, "from": [1.12, 1.18], "rest": -0.6, "rail": [0.75, -0.35, 1.0], "ends": [-0.95, 0.6], "brass": [0.95, 1.12, 0.1],
+    "gun": {"kind": "side", "swing": [-1.3, 1.5], "back": 1.35, "cross": 18.0, "from": [1.12, 1.18], "rest": -0.6, "rail": [0.75, -0.35, 1.0, 0.0], "ends": [-0.95, 0.6], "brass": [0.95, 1.12, 0.1],
         "grips": [-0.305, 0.005, 0.042], "pivot": [1.1, 1.04], "sink": -0.02,
         "tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
     # The guns beside the headlights. run = how far the barrels slide, as exported (shut) to out; tip = each tier's muzzle ahead of the gun's own pivot; twin = half the gap between T4's two barrels;

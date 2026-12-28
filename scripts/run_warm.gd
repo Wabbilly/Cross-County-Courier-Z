@@ -13,6 +13,7 @@ static var kinds := {}          # the kinds of material among them
 static var switches: Array = []      # the on and off settings of a standard material
 static var letters := {}        # kind of words in the road -> the letters painted so far
 static var models: Array = []   # the raiders' files stay loaded
+static var cars := {}           # the cars whose doors' dents are worked out
 static var told := {"kinds": 0, "ms": 0}      # tests and the phone test's log
 
 var run: Node
@@ -64,7 +65,9 @@ func _ready() -> void:
     if models.is_empty():      # (the first run) the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
         Buzz.go(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
         _others()
-        if run.get("rig"): run.rig.ready_doors()      # (the "car-touchups" chat, note N48: the doors' dents)
+    if run.get("rig") and not cars.has(run.rig.car.id):      # (the first run in this car)
+        cars[run.rig.car.id] = true
+        run.rig.ready_doors()      # (the "car-touchups" chat, note N48: the doors' dents)
     told.kinds = kept.size()
     told.ms = Time.get_ticks_msec() - t0
     if stage.get_child_count() == 0: return queue_free()

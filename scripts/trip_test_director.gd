@@ -25,7 +25,7 @@ func _road(from := "FLG", to := "ABQ") -> Node:
     Game.state.cargo = []
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
-    Game.state.ammo = float(Game.CFG.ammo_max)
+    Game.state.ammo = Game.ammo_max()
     Game.pending_run = Game.route(from, to)
     t.main.go("run")
     await t._frames(3)

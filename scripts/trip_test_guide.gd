@@ -318,7 +318,7 @@ func _money() -> String:
         if names != (["engine", "gun"] if cash >= 350.0 else (["belt"] if cash >= 300.0 and names == ["belt"] else (names if cash >= 200.0 and names.size() == 1 else []))): return "$%d offers %s" % [int(cash), str(names)]
         for p in offer:
             if float(p.cost) > cash: return "$%d offers something for $%d" % [int(cash), int(p.cost)]
-            for g in Game.CFG.groups: if g.id in Guide.GROUPS and cash < 350.0:
+            for g in Game.groups(): if g.id in Guide.GROUPS and cash < 350.0:
                 for slot in g.slots: for i in range(Game.CFG.slots[slot].parts.size()):
                     if Game.part_state(slot, i) == "buy" and float(Game.CFG.slots[slot].parts[i].cost) > float(p.cost): return "with $%d the %s is not the dearest" % [int(cash), p.name]
         # the tag on the board after the run is the same thing, after Service's bill

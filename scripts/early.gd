@@ -14,7 +14,7 @@ static func easy(j: Dictionary) -> bool:
 static func add_short(dist: Dictionary) -> void:
     var at: String = Game.state.at
     var tier: int = Game.regions.tier_of(at)
-    var tank := Game.tank_gal() * float(Game.CFG.mpg)
+    var tank := Game.tank_gal() * Game.mpg()
     var near: Array = dist.keys().filter(func(id): return id != at and Game.towns[id].depot and float(dist[id]) >= float(Game.CFG.job_min_miles) and float(dist[id]) <= tank and Game.regions.tier_of(id) <= tier)
     var close: Array = near.filter(func(id): return float(dist[id]) <= float(C().short.miles))
     if not close.is_empty(): near = close
@@ -35,9 +35,7 @@ static func luck() -> float: return float(C().short.pay) * randf_range(float(C()
 
 # ---------- which load is picked first
 static func leads() -> bool:      # still early: so many upgrades are not owned yet
-    var n := 0
-    for slot in Game.CFG.slots: n += Game.owned_count(slot) - 1
-    return n < int(C().lead_until)
+    return MyCars.most() < int(C().lead_until)
 
 # The load that is picked when Jobs opens on an empty car: the best paid short one, or {} (then it goes by pay, as ever).
 static func pick() -> Dictionary:

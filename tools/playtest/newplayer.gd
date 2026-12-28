@@ -75,7 +75,7 @@ func _one(n: int, sd: int) -> void:
     if arg.has("parts"):      # --parts=24 --gates=open  a player who is that far already
         Game.state.cash = 999999.0
         for i in range(int(arg.parts)): _buy_next(0.0)
-        Game.state.merge({"cash": 1000.0, "health": Game.max_health(), "gas": Game.tank_gal(), "ammo": float(Game.CFG.ammo_max)}, true)
+        Game.state.merge({"cash": 1000.0, "health": Game.max_health(), "gas": Game.tank_gal(), "ammo": Game.ammo_max()}, true)
         Game.state.stats.miles = 4000.0
         if arg.get("gates", "") == "open": Game.state.gates = Game.regions.guarded()
         Game.gates_changed()

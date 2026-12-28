@@ -61,7 +61,7 @@ func _process(_d: float) -> void:
         r.x = run.car_x + 4.7
         r.z = -0.6
     Game.state.health = Game.max_health()
-    Game.state.ammo = 0.0 if dry else Game.CFG.ammo_max * 0.8
+    Game.state.ammo = 0.0 if dry else Game.ammo_max() * 0.8
     run.heat = 0.0
 func _go() -> void:
     seed(7)

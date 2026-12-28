@@ -59,13 +59,8 @@ var CFG := {
     # ---- parts. Every slot climbs on its own: the next part needs only the one before it in the same slot.
     # Everything you buy stays yours and swaps for free at any depot. Part 0 of each slot is what the car starts with.
     "base_health": 100.0,
-    "groups": [
-        {"id": "armor", "name": "Armor", "slots": ["front", "plate", "win", "roof"]},
-        {"id": "gun", "name": "Gun", "slots": ["gun", "ammo", "sight", "belt", "headgun"]},
-        {"id": "rockets", "name": "Rockets", "slots": ["rocket", "warhead", "rack"]},
-        {"id": "engine", "name": "Engine", "slots": ["engine", "boost", "trans"]},
-        {"id": "wheels", "name": "Wheels", "slots": ["wheels", "tank"]},
-        {"id": "crew", "name": "Crew", "slots": ["handgun", "gloves", "shades"]}],
+    # the pages of Customize; which slots are on each is in the car's file ("upgrades"), and Game.groups() has both
+    "groups": [{"id": "armor", "name": "Armor"}, {"id": "gun", "name": "Gun"}, {"id": "rockets", "name": "Rockets"}, {"id": "engine", "name": "Engine"}, {"id": "wheels", "name": "Wheels"}, {"id": "crew", "name": "Crew"}],
     "slots": {
         "front": {"name": "Front end", "short": "Front", "what": "Takes the hit when you ram something. Less damage to the car per zombie or wreck.", "parts": [
             {"name": "Stock chrome bumper", "cost": 0, "ram": 1.0, "health": 0},
@@ -806,6 +801,15 @@ func _ready() -> void:
 # ---------- the car you drive (note N58): its file, scripts/cars. Everything about it that another car would have otherwise is in there
 func car() -> Dictionary: return Cars.of(String(state.get("car", Cars.FIRST)))
 func cams() -> Array: return Cars.cams(car())      # the cameras to drive it with, in the order the eye button steps through them
+func slots() -> Array: return Cars.slots(car())      # the ids of what can be upgraded on it
+func groups() -> Array: return Cars.groups(car())      # the same by the pages of Customize: [{id, name, slots}]
+func slot_def(slot: String) -> Dictionary:      # a slot with its parts (CFG.slots), by the names this car has for it
+    var own_words: Dictionary = car().called.get(slot, {})
+    return CFG.slots[slot] if own_words.is_empty() else (CFG.slots[slot] as Dictionary).merged({"name": own_words.name, "short": own_words.short}, true)
+func own(what: String) -> float:      # what the slots that only this car has add to something ("steer", "bend"): 1 = nothing
+    var out := 1.0
+    for slot in car().only: out *= float(part(slot).get(what, 1.0))
+    return out
 
 # ---------- derived numbers
 func part(slot: String) -> Dictionary:      # the part fitted in a slot
@@ -818,14 +822,17 @@ func owns(slot: String, i: int) -> bool:
             return true
     return i == 0
 func stance() -> Dictionary: return CFG.stances[clampi(int(state.stance), 0, CFG.stances.size() - 1)]
-func max_health() -> float: return float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)
-func tank_gal() -> float: return float(part("tank").gallons) + float(part("roof").cans_gal)
-func top_speed() -> float: return float(part("engine").speed) * perk("speed")
-func accel() -> float: return float(part("trans").accel)
+# (car().share: this car's pros and cons, as shares of the first one's total)
+func max_health() -> float: return (float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)) * float(car().share.health)
+func tank_gal() -> float: return float(part("tank").gallons) * float(car().share.tank) + float(part("roof").cans_gal)
+func mpg() -> float: return float(CFG.mpg) * float(car().share.mpg)
+func ammo_max() -> float: return float(CFG.ammo_max) * float(car().share.ammo)      # rounds on board when it is full
+func top_speed() -> float: return float(part("engine").speed) * perk("speed") * float(car().share.speed)
+func accel() -> float: return float(part("trans").accel) * float(car().share.accel)
 func flat_out() -> float: return 1.0 + float(CFG.run.push_power)      # top_speed() is with the wheel in the middle; with it pushed all the way forward the car goes this many times that
-func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer) * perk("steer")
+func steer() -> float: return float(part("wheels").steer) * float(part("gloves").steer) * float(stance().steer) * perk("steer") * float(car().share.steer) * own("steer")
 func shake() -> float: return float(CFG.shake_power) * float(part("gloves").shake) * perk("shake")
-func shoulder() -> float: return minf(1.0, float(stance().shoulder) * perk("shoulder"))      # share of top speed left off the asphalt
+func shoulder() -> float: return minf(1.0, float(stance().shoulder) * perk("shoulder") * float(car().share.shoulder))      # share of top speed left off the asphalt
 func durability() -> float: return float(CFG.cargo.durability) * perk("cargo")
 func tow_fee() -> float: return roundf(float(CFG.tow_fee) * perk("tow") / 5.0) * 5.0
 func repair_price() -> float: return float(CFG.repair_per_point) * perk("repair")      # a health point
@@ -837,7 +844,7 @@ func hit_size() -> float:
 
 func gun_range() -> float: return float(part("sight").range)
 func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
-func belt() -> float: return float(part("belt").capacity)
+func belt() -> float: return float(part("belt").capacity) * float(car().share.belt)
 func aim_bonus() -> float: return float(part("shades").aim)
 func slot_job(slot: String):      # the load in a cargo spot (scripts/spots.gd), or null
     for j in state.cargo:
@@ -845,9 +852,9 @@ func slot_job(slot: String):      # the load in a cargo spot (scripts/spots.gd),
             return j
     return null
 func burn() -> float: return float(CFG.trailer_burn) if slot_job("trailer") != null else 1.0
-func range_miles() -> float: return float(state.gas) * float(CFG.mpg) / burn()               # on what is in the tank now
-func full_range() -> float: return tank_gal() * float(CFG.mpg) / burn()                      # on a full tank
-func gallons_for(miles: float) -> float: return miles / float(CFG.mpg) * burn()
+func range_miles() -> float: return float(state.gas) * mpg() / burn()               # on what is in the tank now
+func full_range() -> float: return tank_gal() * mpg() / burn()                      # on a full tank
+func gallons_for(miles: float) -> float: return miles / mpg() * burn()
 func gas_price() -> float: return float(towns[state.at].gas)
 
 # Which region a town's roads belong to (decides which paint cans turn up there).
@@ -1171,7 +1178,11 @@ func look() -> Dictionary:
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
         "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "load": load,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
-        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1, "rocket": fitted("rocket"), "warhead": fitted("warhead")}
+        "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1, "rocket": fitted("rocket"), "warhead": fitted("warhead")}.merged(own_look())
+func own_look() -> Dictionary:      # the slots only this car has
+    var out := {}
+    for slot in car().only: out[slot] = fitted(slot)
+    return out
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)
@@ -1194,7 +1205,7 @@ func body_damaged() -> bool:
         if float(state.glass[k]) > 0.0: return true
     return false
 func ram_factor() -> float:              # a torn-off front end protects nothing until it is repaired
-    return 1.0 if zone_torn("bumpF") else float(part("front").ram)
+    return (1.0 if zone_torn("bumpF") else float(part("front").ram)) * float(car().share.ram)
 
 # One hit: takes "amount" off health and lands it on the zones its source names. side is "L" (driver) or "R" (gun side).
 # Returns the zones and panes whose look just changed, e.g. [{"zone": "hood", "state": 2}, {"glass": "ws", "state": 1}].
@@ -1299,12 +1310,12 @@ func set_stance(i: int) -> void:
     state.stance = clampi(i, 0, CFG.stances.size() - 1)
     save_game()
 
-# How far the car is upgraded: upgrades owned out of all there are (the stock part of each slot does not count). Owned,
-# not fitted, so refitting an old part does not make the road easier.
+# How far the car you drive is upgraded: upgrades owned out of all there are for it (the stock part of each slot does not count). Owned,
+# not fitted, so refitting an old part does not make the road easier. (How far you are, on the best of your cars: MyCars.most().)
 func upgrade_share() -> float:
     var have := 0
     var all := 0
-    for slot in CFG.slots:
+    for slot in slots():
         all += CFG.slots[slot].parts.size() - 1
         have += owned_count(slot) - 1
     return clampf(float(have) / float(maxi(1, all)), 0.0, 1.0)
@@ -1319,7 +1330,7 @@ func armor_share() -> float:
         var all: Array = CFG.slots[slot].parts.map(func(p): return float(p.health))
         most += all.max()
         least += all[0]
-    return clampf((max_health() - float(CFG.base_health) - least) / maxf(1.0, most - least), 0.0, 1.0)
+    return clampf((max_health() / float(car().share.health) - float(CFG.base_health) - least) / maxf(1.0, most - least), 0.0, 1.0)      # (its share of health is a pro or a con, not armor)
 func hurt_mult() -> float: return lerpf(float(CFG.threat.hurt[0]), float(CFG.threat.hurt[1]), armor_share())
 func big_hit_mult() -> float:
     var fronts: Array = CFG.slots.front.parts.map(func(p): return float(p.health))
@@ -1449,7 +1460,7 @@ func gates_changed() -> void:
 
 # Is there a part in these slots (all of them if none are named) that can be bought right now? The green mark in the menus.
 func can_upgrade(in_slots := []) -> bool:
-    for slot in (in_slots if not in_slots.is_empty() else CFG.slots.keys()):
+    for slot in (in_slots if not in_slots.is_empty() else slots()):
         for i in range(CFG.slots[slot].parts.size()):
             if part_state(slot, i) == "buy": return true
     return false
@@ -1690,14 +1701,18 @@ func buy_gas(gallons: float, on_credit := false) -> void:
     save_game()
 
 # ---------- paint and liveries
-func paint() -> Dictionary: return CFG.paints[clampi(int(state.paint), 0, CFG.paints.size() - 1)]
+func paint() -> Dictionary: return paint_def(int(state.paint))
+func paint_def(i: int) -> Dictionary: return car().paint if i < 0 and not car().paint.is_empty() else CFG.paints[clampi(i, 0, CFG.paints.size() - 1)]      # (-1 = the colour this car came in)
 func paint_owned(i: int) -> bool:      # saved numbers come back as floats, so compare by value
+    if i < 0: return not car().paint.is_empty()
     for p in state.paints:
         if int(p) == i:
             return true
     return false
 func cans_of(i: int) -> int: return int(state.cans.get(str(i), 0))
 func livery_owned(id: String) -> bool: return state.liveries.has(id)
+func fits_car(kind: String, id: String) -> bool:      # is there a place on this car for a bolt-on or a livery? (any paint goes on any car)
+    return kind == "paint" or id == "" or (car().extras.has(id) if kind == "part" else car().liveries.has(id))
 
 func add_paint_can(i: int) -> bool:      # true when this can completed the colour
     if paint_owned(i):
@@ -1772,10 +1787,10 @@ func extra_owned(kind: String, id: String) -> bool:
         "paint": return paint_owned(paint_named(id))
     return livery_owned(id)
 
-# "owned" | "buy" | "short" (not enough cash) | "elsewhere" (this depot does not sell it)
+# "owned" | "buy" | "short" (not enough cash) | "elsewhere" (this depot does not sell it, or there is no place for it on this car)
 func extra_state(kind: String, id: String) -> String:
     if extra_owned(kind, id): return "owned"
-    if regions.sells(state.at, kind) != id: return "elsewhere"
+    if regions.sells(state.at, kind) != id or not fits_car(kind, id): return "elsewhere"
     return "buy" if float(state.cash) >= float(extra_def(kind, id).cost) else "short"
 
 func buy_extra(kind: String, id: String) -> bool:      # bought and put on the car
@@ -1797,7 +1812,7 @@ func buy_extra(kind: String, id: String) -> bool:      # bought and put on the c
 
 func fit_extra(id: String, on: bool) -> void:      # a part you own goes on or off, free
     state.extras_on.erase(id)
-    if on and state.extras.has(id): state.extras_on.append(id)
+    if on and state.extras.has(id) and fits_car("part", id): state.extras_on.append(id)
     save_game()
 
 func set_paint(i: int) -> void:
@@ -1806,7 +1821,7 @@ func set_paint(i: int) -> void:
         save_game()
 
 func set_livery(id: String) -> void:
-    if id == "" or livery_owned(id):
+    if id == "" or livery_owned(id) and fits_car("livery", id):
         state.livery = id
         save_game()
 
@@ -1836,7 +1851,7 @@ func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
     for any_way in [false, true]:      # a long haul goes outward; from a corner of the map where this car gets no further out, into any other region
         for pick in slots:      # (and it tries the other spots when this car cannot tow that far)
             slot = pick
-            var leg: float = tank_gal() * float(CFG.mpg) / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
+            var leg: float = tank_gal() * mpg() / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
             var most := float(CFG.jobs.long_max if want == "long" else CFG.job_max_miles)
             options = dist.keys().filter(func(id): return id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= most \
                 and (want != "long" or (regions.of_town(id).id != regions.of_town(from).id if any_way else outward(from, id))) and not _fair_chain(from, id, leg).is_empty())
@@ -1897,7 +1912,7 @@ func _fair_chain(from: String, to: String, max_leg: float) -> Array:
 #   {"ok": worth taking, "stops": depots to refuel at on the way, "after": the trailer's drop if that has to come first, or "",
 #    "miles": by way of the stops (0 when no chain of depots gets there at all)}
 func job_reach(j: Dictionary) -> Dictionary:
-    var tank := tank_gal() * float(CFG.mpg)
+    var tank := tank_gal() * mpg()
     var towing := tank / float(CFG.trailer_burn)
     var trailer = j if j.slot == "trailer" else slot_job("trailer")
     var leg := tank if trailer == null else towing
@@ -1994,7 +2009,7 @@ func fix_cargo(id: int) -> bool:
     return false
 
 # ---------- rockets (note N57, scripts/run_rockets.gd). A shot is everything the launcher throws at once: a twin's two count as one.
-func rack() -> int: return int(part("rack").shots) if fitted("rocket") > 0 else 0      # shots it holds
+func rack() -> int: return roundi(int(part("rack").shots) * float(car().share.rockets)) if fitted("rocket") > 0 else 0      # shots it holds
 func rockets_left() -> int: return clampi(int(state.rockets), 0, rack())      # (with an older, smaller rack on, the others stay in the garage)
 func shot_price() -> float: return maxf(1.0, roundf(float(part("rocket").price) * float(towns[state.at].ammo) / float(CFG.rockets.ammo_price)))      # goes up and down with the town's price of ammo
 func blast() -> float: return float(part("rocket").blast) * float(part("warhead").wide)      # metres from the middle
@@ -2013,7 +2028,7 @@ func buy_rockets() -> void:      # the rack full, or as many as there is cash fo
 # ---------- money
 func fill_cost() -> Dictionary:
     var t: Dictionary = towns[state.at]
-    var rounds: float = float(CFG.ammo_max) - float(state.ammo)
+    var rounds: float = ammo_max() - float(state.ammo)
     var hp: float = ceilf(max_health() - float(state.health))
     if hp <= 0.0 and body_damaged():      # marks left on a car at full health: a token charge to clear them
         hp = 5.0
@@ -2021,7 +2036,7 @@ func fill_cost() -> Dictionary:
 
 func buy_ammo() -> void:
     var price: float = float(towns[state.at].ammo)
-    var n: float = minf(float(CFG.ammo_max) - float(state.ammo), floorf(maxf(0.0, state.cash) / price * 100.0))
+    var n: float = minf(ammo_max() - float(state.ammo), floorf(maxf(0.0, state.cash) / price * 100.0))
     state.ammo = float(state.ammo) + n
     state.cash = float(state.cash) - n / 100.0 * price
     save_game()
@@ -2145,6 +2160,7 @@ const SAVE_TEMP := "user://save.tmp"
 # A brand-new save, before the car is filled up.
 func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
+        "car": Cars.FIRST, "parked": {},      # the car you drive, and the others you own (scripts/my_cars.gd)
         "cargo": [], "board": [], "seq": 0, "runs": 0, "rockets": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
@@ -2154,7 +2170,7 @@ func _blank_state(start: String) -> Dictionary:
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)
-    for slot in CFG.slots:
+    for slot in Cars.slots(Cars.of(Cars.FIRST)):
         s.owned[slot] = [0]
         s.fit[slot] = 0
     return s
@@ -2169,7 +2185,8 @@ func new_game(start: String = "FLG", keep_settings := false, player := false) ->
     if CFG.boss.gates: state.gates_known = regions.guarded()      # a new game meets every gate shut
     state.health = max_health()
     state.gas = tank_gal()
-    state.ammo = float(CFG.ammo_max)
+    state.ammo = ammo_max()
+    MyCars.start()
     refresh_board()
     if player: Guide.begin()
     save_game()
@@ -2223,7 +2240,8 @@ func _load_from(path: String) -> bool:
 func _repaired(data: Dictionary) -> Dictionary:
     var fresh := _blank_state(start_town)
     # the reserve has grown since this was saved: it keeps its share of a full bar (saves from before Dec 19 do not say how big theirs was)
-    if typeof(data.get("ammo")) in [TYPE_INT, TYPE_FLOAT]: data.ammo = float(data.ammo) * float(CFG.ammo_max) / maxf(1.0, float(data.get("ammo_full", OLD_RESERVE)))
+    var grown := float(CFG.ammo_max) / maxf(1.0, float(data.get("ammo_full", OLD_RESERVE)))
+    if typeof(data.get("ammo")) in [TYPE_INT, TYPE_FLOAT]: data.ammo = float(data.ammo) * grown
     data.ammo_full = float(CFG.ammo_max)
     if typeof(data.get("hints")) != TYPE_ARRAY: data.hints = Hints.known(float(data.stats.get("miles", 0.0)) if typeof(data.get("stats")) == TYPE_DICTIONARY else 0.0)      # a save from before the hints knows the first ones already
     for key in fresh:
@@ -2234,7 +2252,8 @@ func _repaired(data: Dictionary) -> Dictionary:
         for key in fresh[group]:
             if not data[group].has(key):
                 data[group][key] = fresh[group][key]
-    for slot in CFG.slots:                          # slots added by a newer build start at their first part
+    MyCars.mend(data, grown)
+    for slot in Cars.slots(Cars.of(data.car)):      # slots added by a newer build start at their first part
         if typeof(data.owned.get(slot)) != TYPE_ARRAY:
             data.owned[slot] = [0]
         if not data.fit.has(slot):
@@ -2259,7 +2278,7 @@ func _repaired(data: Dictionary) -> Dictionary:
     Savings.tidy()
     data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())
     data.gas = clampf(float(data.get("gas", tank_gal())), 0.0, tank_gal())
-    data.ammo = clampf(float(data.get("ammo", CFG.ammo_max)), 0.0, float(CFG.ammo_max))
+    data.ammo = clampf(float(data.get("ammo", ammo_max())), 0.0, ammo_max())
     return data
 
 func _job_ok(j) -> bool:      # a saved job this build and this map can still carry
@@ -2275,7 +2294,7 @@ func _from_v2(d: Dictionary) -> Dictionary:
     var belt_part: int = clampi(int(up.get("gun", 0)), 0, 2)
     d.owned = {}
     d.fit = {}
-    for slot in CFG.slots:
+    for slot in Cars.slots(Cars.of(Cars.FIRST)):
         var top := 0
         if slot in ["front", "plate", "win", "roof"]: top = armor_tier
         elif slot == "engine": top = engine_part
