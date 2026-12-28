@@ -51,7 +51,7 @@ const DATA := {
         {"id": "auto", "icon": "bulb", "text": "Jobs are picked for you. Switch it off below", "miles": -1, "always": true},
         {"id": "job", "icon": "trunk", "text": "Pick a load, then drive it to its town", "miles": 1},
         {"id": "late", "icon": "clock", "text": "Each day late takes %d%% off the pay", "miles": 1},
-        {"id": "brass", "icon": "star", "text": "Brass tag: only this region ships it", "miles": 600},
+        {"id": "brass", "icon": "star", "text": "Brass tag: a local load, it pays more", "miles": 600},
         {"id": "damaged", "icon": "trunk", "text": "Under %d%% a load pays less, at zero nothing", "miles": -1},
         {"id": "health", "icon": "heart", "text": "At zero health you lose the load", "miles": 1},
         {"id": "handgun", "icon": "shell", "text": "Out of rounds, only handguns are left", "miles": 1},

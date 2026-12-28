@@ -41,7 +41,7 @@ static func target() -> String:
     for id in Game.towns:
         if id == at or not Game.towns[id].depot or Game.regions.tier_of(id) > Game.regions.tier_of(at): continue
         var miles: float = Game.depot_miles(at, id)
-        if miles < float(Game.CFG.job_min_miles) or miles > Game.full_range() or (best != "" and miles >= Game.depot_miles(at, best)): continue
+        if miles < Game.job_least(at) or miles > Game.full_range() or (best != "" and miles >= Game.depot_miles(at, best)): continue
         if Game.route(at, id).stops.slice(1, -1).any(func(t): return Game.towns[t].depot): continue
         best = id
     return best

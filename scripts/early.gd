@@ -15,7 +15,7 @@ static func add_short(dist: Dictionary) -> void:
     var at: String = Game.state.at
     var tier: int = Game.regions.tier_of(at)
     var tank := Game.tank_gal() * Game.mpg()
-    var near: Array = dist.keys().filter(func(id): return id != at and Game.towns[id].depot and float(dist[id]) >= float(Game.CFG.job_min_miles) and float(dist[id]) <= tank and Game.regions.tier_of(id) <= tier)
+    var near: Array = dist.keys().filter(func(id): return id != at and Game.towns[id].depot and float(dist[id]) >= Game.job_least(at) and float(dist[id]) <= tank and Game.regions.tier_of(id) <= tier)
     var close: Array = near.filter(func(id): return float(dist[id]) <= float(C().short.miles))
     if not close.is_empty(): near = close
     if near.is_empty(): return

@@ -25,11 +25,13 @@ var CFG := {
     "drop": {"share": 0.1, "least": 25.0},
     "miles_per_day": 300.0, "late_fee_per_day": 0.15, "late_floor": 0.4,
     "run_sec_per_mile": 0.45, "run_min_sec": 60.0, "run_max_sec": 210.0,
-    "job_min_miles": 80.0, "job_max_miles": 900.0, "board_jobs": [5, 7],
+    # how far a job goes at least, by the danger tier of the depot (job_least). 60: Philadelphia and Atlantic City trade. In the easy country, where everybody starts, it stays at 80: with
+    # Albuquerque and Santa Fe trading, 65 miles apart, what auto-pick loads there for a new player earned him 30% less a minute
+    "job_min_miles": [80.0, 60.0, 60.0, 60.0], "job_max_miles": 900.0, "board_jobs": [5, 7],
     # what pushes the player outward (note N12). long: pay per mile climbs from its normal rate at from_miles up to 1 + extra times that rate at
     # full_miles. tier: pay by the danger tier of the drop; step_up: more for every tier it lies above this depot; homeward: less when it lies below.
     # Every board has one long haul toward a farther region (at least long_min miles if there is one, long_max at most) that this car can finish, and
-    # it pays at least "lead" times the best of the rest. special_pay: what only this region ships. same_way: "on your way" and auto-pick call
+    # it pays at least "lead" times the best of the rest. special_pay: what only this region or this town ships. same_way: "on your way" and auto-pick call
     # it the same way as long as the drive gets no longer than this many times the miles.
     "jobs": {"long": {"from_miles": 250.0, "full_miles": 1200.0, "extra": 0.5}, "tier": [1.0, 1.12, 1.27, 1.45], "step_up": 0.08, "homeward": 0.9,
         "long_min": 350.0, "long_max": 1400.0, "lead": 1.05, "special_pay": 1.25,
@@ -55,6 +57,9 @@ var CFG := {
         "cedar": {"slot": "trailer", "name": "Old cedar logs", "trailer": "Flatbed"}, "seedcorn": {"slot": "trunk", "name": "Seed corn"},
         "amps": {"slot": "seat", "name": "Blues amps", "fragile": true}, "engines": {"slot": "trailer", "name": "V8 blocks", "trailer": "Flatbed"},
         "guard": {"slot": "seat", "name": "Bank guard", "person": "armed"}, "gators": {"slot": "trailer", "name": "Live gators", "trailer": "Box"}},
+    # loads only some towns ship ("ships" on a town in data/world.json): one of them is on every board there, beside what the region ships and paid like it
+    "town_jobs": {
+        "slots": {"slot": "trailer", "name": "Slot machines", "trailer": "Box"}, "chips": {"slot": "trunk", "name": "Casino cash"}, "roller": {"slot": "seat", "name": "High roller", "person": "helpless"}},
     "pay_base": 60.0, "pay_per_mile": {"trailer": 1.15, "trunk": 0.7, "seat": 0.9},
     "fragile_bonus": 1.2, "person_bonus": 1.25, "arrival_restore": 25.0,
     "cargo_fix_per_point": 1.0,      # dollars per point of cargo condition (or passenger health) patched up at a depot
@@ -364,7 +369,7 @@ var CFG := {
     # trailers: which model and paint each type gets, and which of its variants each load is (scripts/run_trailer.gd, assets/cargo)
     "trailers": {
         "Flatbed": {"model": "flatbed", "paint": "6f7f86", "loads": {"Lumber": 1, "Scrap steel": 2, "Old cedar logs": 3, "V8 blocks": 4}},
-        "Box": {"model": "box", "paint": "918c72", "loads": {"Canned food": 1, "Water barrels": 4, "Longhorn cattle": 2, "Live gators": 3}},
+        "Box": {"model": "box", "paint": "918c72", "loads": {"Canned food": 1, "Water barrels": 4, "Slot machines": 1, "Longhorn cattle": 2, "Live gators": 3}},
         "Tanker": {"model": "tanker", "paint": "86938c", "loads": {"Diesel": 1}},
         "Car hauler": {"model": "hauler", "paint": "8c3a2c", "loads": {}},      # (no list: any of its variants)
         "worn": [[75.0, 0.18], [50.0, 0.38], [25.0, 0.6]]},      # below this condition of the load it is this much rustier and dirtier
@@ -1097,6 +1102,9 @@ func world_problems() -> Array:
             out.append("%s is in a state with no name in \"states\": %s" % [t.name, t.st])
         if float(t.get("metro", 0.0)) < 0.0:
             out.append("%s has a metro size below zero" % t.name)
+        for load in t.get("ships", []):
+            if not CFG.town_jobs.has(load): out.append("%s ships \"%s\", which nobody knows (CFG.town_jobs)" % [t.name, load])
+        if t.has("ships") and not t.get("depot", false): out.append("%s ships loads and is no depot" % t.name)
     for r in roads:
         if not towns.has(r.a) or not towns.has(r.b):
             out.append("a road points at a town that does not exist (%s to %s)" % [r.a, r.b])
@@ -1893,13 +1901,26 @@ func job_pay(slot: String, from: String, to: String, miles: float) -> float:
     var up := regions.tier_of(to) - regions.tier_of(from)
     return (float(CFG.pay_base) + miles * float(CFG.pay_per_mile[slot]) * far) * float(c.tier[regions.tier_of(to) - 1]) * (1.0 + float(c.step_up) * up if up > 0 else (float(c.homeward) if up < 0 else 1.0))
 
-# One job from this depot. want: "long" = a long haul into a farther region, "special" = what only this region ships, "" = anything.
+func job_least(from: String) -> float: return float(CFG.job_min_miles[regions.tier_of(from) - 1])      # how far a job from this depot goes at least, miles
+
+# What only this depot's region ("special") or only this town ("town") ships and the car you drive has a place for: {id: load}.
+func own_loads(from: String, want: String) -> Dictionary:
+    var out := {}
+    var sold: String = regions.sells(from, "job") if want == "special" else ""
+    if sold != "": out[sold] = CFG.special_jobs[sold]
+    if want == "town":
+        for id in towns[from].get("ships", []): out[id] = CFG.town_jobs[id]
+    for id in out.keys():
+        if Spots.of(out[id]) == "": out.erase(id)
+    return out
+
+# One job from this depot. want: "long" = a long haul into a farther region, "special" = what only this region ships, "town" = what only this town ships, "" = anything.
 func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
-    var special: String = regions.sells(from, "job") if want == "special" else ""
-    if special != "" and Spots.of(CFG.special_jobs[special]) == "": special = ""      # (nothing this car could carry)
+    var own := own_loads(from, want)
+    var special: String = "" if own.is_empty() else (own.keys()[0] if own.size() == 1 else own.keys().pick_random())
     var slots: Array = ["trailer", "trunk", "trunk", "seat", "seat"].filter(func(s): return not Spots.goods(s).is_empty())
     slots.shuffle()
-    if special != "": slots = [CFG.special_jobs[special].slot]
+    if special != "": slots = [own[special].slot]
     var slot := ""
     var options := []
     for any_way in [false, true]:      # a long haul goes outward; from a corner of the map where this car gets no further out, into any other region
@@ -1907,7 +1928,7 @@ func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
             slot = pick
             var leg: float = tank_gal() * mpg() / (float(CFG.trailer_burn) if slot == "trailer" else 1.0)     # a full tank with this load
             var most := float(CFG.jobs.long_max if want == "long" else CFG.job_max_miles)
-            options = dist.keys().filter(func(id): return id != from and towns[id].depot and dist[id] >= float(CFG.job_min_miles) and dist[id] <= most \
+            options = dist.keys().filter(func(id): return id != from and towns[id].depot and dist[id] >= job_least(from) and dist[id] <= most \
                 and (want != "long" or (regions.of_town(id).id != regions.of_town(from).id if any_way else outward(from, id))) and not _fair_chain(from, id, leg).is_empty())
             if not options.is_empty() or want != "long": break
         if not options.is_empty() or want != "long": break
@@ -1915,14 +1936,14 @@ func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
     if want == "long":
         var far := options.filter(func(id): return dist[id] >= float(CFG.jobs.long_min))
         if not far.is_empty(): options = far
-    var c: Dictionary = CFG.special_jobs[special] if special != "" else Spots.goods(slot).pick_random()
+    var c: Dictionary = own[special] if special != "" else Spots.goods(slot).pick_random()
     var dest: String = options.pick_random()
     var j := new_job(from, dest, dist[dest], slot, c, randf_range(0.85, 1.2) * (float(CFG.jobs.special_pay) if special != "" else 1.0))
     j.special = special
     j.long = want == "long"
     return j
 
-# A load for the board. c = what it is (CARGO, CFG.special_jobs), times = on top of what the distance and the country pay.
+# A load for the board. c = what it is (CARGO, CFG.special_jobs, CFG.town_jobs), times = on top of what the distance and the country pay.
 func new_job(from: String, dest: String, miles: float, slot: String, c: Dictionary, times: float) -> Dictionary:
     var pay: float = job_pay(slot, from, dest, miles) * times
     if c.get("fragile", false): pay *= float(CFG.fragile_bonus)
@@ -1939,8 +1960,9 @@ func refresh_board() -> void:
 func _new_board() -> void:
     var dist: Dictionary = distances(state.at).dist
     state.board = []
+    var wants := ["long", "special"] + (["town"] if towns[state.at].has("ships") else [])
     for i in range(randi_range(int(CFG.board_jobs[0]), int(CFG.board_jobs[1]))):
-        var j := make_job(state.at, dist, ["long", "special"][i] if i < 2 else "")
+        var j := make_job(state.at, dist, wants[i] if i < wants.size() else "")
         if not j.is_empty():
             state.board.append(j)
     Early.add_short(dist)

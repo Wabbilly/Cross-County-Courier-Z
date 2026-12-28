@@ -21,7 +21,7 @@ const MAP := preload("res://scripts/map_screen.gd")
 const BADGES := {"NJ Turnpike": ["NEW JERSEY", "TURNPIKE"], "Garden State Parkway": ["GARDEN STATE", "PARKWAY"], "AC Expressway": ["AC", "EXPRESSWAY"]}
 
 func run() -> String:
-    for check in [drives, clock, badges, mistakes]:
+    for check in [drives, clock, badges, jobs, mistakes]:
         var before: Dictionary = Game.state.duplicate(true)
         var why: String = await check.call()
         Game.state = before
@@ -137,6 +137,69 @@ func badges() -> String:
     print("TRIP jersey: the Turnpike, the Parkway and the Expressway have a badge each, by the road, on the gantry and on the paper map")
     return ""
 
+# Jobs from 60 miles up, so Philadelphia and Atlantic City trade, but from 80 where everybody starts; and what only the two casino towns ship (CFG.town_jobs, "ships" in data/world.json).
+func jobs() -> String:
+    var J: Dictionary = Game.CFG.town_jobs
+    var ships: Array = Game.towns.keys().filter(func(id): return Game.towns[id].has("ships"))
+    ships.sort()
+    if ships != ["ACY", "LAS"]: return "casino loads come from %s" % str(ships)
+    # whatever goes on a trailer, from a region or from a town: the trailer shows that load and never somebody else's
+    for c in Game.CFG.special_jobs.values() + J.values():
+        if c.slot == "trailer" and not Game.CFG.trailers[c.trailer].loads.has(c.name): return "the trailer does not know what %s look like" % c.name
+    seed(62)
+    # Philadelphia and Atlantic City, both ways
+    for way in [["PHL", "ACY"], ["ACY", "PHL"]]:
+        Game.state.at = way[0]
+        var dist: Dictionary = Game.distances(way[0]).dist
+        var got := 0
+        for i in range(400):
+            var j: Dictionary = Game.make_job(way[0], dist)
+            if j.is_empty(): continue
+            if float(j.miles) < 60.0: return "a job of %d miles" % int(j.miles)
+            if j.dest == way[1]: got += 1
+        if got == 0: return "nobody in %s has a load for %s" % [Game.towns[way[0]].name, Game.towns[way[1]].name]
+    # in the easy country a neighbour town takes nobody's place on the board: the start has to earn what it did
+    for at in ["ABQ", "SAF"]:
+        Game.state.at = at
+        for i in range(30):
+            Game.refresh_board()
+            for j in Game.state.board:
+                if float(j.miles) < 80.0: return "a new player in %s is offered a job of %d miles" % [Game.towns[at].name, int(j.miles)]
+    # one on every board there, beside what the region ships, paid like it; none on any other
+    var pays := {}
+    for id in Game.towns:
+        if not Game.towns[id].depot: continue
+        Game.state.at = id
+        for i in range(24 if ships.has(id) else 3):
+            Game.refresh_board()
+            var casino: Array = Game.state.board.filter(func(j): return J.has(String(j.special)))
+            if not ships.has(id):
+                if not casino.is_empty(): return "%s ships %s" % [Game.towns[id].name, casino[0].name]
+                continue
+            if casino.size() != 1: return "%d casino loads on a board in %s" % [casino.size(), Game.towns[id].name]
+            var j: Dictionary = casino[0]
+            var plain: float = Game.job_pay(j.slot, id, j.dest, float(j.miles)) * float(Game.CFG.jobs.special_pay) * (float(Game.CFG.person_bonus) if j.person != "" else 1.0)
+            if float(j.pay) < plain * 0.85 - 5.0 or float(j.pay) > plain * 1.2 + 5.0: return "%s from %s pays $%d, a load of a region would pay $%d" % [j.name, Game.towns[id].name, int(j.pay), int(plain)]
+            pays[j.name] = true
+            if Game.state.board.filter(func(q): return String(q.special) != "" and not J.has(String(q.special))).size() != 1: return "%s has lost what its region ships" % Game.towns[id].name
+    if pays.size() != J.size(): return "of the casino loads only %s ever came" % str(pays.keys())
+    # a car that cannot carry one of them gets one of the others
+    var car: Dictionary = Game.car()
+    var spots: Array = car.spots
+    var why := ""
+    Game.state.at = "LAS"
+    for keep in [["trailer", "trunk"], ["trailer"], []]:      # a car with no seat to spare, one that only tows, and one that carries nothing at all
+        car.spots = spots.filter(func(s): return keep.has(s.id))
+        for i in range(16):
+            Game.refresh_board()
+            var casino: Array = Game.state.board.filter(func(j): return J.has(String(j.special)))
+            if casino.size() != (0 if keep.is_empty() else 1): why = "%d casino loads for a car that carries %s" % [casino.size(), str(keep)]
+            elif not keep.is_empty() and not keep.has(casino[0].slot): why = "%s for a car that carries only %s" % [casino[0].name, str(keep)]
+    car.spots = spots
+    if why != "": return why
+    print("TRIP jersey: jobs from 60 miles up, Philadelphia and Atlantic City trade, from 80 where everybody starts; one casino load on every board in Atlantic City and Las Vegas, whatever the car carries, and none anywhere else")
+    return ""
+
 # What data/world.json may not say about a road or a town.
 func mistakes() -> String:
     if not Game.world_problems().is_empty(): return "data/world.json: %s" % Game.world_problems()[0]
@@ -149,7 +212,16 @@ func mistakes() -> String:
         spoils[what].call()
         if Game.world_problems().is_empty(): missed.append(what)
         for k in keep: road[k] = keep[k].duplicate(true) if keep[k] is Array else keep[k]
+    var small: String = Game.towns.keys().filter(func(id): return not Game.towns[id].get("depot", false))[0]
+    var plants := [["LAS", ["slots", "roulette"]], [small, ["slots"]]]      # a load nobody knows, and one from a town that is no depot
+    for p in plants:
+        var town: Dictionary = Game.towns[p[0]]
+        var was = town.get("ships")
+        town.ships = p[1]
+        if Game.world_problems().is_empty(): missed.append("%s ships %s" % [town.name, str(p[1])])
+        if was == null: town.erase("ships")
+        else: town.ships = was
     if not missed.is_empty(): return "the check of data/world.json lets this through: %s" % str(missed)
     if not Game.world_problems().is_empty(): return "the planted mistakes were not taken out again"
-    print("TRIP jersey: %d of %d planted mistakes in the roads caught" % [spoils.size(), spoils.size()])
+    print("TRIP jersey: %d of %d planted mistakes in the roads and the towns caught" % [spoils.size() + plants.size(), spoils.size() + plants.size()])
     return ""
