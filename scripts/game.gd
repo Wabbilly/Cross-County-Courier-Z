@@ -825,7 +825,8 @@ func owns(slot: String, i: int) -> bool:
     return i == 0
 func stance() -> Dictionary: return CFG.stances[clampi(int(state.stance), 0, CFG.stances.size() - 1)]
 # (car().share: this car's pros and cons, as shares of the first one's total)
-func max_health() -> float: return roundf((float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)) * float(car().share.health))      # (a whole number: the signs show it as one)
+func max_health() -> float: return roundf((float(CFG.base_health) + armor_health()) * float(car().share.health))      # (a whole number: the signs show it as one)
+func armor_health() -> float: return float(part("front").health) + float(part("plate").health) + float(part("roof").health)      # what its armor adds, before the car's own share
 func tank_gal() -> float: return float(part("tank").gallons) * float(car().share.tank) + float(part("roof").cans_gal)
 func mpg() -> float: return float(CFG.mpg) * float(car().share.mpg)
 func ammo_max() -> float: return float(CFG.ammo_max) * float(car().share.ammo)      # rounds on board when it is full
@@ -1332,7 +1333,7 @@ func armor_share() -> float:
         var all: Array = CFG.slots[slot].parts.map(func(p): return float(p.health))
         most += all.max()
         least += all[0]
-    return clampf((max_health() / float(car().share.health) - float(CFG.base_health) - least) / maxf(1.0, most - least), 0.0, 1.0)      # (its share of health is a pro or a con, not armor)
+    return clampf((armor_health() - least) / maxf(1.0, most - least), 0.0, 1.0)      # (its share of health is a pro or a con, not armor)
 func hurt_mult() -> float: return lerpf(float(CFG.threat.hurt[0]), float(CFG.threat.hurt[1]), armor_share())
 func big_hit_mult() -> float:
     var fronts: Array = CFG.slots.front.parts.map(func(p): return float(p.health))
@@ -2189,7 +2190,7 @@ func _blank_state(start: String) -> Dictionary:
 func new_game(start: String = "FLG", keep_settings := false, player := false) -> void:
     var settings: Dictionary = state.get("settings", {}) if keep_settings else {}
     state = _blank_state(start)
-    state.settings.auto_pick = player
+    state.settings.auto_pick = player or save_name != "save"      # (a second game beside the real one, --game=<name>, is somebody playing too)
     state.settings.merge(settings, true)
     if CFG.boss.gates: state.gates_known = regions.guarded()      # a new game meets every gate shut
     state.health = max_health()

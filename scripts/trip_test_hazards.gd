@@ -231,8 +231,8 @@ func _crash() -> String:
             if side.parts[0].z + side.parts[0].near > -3.0: r.car_tx = r.LANES[1]
             for p in side.parts:
                 if p.big and not p.hit and absf(p.z) < 6.0:
-                    var s := RunHazards.span(p.corners, -2.6 - p.z, 2.6 - p.z)
-                    if s.x <= s.y: inside[0] = maxf(inside[0], minf(r.car_x + 1.0, p.x + s.y) - maxf(r.car_x - 1.0, p.x + s.x)))
+                    var s := RunHazards.span(p.corners, 0.3 - r.size.long - p.z, r.size.long - 0.3 - p.z)
+                    if s.x <= s.y: inside[0] = maxf(inside[0], minf(r.car_x + r.size.wide, p.x + s.y) - maxf(r.car_x - r.size.wide, p.x + s.x)))
         rubbed.append(before - float(Game.state.health))
         var car := "a finished car" if finished else "a new car"
         if h.met_with.scrape == 0: return "%s cannot lean on a wreck" % car
