@@ -5,6 +5,8 @@ extends "res://tools/playtest/balance.gd"
 # pick:  best (best paid for every spot) | auto (auto-pick, what a new player gets) | fill (the best paid set going the same way, whatever it takes: auto-pick once the first hours are over) | yellow (the yellow button every time: the load that is already picked) | near (the nearest drop, and what lies on the way)
 # spend: keep (the cheapest next part, always $250 left over, as balance.tscn) | tag (the upgrade the game names after a run, down to the last dollar)
 # rough = a worse driver still. One FIRSTRUNS line per run; "loads" counts what was paid on the way too. --ads=all watches every ad there is (the load after a wreck, the bigger take, the three free fills). --boost=1 watches the ad after every run.
+# --same=1 (balance.gd): the same seed gives the same career to the last digit, until something that matters is different. For two price lists side by side.
+# --until=58 ends a career with the run that paid for that many upgrades, for asking how long a price list takes (--career is then the most runs it gets).
 
 var who := {"late": 0.0, "miss": 0.0, "weak": 6.0, "sees": 1.0, "fires": 1.0, "brakes": 1.0, "bikes": 1.0, "bets": 0.0, "wrecks": 0.0, "junk": 0.0}      # wrecks, junk: the share of what lies in the road that he does not see in time
 const SOSO := {"late": 0.6, "miss": 0.15, "weak": 5.2, "sees": 0.85, "fires": 0.7, "brakes": 0.5, "bikes": 0.5, "bets": 0.3, "wrecks": 0.12, "junk": 0.5}      # loses about 42% of a new car on 330 miles, the usual bot 20 to 28%
@@ -103,6 +105,7 @@ func _one(n: int, sd: int) -> void:
         var ammo0: float = Game.state.ammo
         var run = load("res://tools/playtest/lean_run.gd").new()
         add_child(run)
+        _same(run)
         rolls = {}
         var guard := 0
         while run.over == "" and guard < 30 * 900:
@@ -186,6 +189,7 @@ func _one(n: int, sd: int) -> void:
         run.queue_free()
         await get_tree().process_frame
         await get_tree().process_frame
+        if arg.has("until") and parts >= int(arg.until): break
 
 # The driver of balance.gd with a person's faults. With none of them (who = bot) it is the same driver.
 func _bot(run) -> void:

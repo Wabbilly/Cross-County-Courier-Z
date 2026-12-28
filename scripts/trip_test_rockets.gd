@@ -96,7 +96,7 @@ func _shop() -> String:
     var dear := 0.0
     for slot in Game.slots(): all += Game.CFG.slots[slot].parts.size() - 1
     for slot in ["rocket", "warhead", "rack"]: for p in Game.CFG.slots[slot].parts: dear += float(p.cost)
-    if Game.state.car == Cars.FIRST and all != 58 or dear != 8500.0: return "%d upgrades, and those for the rockets cost %d" % [all, int(dear)]
+    if Game.state.car == Cars.FIRST and all != 58 or dear != 13100.0: return "%d upgrades, and those for the rockets cost %d" % [all, int(dear)]
     var few := roundi(2 * float(Game.car().share.rockets))      # what this car's first rack holds, and the next one
     var more := roundi(4 * float(Game.car().share.rockets))
     Game.state.cash = 99999.0
@@ -104,7 +104,7 @@ func _shop() -> String:
     for slot in ["warhead", "rack"]:
         if Game.part_state(slot, 1) != "locked" or Game.buy_part(slot, 1): return "a %s can be bought without a launcher" % slot
     Savings.toggle({"slot": "warhead", "i": 2})      # saving up for something that goes into a launcher counts the launcher, and leads to it
-    if Savings.cost(Savings.pin()) != 300.0 + 700.0 + 320.0 or Savings.opens().slot != "rocket" or Savings.afford(5000.0).slot != "rocket": return "saving for a warhead forgets the launcher (%s)" % str(Savings.opens())
+    if Savings.cost(Savings.pin()) != 300.0 + 1000.0 + 320.0 or Savings.opens().slot != "rocket" or Savings.afford(5000.0).slot != "rocket": return "saving for a warhead forgets the launcher (%s)" % str(Savings.opens())
     Savings.toggle({"slot": "warhead", "i": 2})
     if not Game.buy_part("rocket", 1) or Game.rockets_left() != few: return "a new launcher comes with %d shots" % Game.rockets_left()
     if Game.part_state("warhead", 1) != "buy" or Game.part_state("rack", 1) != "buy" or Game.part_state("rocket", 3) != "locked": return "a launcher opens the wrong parts"
@@ -164,7 +164,7 @@ func _shop() -> String:
                 await t._frames(1)
                 if GarageParts.changes(slot, i).size() > 2: return "too many lines for %s %d" % [slot, i]
                 if GarageParts.picture(slot, i) == null and GarageParts.number(slot, i)[1] == "" and i > 0: return "%s %d has neither a picture nor a number on its tag" % [slot, i]
-    print("TRIP rockets: ten upgrades for $8,500, warheads and racks wait for a launcher, both come loaded; Service sells shots for $%d to $%d and never frets about them" % [int(prices.keys().min()), int(prices.keys().max())])
+    print("TRIP rockets: ten upgrades for $13,100, warheads and racks wait for a launcher, both come loaded; Service sells shots for $%d to $%d and never frets about them" % [int(prices.keys().min()), int(prices.keys().max())])
     return ""
 
 # ---------- saves from before there were rockets, and broken ones
