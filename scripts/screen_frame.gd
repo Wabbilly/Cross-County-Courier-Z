@@ -173,9 +173,9 @@ func _fill_rail() -> void:
         b.pressed.connect(func(): tab_picked.emit(id))
         rail.add_child(b)
         if id == point and id != tab: GuideCard.ring(b)
-        if id == "custom" and Game.can_upgrade():
+        if id == "custom" and (Game.can_upgrade() or CarShop.any()):
             UI.up_mark(b)
-            b.accessibility_name += ". An upgrade you can pay for"
+            b.accessibility_name += ". An upgrade you can pay for" if Game.can_upgrade() else ". A car you can pay for"
         if id == "service" and alert:
             var mark := UI.space(20, 20)
             mark.position = Vector2(b.size.x - 18.0, -6)

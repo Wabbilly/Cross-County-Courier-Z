@@ -138,6 +138,7 @@ func _board() -> void:
         _row(String(l.name), how, "$0", SORE)
     for j in saved:
         _row(String(j.name), "saved", "%d%%" % int(round(float(j.cond))), GOLD)
+    for g in sum.get("given_up", []): _row(String(g.name), "too late", UI.money(-float(g.fee)), SORE)      # left at a depot, and four days late by now (scripts/waiting.gd)
     var notes := []
     for e in sum.events:      # "Won the street race: +$80" goes in the sum; anything else is a note
         var text := String(e)
@@ -391,7 +392,8 @@ func _tag(it: Dictionary, act: Callable) -> Button:
     b.custom_minimum_size = Vector2(clampf(maxf(UI.text_width(name_, 18, "bold"), UI.text_width(price, 18, "heavy")) + 74.0, 150.0, 210.0), 52)
     var pic := Depot.picture(it)
     b.draw.connect(func():
-        if it.get("what", "part") != "part": GaragePaint.thing(b, Rect2(6, 4, 52, 44), it.what, it.extra)
+        if it.has("car"): GarageCars.paint(b, Rect2(4, 5, 56, 42), it.car)
+        elif it.get("what", "part") != "part": GaragePaint.thing(b, Rect2(6, 4, 52, 44), it.what, it.extra)
         elif pic:
             var k := minf(46.0 / pic.get_width(), 40.0 / pic.get_height())
             var s := pic.get_size() * k

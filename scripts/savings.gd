@@ -1,13 +1,15 @@
 class_name Savings
 extends RefCounted
-# Saving up for one thing (note N36): any part, or an exclusive, that is not owned yet. state.pin holds it: {} for nothing, {"slot", "i"} for a part,
-# {"extra": "part" | "paint" | "livery", "id"} for what only one region sells. The tiers before a part count too, because they have to be bought first.
+# Saving up for one thing (note N36): any part, an exclusive, or another car, that is not owned yet. state.pin holds it: {} for nothing, {"slot", "i"} for a part,
+# {"extra": "part" | "paint" | "livery", "id"} for what only one region sells, {"car": id} for a car (note N58; it comes along when you change cars, MyCars.take). The tiers before a part count too,
+# because they have to be bought first.
 # It is only a mark and a sum: the cash stays the player's to spend.
 
 static func pin() -> Dictionary: return Game.state.pin
 
 static func same(a: Dictionary, b: Dictionary) -> bool:
     if a.is_empty() or b.is_empty(): return false
+    if a.has("car") or b.has("car"): return a.get("car", "") == b.get("car", "")
     if a.has("slot"): return b.has("slot") and a.slot == b.slot and int(a.i) == int(b.i)
     return b.has("extra") and a.extra == b.extra and a.id == b.id
 
@@ -24,10 +26,13 @@ static func tidy() -> void:
     if not p is Dictionary or not _real(p) or owned(p): Game.state.pin = {}
 
 static func _real(p: Dictionary) -> bool:
+    if p.has("car"): return p.car is String and Cars.has(p.car) and CarShop.for_cash(p.car)
     if p.has("slot"): return Game.slots().has(p.slot) and p.has("i") and int(p.i) > 0 and int(p.i) < Game.CFG.slots[p.slot].parts.size()
     return p.get("extra", "") in ["part", "paint", "livery"] and not Game.extra_def(p.extra, String(p.get("id", ""))).is_empty() and Game.extra_def(p.extra, p.id).has("cost") and Game.fits_car(p.extra, p.id)
 
-static func owned(p: Dictionary) -> bool: return Game.owns(p.slot, int(p.i)) if p.has("slot") else Game.extra_owned(p.extra, p.id)
+static func owned(p: Dictionary) -> bool:
+    if p.has("car"): return MyCars.has(p.car)
+    return Game.owns(p.slot, int(p.i)) if p.has("slot") else Game.extra_owned(p.extra, p.id)
 
 static func steps(p: Dictionary) -> Array:      # the tiers still to buy, in order
     return range(1, int(p.i) + 1).filter(func(i): return not Game.owns(p.slot, i)) if p.has("slot") else []
@@ -37,16 +42,19 @@ static func next(p: Dictionary) -> Dictionary: return {"slot": "rocket", "i": 1}
 
 static func cost(p: Dictionary) -> float:      # everything still to pay for it
     if p.is_empty(): return 0.0
+    if p.has("car"): return CarShop.price(p.car)
     if p.has("extra"): return float(Game.extra_def(p.extra, p.id).cost)
     var sum := 0.0
     for i in steps(p): sum += float(Game.CFG.slots[p.slot].parts[i].cost)
     if Game.needs_launcher(p.slot): sum += float(Game.CFG.slots.rocket.parts[1].cost)
     return sum
 
-static func title(p: Dictionary) -> String: return GarageParts.short(p.slot, int(p.i)) if p.has("slot") else String(Game.extra_def(p.extra, p.id).name)
+static func title(p: Dictionary) -> String:
+    if p.has("car"): return CarShop.name_of(p.car)
+    return GarageParts.short(p.slot, int(p.i)) if p.has("slot") else String(Game.extra_def(p.extra, p.id).name)
 static func ready() -> bool: return not pin().is_empty() and float(Game.state.cash) >= cost(pin())
 static func share() -> float: return clampf(float(Game.state.cash) / maxf(1.0, cost(pin())), 0.0, 1.0)
-static func here(p: Dictionary) -> bool: return p.has("slot") or Game.regions.sells(Game.state.at, p.extra) == p.id      # can this depot sell it
+static func here(p: Dictionary) -> bool: return p.has("slot") or p.has("car") or Game.regions.sells(Game.state.at, p.extra) == p.id      # can this depot sell it
 
 static func group(slot: String) -> String:
     for g in Game.groups():
@@ -57,6 +65,7 @@ static func group(slot: String) -> String:
 static func afford(cash: float) -> Dictionary:
     var p := pin()
     if p.is_empty() or not here(p) or cost(p) > cash: return {}
+    if p.has("car"): return {"car": p.car, "name": title(p), "cost": cost(p), "pin": true}
     if p.has("extra"): return {"extra": p.id, "what": p.extra, "name": title(p), "cost": cost(p), "pin": true}
     if Game.needs_launcher(p.slot): p = next(p)      # (the launcher first)
     return {"gid": group(p.slot), "slot": p.slot, "i": int(steps(p)[0]), "show": int(p.i), "name": title(p), "cost": cost(p), "pin": true}
@@ -65,6 +74,7 @@ static func afford(cash: float) -> Dictionary:
 static func opens() -> Dictionary:
     var p := pin()
     if p.is_empty() or not here(p): return {}
+    if p.has("car"): return {"car": p.car}
     return {"extra": p.id, "what": p.extra} if p.has("extra") else {"gid": group(p.slot), "slot": next(p).slot, "i": next(p).i}
 
 # The bar: a pin, what it is for, and how much of it is there. Green when it can be paid.

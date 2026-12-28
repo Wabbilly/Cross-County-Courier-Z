@@ -761,6 +761,7 @@ func _sheet_for() -> void:
     var back := strip_at
     (func(): scroll.scroll_horizontal = int(back)).call_deferred()
     sheet.add_child(scroll)
+    jobs.waits()
     if not jobs.at_town.is_empty(): jobs.sheet()
     _loads_sheet(late > 0.0)
     if plan.kind == "leg" and plan.risk and jobs.at_town.is_empty():
@@ -811,6 +812,7 @@ func _far_sheet(town: String) -> void:
         var drop: String = plan.after_trailer
         _title("%s: too far while towing" % town, "", UI.BAD)
         _far_line()
+        jobs.waits()
         if not jobs.at_town.is_empty(): jobs.sheet()
         if not jobs.coming().is_empty(): jobs.accept_button()      # (a job there can ride along until the trailer is off)
         else: _go("%s first" % Game.towns[drop].name, "drop the trailer", _select.bind(drop))
@@ -820,6 +822,7 @@ func _far_sheet(town: String) -> void:
     else:
         _title("%s: out of reach" % town, "", UI.BAD)
         _far_line()
+        jobs.waits()
         _go("Get more range", "bigger tank or %s cans" % String(Game.slot_def("roof").short).to_lower(), func(): get_parent().go("garage", {"tab": "custom"}))
 
 func _far_line() -> void:      # how far it is, and how far a tank goes
@@ -933,9 +936,10 @@ func _drive(straight: bool) -> void:
     if not asked:      # a car in rough shape, or something here that drops off along this very road? One card for both.
         var along: Array = [] if straight or Guide.now() == "first" else Game.jobs_along(to, gate)      # (the guided start: one thing at a time)
         var rough := Depot.rough()
-        if not along.is_empty() or not rough.is_empty():
+        var bare := CarShop.risk(plan.run)      # a car with next to nothing on it, into tougher country
+        if not along.is_empty() or not rough.is_empty() or not bare.is_empty():
             asked = true      # (once a visit: closed with the cross, the button simply drives)
-            MapAlong.show_on(self, to, gate, along, rough, _leave_with.bind(straight))
+            MapAlong.show_on(self, to, gate, along, rough, _leave_with.bind(straight), bare)
             return
     _leave(straight)
 

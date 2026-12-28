@@ -10,6 +10,8 @@ extends Node
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
 # --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes. --miles=8000 is a player who has driven that far already: a new second car, late in the game.
 # --drive=pickup plays another car (the ids are in scripts/cars/cars.gd).
+# --second=1 is the same for a car bought late in the game: 8,000 miles behind him, and the crew's gear comes along. --parts=6 then gives it six upgrades of its own on top (note N58; how bare is too
+# bare: CFG.shop.bare). --stand-ins lends the cars whose own files are not ready yet (scripts/stand_ins.gd).
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
 # --set=hazards.on:0 is a run without wrecks and small stuff in the road ("lay" in the RUN line: what lay there and what became of it).
 # --kit=2:1:3 fits exactly this launcher, warhead and rack (0:0:0 = none). What is owned stays as it is, so the same zombies come with and without. The bot fires at
@@ -61,6 +63,7 @@ func _prepare(sd: int) -> void:
         var top: int = Game.CFG.slots[slot].parts.size() - 1
         Game.state.cash = 999999.0
         for i in range(1, int(round(top * lv)) + 1): Game.buy_part(slot, i)
+    if arg.has("second"): for slot in MyCars.CREW: Game.buy_part(slot, 1)
     if arg.has("parts"):      # the first so many parts a career buys: always the cheapest next one
         for i in range(int(arg.parts)): _buy_next(0.0)
     if arg.has("own"):      # --own=gun:2,ammo:1,plate:3  exactly these parts up to these tiers, on top of --car
@@ -85,6 +88,8 @@ func _prepare(sd: int) -> void:
     Game.state.stats.miles = MILES[arg.car] if MILES.has(arg.car) else lv * 4000.0
     if arg.has("miles"):      # --miles=8000  late in the game: a player who has driven that far, whatever is on the car
         Game.state.stats.miles = float(arg.miles)
+    if arg.has("second"):
+        Game.state.stats.miles = 8000.0
         Game.state.runs = 50 + sd % 1000
     var base := {"from": Game.state.at, "dest": arg.to, "miles": 400.0, "pay": 300.0, "due": 99.0, "cond": 100.0}
     Game.state.cargo = [base.merged({"id": 1, "name": "Crate", "slot": "trunk", "trailer": "", "person": "", "fragile": true}),

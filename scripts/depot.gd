@@ -33,12 +33,14 @@ static func fill(id: String) -> void:
 
 # ---------- what you can afford (note N35)
 # The dearest upgrade on sale here that the cash still covers once Service is paid, or {}: {gid, slot, i, name, cost}, or {extra, name, cost} for
-# the bolt-on part only this region sells.
+# the bolt-on part only this region sells, or {car, name, cost} for another car.
 static func afford() -> Dictionary:
     var cash := float(Game.state.cash) - bill()
     if Guide.spending(): return {} if Guide.offer(cash).is_empty() else Guide.offer(cash)[0]      # the guided start: the engine or gun part it is about to show (note N51)
     var saved := Savings.afford(cash)      # what is being saved for comes first (note N36)
     if not saved.is_empty(): return saved
+    var car := CarShop.afford(cash)      # then another car, the biggest thing there is to buy (note N58)
+    if not car.is_empty(): return car
     cash -= float(Game.CFG.early.keep)      # and never the last dollar: the next stop has a bill too
     var best := {}
     for g in Game.groups():
@@ -54,6 +56,7 @@ static func afford() -> Dictionary:
     return best
 
 static func picture(it: Dictionary) -> Texture2D:
+    if it.has("car"): return CarShop.picture(it.car)
     return UI.art("extra_" + String(it.extra)) if it.has("extra") else GarageParts.picture(it.slot, int(it.get("show", it.i)))
 
 # ---------- what only one region sells (note N29). One name for it everywhere: "Texas and Oklahoma exclusives", "Only sold in the Deep South".

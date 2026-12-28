@@ -29,16 +29,27 @@ static func fill() -> void:
     for j in got: A.picked.append(int(j.id))
     Game.save_game()
 
-static func picks() -> Array:
+# The player has changed cars (CarChange.into): what was picked for the other one is back on the board, and it is picked again for this one. off = ids of what he had taken off himself: that stays off.
+static func again(off: Array) -> void:
+    var got := picks(func(j): return not off.has(int(j.id)))
+    Depot.take(got)
+    Game.state.auto.merge({"done": true, "picked": off + got.map(func(j): return int(j.id)), "seen": got.is_empty()}, true)
+
+# What waits here comes first (scripts/waiting.gd), then the best of the board that goes the same way. want = a rule a load has to pass to be looked at.
+static func picks(want := func(_j): return true) -> Array:
     if Guide.picking() and not Guide.loads().is_empty(): return Guide.loads()      # a new player's very first trip (scripts/guide.gd)
-    if not Early.leads(): return Depot.best_fill()
-    var easy := Depot.best_fill(func(j): return Early.easy(j))
+    var first := Waiting.first(want)
+    return first + Depot.with_loads(Waiting.loaded(first), _best.bind(want))
+
+static func _best(want: Callable) -> Array:
+    if not Early.leads(): return Depot.best_fill(want)
+    var easy := Depot.best_fill(func(j): return want.call(j) and Early.easy(j))
     if not easy.is_empty() or not Game.state.cargo.is_empty(): return easy
     var best := {}      # nothing easy on this board: the one with the fewest fuel stops, then the best paid, and no trailer
     var stops := 0
     for j in Spots.board():
         var r: Dictionary = Game.job_reach(j)
-        if j.slot == "trailer" or not r.ok: continue
+        if j.slot == "trailer" or not r.ok or not want.call(j): continue
         var n: int = r.stops.size()
         if best.is_empty() or n < stops or (n == stops and float(j.pay) > float(best.pay)):
             best = j

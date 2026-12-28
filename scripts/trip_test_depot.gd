@@ -320,6 +320,13 @@ func _set_up(shape: Dictionary, along: bool) -> bool:      # a depot with (or wi
     return false
 
 func _rough() -> String:
+    var bare: int = Game.CFG.shop.bare.tier
+    Game.CFG.shop.bare.tier = 9      # (a second car that is still bare has a word of its own on this card: --only=shop_risk)
+    var bad := await _rough_card()
+    Game.CFG.shop.bare.tier = bare
+    return bad
+
+func _rough_card() -> String:
     _fresh("DEN", 5000.0)
     var full: float = Game.ammo_max()
     var whole: float = Game.max_health()

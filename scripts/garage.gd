@@ -9,7 +9,7 @@ const TABS := [["jobs", "Jobs"], ["custom", "Customize"], ["service", "Service"]
 const PLACES := [
     ["engine", "Engine", "group", "custom", -1], ["paint", "Paint", "paint", "custom", -1], ["gun", "Gun", "group", "custom", -1], ["extras", "Exclusives", "extras", "custom", -1],
     ["armor", "Armor", "group", "custom", 1], ["crew", "Crew", "group", "custom", 1], ["wheels", "Wheels", "group", "custom", 1], ["rockets", "Rockets", "group", "custom", 1],
-    ["parts", "Parts you own", "inventory", "custom", 0], ["settings", "Settings", "settings", "", 0]]
+    ["parts", "Parts you own", "inventory", "custom", 0], ["cars", "Cars", "cars", "custom", 0], ["first", "First parts", "first", "custom", 0], ["settings", "Settings", "settings", "", 0]]
 const TAG_GAP := 6.0
 const TAG_CLEAR := 22.0
 const EDGE := 8.0
@@ -50,10 +50,12 @@ var scroll_at := 0.0
 var were_off := []            # the parts that were torn off when the car was last drawn: what is no longer among them has just been bolted back on
 var just_loaded := ""         # the spot a load has just gone into: it stays open for a moment
 var press := Vector2.INF      # where a finger went down on the room, until it moves
+var cars_up := {}             # the other cars that have stood here on the page Cars: id -> its rig, out of sight (scripts/garage_cars.gd)
+var arrival: CarArrival       # a new car rolling in (scripts/car_arrival.gd)
+var told := {}                # the line that other cars are for sale now, and the page it is on
 
 func _ready() -> void:
-    var car := Game.car()
-    for q in car.spots.map(func(s): return [s.id, s.name, "slot", "jobs", -1]) + PLACES: spots.append([q[0], q[1], car.garage.pins.get(q[0], Vector3.ZERO), q[2], q[3], q[4]])
+    _find_spots()
     room = GarageRoom.new()
     add_child(room)
     room.set_town(String(Game.towns[Game.state.at].name))
@@ -93,6 +95,16 @@ func _ready() -> void:
     Store.changed.connect(refresh)
     Store.at_depot()      # the one place a forced ad may show: parked at a depot, after a run
 
+func _find_spots() -> void:      # what the car you drive has a page or a placard for
+    var car := Game.car()
+    spots = []
+    for q in car.spots.map(func(s): return [s.id, s.name, "slot", "jobs", -1]) + PLACES: spots.append([q[0], q[1], car.garage.pins.get(q[0], Vector3.ZERO), q[2], q[3], q[4]])
+
+func settle_in() -> void:      # you have changed into another of your cars (GarageCars): this is the garage of that one now
+    _find_spots()
+    sub = {}
+    room.trailer_kind = "?"      # (it hangs on another ball)
+
 # ---------- building the screen
 func refresh() -> void:
     if not is_instance_valid(frame):
@@ -118,7 +130,9 @@ func refresh() -> void:
         "settings": _settings_sheet()
         "paint": GaragePaint.fill(self)
         "extras": _extras_sheet()
-    if _guide(): return
+        "cars": GarageCars.fill(self)
+        "first": GarageCars.first_fill(self)
+    if _guide() or GarageCars.tell(self): return
     Hints.strip(hint, "%s %s" % [tab, sel], _hints(), sheet)
 
 # ---------- the guided start (note N51, scripts/guide.gd). True when it has the page: no hint then.
@@ -159,6 +173,9 @@ func _yellow() -> Button:      # the next step of the page: the last one in the 
     return null
 
 func _guide_home() -> bool: return Guide.now() == "buy" and tab == "custom" and sel == "" and not Guide.offer(float(Game.state.cash)).is_empty()
+
+func _lit() -> Dictionary:      # the part that is tried on because its tile is lit: on the guide's page and on that of a new car's first parts
+    return _guide_pick() if _guide_home() else (GarageCars.lit(self) if sel == "first" else {})
 
 func _guide_pick() -> Dictionary:      # the one of the two that is lit
     var all := Guide.offer(float(Game.state.cash))
@@ -225,10 +242,12 @@ func _spot(id: String) -> Array:
 
 # The car with whatever is being tried on.
 func _show_car() -> void:
+    if GarageCars.show(self): return      # (another one of the cars is being looked at)
     var look: Dictionary = Game.look()
-    if _guide_home():      # the lit one is tried on
-        var it := _guide_pick()
-        if look.has(it.slot): look[it.slot] = int(it.i) + (1 if it.slot in ["engine", "gun"] else 0)
+    var it := _lit()
+    if not it.is_empty():
+        var what: String = {"tank": "fuel", "wheels": "rim"}.get(it.slot, it.slot)
+        if look.has(what): look[what] = int(it.i) + (1 if it.slot in ["engine", "gun"] else 0)
     if sel in ["armor", "engine", "gun", "rockets", "wheels", "crew"] and trying:
         var slot := _open_slot(sel)
         if slot == "stance":
@@ -378,7 +397,7 @@ func _look_at_tab() -> void:
     var into := _opened()
     var views: Dictionary = rig.car.garage.views
     for s in rig.car.spots: if s.has("opens"): rig.open_part(s.opens, into == s.id)
-    var guided: String = _guide_pick().slot if _guide_home() else ""
+    var guided := String(_lit().get("slot", ""))
     rig.open_part(rig.car.engine.lid, open == "engine" or guided in ["engine", "boost", "trans"])
     if open in ["armor", "engine", "gun", "rockets", "wheels", "crew"]:
         var slot := _open_slot(open)
@@ -416,6 +435,8 @@ func _filling() -> String:
         return sel
     if not Game.state.cargo.is_empty():
         return ""
+    var waits := Waiting.first()
+    if not waits.is_empty(): return Spots.of(waits[0])      # what has been waiting here comes before anything new
     if not Early.pick().is_empty(): return Spots.of(Early.pick())      # early on: the best paid one that is done in one drive
     for slot in Spots.ids():
         if Game.board_for(slot).any(func(j): return Game.job_reach(j).ok):
@@ -428,6 +449,7 @@ func _jobs_home() -> void:
         _tags_sheet(slot)
     elif Game.state.cargo.is_empty():
         _button_row("No loads in range", _auto_button())
+        GarageCars.line(self)
         _go("Open the map", "every depot has its own board", func(): get_parent().go("map"))
     else:
         _loaded_sheet()
@@ -452,6 +474,7 @@ func _loaded_sheet() -> void:
     var drops: Array = Game.drops()
     AutoPick.saw()
     _button_row("%s on board" % UI.money(total), _auto_button())
+    GarageCars.line(self)
     for slot in Spots.ids():
         sheet.add_child(_slot_plate(slot))
     var plan: Dictionary = Game.plan_drive(drops[0].town)
@@ -504,6 +527,7 @@ func _slot_sheet(slot: String) -> void:
         _load_sheet(slot)
     elif Game.board_for(slot).is_empty():
         _button_row("%s: no jobs" % Spots.title(slot))
+        GarageCars.line(self, slot)
         var other := ""
         for s in Spots.ids():
             if other == "" and Game.slot_job(s) == null and not Game.board_for(s).is_empty(): other = s
@@ -525,13 +549,14 @@ func _along(j: Dictionary) -> String:
             return "on the way to %s" % Game.towns[c.dest].name
     return ""
 
-# This depot's jobs for a spot: the one picked for a new player (Early.pick), then the ones you can take, then by pay.
+# This depot's jobs for a spot: what waits here for you, the one picked for a new player (Early.pick), then the ones you can take, then by pay.
 func _board_in_order(slot: String) -> Array:
     var out: Array = Game.board_for(slot)
     var ok := {}
     for j in out: ok[int(j.id)] = bool(Game.job_reach(j).ok)
     var lead := int(Early.pick().get("id", -1))
     out.sort_custom(func(a, b):
+        if Waiting.here(a) != Waiting.here(b): return Waiting.here(a)      # what waits here for you, first of all
         if (int(a.id) == lead) != (int(b.id) == lead): return int(a.id) == lead
         if ok[int(a.id)] != ok[int(b.id)]: return ok[int(a.id)]
         return float(a.pay) > float(b.pay))
@@ -541,6 +566,7 @@ func _tags_sheet(slot: String) -> void:
     var board := _board_in_order(slot)
     var i := clampi(int(choice.get(slot, 0)), 0, board.size() - 1)
     _button_row("%s, %s" % [Spots.title(slot), UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _auto_button())
+    GarageCars.line(self, slot)
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 16.0) / 3.0)
     var strip := UI.space(board.size() * (w + 8.0) - 8.0, 246)
     for k in range(board.size()):
@@ -633,6 +659,7 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
         b.add_child(row)
     put.call("by " + UI.day(float(j.due)), 178 if not signs.is_empty() or Early.easy(j) and not far else 160, 20, "bold")
     if far: _chip(b, "too far", "red", 205, w, 8)
+    elif Waiting.here(j): _chip(b, "waits for you", "green", 205, w, 8)
     elif r.after != "": _chip(b, "after the trailer", "amber", 205, w, 5)
     elif j.fragile: _chip(b, "fragile", "red", 205, w, 8)
     elif j.person == "helpless": _chip(b, "passenger", "dark", 205, w, 8)
@@ -651,7 +678,7 @@ func _chip(on: Control, text: String, color: String, y: float, w: float, side_ga
 # One spot that is already loaded: the job, how it is holding up, and taking it off again.
 func _load_sheet(slot: String) -> void:
     var j: Dictionary = Game.slot_job(slot)
-    var here: bool = j.get("from", "") == Game.state.at
+    var here: bool = j.get("from", "") == Game.state.at or Waiting.here(j)      # (taken on right here, or it waited here: it comes off for free)
     _back_row("In the %s" % Spots.title(slot).to_lower() if slot != "trailer" else "On the trailer")
     var p := UI.skinned("plate")
     var v := UI.vbox(2)
@@ -757,6 +784,7 @@ func _custom_home() -> void:
     all.accessibility_name = "Parts you own"
     all.pressed.connect(_pick.bind("parts"))
     _button_row("", place)
+    GarageCars.tile(self)
     var best := []      # the cheapest upgrade you can pay for right now
     for g in Game.groups():
         var n := _next_part(g.id)
@@ -770,8 +798,10 @@ func _custom_home() -> void:
     else:
         _go("Try the %s" % GarageParts.short(best[0], best[1]), UI.money(best[2]), _open_part.bind(best[3], best[0], best[1]))
 
-func open_thing(it: Dictionary) -> void:      # {gid, slot, i} or {extra, what}
-    if not it.has("extra"): _open_part(it.gid, it.slot, int(it.i))
+func open_thing(it: Dictionary) -> void:      # {gid, slot, i}, {extra, what}, {car} or {first}
+    if it.has("car"): GarageCars.open(self, it.car)
+    elif it.has("first"): _pick("first")
+    elif not it.has("extra"): _open_part(it.gid, it.slot, int(it.i))
     elif it.get("what", "part") == "part": _pick("extras")
     else: open_paint(it.what, it.extra)
 

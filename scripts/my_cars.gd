@@ -3,7 +3,7 @@ extends RefCounted
 # The cars you own (note N58). The one you drive lies in the save where it always did: state.health, gas, ammo, owned, fit and the rest of ITS. Hundreds of places read those, and none of them has to know
 # that there are others. The others wait in state.parked under their id, with the same names, and take() is the one place where two of them change places.
 # Everything else in the save is yours and not a car's: the cash, the day, the town, what is on board, the boards, the paints, liveries and exclusives you own, the gates, the hints, the settings.
-# Selling cars, the page to change them, and what becomes of a load that does not fit are not decided here (claude/pickup-concept.md, "Owning both" and "A load that does not fit").
+# Selling cars is in scripts/car_shop.gd, the page to change them in garage_cars.gd, and what becomes of a load that does not fit in car_change.gd and waiting.gd.
 
 const ITS := ["health", "gas", "ammo", "rockets", "owned", "fit", "stance", "paint", "livery", "extras_on", "dmg", "glass", "holed", "pin"]      # what every car has for itself
 const CREW := ["handgun", "gloves", "shades"]      # slots of the two who sit in it: bought and worn once, whatever they drive
@@ -122,6 +122,9 @@ static func take(id: String) -> Array:
     for k in ITS:
         mine[k] = S[k]
         S[k] = its[k]
+    if mine.pin.has("car"):      # saving up for another car: that is his and not this car's (one pin at a time, scripts/savings.gd)
+        S.pin = mine.pin
+        mine.pin = {}
     S.parked[driven()] = mine
     S.car = id
     S.cargo = S.cargo.filter(func(j): return where.has(int(j.id)))

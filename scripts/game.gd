@@ -579,6 +579,7 @@ var CFG := {
     # ---- gates and the bosses who hold them (note N9): every number is in scripts/boss_cfg.gd
     "boss": BossCfg.DATA.duplicate(true),
     "early": EarlyCfg.DATA.duplicate(true),      # the first hours: short jobs, which load is picked, part pay (note N49)
+    "shop": ShopCfg.DATA.duplicate(true),      # buying and changing cars, loads that wait, jobs for the car you drive (note N58)
     "hints": HintsCfg.DATA.duplicate(true),
     "guide": GuideCfg.DATA.duplicate(true),      # a new player's guided start (note N51)
     "messages": MessagesCfg.DATA.duplicate(true),
@@ -796,6 +797,7 @@ func _ready() -> void:
         adj[r.b].append({"to": r.a, "miles": float(r.miles), "hwy": r.hwy, "road": i})
     start_town = String(world.start)
     regions = Regions.new()
+    TryShop.begin()      # (only with its switch: a save of its own to try the shop on)
     if not load_game():
         new_game(start_town, false, OS.get_cmdline_user_args().is_empty())      # (a test switch: not a player)
     gates_changed()
@@ -1299,6 +1301,7 @@ func buy_part(slot: String, i: int) -> bool:
     if slot == "rocket" and i == 1 or slot == "rack": state.rockets = rack()      # it comes loaded
     Savings.tidy()
     Guide.bought(slot)
+    CarShop.look()      # (far enough for another car to go on sale?)
     save_game()
     return true
 
@@ -1450,7 +1453,7 @@ func _gates_arrive() -> void:
 # closed road is to be left at the open depot nearest to it instead, so nothing on board is ever stranded.
 func gates_changed() -> void:
     _depot_dist = {}
-    for j in state.cargo:
+    for j in state.cargo + state.waiting:
         if depot_miles(state.at, j.dest) < INF: continue
         var best := ""
         var to := Vector2(towns[j.dest].x, towns[j.dest].y)
@@ -1884,6 +1887,10 @@ func new_job(from: String, dest: String, miles: float, slot: String, c: Dictiona
         "due": ceilf(float(state.day) + run_days(miles) * 1.6 + 1.0), "cond": 100.0}
 
 func refresh_board() -> void:
+    _new_board()
+    Waiting.show()      # what waits here comes first (scripts/waiting.gd)
+
+func _new_board() -> void:
     var dist: Dictionary = distances(state.at).dist
     state.board = []
     for i in range(randi_range(int(CFG.board_jobs[0]), int(CFG.board_jobs[1]))):
@@ -1891,6 +1898,8 @@ func refresh_board() -> void:
         if not j.is_empty():
             state.board.append(j)
     Early.add_short(dist)
+    Boards.fill(dist)      # enough of them for the car you drive, and some for the others you own (scripts/boards.gd)
+    Boards.for_the_others(dist)
     if state.board.is_empty() or not state.board[0].long: return
     var lead: Dictionary = state.board[0]      # the best money on every board leads away from home
     var best := 0.0
@@ -1951,6 +1960,8 @@ func take_job(id: int) -> bool:
             if not Spots.room(j) or not job_reach(j).ok:
                 return false
             state.board.erase(j)
+            Waiting.took(j)      # (one that waited here)
+            if not j.has("made"): j.made = j.slot      # the spot it was made for: back on a board it says so again
             j.slot = Spots.of(j)
             state.cargo.append(j)
             save_game()
@@ -1961,19 +1972,27 @@ func put_back(id: int) -> void:   # changed your mind before leaving: the job go
     for j in state.cargo:
         if int(j.id) == id:
             state.cargo.erase(j)
+            j.slot = String(j.get("made", j.slot))
             state.board.append(j)
             save_game()
             return
 
 # Dropping a load for good. One taken on at this depot still comes off for free and goes back on the board; for one from anywhere else there is a fee.
-# What it has paid on the way (Early.pay_parts) goes back as well, wherever it is dropped.
-func drop_fee(j: Dictionary) -> float:
-    return Early.paid(j) + (0.0 if j.from == state.at else maxf(float(CFG.drop.least), roundf(float(j.pay) * float(CFG.drop.share) / 5.0) * 5.0))
+# What it has paid on the way (Early.pay_parts) goes back as well, wherever it is dropped. One that was waiting here until you picked it up on this visit just waits on (scripts/waiting.gd).
+# at = where it is dropped: "" = here, "away" = in a town it does not come from
+func drop_fee(j: Dictionary, at := "") -> float:
+    if at == "" and Waiting.here(j): return 0.0
+    return Early.paid(j) + (0.0 if j.from == (state.at if at == "" else at) else maxf(float(CFG.drop.least), roundf(float(j.pay) * float(CFG.drop.share) / 5.0) * 5.0))
 
 # Takes it off the car and the fee off the cash (below zero if need be). False if it is not on board.
 func drop_load(j: Dictionary) -> bool:
     for mine in state.cargo:
         if int(mine.id) != int(j.id): continue
+        if Waiting.here(mine):
+            state.cargo.erase(mine)
+            Waiting.put(mine)
+            save_game()
+            return true
         var fee := drop_fee(mine)
         state.cash = float(state.cash) - fee
         if mine.from == state.at:
@@ -2085,6 +2104,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
     var sum := {"kind": kind, "to": run.to, "miles": run.miles, "driven": driven, "kills": info.get("kills", 0),
         "day0": state.day, "cash0": info.get("cash0", state.cash), "delivered": [], "parts": [], "lost": info.get("lost", []), "from": state.at,
         "events": info.get("events", []), "earned": []}
+    Waiting.left()
     state.runs = int(state.runs) + 1
     state.stats.miles = float(state.stats.miles) + driven
     var depots := route_depots(run)
@@ -2134,6 +2154,7 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
         state.at = last_depot(run, driven).town
         state.day = float(state.day) + 0.5
         state.cash = float(state.cash) - tow_fee()
+    sum.given_up = Waiting.days_pass()      # loads left at a depot for too long
     state.health = maxf(1.0, float(state.health))
     state.gas = maxf(0.0, float(state.gas))
     var broke: Dictionary = CFG.broke
@@ -2171,6 +2192,7 @@ static func _save_name() -> String:
 func _blank_state(start: String) -> Dictionary:
     var s := {"v": SAVE_VERSION, "cash": float(CFG.start_cash), "day": 1.0, "at": start, "ammo_full": float(CFG.ammo_max), "owned": {}, "fit": {}, "stance": 1,
         "car": Cars.FIRST, "parked": {},      # the car you drive, and the others you own (scripts/my_cars.gd)
+        "shop": CarShop.fresh(), "waiting": [],      # are other cars on sale, and has he seen it (scripts/car_shop.gd); loads left at a depot (scripts/waiting.gd)
         "cargo": [], "board": [], "seq": 0, "runs": 0, "rockets": 0,
         "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
@@ -2197,8 +2219,9 @@ func new_game(start: String = "FLG", keep_settings := false, player := false) ->
     state.gas = tank_gal()
     state.ammo = ammo_max()
     MyCars.start()
+    if TryShop.on: TryShop.fill()
     refresh_board()
-    if player: Guide.begin()
+    if player and not TryShop.on: Guide.begin()
     save_game()
 
 # Written to a temporary file first and swapped in, with the save before it kept as a backup,
@@ -2263,6 +2286,7 @@ func _repaired(data: Dictionary) -> Dictionary:
             if not data[group].has(key):
                 data[group][key] = fresh[group][key]
     MyCars.mend(data, grown)
+    CarShop.mend(data)
     for slot in Cars.slots(Cars.of(data.car)):      # slots added by a newer build start at their first part
         if typeof(data.owned.get(slot)) != TYPE_ARRAY:
             data.owned[slot] = [0]
@@ -2272,18 +2296,21 @@ func _repaired(data: Dictionary) -> Dictionary:
         data.at = start_town
     data.cargo = data.cargo.filter(_job_ok)
     data.board = data.board.filter(_job_ok)
+    Waiting.mend(data)
     data.extras = data.extras.filter(func(id): return CFG.extras.has(id))
     data.extras_on = data.extras_on.filter(func(id): return data.extras.has(id))
     if data.trip != "" and not towns.has(data.trip): data.trip = ""
     if not data.guide in Guide.STEPS: data.guide = ""
     if not data.auto.has_all(fresh.auto.keys()) or typeof(data.auto.picked) != TYPE_ARRAY: data.auto = fresh.auto
-    for j in data.cargo + data.board:
+    for j in data.cargo + data.board + data.waiting:
         for key in ["trailer", "person", "from", "special"]:
             if not j.has(key): j[key] = ""
         if not j.has("fragile"): j.fragile = false
         if not j.has("long"): j.long = false
         if not j.has("miles"): j.miles = 0.0
     state = data                                    # the sums below read the fitted parts from the save
+    CarShop.look()
+    Waiting.show()
     Spots.settle()
     Savings.tidy()
     data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())

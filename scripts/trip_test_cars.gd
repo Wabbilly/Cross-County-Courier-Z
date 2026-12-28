@@ -452,7 +452,7 @@ func _swap() -> String:
     if Spots.board().size() != 2 or Spots.of(Game.state.board[1]) != "" or Game.take_job(12): return "a passenger has a spot in a car with no seat for him"
     for i in range(12):
         Game.refresh_board()
-        if Game.state.board.any(func(j): return Spots.of(j) == ""): return "the board of a car without a seat has a passenger on it"
+        if Game.state.board.any(func(j): return Spots.of(j) == "" and Boards.who_takes(j) == ""): return "the board of a car without a seat has a passenger on it that no other car of his could take"
     Game.car().spots[1].takes = ["goods", "person"]
     Game.state.board = [_load(11, "trunk", "", "PHX", 100.0)]
     if not Game.take_job(11) or Game.state.cargo[0].slot != "seat" or Spots.title("seat") != "Front seat": return "a crate did not go on the front seat"

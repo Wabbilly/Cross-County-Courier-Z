@@ -38,14 +38,15 @@ static func goods(kind: String) -> Array: return Game.CARGO[kind].filter(func(c)
 # Which way a passenger with a gun shoots.
 static func shoots() -> String: return "left" if float(Game.car().crew.armed.window[2]) < 0.0 else "right"
 
-# A save's loads, sorted into the spots of its car. What there is no room for (it was saved in a car this build does not have) goes back on the board.
+# A save's loads, sorted into the spots of its car. What there is no room for (it was saved in a car this build does not have) waits at this depot, or goes back on its board.
 static func settle() -> void:
     var full := {}
     for j in Game.state.cargo.duplicate():
         var id := of(j)
         if id == "" or full.has(id):
             Game.state.cargo.erase(j)
-            Game.state.board.append(j)
+            if Waiting.fate(j) == "gone": Game.state.board.append(j)      # (nobody pays for something he was not told about)
+            else: Waiting.put(j)
             continue
         j.slot = id
         full[id] = true

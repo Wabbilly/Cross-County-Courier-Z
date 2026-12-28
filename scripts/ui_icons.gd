@@ -4,7 +4,7 @@ extends RefCounted
 # what the messages and hints of a run show, the switches in Settings, and the pin of a part you are saving for.
 
 static func has(id: String) -> bool:
-    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket"]
+    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket", "car", "speed", "ram"]
 
 static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0
@@ -127,6 +127,25 @@ static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
             line.call([[4.6, 12.6], [10.8, 6.0]], 2.8)
             c.draw_arc(p.call(12.0, 4.6), 2.8 * k, -0.2, 4.9, 18, color, 2.2 * k, true)
             c.draw_circle(p.call(4.2, 13.0), 2.0 * k, color, true, -1.0, true)
+        "speed":      # the dial of a speedometer, its needle well round
+            c.draw_arc(p.call(8.0, 9.4), 6.4 * k, PI * 0.86, PI * 2.14, 28, color, 1.9 * k, true)
+            for a in [0.86, 1.18, 1.5, 1.82, 2.14]: c.draw_line(p.call(8.0 + cos(PI * a) * 5.4, 9.4 + sin(PI * a) * 5.4), p.call(8.0 + cos(PI * a) * 3.9, 9.4 + sin(PI * a) * 3.9), color, 1.1 * k, true)
+            c.draw_line(p.call(8.0, 9.4), p.call(11.9, 5.6), color, 1.7 * k, true)
+            c.draw_circle(p.call(8.0, 9.4), 1.7 * k, color, true, -1.0, true)
+        "ram":      # a car that runs into something
+            fill.call([[0.0, 12.0], [0.0, 8.6], [1.6, 7.8], [3.2, 4.9], [7.4, 4.9], [8.8, 8.0], [10.4, 8.8], [10.4, 12.0]], color)
+            fill.call([[3.0, 7.8], [4.0, 6.0], [6.8, 6.0], [7.6, 7.8]], hole)
+            for x in [2.7, 7.9]:
+                c.draw_circle(p.call(x, 12.2), 2.2 * k, hole, true, -1.0, true)
+                c.draw_circle(p.call(x, 12.2), 1.6 * k, color, true, -1.0, true)
+            for q in [[11.6, 8.6, 15.8, 6.4], [12.0, 10.4, 16.0, 10.4], [11.6, 12.2, 15.8, 14.2], [10.9, 7.0, 12.9, 3.4]]: c.draw_line(p.call(q[0], q[1]), p.call(q[2], q[3]), color, 1.5 * k, true)
+        "car":      # from the side: the body, a roof with its windows, two wheels
+            fill.call([[0.6, 11.4], [0.6, 8.0], [3.0, 7.0], [5.2, 3.6], [11.0, 3.6], [13.0, 7.2], [15.4, 8.2], [15.4, 11.4]], color)
+            fill.call([[4.9, 7.0], [6.2, 4.9], [7.5, 4.9], [7.5, 7.0]], hole)
+            fill.call([[8.5, 7.0], [8.5, 4.9], [10.3, 4.9], [11.4, 7.0]], hole)
+            for x in [4.2, 11.9]:
+                c.draw_circle(p.call(x, 11.6), 2.5 * k, hole, true, -1.0, true)
+                c.draw_circle(p.call(x, 11.6), 1.9 * k, color, true, -1.0, true)
         "clock":
             c.draw_arc(p.call(8, 8), 6.4 * k, 0, TAU, 30, color, 1.7 * k, true)
             line.call([[8.0, 4.0], [8.0, 8.4], [11.0, 10.0]], 1.7)

@@ -31,6 +31,8 @@ const SPOTS := [
     {"id": "garage", "screen": "garage"},
     {"id": "map", "screen": "map"},
     {"id": "title", "screen": "title"},
+    {"id": "cars", "screen": "garage", "shop": 0},      # another car on show, on the page Cars (note N58)
+    {"id": "arrival", "screen": "garage", "shop": 85},      # and a new one on its way in, so many frames after the door began to move
 ]
 const VIEWS := {"chase": 0, "close": 1, "high": 2, "bumper": 3, "driver": 4}
 
@@ -70,11 +72,19 @@ func _spot(s: Dictionary) -> void:
     var run: Node = null
     if s.has("screen"): main.go(s.screen)
     else: run = _road(s)
+    if s.has("shop"):
+        StandIns.lend()
+        TryShop.buy_cheapest(50)
+        Game.state.cash = 99999.0
+        CarShop.look()
+        CarShop.buy("convertible")
+        GarageCars.open(main.current, "convertible")
+        if int(s.shop) > 0: CarArrival.begin(main.current, "convertible")
     RenderingServer.render_loop_enabled = false      # (nobody sees these, and they cost most of the time)
     if s.has("fire"):
         run.rockets.fire()
         await _frames(int(s.fire))
-    await _frames(45 if s.has("screen") or s.get("play", "") == "full" else 30)
+    await _frames(int(s.shop) if int(s.get("shop", 0)) > 0 else 45 if s.has("screen") or s.get("play", "") == "full" else 30)
     if run and s.get("play", "") != "full": run.prog = float(String(s.road).get_slice("@", 1))
     if s.has("skid"):
         run.speed = Game.top_speed()

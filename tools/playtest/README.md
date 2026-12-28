@@ -5,6 +5,7 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
 All of them, the trip test too: `--drive=<id>` plays in another car (the ids are in `scripts/cars/cars.gd`), and `--set=car.share.health:0.8;car.size.wide:0.9` in `balance.tscn` tries other numbers of that car without touching its file.
 
 - `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes. `--car=0.62` is any share of the parts,
+  `--second=1` a car bought late in the game (8,000 miles behind him, the crew's gear comes along; with `--drive=<id> --parts=6` it has six upgrades of its own, and `CFG.shop.bare` is the number it takes),
   `--parts=19` the first 19 a career would buy (always the cheapest next one), `--tier=3` the danger, `--hp=0.6 --ammo=288` a start as a broke player. In careers `--style=home|out|fill` is
   how jobs are picked, `--gates=open` a player who has beaten every boss, `--boost=1` one who watches the ad after every run, `--save=1` one who saves the load after every wreck (note N43). `--set=threat.hurt:1,2;big_rate:0.1` tries other numbers without
   touching the game. `--same=1` makes a seed play out the same to the last digit (the dice for looks move the gun a hair otherwise), so two builds can be compared run by run. `--push=1` holds the wheel all the way forward for the whole run. One row of 14 runs is good to about 3 points of health, a career is mostly luck: play several seeds.
@@ -67,7 +68,10 @@ driver's mirror, and prints what the mirror itself costs. `--behind=technical:-3
 
 Menus: `menus.tscn` takes a picture of every screen between two runs in the same made-up situations every time and counts the words on each
 (`--out= --only=service,arrive --list`, command at the top of `menus.gd`). Run it before and after a change. The ones with "ad" in the name
-need `--store=mock`.
+need `--store=mock`. 90 to 104 are the shop: the tile, the page Cars, buying, a new car's first parts, a load that won't fit, loads that wait, the warning for a bare car (`--film` films a new car rolling in).
+
+Buying and changing cars: `scripts/stand_ins.gd` lends the pickup and the convertible as long as their own files are not ready (the first car's model with their price, shares and cargo spots). `-- --stand-ins --drive=pickup`
+puts any tool here in one. `godot --path . -- --try-shop` starts the game itself with a save of its own beside yours: 44 upgrades, $60,000, three loads on board. Checks: `--only=shop`, or one of its parts, `--only=shop_wait`.
 
 The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
 extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `far_side` and `gun_hides` in the car's file, `scripts/cars`:
@@ -95,7 +99,8 @@ Over the road: `overhead.tscn` drives under every kind of sign that hangs over t
 (`--cams=0,1,2 --tow=,Flatbed,Box,Tanker --signs=guide,welcome,advance,exit,mileage --road=FLG:ABQ`). A sign the camera goes through fills a third to two thirds of it.
 
 New players and money: `newplayer.tscn` (headless) plays the first runs of many new saves with a driver of a chosen skill (`--who=bot|soso|rough`) who picks loads his way (`--pick=best|auto|fill|yellow|near`), spends his way (`--spend=keep|tag`)
-and writes down every dollar, one FIRSTRUNS line per run (`--careers=14 --career=20 --seed=1`, `--ads=all` watches every ad there is, `--parts=24 --gates=open` starts further on). `yellow.tscn` presses only the yellow button on a new save
+and writes down every dollar, one FIRSTRUNS line per run (`--careers=14 --career=20 --seed=1`, `--ads=all` watches every ad there is, `--parts=24 --gates=open` starts further on, `--until=58` stops with the run that paid for
+that many upgrades, `--same=1` rolls the same dice for two price lists). `yellow.tscn` presses only the yellow button on a new save
 and takes a picture of every menu on the way (needs a display, the command is the one of `newcomer.tscn`). What was found with them: claude/new-player-report.md in the project.
 
 The guided start: `guided.tscn` plays brand new saves through it (note N51), doing what each step says after a moment, and prints one GUIDED line per save: how long it took, the steps on the road in their

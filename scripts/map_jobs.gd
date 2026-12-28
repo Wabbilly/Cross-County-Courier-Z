@@ -2,10 +2,11 @@ class_name MapJobs
 extends RefCounted
 # The jobs on the map. Every drop on this depot's board has a ticket by its town with what it pays, in the paint of its spot on the car: white paper
 # for a job you can take, black with a check for a load on board (note N31). Tapping one shows the way there, the job and Accept.
-# What auto-pick has loaded (note N52) is on board like anything else.
+# What auto-pick has loaded (note N52) is on board like anything else. A load that waits at another depot (scripts/waiting.gd) has a green one there, with a clock.
 
 const H := 25.0                  # height of a ticket
 const PAD := 11.0                # a finger may miss it by this much
+const WAITS := Color("1c5a33")   # the green of "waits for you" on the Jobs page
 
 var map: Control                 # map_screen.gd
 var tickets := []                # [{town, on, jobs, at = from the town's dot to its middle, size}], placed with the names
@@ -43,6 +44,17 @@ func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
             if not slots.has(Spots.of(j)): slots.append(Spots.of(j))
         t.slots = slots
         t.size = Vector2(slots.size() * 19.0 + UI.text_width(t.text, 17, "heavy") + (25.0 if t.on else 10.0), H)
+    for j in Waiting.all():      # left at another depot: the ticket is where it waits, not where it goes
+        if Waiting.here(j) or j.waits == map.sel: continue
+        var key := "waits %s" % j.waits
+        if not by.has(key): by[key] = {"town": String(j.waits), "on": false, "wait": true, "far": false, "jobs": [], "slots": []}
+        var t: Dictionary = by[key]
+        t.jobs.append(j)
+        var kind: String = Spots.of(j) if Spots.of(j) != "" else String(j.slot)
+        if not t.slots.has(kind): t.slots.append(kind)
+        t.jobs.sort_custom(func(a, b): return Early.owed(a) > Early.owed(b))
+        t.text = UI.money(Early.owed(t.jobs[0])) + (" +%d" % (t.jobs.size() - 1) if t.jobs.size() > 1 else "")
+        t.size = Vector2(t.slots.size() * 19.0 + UI.text_width(t.text, 17, "heavy") + 27.0, H)
     var order: Array = by.values()
     order.sort_custom(func(a, b): return (a.on and not b.on) if a.on != b.on else float(a.jobs[0].pay) > float(b.jobs[0].pay))
     for t in order:
@@ -75,7 +87,8 @@ func draw(ink: Control) -> void:
             ink.draw_circle(p, 6.5, Color(map.PEN, soft), true, -1.0, true)
             ink.draw_circle(p, 4.6, UI.SLOT[t.slots[0]], true, -1.0, true)
         ink.draw_rect(Rect2(r.position + Vector2(1, 2.5), r.size), Color(0.2, 0.12, 0.04, 0.35 * soft))
-        ink.draw_rect(r, map.PEN if t.on else Color(1.0, 0.98, 0.94, 1.0) if soft == 1.0 else Color(0.86, 0.82, 0.74, 0.9))
+        var wait: bool = t.get("wait", false)
+        ink.draw_rect(r, WAITS if wait else (map.PEN if t.on else Color(1.0, 0.98, 0.94, 1.0) if soft == 1.0 else Color(0.86, 0.82, 0.74, 0.9)))
         for i in range(t.slots.size()):
             var q := Rect2(r.position + Vector2(i * 19.0, 0), Vector2(19, H))
             ink.draw_rect(q, Color(UI.SLOT[t.slots[i]], 1.0 if soft == 1.0 else 0.55))
@@ -84,7 +97,10 @@ func draw(ink: Control) -> void:
         if t.on:
             UI.icon(ink, "check", Vector2(x, r.position.y + 6), 13, UI.GOOD)
             x += 16.0
-        ink.draw_string(UI.font("heavy"), Vector2(x, r.position.y + 18.5), t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.INK if t.on else Color(UI.DARK, 1.0 if soft == 1.0 else 0.7))
+        if wait:
+            UI.icon(ink, "clock", Vector2(x, r.position.y + 5), 15, UI.INK)
+            x += 18.0
+        ink.draw_string(UI.font("heavy"), Vector2(x, r.position.y + 18.5), t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.INK if t.on or wait else Color(UI.DARK, 1.0 if soft == 1.0 else 0.7))
         ink.draw_rect(r, map.PEN, false, 1.4)
 
 func hidden(r: Rect2) -> bool:      # under a card, or cut off by the side
@@ -133,6 +149,18 @@ func accept_button() -> void:
     map._go("Accept, %s" % UI.money(focus.pay), "%s, %s" % [Spots.title(Spots.of(focus)).to_lower(), Depot.reach_line(focus, false)[0]], func():
         if Game.take_job(int(focus.id)): Sfx.play("load", 0.04)
         map.reload(String(focus.dest)))
+
+# In the drawer about a depot: what waits there, and until when.
+func waits() -> void:
+    for j in Waiting.at(map.sel):
+        var h := UI.hbox(7)
+        h.add_child(UI.middle(UI.icon_box("clock", 17, UI.GOOD)))
+        h.accessibility_name = "%s waits there until %s" % [j.name, UI.day(Waiting.gone_day(j)).to_lower().get_slice(",", 0)]
+        h.add_child(UI.grow(UI.line("%s, %s" % [j.name, UI.day(Waiting.gone_day(j)).get_slice(",", 0)], 18, UI.INK, "body")))
+        var pay := UI.line(UI.money(Early.owed(j)), 18, UI.GOOD, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+        pay.custom_minimum_size.x = UI.text_width(pay.text, 18, "bold") + 4.0
+        h.add_child(pay)
+        map.sheet.add_child(h)
 
 static func why_not(j: Dictionary) -> String:      # why it cannot be taken, or ""
     if not Spots.room(j): return "%s full" % Spots.title(Spots.of(j)).to_lower()

@@ -22,6 +22,7 @@ var people := {}
 var trailer: Node3D
 var trailer_kind := ""
 var env: Environment
+var shade: MeshInstance3D      # the soft dark patch under the car
 var signs := []
 
 func _ready() -> void:
@@ -75,7 +76,8 @@ func _ready() -> void:
         add_child(l)
         signs.append(l)
     signs[1].text = "COURIER DEPOT"
-    blob(Vector3(0, 0.013, 0), Game.car().garage.shade, 0.55, self)
+    shade = blob(Vector3(0, 0.013, 0), Game.car().garage.shade, 0.55, self)
+    GarageFloor.under(self, Game.car())      # (the first car's shadow is part of the floor's picture)
 
 func _sun(turn: Vector3, color: Color, energy: float) -> void:
     var d := DirectionalLight3D.new()
@@ -85,7 +87,7 @@ func _sun(turn: Vector3, color: Color, energy: float) -> void:
     add_child(d)
 
 # A soft dark patch on the floor, instead of a real shadow.
-static func blob(at: Vector3, size: Vector2, dark: float, parent: Node3D) -> void:
+static func blob(at: Vector3, size: Vector2, dark: float, parent: Node3D) -> MeshInstance3D:
     var n := MeshInstance3D.new()
     var q := PlaneMesh.new()
     q.size = size
@@ -106,6 +108,7 @@ static func blob(at: Vector3, size: Vector2, dark: float, parent: Node3D) -> voi
     n.material_override = m
     n.position = at
     parent.add_child(n)
+    return n
 
 func set_town(town: String) -> void:
     signs[0].text = town.to_upper()

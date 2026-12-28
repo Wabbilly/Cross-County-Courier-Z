@@ -47,6 +47,7 @@ func _frames(n: int) -> void:
 
 func _new(at := "ABQ", cash := 615.0) -> void:
     seed(108)
+    StandIns.take_back()      # (only the scenes of the shop have other cars)
     Game.new_game(at)
     Game.state.cash = cash
     Game.state.day = 9.0
@@ -512,3 +513,164 @@ func at_84_store_gun() -> void:
 func at_85_store_paint() -> void:
     _built("DEN", "Flamingo", "Sunburst")
     await _garage("custom", "paint")
+
+# ---------- buying and changing cars (note N58), with stand-ins for the cars that are not in the game yet
+func _shop(upgrades: int, cash: float, own := [], at := "ABQ") -> void:
+    StandIns.lend()
+    Game.new_game(at)
+    TryShop.buy_cheapest(upgrades)
+    CarShop.look()
+    Game.state.merge({"cash": cash, "day": 61.0, "runs": 36, "health": Game.max_health(), "gas": Game.tank_gal(), "ammo": Game.ammo_max(), "rockets": Game.rack()}, true)
+    Game.state.stats.miles = 8000.0
+    Game.state.hints = Hints.all().map(func(h): return h.id)
+    for id in own: MyCars.add(id)
+    Game.refresh_board()
+
+func _cars(id: String, buy := false) -> void:
+    await _garage("custom")
+    GarageCars.open(main.current, id)
+    if buy:
+        main.current.choice["buy"] = id
+        main.current.refresh()
+
+func _from_far(slot: String, dest: String, name_: String, pay: float, due: float, person := "") -> Dictionary:
+    return {"id": 900001 + Game.state.cargo.size() + Game.state.waiting.size(), "name": name_, "slot": slot, "trailer": "Flatbed" if slot == "trailer" else "", "person": person, "special": "", "long": false, "fragile": false, "from": "FLG", "dest": dest, "miles": 920.0, "pay": pay, "due": due, "cond": 100.0}
+
+func at_90_cars_tile() -> void:
+    _shop(31, 840.0)
+    await _garage("custom")
+
+func at_90b_cars_tile_lit() -> void:
+    _shop(44, 840.0)
+    await _garage("custom")
+
+func at_90c_cars_tile_saving() -> void:
+    _shop(47, 8200.0)
+    CarShop.saw()
+    Savings.toggle({"car": "pickup"})
+    await _garage("custom")
+
+func at_90d_cars_tile_all() -> void:
+    _shop(50, 8200.0, ["pickup", "convertible"])
+    await _garage("custom")
+
+func at_91_cars_goal() -> void:
+    _shop(31, 840.0)
+    await _cars("pickup")
+
+func at_92_cars_short() -> void:
+    _shop(44, 8200.0)
+    await _cars("pickup")
+
+func at_93_cars_buy() -> void:
+    _shop(46, 21300.0)
+    await _cars("pickup")
+
+func at_93b_cars_again() -> void:
+    _shop(46, 21300.0)
+    await _cars("pickup", true)
+
+func at_94_cars_convertible() -> void:
+    _shop(46, 21300.0)
+    await _cars("convertible")
+
+func at_95_cars_mine() -> void:
+    _shop(46, 6300.0, ["pickup"])
+    CarChange.into("pickup")
+    Game.state.parked.muscle.merge({"health": 88.0, "gas": 11.0, "ammo": 640.0, "dmg": {"hood": 0.6, "bumpF": 1.0, "dFL": 0.5}, "glass": {"ws": 0.6}}, true)
+    await _cars("muscle")
+
+func at_95b_cars_driven() -> void:
+    _shop(46, 6300.0, ["pickup"])
+    CarChange.into("pickup")
+    await _cars("pickup")
+
+func at_96_cars_six() -> void:
+    _shop(46, 21300.0)
+    for k in range(3):
+        var car: Dictionary = StandIns.make(["pickup", "convertible", "pickup"][k])
+        car.merge({"id": "more%d" % k, "name": ["Van", "Coupe", "Wagon"][k], "had": [{"how": "cash", "price": 32000.0}, {"how": "store", "product": "coupe"}, {"how": "cash", "price": 28000.0}][k], "paint": {"name": "x", "color": ["#3f6b52", "#d8d3c4", "#4a4f8c"][k]}}, true)
+        Cars.lend(car)
+    await _cars("convertible")
+    await _frames(30)
+
+func at_97_cars_new() -> void:
+    _shop(46, 21300.0)
+    await _cars("pickup")
+    CarShop.buy("pickup")
+    CarArrival.begin(main.current, "pickup")
+    await _frames(120)
+
+func at_98_first_parts() -> void:
+    _shop(46, 3400.0, ["pickup"])
+    CarChange.into("pickup")
+    Game.buy_part("win", 1)
+    Game.buy_part("roof", 1)
+    await _garage("custom", "first")
+
+func at_99_wont_fit() -> void:
+    _shop(46, 6300.0, ["convertible"])
+    Game.state.cargo = [_from_far("seat", "OKC", "Prisoner", 1785.0, 64.0, "helpless")]
+    await _cars("convertible")
+    GarageCars.change(main.current, "convertible")
+
+func at_99b_wont_fit_two() -> void:
+    _shop(46, 6300.0, ["pickup"])
+    Game.state.cargo = [_from_far("trunk", "OKC", "Medicine crate", 1240.0, 66.0)]
+    Game.state.cargo.append(_from_far("seat", "DFW", "Captured raider", 1785.0, 64.0, "helpless"))
+    Game.state.cargo.append(_from_far("trailer", "SEA", "Lumber", 3120.0, 70.0))
+    Game.state.cargo[1].from = "ABQ"
+    Game.state.parked.pickup.fit.tank = 0
+    await _cars("pickup")
+    GarageCars.change(main.current, "pickup")
+
+func _left_behind() -> void:      # a prisoner waits in Albuquerque since the convertible took over
+    _shop(46, 6300.0, ["convertible"])
+    Game.state.cargo = [_from_far("seat", "OKC", "Prisoner", 1785.0, 64.0, "helpless")]
+    CarChange.into("convertible")
+
+func at_100_waits_jobs() -> void:      # back in the muscle car
+    _left_behind()
+    CarChange.into("muscle")
+    await _garage("jobs")
+
+func at_100b_waits_jobs_other() -> void:      # still in the car that has no seat for him
+    _left_behind()
+    await _garage("jobs")
+
+func at_101_waits_map() -> void:
+    _left_behind()
+    Game.state.at = "FLG"
+    Game.refresh_board()
+    await _map("", "ABQ")
+
+func at_101b_waits_map_ticket() -> void:
+    _left_behind()
+    Game.state.at = "FLG"
+    Game.refresh_board()
+    await _map()
+
+func at_102_more_fit() -> void:
+    _shop(46, 6300.0, ["convertible"])
+    CarChange.into("convertible")
+    for k in range(2): Game.state.board.append(Game.new_job("ABQ", ["PHX", "ELP"][k], 420.0, "seat", Game.CARGO.seat[2 + k], 1.0))
+    await _garage("jobs")
+
+func at_103_tag_car() -> void:
+    _shop(46, 15600.0)
+    await _end("arrive", [], 120.0)
+
+func at_103b_given_up() -> void:
+    _shop(46, 6300.0)
+    var j := _from_far("seat", "OKC", "Prisoner", 1785.0, 57.0, "helpless")
+    j.waits = "DEN"
+    Game.state.waiting = [j]
+    await _end("arrive", [], 120.0)
+
+func at_104_bare() -> void:
+    _shop(46, 6300.0, ["pickup"])
+    CarChange.into("pickup")
+    Game.state.board = []
+    await _map("", "DEN")
+    main.current._drive(false)
+
