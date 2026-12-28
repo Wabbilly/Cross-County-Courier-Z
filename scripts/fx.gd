@@ -52,11 +52,18 @@ static func swell(from: float, to: float) -> Curve:
     c.add_point(Vector2(1, to))
     return c
 
-# The same puffs let go at a place: they stay where they were made (dust, tire smoke).
-static func cloud(parent: Node, at: Vector3, size := 1.0, amount := 26) -> CPUParticles3D:
+# The same puffs let go at a place: they stay where they were made (dust, tire smoke). All are of one size, 0.6 m. going = false: none until somebody switches it on.
+# A puff that is not born yet has no size, and its colour is black. Without billboard_keep_scale its size is thrown away, and then all of those are drawn, one on top of the
+# other, where the puffs come from: a hard black disc, half in the road, until each has been born once (F1, Dec 28).
+static func cloud(parent: Node, at: Vector3, size := 1.0, amount := 26, going := true) -> CPUParticles3D:
     var p := CPUParticles3D.new()
     p.local_coords = false
     _smoke(p, size, amount)
+    p.scale_amount_min = 1.0
+    p.scale_amount_max = 1.0
+    p.scale_amount_curve = null
+    (p.mesh as QuadMesh).material.billboard_keep_scale = true
+    p.emitting = going
     p.position = at
     parent.add_child(p)
     return p

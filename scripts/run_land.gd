@@ -322,6 +322,64 @@ func drawn(x: float, d: float) -> float:
     if posmod(i + q, 2) == 0: return a + u * (b - a) + t * (c - a) if u + t <= 1.0 else e + (1.0 - u) * (c - e) + (1.0 - t) * (b - e)
     return a + t * (c - a) + u * (e - c) if t >= u else a + u * (b - a) + t * (e - b)
 
+# The ground under a straight line, [share of the way, height] at every place where it bends: at both ends, and wherever the line crosses an edge of one of its triangles.
+func along(x0: float, d0: float, x1: float, d1: float) -> PackedVector2Array:
+    var at := PackedFloat32Array([0.0, 1.0])
+    if absf(d1 - d0) > 0.01:
+        var a := (minf(d0, d1) - row0) / row - 0.5
+        var b := (maxf(d0, d1) - row0) / row - 0.5
+        for i in range(int(floor(a)) + 1, int(ceil(b))): at.append((row0 + (i + 0.5) * row - d0) / (d1 - d0))
+    if absf(x1 - x0) > 0.01:
+        var most := maxf(x0, x1)
+        for q in range(cols.bsearch(minf(x0, x1), false), cols.size()):
+            if cols[q] >= most: break
+            at.append((cols[q] - x0) / (x1 - x0))
+    at.sort()
+    var out := PackedVector2Array()
+    for k in range(at.size()):
+        out.append(Vector2(at[k], drawn(lerpf(x0, x1, at[k]), lerpf(d0, d1, at[k]))))
+        if k + 1 == at.size() or at[k + 1] - at[k] < 0.02: continue
+        var m := (at[k] + at[k + 1]) / 2.0      # inside one square of the grid: where it crosses the line between its two triangles
+        var i := int(floor((lerpf(d0, d1, m) - row0) / row - 0.5))
+        var q := clampi(cols.bsearch(lerpf(x0, x1, m), false) - 1, 0, cols.size() - 2)
+        var f := []
+        for s in [at[k], at[k + 1]]:
+            var u: float = (lerpf(x0, x1, s) - cols[q]) / (cols[q + 1] - cols[q])
+            var t: float = (lerpf(d0, d1, s) - row0) / row - 0.5 - i
+            f.append(u + t - 1.0 if posmod(i + q, 2) == 0 else u - t)
+        if f[0] * f[1] < 0.0:
+            var s := lerpf(at[k], at[k + 1], f[0] / (f[0] - f[1]))
+            out.append(Vector2(s, drawn(lerpf(x0, x1, s), lerpf(d0, d1, s))))
+    return out
+
+# The lowest ground inside a shape with four corners, [across, metre] each and in turn. The ground is made of flat triangles, so that is at one of their corners inside it or somewhere along its sides.
+func lowest(c: PackedVector2Array) -> float:
+    var low := INF
+    var from := INF
+    var to := -INF
+    for k in range(4):
+        var e := c[(k + 1) % 4]
+        for p in along(c[k].x, c[k].y, e.x, e.y): low = minf(low, p.y)
+        from = minf(from, c[k].y)
+        to = maxf(to, c[k].y)
+    for i in range(int(ceil((from - row0) / row - 0.5)), int(floor((to - row0) / row - 0.5)) + 1):
+        var at := row0 + (i + 0.5) * row
+        var a := INF      # the shape covers this row of the grid from a to b
+        var b := -INF
+        for k in range(4):
+            var p := c[k]
+            var e := c[(k + 1) % 4]
+            if p.y == e.y or (p.y - at) * (e.y - at) > 0.0: continue
+            var x := lerpf(p.x, e.x, (at - p.y) / (e.y - p.y))
+            a = minf(a, x)
+            b = maxf(b, x)
+        if a >= b: continue
+        var ys: PackedFloat32Array = _line(i)[1]
+        for q in range(cols.bsearch(a), cols.size()):
+            if cols[q] > b: break
+            low = minf(low, ys[q])
+    return low
+
 func wet(x: float, d: float) -> bool:      # open water here
     var c := _at(d)
     return float(c.water) > -INF and _high(x, d, c) < float(c.water) - 0.05

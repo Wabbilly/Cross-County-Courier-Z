@@ -65,6 +65,12 @@ func _fail(why: String) -> void:
     print("TRIP TEST FAIL: ", why)
     get_tree().quit(1)
 
+# Is there such a part of a check, "race" in --only=push_race? One with a typo in it was passed without having looked at anything.
+func _is_part(name: String) -> bool:
+    var file := "res://scripts/trip_test_%s.gd" % name.get_slice("_", 0)
+    if not name.contains("_") or has_method("_check_" + name) or name == "store_live" or not ResourceLoader.exists(file): return true      # (whole checks: _go finds out by itself)
+    return load(file).new(self).has_method(name.trim_prefix(name.get_slice("_", 0)))
+
 func _go() -> void:
     await _frames(5)
     if main.screen != "garage":
@@ -75,7 +81,8 @@ func _go() -> void:
             for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
             var name: String = a.trim_prefix("--only=")
             _open_gates()
-            if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            if not _is_part(name): error = "there is no check called \"%s\"" % name
+            elif name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             elif name.begins_with("cars_"): error = await _check_cars(name.trim_prefix("cars_"))
             elif name.begins_with("pickup_"): error = await _check_pickup(name.trim_prefix("pickup_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
@@ -84,6 +91,7 @@ func _go() -> void:
             elif name.begins_with("garage_"): error = await _check_garage(name.trim_prefix("garage_"))
             elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
             elif name.begins_with("push_"): error = await _check_push(name.trim_prefix("push_"))
+            elif name.begins_with("smooth_"): error = await _check_smooth(name.trim_prefix("smooth_"))
             elif name.begins_with("early_"): error = await _check_early(name.trim_prefix("early_"))
             elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
@@ -154,6 +162,7 @@ func _go() -> void:
     if error == "": error = await _check_scenery()
     if error == "": error = await _check_far()
     if error == "": error = await _check_ground()
+    if error == "": error = await _check_smooth()
     if error == "": error = await _check_intro()
     if error == "": error = await _check_terms()
     if error == "": error = await _check_losing()
@@ -1937,6 +1946,7 @@ func _check_headguns() -> String:
     for slot in Game.slots(): Game.fit_part(slot, 0)
     Game.state.cash = 99999.0
     for i in range(1, 5): Game.buy_part("headgun", i)
+    for i in range(1, 4): Game.buy_part("gun", i)      # (what an old save has to keep, at the end)
     for slot in Game.slots(): Game.fit_part(slot, 0)
     # none fitted: FIRE still takes the main gun for the front, and nothing shows in the grille
     var run: Node = await _stage()
@@ -2483,6 +2493,7 @@ func _check_overhead() -> String:      # no camera goes through what hangs over 
 func _check_auto(one := "") -> String: return await load("res://scripts/trip_test_auto.gd").new(self).run(one)      # auto-pick (note N52)
 func _check_guide(one := "") -> String: return await load("res://scripts/trip_test_guide.gd").new(self).run(one)      # the guided start (note N51)
 func _check_taps() -> String: return await load("res://scripts/trip_test_taps.gd").new(self).run()      # real fingers on the menus
+func _check_smooth(one := "") -> String: return await load("res://scripts/trip_test_smooth.gd").new(self).run(one)      # no raider too early, no black disc, a first run that is ready
 func _check_early(one := "") -> String:      # the first hours: short jobs, the load that is picked, part pay on the way
     return await load("res://scripts/trip_test_early.gd").new(self).run(one)
 

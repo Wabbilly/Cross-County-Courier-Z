@@ -43,8 +43,8 @@ func setup(r: Node) -> void:
     noise.frequency = 1.0
     follow_x = run.car_x
     last_v = float(Game.CFG.world_speed) * run.speed
-    dust = _puffs(int(F.dust.amount), 0.9, 3.0, 2.4)
-    tire = _puffs(int(F.smoke.amount), 0.7, 2.2, 2.2)
+    dust = _puffs(int(F.dust.amount), 0.9)
+    tire = _puffs(int(F.smoke.amount), 0.7)
     tire.color = Color(0.86, 0.86, 0.88)
     for side in [-1.0, 1.0]:      # nitrous: a blue-white tongue out of each tailpipe
         var pipe: Vector3 = run.rig.car.size.pipes
@@ -71,23 +71,17 @@ func setup(r: Node) -> void:
     _skids()
     _streaks()
 
-func _puffs(amount: int, life: float, small: float, grow_to: float) -> CPUParticles3D:
-    var p := Fx.cloud(self, Vector3.ZERO, small, amount)
+func _puffs(amount: int, life: float) -> CPUParticles3D:
+    var p := Fx.cloud(self, Vector3.ZERO, 1.0, amount, false)
     p.lifetime = life
     p.emission_box_extents = Vector3(run.size.out + 0.01, 0.05, 0.2)
     p.spread = 16.0
     p.gravity = Vector3(0, 0.8, 0)
-    var grow := Curve.new()
-    grow.max_value = maxf(1.0, grow_to)
-    grow.add_point(Vector2(0, 0.5))
-    grow.add_point(Vector2(1, grow_to))
-    p.scale_amount_curve = grow
     var fade := Gradient.new()
     fade.set_color(0, Color(1, 1, 1, 0.0))
     fade.add_point(0.08, Color(1, 1, 1, 0.42))
     fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0.0))
     p.color_ramp = fade
-    p.emitting = false
     p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     return p
 

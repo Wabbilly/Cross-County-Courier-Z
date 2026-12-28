@@ -6,9 +6,10 @@ extends RefCounted
 
 static var _bases := {}
 
-# The edges a model stands on, two points each: every edge of its triangles that lies within a hand's breadth of its lowest corners.
+# The edges a model stands on, two points each: every edge of its triangles that lies within a hand's breadth of its lowest corners (or as far up as its uneven foot goes: "uneven" in CFG.scenery).
 static func base(id: String) -> PackedVector3Array:
     if _bases.has(id): return _bases[id]
+    var hand := maxf(0.35, float(Game.CFG.scenery.uneven.get(id, 0.0)))
     var arrays := RunScenery.mesh(id).surface_get_arrays(0)
     var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
     var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
@@ -20,7 +21,7 @@ static func base(id: String) -> PackedVector3Array:
         for e in range(3):
             var a := v[ix[i + e]]
             var b := v[ix[i + (e + 1) % 3]]
-            if a.y > low + 0.35 or b.y > low + 0.35: continue
+            if a.y > low + hand or b.y > low + hand: continue
             var k := [Vector3i((a * 2.0).round()), Vector3i((b * 2.0).round())]
             k.sort()
             if seen.has(k): continue
@@ -65,14 +66,17 @@ static func ground(land: Node, x: float, d: float, rise: Callable, rows: Diction
     var x0 := lerpf(a[0][q0], b[0][q0], t)
     var x1 := lerpf(a[0][q1], b[0][q1], t)
     var u := clampf((x - x0) / maxf(0.001, x1 - x0), 0.0, 1.0)
-    return lerpf(lerpf(a[1][q0], b[1][q0], t), lerpf(a[1][q1], b[1][q1], t), u) + lerpf(float(rise.call(land.row0 + (i + 0.5) * land.row)), float(rise.call(land.row0 + (i + 1.5) * land.row)), t)
+    var y := 0.0      # on the triangle that is drawn there (the grid's lean left and right by turns: RunLand._grid)
+    if posmod(i + q0, 2) == 0: y = a[1][q0] + u * (a[1][q1] - a[1][q0]) + t * (b[1][q0] - a[1][q0]) if u + t <= 1.0 else b[1][q1] + (1.0 - u) * (b[1][q0] - b[1][q1]) + (1.0 - t) * (a[1][q1] - b[1][q1])
+    else: y = a[1][q0] + t * (b[1][q0] - a[1][q0]) + u * (b[1][q1] - b[1][q0]) if t >= u else a[1][q0] + u * (a[1][q1] - a[1][q0]) + t * (b[1][q1] - a[1][q1])
+    return y + lerpf(float(rise.call(land.row0 + (i + 0.5) * land.row)), float(rise.call(land.row0 + (i + 1.5) * land.row)), t)
 
 const ROCK := ["cliff", "mesa", "butte", "spires"]      # these come out of a hillside
 
 # Is so much of it in the ground that it looks swallowed?
 static func lost(p: Dictionary) -> bool: return p.sunk > (0.6 * p.tall if ROCK.has(p.shape) else 0.25 * p.tall + 1.5)
 
-# Every big piece now in the pools' notes: [{shape, x, d, float: metres of daylight under its worst corner, sunk: metres its middle is under the ground}].
+# Every big piece now in the pools' notes: [{shape, x, d, float: metres of daylight under its worst corner, sunk: metres its middle is under the ground, low: how high it was put (of a wall of trees: over the ground)}].
 static func pieces(run: Node, notes: Array) -> Array:
     var sc: Node = run.scenery
     var land: Node = sc.land
@@ -88,6 +92,7 @@ static func pieces(run: Node, notes: Array) -> Array:
         var foot := -t.origin.z
         var info: Dictionary = sc.pools[n[0]]
         var skirt := float(info.get("skirt", 0.0))
+        var foot_to: float = (float(info.box[0].y) + float(sc.S.uneven.get(n[0], 0.0))) * t.basis.get_scale().y + 0.3 if info.has("box") else INF      # what is higher than that over its own zero does not go down with the skirt (scripts/scenery_prop.gdshader): it is not its foot
         var stiff: bool = bool(info.info.get("rigid", false)) and not info.has("skirt")
         var worst := -INF
         var lost := false
@@ -96,9 +101,10 @@ static func pieces(run: Node, notes: Array) -> Array:
         for i in range(0, on.size(), 2):
             var a := t * on[i]
             var b := t * on[i + 1]
+            if skirt > 0.0 and maxf(a.y, b.y) - t.origin.y >= foot_to: continue      # a door on its wall, not its foot
             var ends := []      # how high the two ends are drawn
             for w in [a, b]: ends.append((w.y if not drape else w.y + ground(land, w.x, -w.z, func(_d): return 0.0, rows)) - skirt + float(rise.call(foot if stiff else -w.z)))
-            var steps := maxi(1, int(a.distance_to(b) / 5.0))
+            var steps := maxi(1, int(a.distance_to(b) / 1.5))
             for k in range(steps + 1):      # and between them, where the ground may fall away under a long side
                 var w := a.lerp(b, float(k) / steps)
                 var g := ground(land, w.x, -w.z, rise, rows)
@@ -109,7 +115,7 @@ static func pieces(run: Node, notes: Array) -> Array:
             if lost: break
         if lost or worst == -INF: continue
         var mid := ground(land, t.origin.x, foot, rise, rows)
-        out.append({"shape": n[0], "x": t.origin.x, "d": foot, "float": worst, "drape": drape, "sunk": 0.0 if drape else mid - (t.origin.y + float(rise.call(foot))), "tall": float(info.info.hi[1]) * t.basis.get_scale().y})
+        out.append({"shape": n[0], "x": t.origin.x, "d": foot, "float": worst, "drape": drape, "low": t.origin.y, "sunk": 0.0 if drape else mid - (t.origin.y + float(rise.call(foot))), "tall": float(info.info.hi[1]) * t.basis.get_scale().y})
     return out
 
 # Where the land ends against the sky straight ahead: the elevation (degrees) of the highest bit of land from an eye 5.4 m up, the worst of a fan as wide as the picture.

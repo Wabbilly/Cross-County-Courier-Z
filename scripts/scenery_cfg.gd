@@ -67,7 +67,10 @@ static var DATA := {
     "clear": 16.0, "dissolve": [150.0, 15.0],
     "seat": [2.5, 8.0],          # things wider than this (half their size, metres) are put on the lowest ground under them, looked up every so many metres
     "drape": ["grove", "pinewall"],      # walls of trees, 60 m long: every corner of them is laid on the ground by itself
-    "drape_down": 1.0,           # and this many metres into it, for what the ground does between two corners
+    "drape_down": [1.0, 4.0],    # and so many metres into it: at least, and at most where the ground dips between two corners. Deeper, or steeper than "drape_steep" (metres up for each across), that piece is left out
+    "drape_steep": 1.5,
+    "low": {"cliff": 0.3},       # these stand no higher than this over the lowest ground along their front (what lies at a cliff's foot would hang in the air), and not all of their lower edge is level:
+    "uneven": {"cliff": 0.9},    # so far up from its lowest corner it still is the foot, and goes down with the skirt
     "bury": 0.25,                # where that would take them down by more than this share of their height, they are left out
     "most_triangles": 70000,    # nor more triangles than this, all models together (also checked)
     "most_drawn": 36,            # no more models than this are ever in view at once (the trip test checks it)

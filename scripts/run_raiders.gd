@@ -69,16 +69,21 @@ func roll(from: float, to: float) -> void:
     if secs < float(C.min_run_seconds) or randf() >= float(C.chance) * _tier(C.tier.often, from + long * 0.4):
         return
     var at: float = from + long * randf_range(float(C.at[0]), float(C.at[1]))
-    plan.append({"at": at, "kind": _pick(at)})
+    _due(at)
     if secs >= float(C.second_min_seconds) and randf() < float(C.second_chance) * _tier(C.tier.often, from + long * 0.7):
         at += long * randf_range(0.2, 0.3)
-        plan.append({"at": at, "kind": _pick(at)})
+        _due(at)
+
+func _due(at: float) -> void:
+    var kind := _pick(at)
+    if kind != "": plan.append({"at": at, "kind": kind})
 
 # A number that depends on how dangerous the country is there: one value per danger tier, 1 to 4.
 func _tier(values: Array, mile: float) -> float:
     return float(values[clampi(Game.danger_tier(run.run, mile), 1, values.size()) - 1])
 
-# Which raider comes: only kinds the player has driven far enough to meet, weighted (the weights shift with the danger tier).
+# Which raider comes: only kinds the player has driven far enough to meet, weighted (the weights shift with the danger tier). "" = he has met none yet, so nobody comes (until Dec 28 it
+# was a bike then, in the very first run too). It rolls its one dice either way, so everything else about a run stays as it was.
 func _pick(mile: float) -> String:
     var miles: float = float(Game.state.stats.miles)
     var weights := {}
@@ -91,7 +96,7 @@ func _pick(mile: float) -> String:
     for k in weights:
         roll -= weights[k]
         if roll <= 0.0: return k
-    return "bike"
+    return weights.keys()[-1] if not weights.is_empty() else ""
 
 # Testing and the trip test: send this raider now.
 func force(kind: String) -> void:
@@ -398,8 +403,9 @@ func _bottles(dt: float, _v: float) -> void:
             var side := -1.0 if b.from.x < b.to.x else 1.0
             if absf(run.car_x - float(b.aim)) < 1.3 and run.over == "":      # it lands where the car was when it was thrown
                 run._hurt(float(b.dmg), "fire", side)
-                var on_it: Vector3 = run.rig.car.size.fire
-                Fx.fire(run.rig, Vector3(on_it.z, on_it.y, on_it.x * side), 0.8, 1.6)
+                var on_it: Vector3 = run.rig.car.size.fire      # (car space, at the driver's window: on the other side it is the mirror image)
+                if side > 0.0 and run.mode == "gun": on_it.x += 1.7      # further to the front: at the gun's own window it would be all you see for a second and a half
+                Fx.fire(run.rig, Vector3(on_it.z * -side, on_it.y, -on_it.x), 0.8, 1.6)
                 run._say("FIRE BOTTLE · RAM THE BIKE", 1.8)
             else:      # missed: it burns on the road and is left behind
                 var spot := Node3D.new()

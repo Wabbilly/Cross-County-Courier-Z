@@ -44,6 +44,7 @@ var sun: DirectionalLight3D
 var sky_key := ""
 var note = null                 # an array here gets everything that is put down (tools/scenery_pipeline/flights.gd writes the Dev Tool's roads with it)
 var building := 0               # which layer is being built
+var too_steep := 0              # pieces of the walls of trees that were left out (tests)
 var sun_at := Vector3.INF
 var air_key := []             # what the light and the haze were last worked out for
 var hour := {}                  # the time of day of this trip (CFG.scenery.hours)
@@ -566,10 +567,13 @@ func _pool(shape: String, cap: int, layer: int) -> void:
     var rise := float(S.rise[layer])
     var skirt := 0.0      # rock, towers and big buildings reach into the ground
     if box[1].y > float(S.skirt.from) and not bool(info.get("leaf", false)) and not S.skirt.never.has(shape): skirt = minf(float(S.skirt.most), box[1].y * float(S.skirt.share))
-    var p := _multi(mesh(shape), int(ceil(cap * near_by * 1.5)) + 4 if thins else cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), ahead, rise, 1 if thins else 0, skirt, box[0].y, S.drape.has(shape), layer == 2 and box[1].y > float(S.skirt.from) and not bool(info.get("leaf", false))))
+    var p := _multi(mesh(shape), int(ceil(cap * near_by * 1.5)) + 4 if thins else cap, material(bool(info.get("leaf", false)), bool(info.get("rigid", false)), ahead, rise, 1 if thins else 0, skirt, box[0].y + float(S.uneven.get(shape, 0.0)), S.drape.has(shape), layer == 2 and box[1].y > float(S.skirt.from) and not bool(info.get("leaf", false))))
     p.drape = S.drape.has(shape)
-    if p.drape: land.lay_under(p.node.material_override)
+    if p.drape:
+        land.lay_under(p.node.material_override)
+        p.edges = _lower_edges(shape)
     p.skirt = skirt
+    p.shape = shape
     p.info = info
     p.box = box
     p.variants = int(info.get("variants", 1))
@@ -661,14 +665,25 @@ func _seat(pool: Dictionary, stand: Basis, x: float, d: float) -> float:
     var y: float = land.height(x, d)
     var size := stand.get_scale()
     if maxf(pool.foot.x * size.x, pool.foot.y * size.z) < float(S.seat[0]): return y
-    var nx := clampi(int(ceil(pool.foot.x * 2.0 * size.x / float(S.seat[1]))), 1, 12)
-    var nz := clampi(int(ceil(pool.foot.y * 2.0 * size.z / float(S.seat[1]))), 1, 30)
+    var box: Array = pool.box
+    var front: bool = S.low.has(pool.shape)
     var low := y
-    for i in range(nx + 1):
-        for k in range(nz + 1):
-            var c := stand * Vector3(lerpf(pool.box[0].x, pool.box[1].x, float(i) / nx), 0.0, lerpf(pool.box[0].z, pool.box[1].z, float(k) / nz))
-            low = minf(low, land.height(x + c.x, d - c.z) - c.y)
-    return minf(y, low + float(pool.skirt) + maxf(0.0, -float(pool.box[0].y)) * size.y - 0.1)
+    if stand.y.normalized().y > 0.9999:      # it stands upright: all of the ground under it
+        var c := PackedVector2Array()
+        var back: float = minf(box[1].x, box[0].x + float(S.seat[1]) * 2.0) if front else box[1].x
+        for q in [Vector2(box[0].x, box[0].z), Vector2(back, box[0].z), Vector2(back, box[1].z), Vector2(box[0].x, box[1].z)]:
+            var w := stand * Vector3(q.x, 0.0, q.y)
+            c.append(Vector2(x + w.x, d - w.z))
+        low = minf(low, land.lowest(c))
+    else:
+        var nx := clampi(int(ceil(pool.foot.x * 2.0 * size.x / float(S.seat[1]))), 1, 12)
+        var nz := clampi(int(ceil(pool.foot.y * 2.0 * size.z / float(S.seat[1]))), 1, 30)
+        for i in range(nx + 1):
+            for k in range(nz + 1):
+                var c := stand * Vector3(lerpf(box[0].x, box[1].x, float(i) / nx), 0.0, lerpf(box[0].z, box[1].z, float(k) / nz))
+                low = minf(low, land.height(x + c.x, d - c.z) - c.y)
+    if front: return low + float(S.low[pool.shape])
+    return minf(y, low + float(pool.skirt) + maxf(0.0, -float(box[0].y) - float(S.uneven.get(pool.shape, 0.0))) * size.y - 0.1)
 
 func _slope(x: float, d: float, by := 1.0) -> Basis:
     var dx := (land.height(x + by, d) - land.height(x - by, d)) / (2.0 * by)
@@ -703,7 +718,11 @@ func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumb
     if bool(pool.drape):      # the shader lays it over the ground (scripts/scenery_prop.gdshader)
         var turn := Basis.IDENTITY if side > 0.0 or bool(p.get("same_way", false)) else Basis(Vector3.UP, PI)
         var paint: Array = p.get("tint", ["ffffff"])
-        return _put(p.shape, Transform3D(turn, Vector3(x, -_dip(pool, turn, x, d), -d)), Color(String(paint[here.randi() % paint.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
+        var deep := _dip(pool, turn, x, d)
+        if deep < 0.0:
+            too_steep += 1
+            return
+        return _put(p.shape, Transform3D(turn, Vector3(x, -deep, -d)), Color(String(paint[here.randi() % paint.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
     var post: float = half if pool.box[0].z > -0.2 * pool.box[1].z else 0.0      # poles stand at one end of their piece, the wires hang from there to the one before: the ground counts at the two poles
     var y0 := land.height(x, d - half - post) if absf(x) > 9.0 else 0.0
     var y1 := land.height(x, d + half - post) if absf(x) > 9.0 else 0.0
@@ -755,15 +774,38 @@ func _bridge_row(d0: float, d1: float) -> void:
             var x := RunLand.TWIN if bool(p.get("beside", false)) else 0.0
             for side in ([1.0, -1.0] if bool(p.get("halves", false)) else [1.0]): _part(String(p.shape), x, d, side, float(p.get("wide", 1.0)), tint)
 
-# How far a wall of trees goes into the ground. Its corners lie on it, up to 12 m apart: where the ground dips between them it goes in deeper.
+# How far a wall of trees goes into the ground. Its corners lie on it, up to 13 m apart: where the ground dips between two of them it goes in deeper. -1 = there is no
+# laying it here: the ground under it is too steep, and the picture of the trees would be torn into slabs.
 func _dip(pool: Dictionary, turn: Basis, x: float, d: float) -> float:
     var most := 0.0
-    for i in range(3):
-        var c := turn * Vector3(lerpf(pool.box[0].x, pool.box[1].x, i / 2.0), 0.0, 0.0)
-        var h := []
-        for k in range(-5, 6): h.append(land.height(x + c.x, d + k * 6.0))
-        for k in range(1, 10): most = maxf(most, (h[k - 1] + h[k + 1]) / 2.0 - h[k])
-    return clampf(most, float(S.drape_down), 4.0)
+    for e in pool.edges:
+        var a: Vector3 = turn * e[0]
+        var b: Vector3 = turn * e[1]
+        var under := land.along(x + a.x, d - a.z, x + b.x, d - b.z)
+        var y0 := under[0].y
+        var y1 := under[-1].y
+        if absf(y1 - y0) > float(S.drape_steep) * Vector2(b.x - a.x, b.z - a.z).length(): return -1.0
+        for p in under: most = maxf(most, lerpf(y0, y1, p.x) - p.y)
+    var deep: float = most + 0.3 + pool.box[0].y      # (the model itself reaches box[0].y under the ground)
+    return -1.0 if deep > float(S.drape_down[1]) else maxf(deep, float(S.drape_down[0]))
+
+# The edges a wall of trees stands on, two corners each: both within a hand's breadth of its lowest corner.
+static var _edges := {}
+static func _lower_edges(id: String) -> Array:
+    if not _edges.has(id):
+        var arrays := mesh(id).surface_get_arrays(0)
+        var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+        var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+        var low := INF
+        for p in v: low = minf(low, p.y)
+        var out := []
+        for i in range(0, ix.size(), 3):
+            for k in range(3):
+                var a := v[ix[i + k]]
+                var b := v[ix[i + (k + 1) % 3]]
+                if maxf(a.y, b.y) < low + 0.1 and a.distance_to(b) > 0.5: out.append([a, b])
+        _edges[id] = out
+    return _edges[id]
 
 func _piece(shape: String) -> Dictionary:
     for p in S.bridge:

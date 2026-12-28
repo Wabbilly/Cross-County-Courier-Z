@@ -3,6 +3,7 @@ extends RefCounted
 # The whole country at once: godot --headless --path . res://tools/playtest/far.tscn -- --measure   (about four minutes)
 
 const ROADS := [["CVF", "GJT"], ["GJT", "DEN"], ["GAL", "ABQ"], ["BNA", "TYS"], ["CHI", "TOL"], ["PDX", "SEA"]]      # mesas, passes, red rock, wooded hills, towers, forest
+const LAID := [["CLT", "CRW", 11], ["CLT", "CRW", 35], ["FLG", "GAL", 21], ["OKC", "LIT", 0]]      # and these as they are laid out on that run of a save: until Dec 28 walls of trees hung over the foot of a steep cut there, and a cliff over a slope
 const FLOATS := 0.5            # metres of daylight that may show under a corner of something big (the whole country, two layouts: 0.4 at most) ...
 const DRAPED := 0.5            # ... and under a wall of trees, between two of its corners
 const NEAR := {"Chase": 0.5, "Close": 0.4, "High": 0.5, "Bumper": 0.2, "Driver": 0.08}      # further out than this and something of the car is cut open (measured with every front end, engine and roof)
@@ -41,13 +42,19 @@ func standing() -> String:
     for k in range(4):      # and four others, not the same ones for every seed
         var r: Dictionary = Game.roads.pick_random()
         if not roads.has([r.a, r.b]): roads.append([r.a, r.b])
+    roads.append_array(LAID)
+    var runs: int = Game.state.runs
+    var left_out := 0
+    var walls := 0
     var seen := 0
     var most := 0.0
     var trees := 0.0
     for ends in roads:
+        Game.state.runs = int(ends[2]) if ends.size() > 2 else runs
         var run: Node = await _start(ends[0], ends[1])
         var sc: Node = run.scenery
         sc.note = []
+        sc.too_steep = 0
         run.prog = 0.0
         sc.jump()
         var length: float = run.miles * sc.metres_per_mile
@@ -61,6 +68,8 @@ func standing() -> String:
                 if p.drape: trees = maxf(trees, p.float)
                 else: most = maxf(most, p.float)
                 if p.float > (DRAPED if p.drape else FLOATS): return "a %s floats %.1f m over the ground at mile %.1f (%s)" % [p.shape, p.float, p.d / sc.metres_per_mile, where]
+                if p.drape: walls += 1
+                if p.drape and -p.low > float(S.drape_down[1]) + 0.01: return "a %s goes %.1f m into the ground at mile %.1f (%s)" % [p.shape, -p.low, p.d / sc.metres_per_mile, where]
                 if FarCheck.lost(p): return "a %s is %.1f m in the ground at mile %.1f (%s)" % [p.shape, p.sunk, p.d / sc.metres_per_mile, where]
             for shape in sc.pools:
                 var pool: Dictionary = sc.pools[shape]
@@ -71,6 +80,9 @@ func standing() -> String:
                     if float(w[0]) > d + float(S.swap[0]) and absf(pool.thin.until[w[1]] - float(w[0])) > 0.1: return "a %s changes over with nothing to change from (%s)" % [shape, where]
             sc.note = sc.note.filter(func(n): return -n[2].origin.z > d)
             d += 180.0
+        left_out += sc.too_steep
+    Game.state.runs = runs
+    if left_out * 20 > walls: return "%d pieces of the walls of trees are left out for being too steep, of %d" % [left_out, walls]
     print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees" % [seen, roads.size(), most, trees])
     return ""
 

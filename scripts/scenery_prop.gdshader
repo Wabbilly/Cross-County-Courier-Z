@@ -32,18 +32,24 @@ uniform int tall = 113;
 uniform float z0 = 0.0;
 uniform float row = 8.0;
 
-float ground(vec2 at) {
+float ground(vec2 at) {      // on the very triangle of the land that is drawn there, as RunLand.drawn() works it out
     float ax = clamp(abs(at.x), cols[0], cols[30]);
     int q = 0;
     for (int k = 16; k > 0; k /= 2) if (q + k < 30 && cols[q + k] <= ax) q += k;
     float u = (ax - cols[q]) / (cols[q + 1] - cols[q]);
-    int c0 = at.x > 0.0 ? 31 + q : 30 - q;
-    int c1 = at.x > 0.0 ? 32 + q : 29 - q;
+    int c0 = at.x > 0.0 ? 31 + q : 29 - q;      // the column to its left, and how far it is from there to the next one
+    if (at.x <= 0.0) u = 1.0 - u;
     float f = clamp((z0 - at.y) / row, 0.0, float(rows) - 1.001);
     int r = int(f);
+    float t = fract(f);
     int r0 = (r + first) % tall;
     int r1 = (r + 1 + first) % tall;
-    return mix(mix(texelFetch(shape, ivec2(c0, r0), 0).y, texelFetch(shape, ivec2(c1, r0), 0).y, u), mix(texelFetch(shape, ivec2(c0, r1), 0).y, texelFetch(shape, ivec2(c1, r1), 0).y, u), fract(f));
+    float a = texelFetch(shape, ivec2(c0, r0), 0).y;
+    float b = texelFetch(shape, ivec2(c0 + 1, r0), 0).y;
+    float c = texelFetch(shape, ivec2(c0, r1), 0).y;
+    float e = texelFetch(shape, ivec2(c0 + 1, r1), 0).y;
+    if ((r + c0) % 2 == 0) return u + t <= 1.0 ? a + u * (b - a) + t * (c - a) : e + (1.0 - u) * (c - e) + (1.0 - t) * (b - e);
+    return t >= u ? a + t * (c - a) + u * (e - c) : a + u * (b - a) + t * (e - b);
 }
 #endif
 uniform float sway = 0.0;

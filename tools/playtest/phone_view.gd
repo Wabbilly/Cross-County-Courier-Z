@@ -7,7 +7,8 @@ const Pictures := preload("res://phone_test/pictures.gd")
 
 # road "A:B@mile". view: chase, close, high, bumper, driver, gunner, seat. play: empty or full (zombies all round, a technical, bodies on the road).
 # lies: a wreck in the road ahead (CFG.hazards.kinds). kit: launcher, warhead and rack on the car. pack: zombies across the road so many metres ahead when it starts, and
-# fire: a rocket into them right away, and so many frames more until the picture (note N57). ground: at least so much of the picture has to be ground. even: film it as well
+# fire: a rocket into them right away, and so many frames more until the picture (note N57). skid: on the brakes, and so many frames of it. ground: at least so much of the picture has to be ground. even: film it as well
+# In every one of them smoke and dust are looked at as well: they must not put a black shape into the picture (F1, Dec 28).
 const SPOTS := [
     {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
     {"id": "redrock_gun", "road": "FLG:GAL@95", "view": "gunner", "ground": 0.05},
@@ -16,6 +17,7 @@ const SPOTS := [
     {"id": "swamp", "road": "HOU:MSY@200", "view": "chase", "ground": 0.05},
     {"id": "swamp_gun", "road": "HOU:MSY@200", "view": "gunner", "ground": 0.05},
     {"id": "plains", "road": "DEN:SLN@300", "view": "chase", "ground": 0.05},
+    {"id": "skid", "road": "DEN:SLN@300", "view": "chase", "skid": 14, "ground": 0.04},      # the first smoke off the tires
     {"id": "plains_bumper", "road": "DEN:SLN@300", "view": "bumper", "ground": 0.008},
     {"id": "desert_driver", "road": "PHX:TUS@70", "view": "driver", "ground": 0.01},
     {"id": "rain_close", "road": "PDX:SEA@90", "view": "close", "ground": 0.03, "air": {"rain": 1.0}},
@@ -74,6 +76,10 @@ func _spot(s: Dictionary) -> void:
         await _frames(int(s.fire))
     await _frames(45 if s.has("screen") or s.get("play", "") == "full" else 30)
     if run and s.get("play", "") != "full": run.prog = float(String(s.road).get_slice("@", 1))
+    if s.has("skid"):
+        run.speed = Game.top_speed()
+        run.brake = 1.0
+        await _frames(int(s.skid))
     RenderingServer.render_loop_enabled = true
     await _frames(4)
     if run: run.hud_ctl.visible = s.get("play", "") == "full" or s.has("pack")
@@ -85,6 +91,7 @@ func _spot(s: Dictionary) -> void:
     if run:
         got.ground = await Pictures.ground(get_viewport(), run)
         got.wants = float(s.ground) * (0.6 if s.view in ["gunner", "seat"] and run.guns.ring else 1.0)      # (a gunner in the open looks down on his own car)
+        got.coal = await _coal(run)
         if s.get("even", false): got.even = await _even(run)
     seen[s.id] = got
 
@@ -133,6 +140,22 @@ func _road(s: Dictionary) -> Node:
             run.zs[-1].x = run.car_x
             run.zs[-1].z = -9.0 - 7.0 * i
     return run
+
+# How much of the picture is black only because of smoke, dust and fire, 0 to 1: the same moment with them and without. The darkest smoke in the game is a dark grey.
+func _coal(run: Node) -> float:
+    var puffs := run.find_children("*", "CPUParticles3D", true, false).filter(func(p): return p.visible)
+    get_tree().paused = true
+    await get_tree().process_frame
+    var with: PackedByteArray = (await Pictures.now(get_viewport())).get_data()
+    for p in puffs: p.visible = false
+    await get_tree().process_frame
+    var without: PackedByteArray = (await Pictures.now(get_viewport())).get_data()
+    for p in puffs: p.visible = true
+    get_tree().paused = false
+    var n := 0
+    for i in range(0, with.size(), 3):
+        if with[i] + with[i + 1] + with[i + 2] < 36 and without[i] + without[i + 1] + without[i + 2] > 90: n += 1
+    return n * 3.0 / with.size()
 
 # How evenly the road runs under the car: how much the bottom of the picture changes from each picture to the next. Returns the biggest jump between two
 # changes that follow each other (1 = the same every time). At 60 a second a metre that comes in whole steps gives 3 or 4.
