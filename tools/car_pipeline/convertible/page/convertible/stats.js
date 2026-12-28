@@ -1,0 +1,16 @@
+// The convertible's numbers next to the first car's and the pickup's. Loaded before app.js, which draws the Stats tab from RACE().
+// Prices and what each upgrade does come from the game through data/parts.json. These few are not in that file (scripts/game.gd, CFG):
+const CAR={health:100,rounds:690,mph:67,swing:160,cargo:3,shots:[0,2,4,6,8]};
+// Both extra vehicles as a share of the first car's TOTAL, base and upgrades together, so every pro and con holds from stock to fully upgraded. TRUCK is the pickup's own list (pickup/stats.js).
+const RAG={health:.75,speed:1.15,accel:1.25,steer:1.2,shoulder:.75,ram:1.25,belt:.75,swing:360,cargo:2},TRUCK={health:.8,speed:.92,ammo:1.5,mpg:28/22,shoulder:1.2,ram:1.3,swing:360,cargo:2};
+// the one slot no other vehicle has: what each wing costs, the share of a bend's push that is left with it (the push grows with speed squared, so a fast car needs one), and how much quicker the car changes lanes
+const WING=[{cost:0,bend:1,steer:1},{cost:120,bend:.85,steer:1.04},{cost:300,bend:.75,steer:1.08},{cost:620,bend:.65,steer:1.12},{cost:1100,bend:.55,steer:1.16}],dollars=n=>'$'+n.toLocaleString('en-US');
+let GAME=null;                                          // data/parts.json, once it is here
+// all three with the same upgrades on. The transmission has no look of its own here, so it goes with the engine
+function RACE(s){const p=(slot,i)=>GAME.slots[slot].parts[i],n=x=>Math.round(x).toLocaleString('en-US'),pc=x=>Math.round(x*100)+'%',mph=x=>n(x)+' mph',st=GAME.stances[s.stance],
+  health=CAR.health+p('front',s.front).health+p('plate',s.plate).health+p('roof',s.cage).health,speed=CAR.mph*p('engine',s.engine).speed,accel=p('trans',s.engine).accel/p('trans',0).accel,steer=p('wheels',s.rim).steer*st.steer,belt=p('belt',s.gun).capacity,mag=RIFLES[s.gun].rounds,range=(p('tank',s.tank).gallons+p('roof',s.cage).cans_gal)*GAME.mpg,off=st.shoulder,ram=p('front',s.front).ram,push=p('engine',s.engine).speed**2;
+ // [name, this one, first car, pickup, the longest bar there is, how to write it, less is better]
+ const rows=[['Gun turns through',RAG.swing,CAR.swing,TRUCK.swing,360,x=>x+'°'],['Top speed',speed*RAG.speed,speed,speed*TRUCK.speed,CAR.mph*1.25*RAG.speed,mph],['Speeding up',accel*RAG.accel,accel,accel,2.1*RAG.accel,pc],['Changing lanes',steer*RAG.steer*WING[s.wing].steer,steer,steer,1.2*1.08*RAG.steer*1.16,pc],
+  ['Pushed wide in bends',push*RAG.speed**2*WING[s.wing].bend,push,push*TRUCK.speed**2,1.25**2*RAG.speed**2,pc,1],['Health',health*RAG.health,health,health*TRUCK.health,306,n],['Loads it carries',RAG.cargo,CAR.cargo,TRUCK.cargo,3,n],['Rounds before a reload',mag,belt,belt*TRUCK.ammo,130*TRUCK.ammo,n],['Speed on the shoulder',off*RAG.shoulder,off,Math.min(1,off*TRUCK.shoulder),1,pc],['Damage from ramming',ram*RAG.ram,ram,ram*TRUCK.ram,TRUCK.ram,pc,1],
+  ['Rounds on board',CAR.rounds,CAR.rounds,CAR.rounds*TRUCK.ammo,CAR.rounds*TRUCK.ammo,n],['Miles on a full tank',range,range,range*TRUCK.mpg,42*GAME.mpg*TRUCK.mpg,n],...(s.rocket?[['Rockets on board',CAR.shots[s.rocket],CAR.shots[s.rocket],CAR.shots[s.rocket]*TRUCK.ammo,8*TRUCK.ammo,n]]:[])],
+  how=r=>{const d=(r[1]-r[2])/r[2]*(r[6]?-1:1);return d>.015?'better':d<-.015?'worse':'same'};return {better:rows.filter(r=>how(r)==='better'),worse:rows.filter(r=>how(r)==='worse'),same:rows.filter(r=>how(r)==='same')}}
