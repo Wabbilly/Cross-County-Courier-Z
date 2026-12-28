@@ -4,7 +4,7 @@ extends RefCounted
 # raider_bike.gd, raider_technical.gd, raider_rammer.gd. RunRaiders owns the list of them.
 # Places are the run's: x across the road, z along it, the car at z = 0 and things ahead at negative z. side = -1 driver side, 1 gun side.
 
-const HALF_CAR := RunRaiders.HALF_CAR
+var half_car := 2.6            # the car's nose and tail, along the road (CarSize.solid)
 
 var ev: RunRaiders
 var run: Node
@@ -42,7 +42,8 @@ func begin(owner: RunRaiders, k: String, opts: Dictionary) -> void:
     ev = owner
     run = owner.run
     kind = k
-    c = owner.C.kinds[k]
+    c = owner.fitted(k)
+    half_car = run.size.solid
     rig = EnemyRig.make(k)
     node = rig
     if rig == null:
@@ -127,7 +128,7 @@ func top_speed() -> float:
     return float(Game.CFG.world_speed) * (float(c.top) + (Game.top_speed() - 1.0) * float(c.top_share) + run.floored())
 
 func back_of_car() -> float:
-    return RunTrailer.Z1 if run.trailer else HALF_CAR
+    return run.trailer.z1 if run.trailer else half_car
 
 # ---------- being shot at
 func shooters_left() -> int:
@@ -152,7 +153,7 @@ func shot_at(who: RaiderPerson, amount: float) -> void:
 func _struck(who: RaiderPerson) -> RaiderPerson:
     if run.mode == "gun":
         var dir := Vector3(cos(run.aim.x) * cos(run.aim.y), sin(run.aim.y), -sin(run.aim.x) * cos(run.aim.y))
-        var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x if run.carriage else 0.0)
+        var from: Vector3 = run.guns.muzzle_at(-run.carriage.position.x if run.carriage else 0.0)
         var best := float(ev.C.person_size)
         var got: RaiderPerson = null
         for p in people:
@@ -242,7 +243,7 @@ func _loose(dt: float, v: float) -> void:
     own = move_toward(own, 0.0, float(L.slows) * dt)
     z += (v - own) * dt
     var near: float = float(c.contact)
-    if absf(z) < HALF_CAR + float(c.r) and absf(x - run.car_x) < near:      # it rolls into the car: a knock, and it bounces off
+    if absf(z) < half_car + float(c.r) and absf(x - run.car_x) < near:      # it rolls into the car: a knock, and it bounces off
         var away := signf(x - run.car_x) if x != run.car_x else 1.0
         x = run.car_x + away * near
         vx = away * 3.0

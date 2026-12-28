@@ -168,14 +168,14 @@ func _drive(dt: float) -> void:
     worn = move_toward(minf(worn, float(c.worst)), 0.0, float(c.recover) * dt)
     if absf(rx) > run.ROAD_HALF - 1.3:      # pushed onto the edge of the road: it loses ground until it is back on
         pace *= 1.0 - float(c.edge)
-        if absf(run.car_x - rx) > 2.2 or absf(rz) > 4.4: rx = move_toward(rx, 0.0, float(c.cover.speed) * dt)
+        if absf(run.car_x - rx) > run.size.wide + 1.2 or absf(rz) > run.size.solid + 1.8: rx = move_toward(rx, 0.0, float(c.cover.speed) * dt)
     rv = move_toward(rv, pace + _floored() - top * worn, float(c.rival_accel) * dt * (2.0 if nos_t > 0.0 else 1.0))
     # ----- its slipstream
     var D: Dictionary = c.draft
     drafting = rz < -float(D.near) and rz > -float(D.far) and absf(run.car_x - rx) < float(D.wide)
     draft = move_toward(draft, 1.0 if drafting else 0.0, dt / float(D.build if drafting else D.fade))
     if draft > 0.5:      # the air comes past in streaks
-        if randf() < dt * 30.0: run.shots.puff(Vector3(run.car_x + [-1.05, 1.05].pick_random(), randf_range(0.5, 1.3), -2.4), Vector3.ZERO, 0.1, 0.5, 0.3, Color(1, 1, 1, 0.35 * draft))
+        if randf() < dt * 30.0: run.shots.puff(Vector3(run.car_x + [-run.size.wide - 0.05, run.size.wide + 0.05].pick_random(), randf_range(0.5, 1.3), 0.2 - run.size.solid), Vector3.ZERO, 0.1, 0.5, 0.3, Color(1, 1, 1, 0.35 * draft))
     # ----- you swing out to pass: it moves over in front of you, but not for ever, and slower than you can go round it
     var V: Dictionary = c.cover
     if covering:
@@ -232,8 +232,8 @@ func tick(dt: float, v: float) -> void:
                 slack = -float(c.nudge[1])
                 run._say("FLOOR IT · WHEEL FORWARD", 2.2)
             rz += (run.speed - rv) * float(Game.CFG.world_speed) * dt
-            if rz > -4.6 and rz < -3.4 and absf(run.car_x - rx) < 1.3:      # nose to tail: you push it along instead of driving into it
-                rz = -4.6
+            if rz > -run.size.solid - 2.0 and rz < -run.size.solid - 0.8 and absf(run.car_x - rx) < run.size.wide + 0.3:      # nose to tail: you push it along instead of driving into it
+                rz = -run.size.solid - 2.0
                 run.speed = minf(run.speed, rv)
             finish.position.z += v * dt
             finish_z = finish.position.z
@@ -277,12 +277,13 @@ func _void() -> void:
 func _rub(dt: float) -> void:
     rub_t -= dt
     var dx: float = run.car_x - rx
-    if absf(rz) > 4.3 or absf(dx) >= 1.95:
+    var apart: float = run.size.wide + 0.95      # (half of it, half of the car)
+    if absf(rz) > run.size.solid + 1.7 or absf(dx) >= apart:
         return
     var away := 1.0 if dx >= 0.0 else -1.0
     rx = clampf(rx - away * 3.0 * dt, -run.ROAD_HALF + 1.0, run.ROAD_HALF - 1.0)
-    run.car_x = rx + away * 1.95
-    if (run.car_tx - rx) * away < 1.95: run.car_tx = run.car_x
+    run.car_x = rx + away * apart
+    if (run.car_tx - rx) * away < apart: run.car_tx = run.car_x
     if state == "racing": worn += float(Game.CFG.race.lean) * dt
     if rub_t <= 0.0 and run.over == "":
         rub_t = 0.8

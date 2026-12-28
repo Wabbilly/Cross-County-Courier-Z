@@ -134,7 +134,7 @@ func _next_move() -> void:
 # The side with more road on it: from there it shoves the car toward the nearer shoulder.
 # With you on the gun it keeps to the gun side, where you can shoot at it.
 func _open_side() -> float:
-    if run.mode == "gun": return 1.0
+    if run.mode == "gun" and run.guns.one_side: return 1.0
     return -signf(run.car_x) if absf(run.car_x) > 0.5 else (-1.0 if randf() < 0.5 else 1.0)
 
 func _done(how: String) -> void:
@@ -158,7 +158,7 @@ func _fall_back(how: String) -> void:
 func _after(dt: float, v: float) -> void:
     var clear: bool = absf(x - run.car_x) > float(c.width) + 0.35
     steer_to(run.car_x + side * float(c.berth), float(c.lateral) * 1.3, dt)
-    if not clear and z < -half: drive_to(minf(z, -half - HALF_CAR - 5.0), 12.0, 4.0, v + 8.0, dt, v)      # not out of the way yet: it holds its place in front
+    if not clear and z < -half: drive_to(minf(z, -half - half_car - 5.0), 12.0, 4.0, v + 8.0, dt, v)      # not out of the way yet: it holds its place in front
     else: drive_to(back_of_car() + half + float(c.station), 4.0, 13.0, v + 2.0, dt, v)
     if z > back_of_car() + half + 1.0 or at <= 0.0: _breathe()
 
@@ -172,7 +172,7 @@ func _pull_alongside(want_z: float, close: float, dt: float, v: float, surge: fl
 # ---------- 1. sideswipe and pin
 func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
     var m: Dictionary = c.swipe
-    var name_side := "LEFT" if side < 0.0 else "GUN SIDE"
+    var name_side: String = "LEFT" if side < 0.0 else ("GUN SIDE" if run.guns.one_side else "RIGHT")
     match st:
         "line":
             run._say("RAMMER ON YOUR %s" % name_side, 0.3)
@@ -217,10 +217,10 @@ func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
 # ---------- 2. block and brake-check
 func _block(dt: float, v: float, surge: float) -> void:
     var m: Dictionary = c.block
-    var ahead: float = -(HALF_CAR + half + float(m.ahead))
+    var ahead: float = -(half_car + half + float(m.ahead))
     match st:
         "line":
-            if z > ahead + 1.5 and z > -half - HALF_CAR - 1.0:
+            if z > ahead + 1.5 and z > -half - half_car - 1.0:
                 run._say("RAMMER OVERTAKING", 0.3)
                 _pull_alongside(ahead, float(m.close), dt, v, surge)
             else:      # past the nose: it cuts in
@@ -233,7 +233,7 @@ func _block(dt: float, v: float, surge: float) -> void:
             steer_to(run.car_x, float(m.track_ready), dt)      # slower than a lane change: leave its lane at the first warning and it misses
             drive_to(ahead, 8.0, 8.0, surge, dt, v)
             if rig: rig.brake(fposmod(since * 5.0, 1.0) < 0.5)
-            _mark(x, z + half, -HALF_CAR, false)
+            _mark(x, z + half, -half_car, false)
             if at <= 0.0:
                 go_to("go", float(m.slam))
                 Sfx.play("skid", 0.05, 0.0, 0.85, Vector3(x, 0.5, z))
@@ -243,12 +243,12 @@ func _block(dt: float, v: float, surge: float) -> void:
             own = move_toward(own, v * float(m.down_to), float(m.brake) * dt)
             var was := z
             z += (v - own) * dt
-            if z + half < -HALF_CAR: _mark(x, z + half, -HALF_CAR, true)
+            if z + half < -half_car: _mark(x, z + half, -half_car, true)
             elif mark: mark.visible = false
-            if not hit and was + half < -HALF_CAR + 0.4 and z + half >= -HALF_CAR and absf(x - run.car_x) < float(c.width):
+            if not hit and was + half < -half_car + 0.4 and z + half >= -half_car and absf(x - run.car_x) < float(c.width):
                 hit = true
                 var how_hard := clampf((v - own) / float(m.full_at), float(m.least), 1.0)
-                z = -HALF_CAR - half
+                z = -half_car - half
                 run.speed *= lerpf(1.0, float(m.slow), how_hard)
                 own = float(Game.CFG.world_speed) * run.speed + 5.0
                 _land(float(m.hit) * how_hard * lerpf(1.0, Game.ram_factor(), 0.5), "ram_big", 0.0, float(m.cargo) * how_hard, "BRAKE-CHECKED")
@@ -257,7 +257,7 @@ func _block(dt: float, v: float, surge: float) -> void:
                 if gone: return
                 _fall_back("hit")
             elif z > half: _fall_back("dodged")
-            elif at <= 0.0 and z + half < -HALF_CAR: _fall_back("braked")
+            elif at <= 0.0 and z + half < -half_car: _fall_back("braked")
         "after": _after(dt, v)
 
 # ---------- 3. push from behind
@@ -342,7 +342,7 @@ func _charge(dt: float, v: float, surge: float) -> void:
 func _charge_front(dt: float, v: float, surge: float) -> void:
     match st:
         "line":      # past the car and away up the road, until it is far enough ahead to turn round
-            if z > -half - HALF_CAR - 1.0: _pull_alongside(-60.0, float(c.block.close), dt, v, surge)
+            if z > -half - half_car - 1.0: _pull_alongside(-60.0, float(c.block.close), dt, v, surge)
             else:
                 steer_to(run.car_x * 0.5, float(c.lateral), dt)
                 own = move_toward(own, v + float(c.away_speed), float(c.away_accel) * dt)
@@ -359,9 +359,9 @@ func _charge_front(dt: float, v: float, surge: float) -> void:
                 steer_to(run.car_x, float(c.track), dt)
                 if z >= -(v - own) * float(c.front_commit): go_to("go", 9.0)      # it stops following your lane this many seconds out
             else: vx = move_toward(vx, 0.0, 30.0 * dt)
-            if z + half < -HALF_CAR: _mark(x, -HALF_CAR - 6.0, maxf(z + half, -HALF_CAR - 48.0), st == "go")
+            if z + half < -half_car: _mark(x, -half_car - 6.0, maxf(z + half, -half_car - 48.0), st == "go")
             elif mark: mark.visible = false
-            if not hit and absf(x - run.car_x) < float(c.width) and z + half >= -HALF_CAR and z - half <= HALF_CAR:
+            if not hit and absf(x - run.car_x) < float(c.width) and z + half >= -half_car and z - half <= half_car:
                 hit = true
                 vx = signf(x - run.car_x if x != run.car_x else 1.0) * 9.0      # it glances off instead of driving through
                 var away := signf(vx)
@@ -410,7 +410,7 @@ func _roar(to: String, secs: float) -> void:
         rig.ram(1.0)
 
 func _overlaps() -> bool:      # side by side with the car (or its trailer)
-    return z - half < back_of_car() - 0.4 and z + half > -HALF_CAR + 0.4
+    return z - half < back_of_car() - 0.4 and z + half > -half_car + 0.4
 
 func _land(amount: float, source: String, from: float, cargo: float, says: String) -> void:
     run._hurt(amount, source, from)
@@ -440,7 +440,7 @@ func _grind(dt: float, dps: float, source: String, from: float, cargo: float) ->
 func sparks() -> void:
     var p := Vector3((x + run.car_x) * 0.5, 1.05, 1.6)
     if move in ["push", "charge"] and z > 0.0: p.z = back_of_car()
-    if move == "block" or (move == "charge" and dir == "front"): p.z = -HALF_CAR
+    if move == "block" or (move == "charge" and dir == "front"): p.z = -half_car
     Fx.sparks(run, run.bend.point(p), float(Game.CFG.world_speed) * run.speed)
 
 # It is solid, whatever it is doing. Bumping noses and tails outside its moves costs a little; so does trading paint.
@@ -459,8 +459,8 @@ func _solid(was_z: float, was_dx: float, v: float) -> void:
             swipe_t = 1.0
             _rear_hit(float(c.bump) * clampf(hard / 12.0, 0.3, 1.0), 2.0, "BUMPED FROM BEHIND")
         return
-    if was_z + half <= -HALF_CAR + 0.5 and absf(was_dx) < float(c.width):      # the car ran into the back of it
-        z = -HALF_CAR - half
+    if was_z + half <= -half_car + 0.5 and absf(was_dx) < float(c.width):      # the car ran into the back of it
+        z = -half_car - half
         var hard := v - own
         run.speed = minf(run.speed, maxf(own, 4.0) / float(Game.CFG.world_speed))
         if hard > 4.0 and swipe_t <= 0.0:

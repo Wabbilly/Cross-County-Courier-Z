@@ -420,8 +420,8 @@ func _physics() -> void:
     road.physics_material_override.bounce = float(C.bounce)
     add_child(road)
     hull = StaticBody3D.new()
-    var boxes := [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]]
-    if run.trailer: boxes.append([Vector3(2.1, 1.7, 5.2), Vector3(0, 1.4, 6.6)])
+    var boxes: Array = run.rig.car.size.hull.duplicate()
+    if run.trailer: boxes.append([Vector3(2.1, 1.7, 5.2), Vector3(0, 1.4, (run.trailer.z0 + run.trailer.z1) / 2.0)])
     for b in boxes:
         var s := CollisionShape3D.new()
         var box := BoxShape3D.new()

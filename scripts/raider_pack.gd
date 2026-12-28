@@ -52,7 +52,7 @@ func setup(owner: RunRaiders, count: int, opts: Dictionary) -> void:
         run._say("RAIDER BIKE · %s" % _side_name(bikes[0].side) if size == 1 else "%d RAIDER BIKES" % size, 2.4)
         for b in bikes: ev.warn.show_side("L" if b.side < 0.0 else "R", 2.2)
 
-func _side_name(s: float) -> String: return "DRIVER SIDE" if s < 0.0 else "GUN SIDE"
+func _side_name(s: float) -> String: return run.guns.side_name(s)
 
 func tick(dt: float, _v: float) -> void:
     t += dt
@@ -91,7 +91,7 @@ func _apart(dt: float) -> void:
             if a.side != b.side: out = signf(a.side - b.side)      # they are changing places: each toward his own side, or they would block each other for good
             for pair in [[a, out], [b, -out]]:      # the car is as solid as ever: whoever has it on that side stays put
                 var to: float = pair[0].x + pair[1] * k
-                if absf(to - run.car_x) > float(pair[0].c.contact) + 0.1 or absf(pair[0].z) > RunRaiders.HALF_CAR + 1.5: pair[0].x = to
+                if absf(to - run.car_x) > float(pair[0].c.contact) + 0.1 or absf(pair[0].z) > run.size.solid + 1.5: pair[0].x = to
             var back := (1.0 - absf(dz) / float(R[1])) * float(R[2]) * dt * (1.0 if dz > 0.0 else -1.0)
             a.z += back
             b.z -= back

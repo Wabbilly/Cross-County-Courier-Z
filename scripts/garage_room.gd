@@ -190,6 +190,6 @@ func set_trailer(kind: String, _load_name := "") -> void:
         trailer = null
     if job == null: return
     trailer = RunTrailer.parked(job)
-    trailer.position = Vector3(0, 0, RunTrailer.BALL)
+    trailer.position = Vector3(0, 0, float(Game.car().size.ball))
     add_child(trailer)
-    blob(Vector3(0, 0.014, (RunTrailer.Z0 + RunTrailer.Z1) / 2.0 - RunTrailer.BALL), Vector2(3.4, RunTrailer.Z1 - RunTrailer.Z0 + 1.2), 0.75, trailer)
+    blob(Vector3(0, 0.014, (RunTrailer.FROM + RunTrailer.TO) / 2.0), Vector2(3.4, RunTrailer.TO - RunTrailer.FROM + 1.2), 0.75, trailer)

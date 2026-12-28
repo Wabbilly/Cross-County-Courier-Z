@@ -7,11 +7,11 @@ extends RaiderTechnical
 var guns: Array = []           # [{who: RaiderPerson or null, which, stance, shots, shot_t, rest, flash}]
 
 func start(opts: Dictionary) -> void:
-    side = float(opts.get("side", 1.0 if run.mode == "gun" or randf() < float(c.gun_side) else -1.0))
+    side = float(opts.get("side", 1.0 if (run.mode == "gun" and run.guns.one_side) or randf() < float(c.gun_side) else -1.0))
     if absf(run.car_x + side * float(c.gap)) > run.ROAD_HALF + 3.6: side = -side
-    x = clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6)
+    x = _beside()
     z = 40.0
-    run._say("RAIDER FLATBED · %s" % ("GUN SIDE" if side > 0.0 else "DRIVER SIDE"), 2.4)
+    run._say("RAIDER FLATBED · %s" % run.guns.side_name(side), 2.4)
 
 func _arm() -> void:
     for i in range(2):
@@ -37,11 +37,11 @@ func tick(dt: float, v: float) -> void:
         leave("Outlasted a raider flatbed")
         return
     else: z = move_toward(z, 0.2 + sin(t * 0.5) * 1.8, 2.5 * dt)
-    steer_to(clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6), float(c.lateral), dt)
+    steer_to(_beside(), float(c.lateral), dt)
     own = v
     _rolling(dt)
     for g in guns: _rifle(g, dt)
-    if absf(z) < 4.3 and (x - run.car_x) * side < float(c.contact):
+    if absf(z) < half_car + 1.7 and (x - run.car_x) * side < float(c.contact):
         x = run.car_x + side * float(c.contact)
         if swipe_t <= 0.0:
             swipe_t = 1.0

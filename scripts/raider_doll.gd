@@ -207,7 +207,7 @@ func tick(dt: float, v: float, run: Node) -> void:
     if p.z > float(C.gone_behind) or p.y < -4.0 or age > 14.0:
         stop()
         return
-    if p.y > 0.95 and absf(p.x - run.car_x) < 1.5 and absf(p.z) < 10.0:      # on the roof: the wind has him off again, backwards
+    if p.y > 0.95 and absf(p.x - run.car_x) < run.size.wide + 0.5 and absf(p.z) < 10.0:      # on the roof: the wind has him off again, backwards
         for b in parts: b.linear_velocity.z = move_toward(b.linear_velocity.z, v * 0.5, float(C.wind) * dt)
     if absf(parts[1].linear_velocity.z - v) < 0.4: still += dt
     if still > float(C.settle):
@@ -215,7 +215,7 @@ func tick(dt: float, v: float, run: Node) -> void:
         if sink >= 1.0:
             stop()
             return
-    if not run_over and p.y < 0.7 and absf(p.x - run.car_x) < 1.15 and p.z > -2.9 and p.z < 1.0:
+    if not run_over and p.y < 0.7 and absf(p.x - run.car_x) < run.size.wide + 0.15 and p.z > -run.size.long and p.z < 1.0:
         run_over = true
         run.raiders.ran_over(self)
     for i in range(parts.size()):      # drawn where the bent road puts him

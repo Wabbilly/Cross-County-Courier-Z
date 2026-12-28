@@ -19,6 +19,7 @@ func run(one := "") -> String:
 
 # ---------- a file says nothing that is not so: every part it names is in the model, every place is on the car, and nothing is left out
 const STYLES := ["had", "extras", "instead"]      # what a car may do without, or with less of than the first one
+const GUNS := ["side"]      # the kinds of gun there is code for (RunGuns._main_gun)
 
 func _file() -> String:
     var first: Dictionary = Cars.of(Cars.FIRST)
@@ -116,6 +117,23 @@ func _places_of(rig: CarRig) -> String:
     for spot in car.spots: if spot.has("opens") and not car.garage.views.has(spot.id): return "the garage does not look into the %s" % spot.id
     if car.gun.tip.size() != Game.CFG.slots.gun.parts.size() + 1 or car.gun.hot.size() != car.gun.tip.size(): return "the machine guns' muzzles are not given for every tier"
     if car.headgun.tip.size() != Game.CFG.slots.headgun.parts.size(): return "the headlight guns' muzzles are not given for every tier"
+    # ----- its size
+    var S := CarSize.new(car)
+    if not GUNS.has(car.gun.kind): return "nobody can play a gun of the kind \"%s\"" % car.gun.kind
+    var body := AABB()
+    for id in ["Body_Shell", "Front_Stock", "Bumper_Rear"]:
+        var n := rig.part(id) as MeshInstance3D
+        if n: body = body.merge(rig.model.global_transform.affine_inverse() * n.global_transform * n.get_aabb())
+    if absf(body.size.x * 0.5 - S.long) > 0.12 or absf(body.size.z * 0.5 - S.wide) > 0.12: return "its size is %.2f by %.2f, the model's %.2f by %.2f" % [S.long * 2.0, S.wide * 2.0, body.size.x, body.size.z]
+    if S.sides.size() != 3 or S.sides[0] > S.sides[1] or S.sides[1] > S.sides[2] or -S.sides[0] > S.long or S.sides[2] > S.long: return "the stretches of its side are %s" % [S.sides]
+    for w in [["Wheel_FL", S.front], ["Wheel_FR", S.front], ["Wheel_RL", S.rear], ["Wheel_RR", S.rear]]:
+        var n := rig.part(w[0])
+        if n == null: return "it has no %s" % w[0]
+        var at: Vector3 = rig.model.global_transform.affine_inverse() * n.global_position
+        if absf(-at.x - float(w[1])) > 0.2 or absf(absf(at.z) - S.out) > 0.15: return "%s stands at %.2f along the road and %.2f out, its file says %.2f and %.2f" % [w[0], -at.x, absf(at.z), w[1], S.out]
+    if S.ball < S.long - 0.1 or S.ball > S.long + 0.6: return "its tow ball is %.2f behind its middle, and its tail at %.2f" % [S.ball, S.long]
+    if absf(float(car.size.pipes.x)) > S.long + 0.2 or float(car.size.pipes.x) > 0.0: return "its tailpipes end at %s" % car.size.pipes
+    if absf(float(car.size.trunk[2])) > S.long - 0.4 or float(car.size.trunk[1]) < 0.6: return "a raider who jumps on lies at %s, and that is not on the car" % [car.size.trunk]
     var names: Array = Game.CFG.run.cams.map(func(c): return c.name)
     for n in car.cams: if not names.has(n): return "it has something to say about a camera called %s, and there is none" % n
     for c in Cars.cams(car):

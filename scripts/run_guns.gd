@@ -4,13 +4,15 @@ extends RefCounted
 # the gunner's handgun when the belt ammo is gone, the driver's handgun and the armed passenger. scripts/run.gd calls tick() once a
 # frame, after the zombies have moved. Targets are the entries of run.zs (raiders are in there too, marked "veh").
 # Where things are is on the straight road of the rules; what is drawn goes through run.bend.point().
-# Numbers: the parts in CFG.slots, CFG.headgun, and the gun lines in CFG.run.
+# Numbers: the parts in CFG.slots, CFG.headgun, the gun lines in CFG.run, and how the main gun is mounted in the car's file ("gun").
+# Its "kind" says who plays it: "side" (in the window, below) is the only one so far. Another kind is a function of its own in _main_gun(), and one_side says what everybody else has to know.
 
 const HIT_WIDE := 0.55          # from the gunner's seat a round hits this far beside a target's edge
-const NOSE := 2.9               # how far ahead of the car's middle the headlight guns' muzzles are
 const METAL := {"veh": true}    # what a round struck that only sparks (scripts/run_shots.gd, landed)
 
 var run: Node
+var G: Dictionary               # the main gun in the car's file
+var one_side := true            # it covers the gun side of the car only: what comes for the gunner comes to that side
 var R: Dictionary = Game.CFG.run
 var gun_t := 0.0                # seconds until the main gun (or the gunner's handgun) can fire again
 var hand_t := 0.5
@@ -26,11 +28,21 @@ var parked_back := true        # which end of the rail the empty gun is at
 
 func setup(r: Node) -> void:
     run = r
+    G = run.rig.car.gun
+    one_side = G.kind == "side"
+
+# The side to come from for whoever wants to meet the gunner: his, or either one if his gun turns all the way round.
+func best_side() -> float: return 1.0 if one_side or randf() < 0.5 else -1.0
+func side_name(side: float) -> String: return "DRIVER SIDE" if side < 0.0 else ("GUN SIDE" if one_side else "PASSENGER SIDE")
+func covers(x: float) -> bool: return x > run.car_x or not one_side      # does the gunner see to what stands there?
+
+# Where the main gun's rounds leave the car on the straight road of the rules, with the gun this far along the road.
+func muzzle_at(z: float) -> Vector3: return Vector3(run.car_x + float(G.from[0]), float(G.from[1]), z)
 
 # Where your rounds start from the gunner's seat, on the straight road of the rules: the gun, or the handgun once the belt is empty.
 func aim_from() -> Vector3:
     var along: float = run.gunview.gx if float(Game.state.ammo) <= 0.0 or run.carriage == null else run.carriage.position.x
-    return Vector3(run.car_x + 1.12, 1.18, -along)
+    return muzzle_at(-along)
 
 func _mid(z: Dictionary) -> Vector3:      # the middle of a target: a person on a raider sits higher than the rest
     return Vector3(z.x, float(z.get("y", 1.0)), z.z)
@@ -74,7 +86,7 @@ func _look_for_target(dt: float, firing: bool) -> void:
     if near_sight != null and firing and drag_t > float(H.rest):      # it follows along
         var to: Vector3 = run.bend.point(_mid(near_sight)) - from
         var want := Vector2(atan2(-to.z, maxf(0.02, to.x)), atan2(to.y, Vector2(to.x, to.z).length()))
-        run.aim.x = clampf(move_toward(run.aim.x, want.x, float(H.follow) * dt), float(R.aim_swing[0]), float(R.aim_swing[1]))
+        run.aim.x = clampf(move_toward(run.aim.x, want.x, float(H.follow) * dt), float(G.swing[0]), float(G.swing[1]))
         run.aim.y = clampf(move_toward(run.aim.y, want.y, float(H.follow) * 0.5 * dt), -0.25, 0.3)
 
 func has_nose() -> bool: return Game.fitted("headgun") > 0
@@ -112,13 +124,18 @@ func tick(dt: float) -> void:
 
 # ---------- the main gun
 func _main_gun(dt: float, firing: bool) -> void:
+    match String(G.kind):
+        "side": _window_gun(dt, firing)
+
+# On its rail in the gun-side window.
+func _window_gun(dt: float, firing: bool) -> void:
     var C: Dictionary = Game.CFG
     var out_of_ammo: bool = float(Game.state.ammo) <= 0.0
     var carriage: Node3D = run.carriage
     var car_x: float = run.car_x
     var aim: Vector2 = run.aim
     var zs: Array = run.zs
-    var muzzle := Vector3(car_x + 1.12, 1.18, -carriage.position.x if run.mode == "gun" and carriage else -0.6)      # from the gunner's seat a round leaves along the line you look down
+    var muzzle := muzzle_at(-carriage.position.x if run.mode == "gun" and carriage else float(G.rest))      # from the gunner's seat a round leaves along the line you look down
     var gun_swing := 0.0          # 0 = stowed pointing forward, PI/2 = straight out the window
     var deployed := false
     var tgt = null                # what the AI gunner is on
@@ -151,7 +168,7 @@ func _main_gun(dt: float, firing: bool) -> void:
             if hit != null: run.shots.strike(hit, Game.gun_damage(), muzzle)
     elif tgt != null:             # AI gunner covers the passenger side
         deployed = true
-        gun_swing = minf(PI / 2.0 + float(R.gun_back), PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + run.bend.at(tgt.z).x - muzzle.x)))
+        gun_swing = minf(PI / 2.0 + float(G.back), PI / 2.0 - atan2(-tgt.z, maxf(0.2, tgt.x + run.bend.at(tgt.z).x - muzzle.x)))
         if mg_ready():
             run._mg_shot()
             run._tracer(muzzle, _mid(tgt), look_color(), false, look_wide())
@@ -166,9 +183,9 @@ func _main_gun(dt: float, firing: bool) -> void:
             var hit = null
             var best := Game.gun_range() * float(C.stowed_range_mult)
             # the gun sits on the side of the car but is set to cross in front of it, so what is dead ahead gets hit
-            var line := func(d: float) -> float: return lerpf(muzzle.x, car_x, minf(1.0, d / float(R.stowed_cross))) + lean * d
+            var line := func(d: float) -> float: return lerpf(muzzle.x, car_x, minf(1.0, d / float(G.cross))) + lean * d
             for z in zs:
-                if z.z < -1.0 and -z.z < best and (absf(z.x - line.call(-z.z)) < z.r + 0.6 or (z.z > -float(R.stowed_cross) and absf(z.x - car_x) < 1.0 + z.r * 0.5)):
+                if z.z < -1.0 and -z.z < best and (absf(z.x - line.call(-z.z)) < z.r + 0.6 or (z.z > -float(G.cross) and absf(z.x - car_x) < run.size.wide + z.r * 0.5)):
                     best = -z.z
                     hit = z
             var end := Vector3(line.call(best) if hit == null else float(hit.x), 0.05 if hit == null else 1.0, -best)
@@ -189,7 +206,7 @@ func _main_gun(dt: float, firing: bool) -> void:
     var yaw: Node3D = run.gun_yaw
     if yaw: yaw.rotation.y = lerp_angle(yaw.rotation.y, -gun_swing, minf(1.0, dt * 12.0))
     var slide_to: float = -run._rail() if (deployed and not out_of_ammo) else run.carriage_x
-    if out_of_ammo and run.mode == "gun": slide_to = -0.95 if parked_back else 0.6
+    if out_of_ammo and run.mode == "gun": slide_to = float(G.ends[0 if parked_back else 1])
     if carriage: carriage.position.x = lerpf(carriage.position.x, slide_to, minf(1.0, dt * (40.0 if run.mode == "gun" and not out_of_ammo else 6.0)))      # in your hands it keeps up with your aim, so the view never drifts behind the window posts
     if run.win: run.win.position.y = lerpf(run.win.position.y, run.win_y - (float(run.rig.car.crew.window_drop) if deployed or run.view > 0.05 else 0.0), minf(1.0, dt * 6.0))
 
@@ -201,7 +218,7 @@ func _side_target(from_x: float):
         return tgt
     var best := reach
     for z in run.zs:
-        if z.z > 3.0 and z.z < best and absf(z.x - run.car_x) < 2.6 and (z.has("veh") or z.from == "B" or z.st == "grabT") and not z.get("idle", false):
+        if z.z > run.size.long + 0.1 and z.z < best and absf(z.x - run.car_x) < run.size.wide + 1.6 and (z.has("veh") or z.from == "B" or z.st == "grabT") and not z.get("idle", false):
             best = z.z
             tgt = z
     return tgt
@@ -241,7 +258,7 @@ func _headlight_guns(dt: float, firing: bool) -> void:
     _sound("headgun_t%d" % Game.fitted("headgun"), "mg", 1.0, [1.5, 1.35, 0.95, 0.8][Game.fitted("headgun") - 1])
     var reach := float(p.range)
     var hits := _ahead(reach, float(c.aim), 1 + int(p.through)) if randf() < float(c.hit) else []
-    var end := Vector3(run.car_x + (-0.4 if side == "L" else 0.4) + randf_range(-0.6, 0.6), 0.8, -NOSE - reach)
+    var end := Vector3(run.car_x + (-0.4 if side == "L" else 0.4) + randf_range(-0.6, 0.6), 0.8, -run.size.long - reach)
     if not hits.is_empty(): end = Vector3(hits[-1].x, 0.95, hits[-1].z)
     for at in run.rig.nose_muzzles(side):
         var far: Vector3 = run.bend.point(end)
@@ -259,8 +276,8 @@ func _sound(id: String, stand_in: String, pitch: float, stand_in_pitch: float) -
 func _ahead(reach: float, aim: float, most: int) -> Array:
     var found := []
     for z in run.zs:
-        var d: float = -float(z.z) - NOSE
-        if d > -0.6 and d < reach and absf(float(z.x) - run.car_x) < float(z.r) + 0.6 + aim and z.st in ["walk", "wait", "veh"]:
+        var d: float = -float(z.z) - run.size.long
+        if d > -0.6 and d < reach and absf(float(z.x) - run.car_x) < float(z.r) + run.size.wide - 0.4 + aim and z.st in ["walk", "wait", "veh"]:
             found.append(z)
     if found.is_empty():
         return []

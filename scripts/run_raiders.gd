@@ -6,7 +6,8 @@ extends Node3D
 # Each raider is also an entry in run.zs (marked "veh") so every gun on the car can aim at it like at a zombie.
 # Anything else that wants to send raiders at the car (the boss) calls spawn() or spawn_pack().
 
-const HALF_CAR := 2.6          # the car's nose and tail, along the road
+# What each kind says about how far from the car's middle it keeps, rides or reaches (metres, kinds.*): for a car as wide as the first one. A narrower car is met that much closer in.
+const ASIDE := ["gap", "reach", "contact", "width", "berth", "smg.gap", "kick.reach", "ram.gap"]
 
 var run: Node
 var C: Dictionary = Game.CFG.raiders
@@ -35,6 +36,20 @@ var off := 0                   # boarders got rid of (tests)
 var pause_t := 0.0             # the moment everything stands still when the car hits a bike, seconds
 var dolls: Array[RaiderDoll] = []      # raiders on the road, used again and again
 var rng := RandomNumberGenerator.new()      # its own dice, so how someone falls never changes how a run plays out
+
+# The numbers of one kind, for the car on the road.
+var fits := {}
+func fitted(kind: String) -> Dictionary:
+    var of: Dictionary = C.kinds[kind]
+    if run.size.extra == 0.0: return of
+    if not fits.has(kind):
+        fits[kind] = of.duplicate(true)
+        for path in ASIDE:
+            var at: Dictionary = fits[kind]
+            if path.contains("."): at = at.get(path.get_slice(".", 0), {})
+            var key: String = path.get_slice(".", path.get_slice_count(".") - 1)
+            if at.has(key): at[key] = float(at[key]) + run.size.extra
+    return fits[kind]
 
 func setup(r: Node) -> void:
     run = r
@@ -346,7 +361,7 @@ func grip() -> float: return drops.grip()
 func round_at_car(muzzle: Vector3, m: Dictionary, side: float) -> void:
     var swerving: bool = absf(run.car_vx) > float(Game.CFG.swerve_speed)
     if randf() < float(m.hit_chance) * (float(m.swerve_dodge) if swerving else 1.0):
-        run._tracer(muzzle, Vector3(run.car_x + 0.95 * side, randf_range(0.7, 1.3), randf_range(-1.6, 1.8)), Color("ff9a6b"))
+        run._tracer(muzzle, Vector3(run.car_x + (run.size.wide - 0.05) * side, randf_range(0.7, 1.3), randf_range(run.size.hold[0] + 0.6, run.size.hold[1] - 0.6)), Color("ff9a6b"))
         run._hurt(float(m.round), "gunfire", side)
         run._hurt_cargo(float(m.cargo_per_hit), float(m.cargo_per_hit))
         Sfx.play("bullet_glass" if rng.randf() < 0.25 else "bullet_metal", 0.1, 0.04)

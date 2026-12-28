@@ -337,7 +337,7 @@ func _draw_threats() -> void:
                 for i in range(4): draw_rect(Rect2(x - 34.0 + i * 2.0, y1 + 34.0 - i * 13.0, 68.0 - i * 4.0, 12.0), Color(RED, (0.42 - 0.08 * i) * blink))
             draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 27), c + Vector2(9, 27), c + Vector2(0, 18)]), Color(RED, blink))
             _threat_badge(c, e, blink)
-            _text(c + Vector2(22, 6), "%d m" % int(maxf(0.0, e.along - 2.6)), 16, Color(CREAM, blink))
+            _text(c + Vector2(22, 6), "%d m" % int(maxf(0.0, e.along - run.size.solid)), 16, Color(CREAM, blink))
         else:
             var y: float = lerpf(y0, y1 - 40.0, clampf((e.along + 4.0) / 9.0, 0.0, 1.0))
             while taken.has("%s%d" % [e.side, int(y / 40.0)]): y += 40.0

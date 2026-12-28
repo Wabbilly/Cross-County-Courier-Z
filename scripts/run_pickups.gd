@@ -99,7 +99,7 @@ func tick(dt: float, v: float) -> void:
         n.position.z += v * dt
         it.body.rotation.y = spin * 1.6
         it.body.position.y = UP + sin(spin * 3.0) * 0.06
-        if run.over == "" and absf(n.position.z) < 2.6 and absf(n.position.x - run.car_x) < float(Game.CFG.pickups.reach):
+        if run.over == "" and absf(n.position.z) < run.size.solid and absf(n.position.x - run.car_x) < float(Game.CFG.pickups.reach) + run.size.extra:
             _take(it)
             it.kind = ""
         elif n.position.z > 30.0:

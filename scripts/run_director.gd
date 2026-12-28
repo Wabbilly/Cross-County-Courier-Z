@@ -113,8 +113,8 @@ func ahead() -> float:
     var v: float = maxf(4.0, run.road_v())
     var out: float = run.hazards.ahead_secs()
     for z in run.zs:
-        if z.has("veh") or z.z > 0.0 or (_crew_only() and z.x > run.car_x and z.from != "F"): continue      # (the gunner sees to those on his side)
-        out = minf(out, _secs_off(-float(z.z), z.x > run.car_x, float(z.k) if z.from != "F" else 1.0, v))
+        if z.has("veh") or z.z > 0.0 or (_crew_only() and run.guns.covers(z.x) and z.from != "F"): continue      # (the gunner sees to those on his side)
+        out = minf(out, _secs_off(-float(z.z), run.guns.covers(z.x), float(z.k) if z.from != "F" else 1.0, v))
     var rate: float = float(Game.CFG.small_rate) * run.threat_n
     out = minf(out, (maxf(0.0, run.spawn_small) + (0.5 if _crew_only() else 0.0)) / maxf(0.01, rate) + _secs_off(150.0, true, 0.6, v))
     for k in EVENTS: if _event(k).due() >= run.prog: out = minf(out, (_event(k).due() - run.prog) / run.mi_per_sec)

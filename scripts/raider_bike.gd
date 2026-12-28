@@ -55,7 +55,7 @@ func danger_lanes() -> Array: return [run._nearest_lane(x)] if st == "aim" and s
 func _place() -> Vector2:
     if waiting: return Vector2(side * (float(c.gap) - 0.4 + (number % 2) * 1.5), back_of_car() + 6.0 + number * 3.4)
     var p: Array = ev.C.pack.places[clampi(row, 0, 2)]
-    return Vector2(side * (float(c.gap) + float(p[0])), float(p[1]) + (back_of_car() - HALF_CAR if float(p[1]) > 2.0 else 0.0))
+    return Vector2(side * (float(c.gap) + float(p[0])), float(p[1]) + (back_of_car() - half_car if float(p[1]) > 2.0 else 0.0))
 
 # Goes to a spot without riding through the car or another bike: past the car only with room beside it, across its lane only well clear.
 func ride(want_x: float, want_z: float, dt: float, v: float, close := 12.0, fall := 10.0) -> void:
@@ -65,14 +65,14 @@ func ride(want_x: float, want_z: float, dt: float, v: float, close := 12.0, fall
     var tail := back_of_car()
     var here := signf(dx) if dx != 0.0 else side
     var behind := z > tail + 1.8
-    var front := z < -HALF_CAR - 2.2
+    var front := z < -half_car - 2.2
     if not behind and not front:      # beside the car: it stays on its side of it
         if signf(goal) != here or absf(goal) < room:
             want_x = run.car_x + here * (room + 0.3)
             if absf(goal) >= room: want_z = tail + 4.0      # it has to get across: it drops back first
     elif absf(dx) < room or signf(goal) != here:      # in the car's lane: not past it until it is out of the way
         if behind and want_z < tail + 2.0: want_z = tail + 3.6
-        elif front and want_z > -HALF_CAR - 2.5: want_z = minf(z, -HALF_CAR - 5.0)
+        elif front and want_z > -half_car - 2.5: want_z = minf(z, -half_car - 5.0)
     if pack:
         for o in pack.bikes:
             if o == self or absf(o.x - x) > 1.5 or absf(o.z - z) > 3.0: continue
@@ -216,7 +216,7 @@ func _wind(dt: float, v: float) -> void:      # the pillion winds up; for the ba
 func _bat() -> void:
     if absf(run.car_x - x) < float(c.reach) + 0.6 and absf(z) < 3.0:
         struck = true
-        run._hurt(float(c.bat), run._side_source(clampf(z, -2.4, 2.4)), side)
+        run._hurt(float(c.bat), run.size.side_source(clampf(z, -2.4, 2.4)), side)
         Sfx.play("bat_hit", 0.08)
         run._say("BAT · RAM THE BIKE", 1.8)
 
@@ -253,7 +253,7 @@ func _ahead(dt: float, v: float) -> void:
     if since < float(P.aim) * 0.45: steer_to(run.car_x, float(P.track), dt)
     else: vx = move_toward(vx, 0.0, 30.0 * dt)
     drive_to(far, 6.0, 6.0, v + float(c.surge), dt, v)
-    _mark(x, -HALF_CAR - 5.0, z + 1.5)
+    _mark(x, -half_car - 5.0, z + 1.5)
     if rig: EnemyParts.swing(rig, "rest", "throw_back", since / float(P.aim))
     if at > 0.0: return
     if rig: EnemyParts.swing(rig, "throw_back", "throw_forward", 1.0)
@@ -278,7 +278,7 @@ func _mark(at_x: float, from_z: float, to_z: float) -> void:
 # ---------- tailgating: the pillion jumps onto the trunk
 func _tail(dt: float, v: float) -> void:
     var P: Dictionary = ev.C.pack
-    var tail := HALF_CAR + float(P.leap_from) if run.trailer == null else back_of_car() + float(P.leap_from)
+    var tail := half_car + float(P.leap_from) if run.trailer == null else back_of_car() + float(P.leap_from)
     ride(run.car_x, tail, dt, v)
     if st == "tail":
         if z < tail + 1.0 and absf(x - run.car_x) < 0.8:
@@ -293,7 +293,7 @@ func _tail(dt: float, v: float) -> void:
     for p in people:
         if p.alive and not p.is_driver(): man = p
     if man == null: return _settle_down()
-    ev.board(self, man, absf(x - run.car_x) < float(P.leap_reach) and absf(run.car_vx) < float(Game.CFG.swerve_speed) * 0.75 and z < tail + 2.2)
+    ev.board(self, man, absf(x - run.car_x) < float(P.leap_reach) + run.size.extra and absf(run.car_vx) < float(Game.CFG.swerve_speed) * 0.75 and z < tail + 2.2)
     fury = true      # the rider is on his own now
     drop = randf_range(5.0, 9.0)
     drop_x = randf_range(-3.0, 3.0)
@@ -372,7 +372,7 @@ func _fury(dt: float, v: float) -> void:
             steer_to(run.car_x + side * float(m.reach), 9.0, dt, 60.0)
             drive_to(0.2, 5.0, 5.0, v + float(c.surge), dt, v)
             if absf(x - run.car_x) < float(m.reach) + 0.25 and absf(z) < 2.8:
-                run._hurt(float(m.hit), run._side_source(clampf(z, -2.4, 2.4)), side)
+                run._hurt(float(m.hit), run.size.side_source(clampf(z, -2.4, 2.4)), side)
                 Sfx.play("bat_hit", 0.1, 0.0, 0.85)
                 run._say("KICKED · RAM THE BIKE", 1.6)
                 go_to("rest", randf_range(float(m.every[0]), float(m.every[1])))
@@ -387,16 +387,16 @@ func _touch(_dt: float, v: float) -> void:
     var dx: float = x - run.car_x
     var closing: float = v - own      # how fast the car gains on it
     var tail := back_of_car()
-    if absf(dx) < 1.25 and z < -HALF_CAR + 0.3 and z > -HALF_CAR - 1.3 and closing > 2.5:      # it is in front and gets run into
+    if absf(dx) < run.size.wide + 0.25 and z < -half_car + 0.3 and z > -half_car - 1.3 and closing > 2.5:      # it is in front and gets run into
         crash("head" if rig and rig.facing < 0.0 else "rear", closing)
         return
-    if absf(dx) < 1.15 and z > tail - 0.3 and z < tail + 1.25:      # on the tail: if the car brakes hard he cannot stop in time
+    if absf(dx) < run.size.wide + 0.15 and z > tail - 0.3 and z < tail + 1.25:      # on the tail: if the car brakes hard he cannot stop in time
         if -closing > float(ev.C.crash.tail_speed): crash("tail", -closing)
         else:
             z = tail + 1.25
             own = minf(own, v)
         return
-    if z < -HALF_CAR - 0.8 or z > tail + 0.8 or absf(dx) >= float(c.contact): return
+    if z < -half_car - 0.8 or z > tail + 0.8 or absf(dx) >= float(c.contact): return
     var away := signf(dx) if dx != 0.0 else side
     if run.car_vx * away > float(Game.CFG.swerve_speed) * float(c.swerve_kill): crash("head" if rig and rig.facing < 0.0 else "side", absf(run.car_vx) + absf(closing) * 0.5)
     else:      # anything gentler just shoulders it away
@@ -410,7 +410,7 @@ func crash(how: String, hard: float) -> void:
     fall_how = {"side": "ram", "rear": "over", "head": "over", "tail": "over"}[how]
     crash_how = how
     crash_hard = clampf(hard / float(K.full_at), 0.5, 1.4) if how != "head" else 1.4
-    var source: String = {"side": run._side_source(clampf(z, -2.4, 2.4)), "rear": "ram", "head": "ram", "tail": "rear"}[how]
+    var source: String = {"side": run.size.side_source(clampf(z, -2.4, 2.4)), "rear": "ram", "head": "ram", "tail": "rear"}[how]
     run._hurt(float(c.swerve_cost) * (1.6 if how == "head" else 1.0), source, away)
     ev.dent(source, "L" if away < 0.0 else "R", float(K.dent) * crash_hard)
     ev.pause_t = float(K.pause) * crash_hard

@@ -77,14 +77,14 @@ func tick(dt: float, v: float) -> void:
         drums.position.z += v * dt
         tg.z = drums.position.z
         tg.x = drums.position.x
-        if run.over == "" and absf(drums.position.z) < 3.2 and absf(drums.position.x - run.car_x) < 1.9: blow()      # driven into
+        if run.over == "" and absf(drums.position.z) < run.size.solid + 0.6 and absf(drums.position.x - run.car_x) < run.size.wide + 0.9: blow()      # driven into
         elif drums.position.z > 6.0: _forget()
     var gone := true
     for b in blockers:
         var n: Node3D = b.node
         n.position.z += v * dt
         if b.hit: _fly(b, dt)
-        elif run.over == "" and absf(n.position.z) < 2.6 + b.depth and absf(n.position.x - run.car_x) < 1.0 + b.half: _crash(b, v)
+        elif run.over == "" and absf(n.position.z) < run.size.solid + b.depth and absf(n.position.x - run.car_x) < run.size.wide + b.half: _crash(b, v)
         if n.position.z < 40.0:
             gone = false
     if gone:
@@ -110,7 +110,7 @@ func _crash(b: Dictionary, v: float) -> void:
     run._say("HIT THE ROADBLOCK", 1.6)
     Sfx.play("crash")
     Sfx.play("glass_shatter", 0.08, 0.2)
-    var at: Vector3 = run.bend.point(Vector3(clampf(n.position.x, run.car_x - 0.8, run.car_x + 0.8), 0.7, -2.4))
+    var at: Vector3 = run.bend.point(run.size.nose(run.car_x, n.position.x, 0.7))
     Fx.sparks(run, at, v, 46)
     for i in range(16):      # dust, rust and bits of glass
         var bit := i % 2 == 0

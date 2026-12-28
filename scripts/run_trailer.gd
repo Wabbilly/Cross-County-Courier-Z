@@ -5,14 +5,16 @@ extends Node3D
 # What it looks like goes by the job's trailer type and load (CFG.trailers); the models are tools/scenery_pipeline/models_cargo.py.
 # Sizes along the road are measured from the car's centre, like everything else in a run (scripts/run.gd).
 
-const BALL := 3.12             # the tow ball behind the car's centre
-const AXLE := 4.6              # the trailer's wheels behind the ball
-const Z0 := 3.9                # its sides, front and back: what a zombie can hang on to
-const Z1 := 9.3
+const AXLE := 4.6              # its wheels behind the tow ball
+const FROM := 0.78             # its sides behind the ball, front and back: what a zombie can hang on to
+const TO := 6.18
 const WHEELS := [Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE - 0.45)), Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE + 0.45)),
     Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE - 0.45)), Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE + 0.45))]
 
 var run: Node
+var ball := 3.12               # the car's tow ball behind its centre (CarSize)
+var z0 := 3.9                  # and from there, where its sides begin and end
+var z1 := 9.3
 var axle_x := 0.0
 var job: Dictionary = {}
 var look: Dictionary = {}
@@ -26,7 +28,10 @@ var worn := -1.0               # how worn it is drawn now
 func setup(r: Node) -> void:
     run = r
     axle_x = r.car_x
-    position = Vector3(r.car_x, 0.0, BALL)
+    ball = r.size.ball
+    z0 = ball + FROM
+    z1 = ball + TO
+    position = Vector3(r.car_x, 0.0, ball)
     job = Game.slot_job("trailer")
     look = look_of(job)
     variant = variant_of(job)
@@ -96,7 +101,7 @@ func _wear() -> void:
 
 # Call after the car has moved. v = how fast the road goes by.
 func tick(dt: float, v: float) -> void:
-    var ball_x: float = run.car_x + BALL * sin(run.rig.rotation.y)
+    var ball_x: float = run.car_x + ball * sin(run.rig.rotation.y)
     axle_x += (ball_x - axle_x) * minf(1.0, maxf(v, 6.0) / AXLE * dt)
     axle_x = clampf(axle_x, ball_x - AXLE * 0.6, ball_x + AXLE * 0.6)
     position.x = ball_x
@@ -111,4 +116,4 @@ func tick(dt: float, v: float) -> void:
 
 # Where the middle of the trailer is across the road, at a point along it.
 func x_at(z: float) -> float:
-    return position.x + sin(rotation.y) * (z - BALL)
+    return position.x + sin(rotation.y) * (z - ball)

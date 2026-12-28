@@ -14,11 +14,10 @@ extends Node3D
 # All three count on the straight road of the rules, like the car: x across, -z ahead.
 
 const LANES := [-5.55, -1.85, 1.85, 5.55]
-const SIDE := 1.0               # half the car's width, as everywhere in a run
-const NOSE := 2.6               # and half its length
 const FLAT := Vector3(1, 0, 1)
 
 var run: Node
+var S: CarSize                  # how big the car is
 var C: Dictionary = Game.CFG.hazards
 var rng := RandomNumberGenerator.new()      # what lies where
 var dice := RandomNumberGenerator.new()     # how it flies: looks only
@@ -36,6 +35,7 @@ var met_with := {"big": 0, "small": 0, "crash": 0, "bump": 0, "scrape": 0, "blow
 
 func setup(r: Node) -> void:
     run = r
+    S = run.size
     mpm = run.scenery.metres_per_mile
     rng.seed = hash("road %s>%s#%d" % [run.run.stops[0], run.run.to, int(Game.state.runs)])
     for i in range(3): sheets.append(_sheet("shrapnel_%d" % (i + 1)))
@@ -415,7 +415,7 @@ func tick(dt: float, v: float) -> void:
             else:
                 p.z += v * dt
                 p.node.position.z = p.z
-                if p.z + p.near > -NOSE and p.z + p.far < 10.0: _touch(g, p, v)
+                if p.z + p.near > -S.solid and p.z + p.far < 10.0: _touch(g, p, v)
         if g.drums: _stand(g, v, dt)
         if g.big and not g.passed and g.parts.all(func(p): return p.hit or not p.big or p.z + p.far > 3.0):
             g.passed = true
@@ -436,11 +436,11 @@ func _take(g: Dictionary) -> void:
 
 # ---------- the car meets something
 func _touch(g: Dictionary, p: Dictionary, v: float) -> void:
-    if run.trailer and p.big and p.z + p.near > RunTrailer.Z0 and p.z + p.far < RunTrailer.Z1: _behind(p, v)
-    if p.hit or p.has("done") or p.z + p.far > NOSE: return
-    var s := span(p.corners, -NOSE - p.z, NOSE - p.z)
+    if run.trailer and p.big and p.z + p.near > run.trailer.z0 and p.z + p.far < run.trailer.z1: _behind(p, v)
+    if p.hit or p.has("done") or p.z + p.far > S.solid: return
+    var s := span(p.corners, -S.solid - p.z, S.solid - p.z)
     if s.x > s.y: return
-    var over := minf(run.car_x + SIDE, p.x + s.y) - maxf(run.car_x - SIDE, p.x + s.x)
+    var over := minf(run.car_x + S.wide, p.x + s.y) - maxf(run.car_x - S.wide, p.x + s.x)
     if over <= 0.0:
         p.beside = true      # alongside: from here it is the car's side that touches it, unless more of it stands before the nose
         return
@@ -449,8 +449,8 @@ func _touch(g: Dictionary, p: Dictionary, v: float) -> void:
     else: _crash(g, p, over, v)
 
 func _before(p: Dictionary) -> float:      # how much of it stands right before the car's nose, metres across
-    var s := span(p.corners, -NOSE - p.z - 1.2, -NOSE - p.z + 0.4)
-    return 0.0 if s.x > s.y else minf(run.car_x + SIDE, p.x + s.y) - maxf(run.car_x - SIDE, p.x + s.x)
+    var s := span(p.corners, -S.solid - p.z - 1.2, -S.solid - p.z + 0.4)
+    return 0.0 if s.x > s.y else minf(run.car_x + S.wide, p.x + s.y) - maxf(run.car_x - S.wide, p.x + s.x)
 
 func _fast() -> float: return clampf(run.speed / Game.top_speed(), 0.0, 1.0)
 
@@ -468,8 +468,8 @@ func _crash(g: Dictionary, p: Dictionary, over: float, v: float) -> void:
     run._hurt(float(T.health) * share * lerpf(1.0, Game.ram_factor(), 0.5) * lerpf(float(H.slowest), 1.0, fast), "wreckage", p.x - run.car_x)
     run.speed *= lerpf(1.0, float(T.keep), fast * share)
     run._hurt_cargo(float(T.cargo) * fast * share, float(T.cargo) * fast * share)
-    var at: Vector3 = run.bend.point(Vector3(clampf(p.x, run.car_x - 0.8, run.car_x + 0.8), 0.7, -2.4))
-    _sound(T.of, 1.0, Vector3(p.x, 0.6, -2.4), true)
+    var at: Vector3 = run.bend.point(S.nose(run.car_x, p.x, 0.7))
+    _sound(T.of, 1.0, Vector3(p.x, 0.6, 0.2 - S.solid), true)
     if T.of == "metal": Fx.sparks(run, at, v, 46)
     _burst(p, at, 12, v)
     _scatter(p, at, 5, v)
@@ -484,21 +484,21 @@ func _scrape(p: Dictionary, s: Vector2, over: float, v: float) -> void:
     spark_t = 0.09
     grace = maxf(grace, float(C.hit.slide))
     met_with.scrape += 1
-    var along := clampf(p.z + (p.near + p.far) / 2.0, -2.0, 2.0)
-    run._hurt(float(C.hit.scrape) * _fast(), run._side_source(along), side)
+    var along := clampf(p.z + (p.near + p.far) / 2.0, 0.6 - S.solid, S.solid - 0.6)
+    run._hurt(float(C.hit.scrape) * _fast(), run.size.side_source(along), side)
     if run.over == "": run.speed *= lerpf(1.0, float(C.hit.rub), _fast())
     for z in run.zs: if z.st == "grab" and z.side == side: run._kill(z, true, "ram", side)
     run.feel.shake(0.16)
-    Fx.sparks(run, run.bend.point(Vector3(run.car_x + side * 1.05, 0.7, along)), v, 14)
-    Sfx.play("bike_scrape", 0.1, 0.3, 0.8, Vector3(run.car_x + side, 0.7, along))
-    if p.thing.of == "metal": Sfx.play("ram_metal", 0.12, 0.5, 1.2, Vector3(run.car_x + side, 0.7, along))
+    Fx.sparks(run, run.bend.point(Vector3(run.car_x + side * (S.wide + 0.05), 0.7, along)), v, 14)
+    Sfx.play("bike_scrape", 0.1, 0.3, 0.8, Vector3(run.car_x + side * S.wide, 0.7, along))
+    if p.thing.of == "metal": Sfx.play("ram_metal", 0.12, 0.5, 1.2, Vector3(run.car_x + side * S.wide, 0.7, along))
 
 # Over or through something small: it hops off, and that is nearly all.
 func _bump(p: Dictionary, s: Vector2, v: float) -> void:
     var T: Dictionary = p.thing
     if T.has("low"):      # only a wheel falls into it
         var wheel := false
-        for w in [-0.84, 0.84]: wheel = wheel or p.x + s.y > run.car_x + w + 0.02 and p.x + s.x < run.car_x + w - 0.02
+        for w in [-S.out, S.out]: wheel = wheel or p.x + s.y > run.car_x + w + 0.02 and p.x + s.x < run.car_x + w - 0.02
         if not wheel: return
     var fast := _fast()
     var away := signf(p.x - run.car_x) if absf(p.x - run.car_x) > 0.15 else (1.0 if dice.randf() < 0.5 else -1.0)
@@ -514,15 +514,15 @@ func _bump(p: Dictionary, s: Vector2, v: float) -> void:
         run._hurt(float(T.health) * lerpf(1.0, Game.ram_factor(), 0.5) * lerpf(float(C.hit.slowest), 1.0, fast), "junk", p.x - run.car_x)
         run._hurt_cargo(float(T.cargo) * fast, float(T.cargo) * fast)
         run.speed *= lerpf(1.0, float(T.keep), fast)
-    var at: Vector3 = run.bend.point(Vector3(clampf(p.x, run.car_x - 0.9, run.car_x + 0.9), 0.4, -2.5))
-    _sound(T.of, 0.55 + float(T.weight), Vector3(p.x, 0.4, -2.4), false)
+    var at: Vector3 = run.bend.point(Vector3(clampf(p.x, run.car_x - S.wide + 0.1, run.car_x + S.wide - 0.1), 0.4, 0.1 - S.solid))
+    _sound(T.of, 0.55 + float(T.weight), Vector3(p.x, 0.4, 0.2 - S.solid), false)
     _burst(p, at, 5, v)
     if T.of in ["wood", "junk"]: _scatter(p, at, 3, v)
 
 # The trailer in tow catches one that the car got past.
 func _behind(p: Dictionary, v: float) -> void:
-    var z := clampf(p.z + (p.near + p.far) / 2.0, RunTrailer.Z0, RunTrailer.Z1)
-    var s := span(p.corners, RunTrailer.Z0 - p.z, RunTrailer.Z1 - p.z)
+    var z := clampf(p.z + (p.near + p.far) / 2.0, run.trailer.z0, run.trailer.z1)
+    var s := span(p.corners, run.trailer.z0 - p.z, run.trailer.z1 - p.z)
     var x: float = run.trailer.x_at(z)
     if s.x > s.y or minf(x + 1.05, p.x + s.y) - maxf(x - 1.05, p.x + s.x) < 0.12: return
     var away := 1.0 if p.x + (s.x + s.y) / 2.0 > x else -1.0
@@ -673,7 +673,7 @@ func _stand(g: Dictionary, v: float, dt: float) -> void:
     var at: Vector3 = g.drums.position + Vector3(0, 0, v * dt)
     g.drums.position = at
     if not g.tg.is_empty(): g.tg.z = at.z
-    if run.over == "" and absf(at.z) < NOSE + 0.6 and absf(at.x - run.car_x) < SIDE + 0.8: blow(g)      # driven into
+    if run.over == "" and absf(at.z) < S.solid + 0.6 and absf(at.x - run.car_x) < S.wide + 0.8: blow(g)      # driven into
     elif at.z > 6.0: _forget(g)
 
 func shot(tg: Dictionary, amount: float) -> void:      # a round hit it (scripts/run_raiders.gd passes it on)
@@ -714,7 +714,7 @@ func blast(at: Vector3, reach: float, o := {}) -> int:
         if g.drums and (g.drums.position * FLAT).distance_to(at * FLAT) < fuel: blow(g)
     return n + run.roadblock.blast(at, reach, run._nearest_lane(o.line) if o.has("line") else -1, fuel)
 
-func _in_line(p: Dictionary, x: float) -> bool: return p.big and p.x + p.wide.y > x - SIDE - 0.4 and p.x + p.wide.x < x + SIDE + 0.4      # does it stand in the way of a car that drives there?
+func _in_line(p: Dictionary, x: float) -> bool: return p.big and p.x + p.wide.y > x - S.wide - 0.4 and p.x + p.wide.x < x + S.wide + 0.4      # does it stand in the way of a car that drives there?
 
 func away_from(p: Dictionary, at: Vector3) -> float:      # metres from a point to the nearest edge of it, on the ground; 0 = the point is in it
     var s: Array = RoadProp.info(p.id).solid
@@ -825,20 +825,20 @@ func danger(d: Array) -> void:
         var over := [0.0, 0.0, 0.0, 0.0]      # what getting across to that lane costs
         var mine := false
         for p in g.parts:
-            if p.hit or p.z + p.near < -float(C.ai.look) * (1.0 if p.big else 0.5) or p.z + p.far > (_tail() if p.big else 3.4): continue
-            var to_it := maxf(0.0, -(p.z + p.near) - NOSE - (float(C.barrel.before) + 1.0 if g.drums else 0.0))
-            mine = mine or p.big and p.x + p.wide.y > run.car_x - SIDE - 0.25 and p.x + p.wide.x < run.car_x + SIDE + 0.25
+            if p.hit or p.z + p.near < -float(C.ai.look) * (1.0 if p.big else 0.5) or p.z + p.far > (_tail() if p.big else S.solid + 0.8): continue
+            var to_it := maxf(0.0, -(p.z + p.near) - S.solid - (float(C.barrel.before) + 1.0 if g.drums else 0.0))
+            mine = mine or p.big and p.x + p.wide.y > run.car_x - S.wide - 0.25 and p.x + p.wide.x < run.car_x + S.wide + 0.25
             for l in range(4):
                 var x: float = LANES[l]
-                if p.x + p.wide.y > x - 1.25 and p.x + p.wide.x < x + 1.25:
+                if p.x + p.wide.y > x - S.wide - 0.25 and p.x + p.wide.x < x + S.wide + 0.25:
                     if p.big: shut[l] = true
                     else: d[l] += float(C.ai.small)
-                elif p.big and p.x + p.wide.y > minf(x, run.car_x) - 1.25 and p.x + p.wide.x < maxf(x, run.car_x) + 1.25:
+                elif p.big and p.x + p.wide.y > minf(x, run.car_x) - S.wide - 0.25 and p.x + p.wide.x < maxf(x, run.car_x) + S.wide + 0.25:
                     if to_it < v * 0.35: over[l] = 100.0
                     elif to_it < v * (float(C.ai.turn) + absf(x - run.car_x) / float(C.ai.across)): over[l] = maxf(over[l], 50.0)
         for l in range(4): d[l] += 100.0 if shut[l] else (minf(over[l], 50.0) if mine else over[l])
 
-func _tail() -> float: return RunTrailer.Z1 + 1.0 if run.trailer else 3.4      # so far behind the car's middle one no longer matters
+func _tail() -> float: return run.trailer.z1 + 1.0 if run.trailer else S.solid + 0.8      # so far behind the car's middle one no longer matters
 
 # Where the car may be thrown while something hangs on it: never into what lies beside it or right ahead.
 func hold(to: float) -> float:
@@ -846,8 +846,8 @@ func hold(to: float) -> float:
         if g.get("unseen", false): continue
         for p in g.parts:
             if not p.big or p.hit or p.z + p.near < -run.road_v() * float(C.ai.hold) - 8.0 or p.z + p.far > _tail(): continue
-            var a: float = p.x + p.wide.x - SIDE - 0.35
-            var b: float = p.x + p.wide.y + SIDE + 0.35
+            var a: float = p.x + p.wide.x - S.wide - 0.35
+            var b: float = p.x + p.wide.y + S.wide + 0.35
             if run.car_x <= a: to = minf(to, a)
             elif run.car_x >= b: to = maxf(to, b)
             elif not g.open.is_empty():      # it is in the way: out into the nearest free lane

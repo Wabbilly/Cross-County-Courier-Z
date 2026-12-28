@@ -47,7 +47,8 @@ func setup(r: Node) -> void:
     tire = _puffs(int(F.smoke.amount), 0.7, 2.2, 2.2)
     tire.color = Color(0.86, 0.86, 0.88)
     for side in [-1.0, 1.0]:      # nitrous: a blue-white tongue out of each tailpipe
-        var f := Fx.fire(run.rig.body, Vector3(-2.95, 0.34, side * 0.62), 0.22)
+        var pipe: Vector3 = run.rig.car.size.pipes
+        var f := Fx.fire(run.rig.body, Vector3(pipe.x, pipe.y, side * pipe.z), 0.22)
         (f.mesh as QuadMesh).material.billboard_keep_scale = false      # (all of one size)
         f.amount = 14
         f.lifetime = 0.16
@@ -73,7 +74,7 @@ func setup(r: Node) -> void:
 func _puffs(amount: int, life: float, small: float, grow_to: float) -> CPUParticles3D:
     var p := Fx.cloud(self, Vector3.ZERO, small, amount)
     p.lifetime = life
-    p.emission_box_extents = Vector3(0.85, 0.05, 0.2)
+    p.emission_box_extents = Vector3(run.size.out + 0.01, 0.05, 0.2)
     p.spread = 16.0
     p.gravity = Vector3(0, 0.8, 0)
     var grow := Curve.new()
@@ -98,14 +99,15 @@ func _lamps() -> void:
     lamp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     lamp_mat.albedo_texture = Fx.puff_material().albedo_texture
     lamp_mat.albedo_color = Color(1.0, 0.12, 0.05)
+    var L: Dictionary = run.rig.car.size.lamps
     for side in [-1.0, 1.0]:
         var m := MeshInstance3D.new()
         var q := QuadMesh.new()
-        q.size = Vector2(float(F.lamp.size[0]), float(F.lamp.size[1]))
+        q.size = L.size
         m.mesh = q
         m.material_override = lamp_mat
         m.rotation.y = -PI / 2.0
-        m.position = Vector3(float(F.lamp.at[0]), float(F.lamp.at[1]), side * float(F.lamp.at[2]))
+        m.position = Vector3(L.at.x, L.at.y, side * L.at.z)
         m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         m.visible = false
         run.rig.body.add_child(m)
@@ -203,7 +205,7 @@ func tick(dt: float, v: float, braking: float) -> void:
     # ----- tires
     var hard: bool = absf(vx) > float(Game.CFG.swerve_speed) * 1.05 and absf(side_g) > 6.0
     var locked := braking > 0.7 and v > 14.0
-    var wheels := Vector3(run.car_x + yaw * 1.45, 0.12, 1.5)
+    var wheels := Vector3(run.car_x + yaw * run.size.rear, 0.12, run.size.rear + 0.05)
     dust.emitting = off and v > 5.0
     if dust.emitting:
         var c: Color = run.scenery.ground_under_car().lightened(0.5)
@@ -218,7 +220,7 @@ func tick(dt: float, v: float, braking: float) -> void:
     if (hard or locked) and not off and metres - skid_at > 0.8:
         var long := minf(metres - skid_at, 2.0) + 0.15
         skid_at = metres
-        for side in [-1.0, 1.0]: mark(run.car_x + yaw * 1.45 + side * 0.84, 1.45, long, -atan2(vx, maxf(v, 1.0)))
+        for side in [-1.0, 1.0]: mark(run.car_x + yaw * run.size.rear + side * run.size.out, run.size.rear, long, -atan2(vx, maxf(v, 1.0)))
     # ----- lamps, flames, air
     for l in lamps: l.visible = braking > 0.08 and not Game.zone_torn("bumpR")
     lamp_mat.albedo_color.a = clampf(0.55 + braking * 0.45, 0.0, 1.0)

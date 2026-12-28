@@ -37,6 +37,14 @@ const CAR := {
         "far_side": ["Boost_Button", "Bumper_Rear", "Crew_Driver", "DoorHole_FL", "DoorHole_RL", "Door_FL", "Door_RL", "Driver_Ha", "FX_BeltLoose", "Fender_FL", "Quarter_RL", "Rim", "Shifter", "Steering_Wheel", "TowHitch", "Wheel_", "Wiper_L"],
         "gun_hides": {"shoulder": [], "seat": ["Crew_Gunner_Upper", "Front_"]}},
 
+    # ---------- how big it is on the road (scripts/car_size.gd). Everything a run measures against the car goes by the first two: what hits it, what hangs on it, how close a raider comes. Metres from its middle; along the road the front is minus
+    #   wide, long = half its width, half its length from bumper to bumper; sides = along its side, where the front fender ends, the front door, the rear door (what hits there: "side_front", "side_mid_front", "side_mid_rear", "side_rear" in CFG.damage);
+    #   ball = its tow ball; tires = how far out they stand, the front ones, the rear ones; tumble = half its width and height when it rolls over;
+    #   hull = the boxes bodies land on (size, middle); trunk = where a raider lies who jumped on (aside, how high, how far back); pipes = its tailpipes, lamps = its brake lights and their glow's size (both in car space, the gun side's)
+    "size": {"wide": 1.0, "long": 2.9, "sides": [-1.0, 0.2, 1.2], "ball": 3.12, "tires": [0.84, -1.5, 1.45], "tumble": [0.95, 0.72],
+        "hull": [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]], "trunk": [0.42, 1.12, 1.75],
+        "pipes": Vector3(-2.95, 0.34, 0.62), "lamps": {"at": Vector3(-2.83, 0.71, 0.5), "size": Vector2(0.75, 0.3)}},
+
     # ---------- what it carries: its cargo spots, in the order the screens list them. The id is what a job calls the spot it rides in
     #   takes = what fits there: a "trailer", "goods", a "person"; opens = the lid that stands open in the garage while you look into it
     #   parts = every part of the model that lies there, shows = which of them for what is on board: goods ("item"), a passenger who needs help or one who shoots
@@ -74,13 +82,18 @@ const CAR := {
     "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"zone": "lid", "turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
         "Door_RL": {"zone": "dRL", "turn": Vector3(0, -PI / 3.0, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035, "behind": "DoorHole_RL",
             "light": {"at": Vector3(-0.35, 1.3, -0.5), "turn": Vector3(-38, 90, 0), "color": "ffe2b0", "energy": 3.2, "angle": 62.0, "range": 1.7}}},
-    "engine": {"lid": "Hood", "bay": "EngineBay", "smoke": Vector3(1.75, 1.02, 0.0)},      # what covers it, what is hidden with it while that is shut, and where it smokes
+    "engine": {"lid": "Hood", "bay": "EngineBay", "smoke": Vector3(1.75, 1.02, 0.0), "fire": Vector3(1.75, 1.0, 0.0), "column": Vector3(1.5, 0.9, 0.0)},      # what covers it, what is hidden with it while that is shut, where it smokes; of a wreck, where the fire is and the thick smoke
 
     # ---------- guns
     # The machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.
+    # kind = how it is mounted. "side": in the gun-side window, on a rail along the door; it reaches one side of the car, front and back, and what comes for the gunner comes to that side.
+    # swing = how far it turns in your hands, from straight out (radians: back, and forward along the car); back = how far past straight out the AI gunner swings to the rear; cross = stowed, its line crosses the middle of the car's lane this far ahead;
+    # from = where its rounds count as leaving (how far out, how high); rest = and how far along the road while it is stowed; rail = in your hands it slides this much with your aim, but no further forward and back than; ends = where it is parked when it is empty;
+    # brass = where it throws its cases out (how far out, how high, behind its mount)
     # grips = the two behind the pitch pivot (the gun side's, the other is its mirror image); pivot = how high that pivot is and how far out from the middle of the car; sink = how far the grips may come below their place when it aims down;
     # tip = its muzzle ahead of the pitch pivot; hot = where its barrel glows: middle, and how much thicker than the glow was made (a 0.64 m tube, 0.02 thin); flash = the flash's middle, ahead of the muzzle
-    "gun": {"grips": [-0.305, 0.005, 0.042], "pivot": [1.1, 1.04], "sink": -0.02,
+    "gun": {"kind": "side", "swing": [-1.3, 1.5], "back": 1.35, "cross": 18.0, "from": [1.12, 1.18], "rest": -0.6, "rail": [0.75, -0.35, 1.0], "ends": [-0.95, 0.6], "brass": [0.95, 1.12, 0.1],
+        "grips": [-0.305, 0.005, 0.042], "pivot": [1.1, 1.04], "sink": -0.02,
         "tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
     # The guns beside the headlights. run = how far the barrels slide, as exported (shut) to out; tip = each tier's muzzle ahead of the gun's own pivot; twin = half the gap between T4's two barrels;
     # glow = their light on the road, and muzzle = where rounds leave a car without the model, both on the gun side (the other is its mirror image)

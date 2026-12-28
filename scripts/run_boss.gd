@@ -540,8 +540,8 @@ func _swing(dt: float, v: float) -> void:
         var to: float = clampf(run.car_x + float(act_data.side) * float(S.line), -keep, keep)
         hauler.steer_to(to, float(C.drive.lateral) * 1.9, dt)
         var clear: bool = absf(hauler.x - run.car_x) > 3.1
-        hauler.drive_to(-NOSE_() - float(S.along) - BossHauler.TAIL if clear else hauler.stand_at_gap(8.0), dt, v, 12.0, 11.0)
-        if clear and hauler.tail_z() > -NOSE_() - float(S.along) - 1.2:
+        hauler.drive_to(-run.size.solid - float(S.along) - BossHauler.TAIL if clear else hauler.stand_at_gap(8.0), dt, v, 12.0, 11.0)
+        if clear and hauler.tail_z() > -run.size.solid - float(S.along) - 1.2:
             act_n = 1
             act_data.at = act_t
             act_data.v = hauler.own
@@ -576,8 +576,6 @@ func _swing(dt: float, v: float) -> void:
             hauler.bend_rate = float(S.angle) / float(S.back)
             strip.visible = false
     elif since > float(S.warn) + float(S.out) + float(S.hold) + float(S.back): _rest()
-
-static func NOSE_() -> float: return BossHauler.NOSE
 
 func swing_lands(side: float) -> void:      # (called by the hauler when the trailer meets the car)
     var S: Dictionary = C.swing

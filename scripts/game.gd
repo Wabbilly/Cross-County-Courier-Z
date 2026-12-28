@@ -210,7 +210,6 @@ var CFG := {
         "creep": 1.0, "turn_in": 0.6,  # top sideways speed is at most creep + this share of the road speed: a car that barely rolls cannot jump a lane
         "ai_lateral": 10.0,            # top sideways speed of the AI driver, m/s
         "ai_ram": 0.65,                # you on the gun: running a big one down costs this share, since it was not you who steered into it
-        "aim_swing": [-1.3, 1.5],       # how far the gunner can swing, radians from straight out: back, and forward along the car
         "aim_drag": [0.006, 0.004],    # gunner aim per pixel dragged, radians: sideways, up
         "grab_drag": {"small": 0.05, "big": 0.1, "trailer": 0.04, "max": 0.45},      # share of top speed lost per zombie hanging on
         "max_grabs": 8,                # zombies that fit on the car at once
@@ -227,12 +226,10 @@ var CFG := {
         "run_speed": 13.0,             # how fast a zombie sprints over the ground, m/s: only a slow car can be caught from behind
         "lunge_reach": 2.8,            # a small one in front jumps for the car's side from this far off its centre line (metres); in the car's path it is run over
         "ram_power": 110.0, "ram_weak": 0.2, "ram_slow": 0.4,      # what running a big one down takes off it at full speed on a stock bumper; share of its hit a nearly dead one still deals; share of any ram at walking pace
-        "stowed_cross": 18.0,          # FIRE from the driver's seat: the gun's line crosses the middle of the car's lane this far ahead
         "big_commit": 14.0,            # a big one stops following the car this many metres out
         "ai_shake_after": 1.2,         # you on the gun: the AI driver throws off whatever has hung on this long, seconds
         "cam_ceiling": 9.6,            # no camera goes higher than this, however far it is pulled back: the roads that cross over the highway begin at 10.2 metres
         "tow_camera": 5.0,             # the chase camera pulls back this far with a trailer on, so the car is not hidden behind it
-        "gun_back": 1.35,              # how far past straight out the AI gunner swings to the rear, radians
         "ai_gunner_reach": 0.6,        # the AI gunner opens fire inside this share of the gun's reach
         "grabber_first": 8.0,          # the AI gunner treats a zombie that is hanging on as this many metres closer
         "belt_rest": 0.6, "belt_recover": 0.3,     # a belt that is not cooling wins back this share a second after this long without firing
@@ -240,7 +237,7 @@ var CFG := {
     # losing the car (scripts/run_wreck.gd): a picture only. secs: until the summary; a tap skips it after skip_after. At roll_from of full speed or more it rolls
     # this often ("rolls"), else it spins; with a trailer on it folds up against it. Angles in degrees. over: how far it goes over (270 = on its side, 180 = on the roof, 360 = back on its wheels)
     "wreck": {"secs": 2.9, "skip_after": 0.35, "roll_from": 0.6, "rolls": 0.6, "over": [180.0, 180.0, 270.0, 360.0], "broadside": 78.0, "trip": 0.42, "roll_secs": 1.45,
-        "spin": [190.0, 340.0], "spin_secs": 1.9, "fold": 58.0, "slide": 4.5, "edge": 8.2, "hop": 0.55, "half": [0.95, 0.72], "parts": 6,
+        "spin": [190.0, 340.0], "spin_secs": 1.9, "fold": 58.0, "slide": 4.5, "edge": 8.2, "hop": 0.55, "parts": 6,
         "cam": [3.4, 3.1, 8.6], "cam_secs": 0.7, "fov": 54.0, "cut_near": 5.0, "cam_tow": [1.0, 1.6, 4.0]},      # the camera: aside of the car, up, behind; and how much further with a trailer
     # how the car and the camera move, and what the tires throw up (scripts/car_feel.gd). None of it changes the rules.
     "feel": {
@@ -254,8 +251,7 @@ var CFG := {
         "knock": {"mine": 0.95, "ram": 0.3, "ram_big": 0.75, "roadblock": 0.9, "wreckage": 0.85, "junk": 0.14, "rear": 0.75, "shove": 0.45, "fire": 0.5, "gunfire": 0.16, "boost": 0.35, "mg": 0.055, "headgun": 0.016, "rocket": 0.3, "rocket_big": 0.45},      # how hard each thing shakes the picture, 0..1
         "rumble": {"boost": 0.05, "shoulder": 0.06},      # steady shake
         "buzz_from": 0.3,              # knocks this hard also buzz the phone (settings.vibrate in the save)
-        "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26,
-        "lamp": {"at": [-2.83, 0.71, 0.5], "size": [0.75, 0.3]}},      # brake lights, car space
+        "dust": {"amount": 60}, "smoke": {"amount": 46}, "skid": {"count": 120, "dark": 0.5}, "streaks": 26},
     # curves and hills (scripts/run_bend.gd). They bend the picture, not the rules: lanes, distances and hits work as on a straight road.
     "road_shape": {
         "first_after": 90.0, "last_before": 130.0,      # metres left straight after the start and before the depot
@@ -404,8 +400,8 @@ var CFG := {
         "drops": {"size": 1.15, "reach": 1.75,
             "caltrops": {"secs": 4.5, "speed": 0.72, "pull": 0.8, "hurt": 3.0},      # seconds the tire is flat, the top speed left, metres a second it pulls aside
             "oil": {"secs": 1.5, "grip": 0.18, "slide": 2.6, "spin": 5.0}},          # seconds, the share of grip left, metres a second it slides, how far the car turns
-        # a pillion on the trunk. along and height: where he lies, metres behind the middle of the car and up
-        "board": {"gun_side": 0.5, "hp": 30.0, "grip": 0.75, "jump": 0.5, "along": 1.75, "height": 1.12, "every": 1.5, "hurt": 2.2, "stay": 12.0, "bounty": 20.0},
+        # a pillion on the trunk (where he lies: the car's file, size.trunk)
+        "board": {"gun_side": 0.5, "hp": 30.0, "grip": 0.75, "jump": 0.5, "every": 1.5, "hurt": 2.2, "stay": 12.0, "bounty": 20.0},
         # the car puts a bike down (scripts/bike_wreck.gd). full_at = the speed of a full-force hit; pause = seconds the picture holds, pause_speed = how slow;
         # tail_speed = brake this much harder than a tailgater and he runs into you
         "crash": {"full_at": 9.0, "pause": 0.09, "pause_speed": 0.12, "shake": 0.75, "slow": 0.93, "dent": 0.16, "tail_speed": 4.0,

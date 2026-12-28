@@ -100,7 +100,7 @@ func tick(dt: float, v: float) -> void:
         i.z += (v - i.own) * dt
         i.node.position = Vector3(i.x, i.y, i.z)
         i.lamp.visible = i.z < 0.0
-        if not i.hit and i.age > float(C.arm) and run.over == "" and i.z > -2.9 and i.z < 2.4 and absf(i.x - run.car_x) < float(C.reach): blow(i)
+        if not i.hit and i.age > float(C.arm) and run.over == "" and i.z > -run.size.long and i.z < run.size.long - 0.5 and absf(i.x - run.car_x) < float(C.reach) + run.size.extra: blow(i)
     items = items.filter(func(i):
         if i.hit or i.z > 30.0:
             i.node.queue_free()

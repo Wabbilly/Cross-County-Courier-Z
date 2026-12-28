@@ -113,8 +113,8 @@ func _aim(dt: float) -> void:      # in the gunner's seat: at a gunman, then at 
                     at = tg
     run.aim_down = false
     if at == null: return
-    var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x if run.carriage else 0.0)
+    var from: Vector3 = run.guns.muzzle_at(-run.carriage.position.x if run.carriage else 0.0)
     var d: Vector3 = run.bend.point(Vector3(at.x, at.y if at.has("y") else 1.0, at.z)) - from
-    var want := Vector2(clampf(atan2(-d.z, maxf(0.02, d.x)), -1.3, 1.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3)) + wander * 0.6
+    var want := Vector2(clampf(atan2(-d.z, maxf(0.02, d.x)), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3)) + wander * 0.6
     run.aim = run.aim.move_toward(want, dt * 1.6)
     run.aim_down = fight and run.aim.distance_to(want) < 0.12

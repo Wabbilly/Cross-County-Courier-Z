@@ -10,6 +10,7 @@ const LYING := {"Chest": -0.12, "Head": 0.75, "LeftUpperArm": 2.75, "RightUpperA
 var ev: RunRaiders
 var run: Node
 var C: Dictionary
+var lies: Array                # where on the car: aside, how high, how far behind its middle (the car's file)
 var doll: RaiderDoll
 var tg := {}
 var side := 1.0
@@ -26,6 +27,7 @@ func _init(owner: RunRaiders, b: RaiderBike, d: RaiderDoll) -> void:
     ev = owner
     run = owner.run
     C = owner.C.board
+    lies = run.rig.car.size.trunk
     doll = d
     side = 1.0 if randf() < float(C.gun_side) else -1.0
     hp = float(C.hp)
@@ -40,7 +42,7 @@ func _init(owner: RunRaiders, b: RaiderBike, d: RaiderDoll) -> void:
 func _spot() -> Transform3D:
     var sway: float = clampf(-run.car_vx * 0.045, -0.5, 0.5) + sin(t * 9.0) * 0.04
     var loose := 1.0 - clampf(grip / float(C.grip), 0.0, 1.0)
-    var place: Vector3 = run.rig.transform * Vector3(side * 0.42 + sway * 0.4, float(C.height), float(C.along) + loose * 0.35)
+    var place: Vector3 = run.rig.transform * Vector3(side * float(lies[0]) + sway * 0.4, float(lies[1]), float(lies[2]) + loose * 0.35)
     return Transform3D(Basis(Vector3.UP, run.rig.rotation.y + PI / 2.0 + sway) * Basis(Vector3.BACK, -1.36), place)
 
 func tick(dt: float) -> void:
@@ -79,7 +81,7 @@ func tick(dt: float) -> void:
         if grip <= 0.0: fall("shake")
 
 func _follow(p: Vector3) -> void:
-    tg.x = run.car_x + side * 0.55 if t >= float(C.jump) else p.x
+    tg.x = run.car_x + side * (float(lies[0]) + 0.13) if t >= float(C.jump) else p.x
     tg.y = p.y + 0.15
     tg.z = p.z - 0.3
     tg.hp = hp

@@ -117,7 +117,7 @@ func tick(dt: float, v: float) -> bool:
     wheel = move_toward(wheel, 0.0, 9.0 * dt)
     for w in rig.wheels: w.rotation.z -= wheel * dt * 3.0
     # what lies in the car's lane gets hit again, and knocked out of it
-    if not hit_again and down and p.z < -2.0 and p.z > -3.8 and absf(p.x - run.car_x) < 1.35 and run.over == "":
+    if not hit_again and down and p.z < 0.6 - run.size.solid and p.z > -run.size.solid - 1.2 and absf(p.x - run.car_x) < run.size.wide + 0.35 and run.over == "":
         hit_again = true
         vel.x = (signf(p.x - run.car_x) if p.x != run.car_x else lies) * 7.0
         vel.z = v * 0.7

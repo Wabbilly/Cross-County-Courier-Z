@@ -90,7 +90,8 @@ func _any(wide: float) -> Vector3: return Vector3(rng.randf_range(-wide, wide), 
 # A round left the main gun. from = its muzzle, as the player sees it.
 func fired(dir: Vector3) -> void:
     sight.kick()
-    var s := {"p": run.rig.transform * Vector3(0.95, 1.12, -run.carriage.position.x + 0.1) if run.carriage else Vector3(run.car_x + 1.0, 1.1, 0.6), "turn": Basis.IDENTITY,
+    var out: Array = run.rig.car.gun.brass
+    var s := {"p": run.rig.transform * Vector3(float(out[0]), float(out[1]), -run.carriage.position.x + float(out[2])) if run.carriage else Vector3(run.car_x + 1.0, 1.1, 0.6), "turn": Basis.IDENTITY,
         "v": Vector3(rng.randf_range(0.6, 1.4), rng.randf_range(1.2, 2.0), rng.randf_range(0.5, 2.5)) - dir * 0.6,
         "spin": Vector3(rng.randf_range(-20, 20), rng.randf_range(-20, 20), rng.randf_range(-20, 20)), "life": 1.2}
     if shells.size() < int(C.brass.count): shells.append(s)

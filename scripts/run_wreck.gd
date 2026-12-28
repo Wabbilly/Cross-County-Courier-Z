@@ -15,7 +15,7 @@ var slide := 0.0               # how fast it drifts across the road, metres a se
 var over_at := 0.0             # how far over it was last frame
 var was_yaw := 0.0
 var mark_at := 0.0             # road gone by since the last tire marks
-const WHEELS := [Vector3(0.84, 0, 1.45), Vector3(-0.84, 0, 1.45), Vector3(0.84, 0, -1.5), Vector3(-0.84, 0, -1.5)]
+var tires := []                # where the four of them stand
 var tread := []                # where each tire last left a mark
 var pos0 := Transform3D.IDENTITY
 var fov0 := 54.0
@@ -26,6 +26,7 @@ static var shard: BoxMesh
 func setup(r: Node) -> void:
     run = r
     rng.randomize()
+    for z in [run.size.rear, run.size.front]: for x in [run.size.out, -run.size.out]: tires.append(Vector3(x, 0, z))
 
 # what: "spin" or "roll" to pick one (tests and films); else the speed and the load decide.
 func start(what := "") -> void:
@@ -46,8 +47,8 @@ func start(what := "") -> void:
         if z.st in ["grab", "grabT"]: run._kill(z, false, "shake", float(z.side))
     for i in range(int(C.parts)): _shard(fast)
     if fire == null:
-        fire = Fx.fire(run.rig.body, Vector3(1.75, 1.0, 0.0), 1.2)
-        var black := Fx.smoke(run.rig.body, Vector3(1.5, 0.9, 0.0), 1.7, 44)      # a thick column of it
+        fire = Fx.fire(run.rig.body, run.rig.car.engine.fire, 1.2)
+        var black := Fx.smoke(run.rig.body, run.rig.car.engine.column, 1.7, 44)      # a thick column of it
         black.lifetime = 2.0
         black.initial_velocity_min = 1.8
         black.initial_velocity_max = 3.0
@@ -111,7 +112,7 @@ func tick(dt: float, v: float) -> void:
         tip = -way * total * (1.0 - pow(1.0 - u, 1.8))
     yaw += was_yaw * maxf(0.0, 1.0 - t * 4.0)
     # it rolls over its corners like a box: its middle rises and falls with them, and the first trip throws it into the air
-    var half := Vector2(float(C.half[0]), float(C.half[1]))
+    var half := Vector2(float(run.rig.car.size.tumble[0]), float(run.rig.car.size.tumble[1]))
     var mid := half.x * absf(sin(tip)) + half.y * absf(cos(tip))
     if kind == "roll": mid += float(C.hop) * sin(clampf(absf(tip) / (PI * 1.1), 0.0, 1.0) * PI)
     run.rig.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, tip), Vector3(run.car_x, mid, 0.0)) * Transform3D(Basis.IDENTITY, Vector3(0.0, -half.y, 0.0))
@@ -124,15 +125,15 @@ func tick(dt: float, v: float) -> void:
                 if k == 1.0: Sfx.play("glass_shatter", 0.08, 0.1)
         over_at = absf(tip)
     if run.trailer:      # it goes straight on while the car swings round in front of it, as far as the hitch lets it
-        run.trailer.position = Vector3(run.car_x + RunTrailer.BALL * sin(yaw), 0.0, RunTrailer.BALL * cos(yaw))
+        run.trailer.position = Vector3(run.car_x + run.size.ball * sin(yaw), 0.0, run.size.ball * cos(yaw))
         run.trailer.rotation.y = -yaw * 0.3
     # ----- what it leaves
     mark_at += v * dt
     for i in range(tread.size()): tread[i].z += v * dt      # (the road has carried the last ones back)
     if mark_at > 0.6 and (kind == "spin" or t < float(C.trip)) and v > 2.0:
         mark_at = 0.0
-        for i in range(WHEELS.size()):
-            var p: Vector3 = Basis(Vector3.UP, yaw) * WHEELS[i]
+        for i in range(tires.size()):
+            var p: Vector3 = Basis(Vector3.UP, yaw) * tires[i]
             var now := Vector3(run.car_x + p.x, 0.0, p.z)
             if i < tread.size():
                 var d: Vector3 = now - tread[i]
@@ -142,7 +143,7 @@ func tick(dt: float, v: float) -> void:
             else: tread.append(now)
             run.shots.puff(Vector3(run.car_x + p.x, 0.2, p.z), Vector3(rng.randf_range(-0.6, 0.6), 0.8, -v * 0.35), 0.5, 2.4, 0.8, Color(0.85, 0.85, 0.87, 0.35))
     for z in run.zs:      # whoever stands in the way goes flying
-        if z.st == "walk" and not z.has("veh") and absf(z.x - run.car_x) < 3.0 and absf(z.z) < 2.6: run._kill(z, false, "ram", z.x - run.car_x)
+        if z.st == "walk" and not z.has("veh") and absf(z.x - run.car_x) < 3.0 and absf(z.z) < run.size.solid: run._kill(z, false, "ram", z.x - run.car_x)
 
 # From wherever the player was looking, out beside the road. From a camera on or in the car it is a cut.
 func _cam(cam: Camera3D, _k: float) -> void:

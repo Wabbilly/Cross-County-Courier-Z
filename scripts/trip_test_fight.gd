@@ -344,7 +344,7 @@ func _trailers() -> String:
         if tr == null or tr.body.mesh == null: return "%s has no trailer" % j.name
         looks["%s %d" % [tr.look.model, tr.variant]] = j.name
         var box: AABB = tr.body.mesh.get_aabb()
-        if box.end.z + RunTrailer.BALL > RunTrailer.Z1 + 0.7 or absf(box.position.x) > 1.45 or box.end.y > 2.75: return "%s: the trailer is %.1f m long, %.1f wide to one side, %.1f high" % [j.name, box.end.z, -box.position.x, box.end.y]
+        if box.end.z > RunTrailer.TO + 0.7 or absf(box.position.x) > 1.45 or box.end.y > 2.75: return "%s: the trailer is %.1f m long, %.1f wide to one side, %.1f high" % [j.name, box.end.z, -box.position.x, box.end.y]
         var turned: float = tr.roll
         Game.state.cargo[-1].cond = 20.0
         r.brake = 1.0

@@ -1837,7 +1837,7 @@ func _check_rules() -> String:
     for k in range(120):
         run.car_tx = 6.5 if (k / 20) % 2 == 0 else -6.5
         await _frames(1)
-        off = maxf(off, absf(run.trailer.position.x - (run.car_x + RunTrailer.BALL * sin(run.rig.rotation.y))))
+        off = maxf(off, absf(run.trailer.position.x - (run.car_x + run.size.ball * sin(run.rig.rotation.y))))
     if off > 0.05:
         return "the trailer came %.2f m off the tow ball" % off
     # a roadblock leaves a gap that can be driven without touching a wreck, with no big one in it

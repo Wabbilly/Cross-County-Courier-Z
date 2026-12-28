@@ -130,7 +130,7 @@ func tick(dt: float) -> void:
     if eye_in and mirror_n % int(K.mirror.every) == 0:
         _thin_out()
         var m := rig.part("Cabin_Mirror_Glass")
-        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.0, float(K.mirror.look), 1.0)), Vector3(run.car_x, m.global_position.y, (RunTrailer.Z1 + 0.2) if run.trailer else float(C.mirror_from)))      # from his place (the car itself is not in the picture), or from behind the trailer: that would fill it
+        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.0, float(K.mirror.look), 1.0)), Vector3(run.car_x, m.global_position.y, (run.trailer.z1 + 0.2) if run.trailer else float(C.mirror_from)))      # from his place (the car itself is not in the picture), or from behind the trailer: that would fill it
         eye_in.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _readings() -> Dictionary:
@@ -375,4 +375,4 @@ func marks(hud: RunHud, list: Array) -> void:
     var b: float = 0.55 + 0.45 * absf(sin(hud.t * 10.0)) if first.hot else 1.0
     var at := Vector2(r.position.x - float(C.badge), r.get_center().y - 8.0)
     hud._threat_badge(at, first, b)
-    hud._text(at + Vector2(0, 33), "%d m" % int(maxf(0.0, first.along - 2.6)), 15, Color(RunHud.CREAM, b), 1)
+    hud._text(at + Vector2(0, 33), "%d m" % int(maxf(0.0, first.along - run.size.solid)), 15, Color(RunHud.CREAM, b), 1)

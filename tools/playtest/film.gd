@@ -583,7 +583,7 @@ func _hands(i: int) -> void:
                             run.car_tx = run.LANES[lies.open[0]]
                             if run.mode != "gun": run._swap_seat()
                             var d: Vector3 = run.bend.point(lies.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
-                            run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.R.aim_swing[0]), float(run.R.aim_swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
+                            run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
                         run.fire_held = lies.drums.position.z > -44.0
                     else: run.fire_held = false
         "roadblock_fuel", "roadblock_gun":      # at the drums: from the driver's seat straight at them, or from the gunner's seat from the open lane
@@ -594,7 +594,7 @@ func _hands(i: int) -> void:
                 if scene == "roadblock_gun":
                     if run.mode != "gun": run._swap_seat()
                     var d: Vector3 = run.bend.point(b.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
-                    run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.R.aim_swing[0]), float(run.R.aim_swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
+                    run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
                 run.fire_held = b.drums != null and b.drums.position.z > -44.0
             else: run.fire_held = false
         "roadblock": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[run.roadblock.open_lanes[0]]

@@ -1,6 +1,6 @@
 class_name RaiderTechnical
 extends Raider
-# Raider technical: paces the gun side and fires bursts. Shoot it (the gunner does on his own), or swerve to spoil its aim.
+# Raider technical: paces the side the car's gun covers and fires bursts. Shoot it (the gunner does on his own), or swerve to spoil its aim.
 # Kill the man on the gun and the shooting is over: the driver drops back, then comes again and rams, from whichever side he likes.
 # Kill the driver through his side window and the truck crashes.
 
@@ -10,13 +10,15 @@ var fury_t := 0.0              # seconds since the driver came back angry
 var rams := 0                  # times he has landed one (tests)
 
 func start(_opts: Dictionary) -> void:
-    side = 1.0
-    x = minf(run.car_x + float(c.gap), run.ROAD_HALF + 3.6)
+    side = run.guns.best_side()
+    x = _beside()
     z = 40.0
-    run._say("RAIDER TECHNICAL · GUN SIDE", 2.4)
+    run._say("RAIDER TECHNICAL · %s" % run.guns.side_name(side), 2.4)
+
+func _beside() -> float: return clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6)
 
 func camera() -> Vector2:
-    if z > HALF_CAR + 3.0: return Vector2(0.0, float(c.camera_back))
+    if z > half_car + 3.0: return Vector2(0.0, float(c.camera_back))
     return Vector2(1.3 * signf(x - run.car_x), 1.5)
 
 func bracing() -> bool: return fury and st == "lunge"
@@ -30,7 +32,7 @@ func tick(dt: float, v: float) -> void:
     if fury:
         _fury(dt, v)
         return
-    var want_x: float = minf(run.car_x + float(c.gap), run.ROAD_HALF + 3.6)
+    var want_x := _beside()
     if st == "arrive":
         z = move_toward(z, 1.5, float(c.close_speed) * dt)
         if z <= 2.2:
@@ -50,15 +52,15 @@ func tick(dt: float, v: float) -> void:
     x = move_toward(x, want_x, float(c.lateral) * dt)
     vx = (x - was) / maxf(dt, 0.0001)
     own = v
-    var muzzle := Vector3(x - 1.0, 1.8, z + 1.2)
+    var muzzle := Vector3(x - side, 1.8, z + 1.2)
     if rig:
         rig.drive(dt, v * dt, clampf(vx * 0.25, -1.0, 1.0))
-        muzzle = rig.aim_gun(Vector3(run.car_x + 0.4, 1.05, 0.2))
+        muzzle = rig.aim_gun(Vector3(run.car_x + 0.4 * side, 1.05, 0.2))
     if st == "pace" and shots > 0 and shooters_left() > 0:
         shot_t -= dt
         if shot_t <= 0.0: _shoot(muzzle)
     # trading paint: it costs both, and costs the truck more
-    if absf(z) < 4.3 and (x - run.car_x) * side < float(c.contact):
+    if absf(z) < half_car + 1.7 and (x - run.car_x) * side < float(c.contact):
         x = run.car_x + side * float(c.contact)
         if swipe_t <= 0.0:
             swipe_t = 1.0
@@ -74,7 +76,7 @@ func _rolling(dt: float) -> void:      # (shared with the flatbed)
 
 # ---------- angry: side rams until he is killed, wrecked or out of time
 func come_back() -> void:
-    side = 1.0 if randf() < float(c.ram.gun_side) or run.mode == "gun" else -1.0
+    side = 1.0 if randf() < float(c.ram.gun_side) or (run.mode == "gun" and run.guns.one_side) else -1.0
     if absf(run.car_x + side * float(c.gap)) > run.ROAD_HALF + 1.8: side = -side
     go_to("return", 8.0)
     Sfx.play("horn", 0.05, 0.0, 0.92, Vector3(x, 1.0, z))
@@ -100,13 +102,13 @@ func _fury(dt: float, v: float) -> void:
             steer_to(beside + side * 0.8, 5.0, dt)
             drive_to(0.4, 6.0, 6.0, surge, dt, v)
             if at <= 0.0:
-                if absf(z) > HALF_CAR + 2.4: go_to("return", 6.0)      # the car is not there any more
+                if absf(z) > half_car + 2.4: go_to("return", 6.0)      # the car is not there any more
                 else: go_to("lunge", float(m.reach) / float(m.speed))
         "lunge":
             vx = move_toward(vx, -side * float(m.speed), 70.0 * dt)
             x += vx * dt
             drive_to(0.4, 3.0, 3.0, top_speed(), dt, v)
-            if absf(z) < HALF_CAR + 2.2 and (x - run.car_x) * side < float(c.contact):
+            if absf(z) < half_car + 2.2 and (x - run.car_x) * side < float(c.contact):
                 x = run.car_x + side * float(c.contact)
                 rams += 1
                 run._hurt(float(m.hit), "shove", side)
@@ -126,7 +128,7 @@ func _fury(dt: float, v: float) -> void:
             drive_to(1.0 + sin(t * 0.9) * 1.5, 5.0, 8.0, surge, dt, v)
             if at <= 0.0: go_to("return", 6.0)
     # solid, and steering into him costs him more than you
-    if st != "lunge" and absf(z) < HALF_CAR + 2.2 and absf(x - run.car_x) < float(c.contact):
+    if st != "lunge" and absf(z) < half_car + 2.2 and absf(x - run.car_x) < float(c.contact):
         var away := signf(x - run.car_x) if x != run.car_x else side
         x = run.car_x + away * float(c.contact)
         if swipe_t <= 0.0:

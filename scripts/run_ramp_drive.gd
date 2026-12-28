@@ -167,8 +167,8 @@ func _stand(q: Transform3D, aside: float, at: float) -> void:
     run.rig.transform = Transform3D(run.bend.lie(z) * q.basis, spot)
     run.feel.dust.emitting = false
     if run.trailer:      # the ball is behind the car, the wheels behind that follow the ramp
-        var ball: Vector3 = run.rig.transform * Vector3(0, 0, RunTrailer.BALL)
-        var back := at - RunTrailer.BALL - RunTrailer.AXLE
+        var ball: Vector3 = run.rig.transform * Vector3(0, 0, run.size.ball)
+        var back: float = at - run.size.ball - RunTrailer.AXLE
         var w: Vector3 = run.ramps.place(r, clampf(back, float(r.from) + 2.0, float(r.to) - 2.0)).origin
         if doing == "in": w.x = lerpf(w.x, run.LANES[int(C["in"].lane)], smoothstep(float(C["in"].merge[0]), float(C["in"].merge[1]), back))
         elif back < float(r.at) + 20.0: w.x = lerpf(run.car_x, w.x, clampf((back - m0) / 20.0 + 0.5, 0.0, 1.0))

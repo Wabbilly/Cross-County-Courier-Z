@@ -6,7 +6,6 @@ extends RefCounted
 # Places are the run's: x across the road, z along it, the car at z = 0. His own middle is the middle of the rig; his tail is TAIL behind it.
 
 const TAIL := 8.6
-const NOSE := 2.6              # the car's, from its middle
 const HITCH := 2.35            # ahead of his middle
 const BOX := [-10.8, -0.3, 1.37]         # the trailer, in its own space (from the hitch): back, front, half its width
 const CAB := [1.3, 8.6, 1.3]             # the tractor, in the model's space (x forward)
@@ -80,8 +79,8 @@ func _paint(tint: Color) -> void:
             m.set_surface_override_material(s, made[mat])
 
 func tail_z() -> float: return z + TAIL
-func gap() -> float: return -NOSE - tail_z()      # road between the car's nose and his tail
-func stand_at_gap(g: float) -> float: return -NOSE - g - TAIL
+func gap() -> float: return -run.size.solid - tail_z()      # road between the car's nose and his tail
+func stand_at_gap(g: float) -> float: return -run.size.solid - g - TAIL
 
 func top_speed() -> float: return float(Game.CFG.world_speed) * (Game.top_speed() * float(C.drive.top) + run.floored())
 
@@ -138,7 +137,7 @@ func place(dt: float) -> void:
         driver.tg.y = p.y
         driver.tg.z = p.z
         if run.mode == "gun" and seen_from_gun():      # a window's width of him shows past the trailer: rounds along that line are his, not its
-            var gun := Vector3(run.car_x + 1.12, 1.18, 0.0)
+            var gun: Vector3 = run.guns.muzzle_at(0.0)
             p = p.move_toward(gun, minf(float(C.driver.gun_near), p.distance_to(gun) * 0.6))
             driver.tg.x = p.x
             driver.tg.y = p.y
@@ -156,7 +155,7 @@ func aim_line() -> float: return chest().x - trailer_side() * float(C.driver.sid
 # From the gunner's seat: the trailer out on the gun side and the car far enough over to the other to look past its front corner.
 func seen_from_gun() -> bool:
     var c := chest()
-    var off: float = c.x - (run.car_x + 1.12)
+    var off: float = c.x - run.guns.muzzle_at(0.0).x
     return not driver.is_empty() and bend > 0.2 and off > float(C.driver.gun_off[0]) * maxf(1.0, -c.z)
 func driver_open() -> bool:      # from where the car is now, with the trailer out of the way
     return not driver.is_empty() and absf(bend) > 0.25 and absf(run.car_x - aim_line()) < float(C.aim.driver)
@@ -251,18 +250,18 @@ func forget() -> void:      # nothing on him can be aimed at any more
 # ---------- he is solid. Where the car (three circles along its length) overlaps the tractor or the trailer, it is pushed out: sideways it
 # rubs along him, from behind its nose runs into his tail. A trailer that is being swung hits instead.
 func touch(dt: float, v: float) -> void:
-    if tail_z() < -NOSE - 4.0 or run.over != "": return
+    if tail_z() < -run.size.solid - 4.0 or run.over != "": return
     for part in [[rig.part("Trailer"), BOX], [rig.model, CAB]]:
         var to: Transform3D = part[0].global_transform
         var back := to.affine_inverse()
-        for cz in [-1.6, 0.0, 1.6]:
+        for cz in [1.0 - run.size.solid, 0.0, run.size.solid - 1.0]:
             var p: Vector3 = back * Vector3(run.car_x, to.origin.y, cz)
             var q := Vector3(clampf(p.x, float(part[1][0]), float(part[1][1])), p.y, clampf(p.z, -float(part[1][2]), float(part[1][2])))
             var away := Vector2(p.x - q.x, p.z - q.z)
-            var deep := 1.05 - away.length()
+            var deep: float = run.size.wide + 0.05 - away.length()
             if deep <= 0.0: continue
             var n := Vector3(away.x, 0, away.y).normalized() if away.length() > 0.01 else Vector3(0, 0, signf(p.z) if p.z != 0.0 else 1.0)
-            if away.length() <= 0.01: deep = 1.05 + float(part[1][2]) - absf(p.z)
+            if away.length() <= 0.01: deep = run.size.wide + 0.05 + float(part[1][2]) - absf(p.z)
             n = (to.basis * n).normalized()
             if n.z > 0.75 and not swinging:      # nose to tail
                 z -= deep
@@ -278,7 +277,7 @@ func _tail(v: float) -> void:
     run._hurt_cargo(float(C.rub.cargo), float(C.rub.cargo))
     run.speed *= float(C.rub.tail_keep)
     Sfx.play("ram_metal", 0.06)
-    b.sparks(Vector3(run.car_x, 0.9, -NOSE))
+    b.sparks(Vector3(run.car_x, 0.9, -run.size.solid))
 
 func _side(n: Vector3, deep: float, _dt: float) -> void:
     var s := signf(n.x) if absf(n.x) > 0.05 else (1.0 if run.car_x > x else -1.0)

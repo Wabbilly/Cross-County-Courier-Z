@@ -66,6 +66,7 @@ var trailer: RunTrailer
 var gun_yaw: Node3D
 var carriage: Node3D
 var carriage_x := 0.5
+var size: CarSize               # how big the car is: everything on the road measures against this (scripts/car_size.gd)
 var win: Node3D
 var win_y := 0.0
 var hud := {}
@@ -125,6 +126,7 @@ func _ready() -> void:
     get_tree().process_frame.connect(bend.straighten)      # (before anything else looks at the run this frame)
     rig = CarRig.new()
     add_child(rig)
+    size = CarSize.new(rig.car)
     gun_yaw = rig.part("Gun_Yaw")
     carriage = rig.part("Gun_Carriage")
     if carriage: carriage_x = carriage.position.x
@@ -318,7 +320,7 @@ func steer_by(dx: float) -> void:
 func aim_by(rel: Vector2) -> void:
     if mode == "gun":
         rel *= guns.aim_scale()
-        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), float(R.aim_swing[0]), float(R.aim_swing[1]))
+        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), float(rig.car.gun.swing[0]), float(rig.car.gun.swing[1]))
         aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
 
 # The eye button: the next camera. Driving steps through the chase cameras; on the gun it swaps between
@@ -477,10 +479,10 @@ func blown(who: Array, at: Vector3, r: float) -> void:
 func _grab(z: Dictionary, c: Dictionary, side: float) -> void:      # it gets hold of the car's side
     z.st = "grab"
     z.side = side
-    z.oz = clampf(z.z, -2.2, 2.4)
+    z.oz = clampf(z.z, size.hold[0], size.hold[1])
     z.grip = float(c.grip)
     Sfx.play("grab", 0.1, 0.2)
-    Sfx.soon(0.15, "zombie_attack", 0.1, 0.6, 0.75 if z.big else 1.0, Vector3(car_x + side * 1.2, 1.2, z.oz))
+    Sfx.soon(0.15, "zombie_attack", 0.1, 0.6, 0.75 if z.big else 1.0, Vector3(car_x + side * size.aside, 1.2, z.oz))
 
 # The car runs one down. A small one always goes under. A big one takes what the front end and the speed give it: shot up
 # first it goes down and hits softer; a fresh one can live through it and hang on. Returns true if it is still there.
@@ -658,7 +660,7 @@ func _process(dt: float) -> void:
         spawn_big -= dt * float(C.big_rate) * ramp * threat_n * rush()
         if spawn_big <= 0.0 and not hazards.beside(-150.0, float(Game.CFG.hazards.big_ones)):      # (a big one never stands in the gap beside a wreck: it comes a moment later)
             spawn_big += randf_range(0.6, 1.4)
-            _spawn(true, "F" if randf() < float(R.big_front) else "R")
+            _spawn(true, "F" if randf() < float(R.big_front) else ("R" if guns.best_side() > 0.0 else "L"))
     # ----- zombies
     for z in zs:
         var c: Dictionary = C.big if z.big else C.small
@@ -670,7 +672,7 @@ func _process(dt: float) -> void:
             var side: float = -1.0 if z.x < car_x else 1.0
             z.pz = z.z
             if z.from == "B":
-                z.x = move_toward(z.x, car_x + side * 1.2, z.sp * dt)
+                z.x = move_toward(z.x, car_x + side * size.aside, z.sp * dt)
                 z.z = maxf(0.5, z.z - (float(R.run_speed) * z.sp / float(c.speed) - v) * dt)
             else:
                 var k: float = z.k
@@ -682,23 +684,23 @@ func _process(dt: float) -> void:
                     if z.big: tx = car_x if z.z < -float(R.big_commit) else z.x      # close in it commits to its line: a late swerve beats it
                     elif absf(z.z) < 6.0:      # in the car's path: it gets run over. Just beside it: it lunges for the side.
                         var off := absf(z.x - car_x)
-                        if off > 1.2 and off < float(R.lunge_reach): tx = car_x + side * 1.2
+                        if off > size.aside and off < float(R.lunge_reach) + size.extra: tx = car_x + side * size.aside
                         sp *= 2.4
                     else: sp *= 0.3
                 else:
-                    tx = car_x + side * 1.2
+                    tx = car_x + side * size.aside
                 z.x = move_toward(z.x, tx, sp * dt)
             var dx: float = z.x - car_x
             # the trailer: anything that reaches its sides hangs on there and goes for the load
-            if trailer and not over in ["arrive", "wreck"] and z.z > RunTrailer.Z0 and z.z < RunTrailer.Z1 and absf(z.x - trailer.x_at(z.z)) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
+            if trailer and not over in ["arrive", "wreck"] and z.z > trailer.z0 and z.z < trailer.z1 and absf(z.x - trailer.x_at(z.z)) < 1.15 + z.r and trailer_grabs < int(C.trailer_max_grabs):
                 z.st = "grabT"
                 z.side = -1.0 if z.x < trailer.x_at(z.z) else 1.0
-                z.oz = clampf(z.z, RunTrailer.Z0 + 0.4, RunTrailer.Z1 - 0.4)
+                z.oz = clampf(z.z, trailer.z0 + 0.4, trailer.z1 - 0.4)
                 z.grip = float(c.grip)
                 trailer_grabs += 1
                 Sfx.play("grab", 0.1, 0.2)
-            elif not over in ["arrive", "wreck"] and absf(dx) < 1.0 + z.r and z.z > -2.9 - z.r and z.z < 2.9 + z.r:
-                if z.from != "B" and float(z.pz) < -2.1 and absf(dx) < 1.0 + z.r * 0.5:
+            elif not over in ["arrive", "wreck"] and absf(dx) < size.wide + z.r and z.z > -size.long - z.r and z.z < size.long + z.r:
+                if z.from != "B" and float(z.pz) < size.ram and absf(dx) < size.wide + z.r * 0.5:
                     if _ram(z, c) and grabs < int(R.max_grabs): grabs += 1
                 elif grabs < int(R.max_grabs):      # (a car that is full has no room for another: it is left behind)
                     _grab(z, c, -1.0 if dx < 0.0 else 1.0)
@@ -706,9 +708,9 @@ func _process(dt: float) -> void:
             elif z.z > 40.0:
                 z.st = "dead"
         elif z.st == "grab":
-            z.x = car_x + z.side * 1.22
+            z.x = car_x + z.side * size.hang
             z.z = z.oz
-            _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, _side_source(z.oz), z.side)
+            _hurt(float(c.grab_dps) * threat_t * float(Game.part("win").grab) * dt, size.side_source(z.oz), z.side)
             if swerving:
                 z.grip -= dt * thrown / float(C.swerve_speed) * Game.shake()
                 if z.grip <= 0.0: _kill(z, true, "shake", z.side)
@@ -820,13 +822,6 @@ func _hurt(amount: float, source: String, side: float) -> void:
         elif c.has("glass"):
             Sfx.play("glass_shatter" if int(c.state) == 2 else "glass_crack", 0.08, 0.2)
 
-# Which stretch of the car's side something is hanging on, front to back (z along the car, front is negative).
-func _side_source(along: float) -> String:
-    if along < -1.0: return "side_front"
-    if along < 0.2: return "side_mid_front"
-    if along < 1.2: return "side_mid_rear"
-    return "side_rear"
-
 func _hurt_trailer(amount: float) -> void:
     if over != "":
         return
@@ -846,7 +841,8 @@ func _hurt_trailer(amount: float) -> void:
 # You on the gun: it rides its rail toward where you aim (front or back), so you always look out through the open window
 # instead of through the pillars. Metres along the road from the middle of the rail, negative = forward.
 func _rail() -> float:
-    return clampf(-sin(aim.x) * 0.75, -0.35, 1.0) if mode == "gun" else 0.0      # (any further forward and his inside elbow is in the front pillar)
+    var K: Array = rig.car.gun.rail
+    return clampf(-sin(aim.x) * float(K[0]), float(K[1]), float(K[2])) if mode == "gun" else 0.0      # (any further forward and his inside elbow is in the front pillar)
 
 # Sideways speed for this frame. The car has weight: it takes a moment to get going and it starts to straighten out before it is there,
 # so it neither snaps to your thumb nor swings past the spot you steered to. Tires, gloves and stance set how hard it can turn.
@@ -881,7 +877,7 @@ func _ai_drive() -> void:
         if z.st in ["walk", "wait"] and (z.from == "F" or z.big) and absf(z.x) < ROAD_HALF and z.z < 0.0 and z.z > (-70.0 if z.big else -45.0):
             var l := _nearest_lane(z.x)
             danger[l] += 6.0 if z.big else 0.8
-            if z.big and mode == "gun":      # he passes the big ones on the gun side, where you can shoot them
+            if z.big and mode == "gun" and guns.one_side:      # he passes the big ones on the gun side, where you can shoot them
                 for i in range(4):
                     if i > l: danger[i] += 1.0
                     if absi(i - l) == 1: danger[i] += 2.0      # and gives them two lanes: they come sideways at you

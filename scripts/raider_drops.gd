@@ -77,7 +77,7 @@ func tick(dt: float, v: float) -> void:
         i.node.position = Vector3(i.x, i.y, i.z)
         if float(i.z) > 0.0: i.node.get_child(-1).visible = false      # passed: no more warning
         i.node.scale = Vector3.ONE * clampf(1.3 - float(i.y), 0.25, 1.0)
-        if not i.hit and run.over == "" and float(i.z) > -1.8 and float(i.z) < 2.0 and absf(float(i.x) - run.car_x) < float(C.reach):
+        if not i.hit and run.over == "" and float(i.z) > run.size.front - 0.3 and float(i.z) < run.size.rear + 0.55 and absf(float(i.x) - run.car_x) < float(C.reach) + run.size.extra:
             i.hit = true
             _over(i)
     items = items.filter(func(i):
