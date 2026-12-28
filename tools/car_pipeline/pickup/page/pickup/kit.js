@@ -339,11 +339,11 @@ function sideShell(x0,x1,yb,yt,s,off,thick,mat,p,uvs){yb=fnv(yb);yt=fnv(yt);cons
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  const uv=[],uf=typeof uvs==='function'?uvs:(x,y)=>[x*(uvs||2),y*(uvs||2)];for(let i=0;i<pos.length;i+=3)uv.push(...uf(pos[i],pos[i+1]));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  return add(new T.Mesh(crease(g,45),mat),p)}
-function smallCan(p,x,y,z,ry,id){const c=new T.Group();c.name='GasCan_Small_'+id;c.position.set(x,y,z);c.rotation.y=ry||0;p.add(c);
+function smallCan(p,x,y,z,ry,id){const c=new T.Group();c.name='GasCan_Small'+(id?'_'+id:'');c.position.set(x,y,z);c.rotation.y=ry||0;p.add(c);
  rbox(.28,.14,.2,M.canRed,0,0,0,c,0,0,0,.03);rbox(.12,.025,.03,M.canRed,-.02,.085,0,c,0,0,0,.01);sides(s=>rbox(.025,.04,.03,M.canRed,-.02+s*.055,.075,0,c,0,0,0,.008));
  cyl(.016,.016,.08,M.satin,.13,.095,0,c,null,10).rotation.z=-.7;cyl(.022,.022,.02,M.black,.105,.075,0,c,null,12);
  rbox(.025,.155,.215,M.black,.0,0,0,c,0,0,0,.005);return c}
-function jerry(p,x,y,z,ry,id){const c=new T.Group();c.name='GasCan_Jerry_'+id;c.position.set(x,y,z);c.rotation.y=ry||0;p.add(c);
+function jerry(p,x,y,z,ry,id){const c=new T.Group();c.name='GasCan_Jerry'+(id?'_'+id:'');c.position.set(x,y,z);c.rotation.y=ry||0;p.add(c);
  rbox(.46,.16,.34,M.jerry,0,0,0,c,0,0,0,.025);[.6,-.6].forEach(a=>rbox(.42,.008,.03,M.jerry,0,.083,0,c,0,a,0,.004));
  [-.09,0,.09].forEach(zz=>rbox(.035,.04,.025,M.jerry,.245,.03,zz,c,0,0,0,.008));cyl(.026,.026,.04,M.jerry,.245,.04,.12,c,'x',14);
  [-.13,.13].forEach(xx=>rbox(.03,.17,.35,M.black,xx,0,0,c,0,0,0,.006));return c}
