@@ -909,7 +909,6 @@ func _check_packs() -> String:
     var away := {"pace": 0, "wind": 0}
     var steering := {"wheels": Game.fitted("wheels"), "gloves": Game.fitted("gloves")}      # (better steering catches more of them)
     for s in steering: Game.fit_part(s, 0)
-    seed(6)      # (the same dice every time: with others he got away from all twelve about once in a hundred tests)
     for when in away:
         for i in range(12):
             run = await _stage()
@@ -921,6 +920,7 @@ func _check_packs() -> String:
             b.pack.next = 99.0
             await _frames(8)
             if when == "wind": b.strike()
+            seed(6 + i)      # (the same dice every time: with others he gets away from all twelve about once in a hundred tests. Only now, because a run that starts takes some by the clock)
             run.car_tx = run.car_x + b.side * 4.0
             await _frames(24)
             if not b.gone: away[when] += 1

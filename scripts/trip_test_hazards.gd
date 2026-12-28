@@ -257,6 +257,8 @@ func _crash() -> String:
 # ---------- the small stuff
 func _small() -> String:
     var r: Node = await _road()
+    r.director.C = Game.CFG.director.duplicate(true)      # (nobody it brings forward: now and then a zombie walked into the car just then, and his hit counted as the rock's)
+    r.director.C.on = false
     var h: RunHazards = r.hazards
     var most := 0.0
     var dear := ""
