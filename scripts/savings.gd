@@ -18,14 +18,14 @@ static func toggle(it: Dictionary) -> void:      # one at a time: a new pin take
     tidy()
     Game.save_game()
 
-# A pin on something that is owned by now, or that this build does not have, comes off.
+# A pin on something that is owned by now, that this build does not have, or that has no place on this car, comes off.
 static func tidy() -> void:
     var p = Game.state.get("pin", {})
     if not p is Dictionary or not _real(p) or owned(p): Game.state.pin = {}
 
 static func _real(p: Dictionary) -> bool:
     if p.has("slot"): return Game.slots().has(p.slot) and p.has("i") and int(p.i) > 0 and int(p.i) < Game.CFG.slots[p.slot].parts.size()
-    return p.get("extra", "") in ["part", "paint", "livery"] and not Game.extra_def(p.extra, String(p.get("id", ""))).is_empty() and Game.extra_def(p.extra, p.id).has("cost")
+    return p.get("extra", "") in ["part", "paint", "livery"] and not Game.extra_def(p.extra, String(p.get("id", ""))).is_empty() and Game.extra_def(p.extra, p.id).has("cost") and Game.fits_car(p.extra, p.id)
 
 static func owned(p: Dictionary) -> bool: return Game.owns(p.slot, int(p.i)) if p.has("slot") else Game.extra_owned(p.extra, p.id)
 

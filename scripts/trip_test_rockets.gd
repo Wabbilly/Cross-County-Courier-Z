@@ -96,7 +96,9 @@ func _shop() -> String:
     var dear := 0.0
     for slot in Game.slots(): all += Game.CFG.slots[slot].parts.size() - 1
     for slot in ["rocket", "warhead", "rack"]: for p in Game.CFG.slots[slot].parts: dear += float(p.cost)
-    if all != 58 or dear != 8500.0: return "%d upgrades, and those for the rockets cost %d" % [all, int(dear)]
+    if Game.state.car == Cars.FIRST and all != 58 or dear != 8500.0: return "%d upgrades, and those for the rockets cost %d" % [all, int(dear)]
+    var few := roundi(2 * float(Game.car().share.rockets))      # what this car's first rack holds, and the next one
+    var more := roundi(4 * float(Game.car().share.rockets))
     Game.state.cash = 99999.0
     if Depot.rows().size() != 3 or Game.rack() != 0: return "Service has a row for rockets without a launcher"
     for slot in ["warhead", "rack"]:
@@ -104,14 +106,14 @@ func _shop() -> String:
     Savings.toggle({"slot": "warhead", "i": 2})      # saving up for something that goes into a launcher counts the launcher, and leads to it
     if Savings.cost(Savings.pin()) != 300.0 + 700.0 + 320.0 or Savings.opens().slot != "rocket" or Savings.afford(5000.0).slot != "rocket": return "saving for a warhead forgets the launcher (%s)" % str(Savings.opens())
     Savings.toggle({"slot": "warhead", "i": 2})
-    if not Game.buy_part("rocket", 1) or Game.rockets_left() != 2: return "a new launcher comes with %d shots" % Game.rockets_left()
+    if not Game.buy_part("rocket", 1) or Game.rockets_left() != few: return "a new launcher comes with %d shots" % Game.rockets_left()
     if Game.part_state("warhead", 1) != "buy" or Game.part_state("rack", 1) != "buy" or Game.part_state("rocket", 3) != "locked": return "a launcher opens the wrong parts"
     Game.state.rockets = 0
-    if not Game.buy_part("rack", 1) or Game.rockets_left() != 4: return "a new rack comes with %d shots" % Game.rockets_left()
+    if not Game.buy_part("rack", 1) or Game.rockets_left() != more: return "a new rack comes with %d shots" % Game.rockets_left()
     # the row in Service: what it costs, bought in part, free for an ad once a visit, and never a reason to worry
     Game.state.rockets = 1
     var row: Dictionary = Depot.rows()[-1]
-    if row.id != "rockets" or row.cost != 3.0 * Game.shot_price() or absf(row.share - 0.25) > 0.001: return "Service's row for rockets says %s" % str(row)
+    if row.id != "rockets" or row.cost != (more - 1.0) * Game.shot_price() or absf(row.share - 1.0 / more) > 0.001: return "Service's row for rockets says %s" % str(row)
     Game.state.cash = 2.5 * Game.shot_price()
     Depot.fill("rockets")
     if Game.rockets_left() != 3 or absf(float(Game.state.cash) - 0.5 * Game.shot_price()) > 0.01: return "with cash for two shots %d are in the rack" % Game.rockets_left()
@@ -122,12 +124,12 @@ func _shop() -> String:
     if ScreenFrame.needs_service() or not Depot.rough().is_empty(): return "an empty rack makes the game worry"
     Game.state.free_used = []
     Depot.fill_free("rockets")
-    if Game.rockets_left() != 4 or not Game.state.free_used.has("rockets"): return "the free fill gives %d shots" % Game.rockets_left()
+    if Game.rockets_left() != more or not Game.state.free_used.has("rockets"): return "the free fill gives %d shots" % Game.rockets_left()
     # a smaller rack leaves the others in the garage, and they are still there when the larger one goes back on
     Game.fit_part("rack", 0)
-    if Game.rockets_left() != 2 or Depot.rows()[-1].cost != 0.0: return "the small rack holds %d" % Game.rockets_left()
+    if Game.rockets_left() != few or Depot.rows()[-1].cost != 0.0: return "the small rack holds %d" % Game.rockets_left()
     Game.fit_part("rack", 1)
-    if Game.rockets_left() != 4: return "swapping racks loses rockets"
+    if Game.rockets_left() != more: return "swapping racks loses rockets"
     # the price of a shot: what the part says at an average depot, more where ammo is dear
     var prices := {}
     for id in Game.towns:
@@ -187,11 +189,11 @@ func _save() -> String:
     for bad in [-3, 99, 4.0]:      # (JSON knows only one kind of number)
         _kit(2, 0, 1, 0)
         Game.state.rockets = bad
-        if Game.rockets_left() < 0 or Game.rockets_left() > 4: return "a save with %s rockets has %d" % [str(bad), Game.rockets_left()]
+        if Game.rockets_left() < 0 or Game.rockets_left() > roundi(4 * float(Game.car().share.rockets)): return "a save with %s rockets has %d" % [str(bad), Game.rockets_left()]
     _kit(3, 1, 2)
     Game.save_game()
     Game.state.rockets = 0
-    if not Game.load_game() or Game.rockets_left() != 6 or Game.fitted("rocket") != 3: return "the save forgets the rockets"
+    if not Game.load_game() or Game.rockets_left() != roundi(6 * float(Game.car().share.rockets)) or Game.fitted("rocket") != 3: return "the save forgets the rockets"
     print("TRIP rockets: a save from before them loads with none, and one with them keeps what is in the rack")
     return ""
 
@@ -223,7 +225,7 @@ func _button() -> String:
             smallest = minf(smallest, float(hits.rocket))
     hud.size = keep
     # what a tap does
-    _kit(1, 0, 0)
+    _kit(1, 0, 0, 2)
     var spot: Vector2 = hud.get_viewport().get_screen_transform() * hud.get_global_transform_with_canvas() * hud.rocket.middle()
     var tap := func() -> void:
         t._touch(0, spot, true)
@@ -539,7 +541,8 @@ func _seats() -> String:
 # ---------- an ammo crate holds one too
 func _crate() -> String:
     var r: Node = await _road(1)
-    for q in [[1, 0, 1], [1, 7, 8], [1, 8, 8], [0, 0, 0]]:
+    var full := roundi(8 * float(Game.car().share.rockets))
+    for q in [[1, 0, 1], [1, full - 1, full], [1, full, full], [0, 0, 0]]:
         _kit(q[0], 0, 3, q[1])
         r.hud.msg.clear()
         r.pickups._take({"kind": "ammo"})

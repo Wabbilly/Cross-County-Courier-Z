@@ -61,7 +61,7 @@ func _after() -> String:
     for kind in ["arrive", "wreck", "gas", "quit"]:
         for hurt in [false, true]:
             _fresh("FLG", 900.0)
-            Game.state.cargo = [t._test_job("trunk", "ABQ"), t._test_job("seat", "OKC")] if hurt else []
+            Game.state.cargo = [t._test_job(t._spots()[0], "ABQ"), t._test_job(t._spots()[1], "OKC")] if hurt else []
             if hurt: Game.state.merge({"health": 30.0, "ammo": 100.0}, true)
             var s: RunSummary = await _end(kind)
             var b := _main_button()
@@ -90,7 +90,7 @@ func _after() -> String:
     if not _main_button().accessibility_name.begins_with("Pick jobs"): return "Service leads to \"%s\", not the jobs" % _main_button().accessibility_name
     # what a late or battered load loses stands beside it, in as many words as it takes
     _fresh("FLG", 900.0)
-    Game.state.cargo = [t._test_job("trunk", "ABQ"), t._test_job("seat", "ABQ")]
+    Game.state.cargo = [t._test_job(t._spots()[0], "ABQ"), t._test_job(t._spots()[1], "ABQ")]
     Game.state.cargo[0].cond = 40.0
     Game.state.cargo[1].due = -1.0
     var sum_: RunSummary = await _end("arrive")
@@ -110,8 +110,9 @@ func _after() -> String:
     # a regional part counts where it is sold
     _fresh("ABQ", 100000.0)
     for slot in Game.slots(): Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
-    if Depot.afford().get("extra", "") != Game.regions.sells("ABQ", "part"): return "with every part bought the tag does not name the region's own"
-    Game.state.extras = [Game.regions.sells("ABQ", "part")]
+    var own: String = Game.regions.sells("ABQ", "part")
+    if Depot.afford().get("extra", "") != (own if Game.fits_car("part", own) else ""): return "with every part bought the tag does not name the region's own"
+    Game.state.extras = [own]
     if not Depot.afford().is_empty(): return "the tag names something that is owned"
     print("TRIP after a run: Service first with its price, going on is the small button, and one tag for what the rest of the cash buys")
     return ""
@@ -126,8 +127,8 @@ func _paint() -> String:
         if UI.text_width(String(Game.CFG.paints[i].name).trim_prefix("Factory "), 13, "bold") > (390.0 - 12.0) / 5.0 - 5.0: return "%s is too long for its tile" % Game.CFG.paints[i].name
     var liveries := 0
     for g in GaragePaint.groups("livery"): liveries += g[1].size()
-    if liveries != Game.CFG.liveries.size() + 1: return "%d liveries on the page" % liveries
-    for c in [["paint", "Turquoise", "ABQ"], ["livery", "Surfline", "LAX"], ["paint", "Flamingo", "ORL"], ["livery", "Midnight", "NYC"]]:
+    if liveries != Game.CFG.liveries.filter(func(l): return Game.car().liveries.has(l.id)).size() + 1: return "%d liveries on the page" % liveries
+    for c in [["paint", "Turquoise", "ABQ"], ["livery", "Surfline", "LAX"], ["paint", "Flamingo", "ORL"], ["livery", "Midnight", "NYC"]].filter(func(x): return Game.fits_car(x[0], x[1])):
         _fresh("SLC", 5000.0)
         t.main.go("garage", {"tab": "custom"})
         await t._frames(3)
@@ -162,12 +163,14 @@ func _paint() -> String:
     if _named("Texas and Oklahoma: exclusives") == null: return "the tag on the car does not name the region's exclusives"
     g._pick("extras")
     await t._frames(2)
-    if not t._press("Cow skull, yours"): return "a part from another region does not show in Dallas"
-    await t._frames(2)
-    if not t._press("Put it on") or not Game.state.extras_on.has("skull"): return "a part from another region cannot be fitted in Dallas"
-    await t._frames(2)
-    if not t._press("Take it off") or Game.state.extras_on.has("skull"): return "it cannot be taken off again"
-    await t._frames(2)
+    if Game.fits_car("part", "skull"):
+        if not t._press("Cow skull, yours"): return "a part from another region does not show in Dallas"
+        await t._frames(2)
+        if not t._press("Put it on") or not Game.state.extras_on.has("skull"): return "a part from another region cannot be fitted in Dallas"
+        await t._frames(2)
+        if not t._press("Take it off") or Game.state.extras_on.has("skull"): return "it cannot be taken off again"
+        await t._frames(2)
+    elif t._press("Cow skull, yours"): return "a part that does not fit the car is on its page"
     if not t._press("Bluebonnet") or g.sel != "paint": return "the region's paint does not open on the paint page"
     for id in Game.CFG.extras:      # nothing on the page is cut off by its width
         if UI.text_width(Depot.only_in("part", id), 18, "bold") > 310.0: return "too long: " + Depot.only_in("part", id)
@@ -219,9 +222,9 @@ func _tickets() -> String:
             m.legend.visible = true
             if m.sel != j.dest: return "the ticket in %s opens %s" % [j.dest, m.sel]
             if m.jobs.at_town.size() > 1:
-                if not t._press("%s, %s" % [j.name, Spots.title(j.slot).to_lower()]): return "the %s is not in the drawer" % j.name
+                if not t._press("%s, %s" % [j.name, Spots.title(Spots.of(j)).to_lower()]): return "the %s is not in the drawer" % j.name
                 await t._frames(3)
-            var can: bool = Game.slot_job(j.slot) == null and Game.job_reach(j).ok
+            var can: bool = Game.slot_job(Spots.of(j)) == null and Game.job_reach(j).ok
             var same: bool = m.jobs.focus.name == j.name and m.jobs.focus.slot == j.slot      # (two alike: either will do)
             if same and (_named("Accept") != null) != Depot.can_take(m.jobs.focus): return "Accept and the range rule disagree about the %s to %s" % [j.name, j.dest]
             if not can: refused += 1
@@ -273,7 +276,7 @@ func _fill() -> String:
             if Game.days_late(j, now.get(int(j.id), INF)) > 0.0: return "the %s from %s to %s is late when driven as the map leads" % [j.name, Game.state.at, j.dest]
         for j in on:
             if Game.late_share(j, now[int(j.id)]) < Game.late_share(j, was[int(j.id)]) - 0.001: return "a load on board gets there later"
-    if sizes[2] + sizes[3] < 20: return "hardly ever more than one load: %s" % str(sizes)
+    if sizes[2] + sizes[3] < (20 if Spots.ids().size() > 2 else 8): return "hardly ever more than one load: %s" % str(sizes)
     print("TRIP filling the car: %s of 60 boards gave 0, 1, 2 and 3 loads, all in range and on time, nothing on board moved or later; %d ms at most" % [str(sizes), slowest])
     return ""
 
@@ -317,8 +320,10 @@ func _set_up(shape: Dictionary, along: bool) -> bool:      # a depot with (or wi
     return false
 
 func _rough() -> String:
+    _fresh("DEN", 5000.0)
     var full: float = Game.ammo_max()
-    for c in [[{"health": 90.0, "ammo": full}, 0], [{"health": 30.0, "ammo": full}, 1], [{"health": 100.0, "ammo": full * 0.4}, 1], [{"health": 49.0, "ammo": full * 0.49}, 2], [{"health": 51.0, "ammo": full * 0.51}, 0]]:
+    var whole: float = Game.max_health()
+    for c in [[{"health": whole * 0.9, "ammo": full}, 0], [{"health": whole * 0.3, "ammo": full}, 1], [{"health": whole, "ammo": full * 0.4}, 1], [{"health": whole * 0.49, "ammo": full * 0.49}, 2], [{"health": whole * 0.51, "ammo": full * 0.51}, 0]]:
         for along in [false, true]:
             if not await _set_up(c[0], along): return "no board to try it on"
             t._press("Drive to")

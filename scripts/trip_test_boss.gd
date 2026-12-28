@@ -115,7 +115,7 @@ func _loads() -> String:
     Game.state.at = "FLG"
     Game.state.gates = Game.regions.guarded()
     Game.gates_changed()
-    Game.state.cargo = [t._test_job("trunk", "MEM"), t._test_job("seat", "BOS")]
+    Game.state.cargo = [t._test_job(t._spots()[0], "MEM"), t._test_job(t._spots()[1], "BOS")]
     _shut_all()
     for j in Game.state.cargo:
         if Game.depot_miles("FLG", j.dest) == INF: return "a load is stranded behind a gate (%s)" % j.dest
@@ -422,6 +422,9 @@ func _fights() -> String:
     for region in Game.regions.guarded():
         var share: float = [0.2, 0.3, 0.45, 0.65][int(Game.regions.by_id[region].tier) - 1]      # an even car the boss card calls ready
         var r: Node = await _fight(region, share)
+        while BossReady.chance(region) < 2 and share < 0.95 and Game.state.car != Cars.FIRST:      # (a car that takes less has to be further along for it)
+            share += 0.05
+            r = await _fight(region, share)
         if BossReady.chance(region) < 2: return "a car with %d%% of every slot is not ready for %s (%.2f)" % [int(share * 100.0), region, BossReady.odds(region)]
         if n % 2 == 1: r._swap_seat()
         n += 1

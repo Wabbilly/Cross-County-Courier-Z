@@ -174,7 +174,7 @@ func _into(edges: PackedVector3Array, mi: MeshInstance3D, other: MeshInstance3D)
 func _extras() -> String:
     var run: Node = await t._stage()
     var rig: CarRig = run.rig
-    var ids: Array = Game.CFG.extras.keys()
+    var ids: Array = Game.CFG.extras.keys().filter(func(q): return Game.fits_car("part", q))
     Game.state.extras_on = ids.duplicate()
     rig.nose_seen = true
     _dress(rig, {})
@@ -216,6 +216,10 @@ func _extras() -> String:
     _dress(rig, {})
     rig.part("Hood").rotation.z = 0.0
     rig.part("TrunkLid").rotation.z = 0.0
+    var says := "all %d stand on the car, at most %.1f mm into a panel with %d sets of parts round them, hood and trunk open or shut, none in another" % [ids.size(), deepest * 1000.0, states.size()]
+    if not mine.has("horns"):      # (a car they do not fit)
+        print("TRIP extras: " + says)
+        return ""
     # daylight under the horns: from their caps outward, nothing of the car within 2.5 cm below or behind them
     var horns: MeshInstance3D = mine.horns[0]
     for other in rig.find_children("*", "MeshInstance3D", true, false):
@@ -232,7 +236,7 @@ func _extras() -> String:
     var eye: Array = Game.cams()[t._cam_named("cabin")].at
     for p in mine.horns[1]:
         if absf(p.z) < 0.5 and (p.y - float(eye[1])) / (p.x - float(eye[0])) > -0.07: return "the horns stand in the driver's view of the road (%s)" % p      # (from 18 m ahead of him on, the road is free)
-    print("TRIP extras: all %d stand on the car, at most %.1f mm into a panel with %d sets of parts round them, hood and trunk open or shut, none in another; daylight under the horns" % [ids.size(), deepest * 1000.0, states.size()])
+    print("TRIP extras: " + says + "; daylight under the horns")
     return ""
 
 # ---------- the audit's trailer: the garage shows the one you will tow. For every trailer type and every load it has: the same body, load, paint and wear as the

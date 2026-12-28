@@ -66,7 +66,7 @@ func _rule() -> String:
             for j in got: pay += float(j.pay)
             if pay < best: return "$%d picked, one easy load alone pays $%d" % [int(pay), int(best)]
         else:
-            var can: Array = Game.state.board.filter(func(j): return j.slot != "trailer" and Game.job_reach(j).ok)
+            var can: Array = Game.state.board.filter(func(j): return Spots.of(j) != "trailer" and Game.job_reach(j).ok)
             if can.is_empty() != got.is_empty() or got.size() > 1: return "%d picked of %d without an easy one" % [got.size(), can.size()]
             if got.is_empty(): continue
             count["none easy"] += 1
@@ -122,7 +122,8 @@ func _visit() -> String:
     if Game.state.cargo.size() != 1 or not sum.delivered.is_empty(): return "the run itself loads something"
     if not AutoPick.due(): return "a new visit is not filled"
     await _garage({"tab": "service"})
-    if Game.slot_job("trunk") == null or int(Game.slot_job("trunk").id) != int(mine.id) or float(Game.slot_job("trunk").pay) != float(mine.pay): return "the load on board was swapped"
+    var there = Game.slot_job(mine.slot)
+    if there == null or int(there.id) != int(mine.id) or float(there.pay) != float(mine.pay): return "the load on board was swapped"
     if AutoPick.due(): return "the garage opened and the visit does not count as filled"
     # after a wreck: Save the load puts the cargo back and moves the car first
     _player("FLG")
@@ -132,7 +133,8 @@ func _visit() -> String:
     if not Game.state.cargo.is_empty() or Game.state.auto.done: return "a wreck screen fills the car"
     if not SaveLoad.take(sum) or Game.state.cargo.size() != 1: return "the load could not be saved"
     await _garage()
-    if Game.slot_job("trunk") == null or Game.slot_job("trunk").dest != "OKC": return "the saved load is gone when the garage opens"
+    there = Game.slot_job(mine.slot)
+    if there == null or there.dest != "OKC": return "the saved load is gone when the garage opens"
     print("TRIP auto-pick: %d loads over 12 visits, once each; taken off stays off, also after closing the app; a load on board and a saved one stay" % filled)
     return ""
 
@@ -236,6 +238,6 @@ func _saves() -> String:
         if Hints.seen("auto"): return "an older save is not told"
         var want: int = 1 + AutoPick.picks().size()
         await _garage()
-        if Game.state.cargo.size() != want or int(Game.slot_job("trunk").id) != int(mine.id): return "an older save's car holds %d loads, not %d" % [Game.state.cargo.size(), want]
+        if Game.state.cargo.size() != want or int(Game.slot_job(mine.slot).id) != int(mine.id): return "an older save's car holds %d loads, not %d" % [Game.state.cargo.size(), want]
     print("TRIP auto-pick saves: older ones have it on, keep their loads and are told once")
     return ""

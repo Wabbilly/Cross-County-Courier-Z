@@ -22,7 +22,7 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--seed="):
             sd = int(a.trim_prefix("--seed="))
-    if OS.get_cmdline_user_args().has("--drive=test"): load("res://scripts/trip_test_cars.gd").lend()
+    if OS.get_cmdline_user_args().has("--drive=test"): load("res://scripts/trip_test_cars.gd").lend(0.0)
     seed(sd)
     Game.new_game(Game.start_town)
     _go.call_deferred()
@@ -361,13 +361,19 @@ func _check_tabs() -> String:
 
 # ----- range: a job can be loaded only if this car can finish it, fuel stops counted
 func _test_job(slot: String, dest: String) -> Dictionary:
-    return {"id": 990100 + randi() % 1000, "name": "Test " + slot, "slot": slot, "trailer": "flatbed" if slot == "trailer" else "", "person": "", "fragile": false,
+    var j := {"id": 990100 + randi() % 1000, "name": "Test " + slot, "slot": slot, "trailer": "flatbed" if slot == "trailer" else "", "person": "", "fragile": false,
         "from": Game.state.at, "dest": dest, "miles": Game.depot_miles(Game.state.at, dest), "pay": 100.0, "due": 99.0, "cond": 100.0}
+    j.slot = Spots.of(j)      # (a car without that spot carries it wherever it takes such a load)
+    return j
+
+func _spots() -> Array:      # the cargo spots of the car you drive, what is towed last: "trunk", "seat", "trailer" on the first car. A check that needs a load, or two of them, takes these in turn
+    return Spots.ids().filter(func(s): return s != "trailer") + ["trailer"]
 
 func _check_range() -> String:
     var before: Dictionary = Game.state.duplicate(true)
     var depots: Array = Game.towns.keys().filter(func(id): return Game.towns[id].depot)
-    var tank: float = Game.CFG.slots.tank.parts[0].gallons * Game.mpg()
+    var full := func(i: int) -> float: return float(Game.CFG.slots.tank.parts[i].gallons) * float(Game.car().share.tank) * Game.mpg()      # miles on each tank
+    var tank: float = full.call(0)
     Game.state.fit["tank"] = 0
     Game.state.fit["roof"] = 0
     Game.state.cargo = []
@@ -377,7 +383,7 @@ func _check_range() -> String:
     var found := false
     for a in depots:
         for b in depots:
-            if a == b or found or not Game._fair_chain(a, b, towing).is_empty() or Game._fair_chain(a, b, Game.CFG.slots.tank.parts[2].gallons * Game.mpg() / Game.CFG.trailer_burn).is_empty():
+            if a == b or found or not Game._fair_chain(a, b, towing).is_empty() or Game._fair_chain(a, b, full.call(2) / Game.CFG.trailer_burn).is_empty():
                 continue
             found = true
             Game.state.at = a
@@ -415,16 +421,19 @@ func _check_range() -> String:
         if not r.ok or r.after != near[0] or Game.plan_trip(job.dest).get("after_trailer", "") != near[0]:
             return "a load that is in reach once the trailer is dropped does not say so"
         print("TRIP range: towing out of %s, %s has to wait until the trailer is dropped in %s" % [Game.towns[a].name, Game.towns[job.dest].name, Game.towns[near[0]].name])
-    if not found or not paired:
+    var first: bool = Game.state.car == Cars.FIRST      # (a car that goes further may have no such pair of depots, and other ones that are a tour of the country)
+    if first and (not found or not paired):
         return "no pair of depots to test the range rule on"
     # 3. no tours of the country: Seattle to Sacramento is 720 miles, or over 2,000 by way of the stock tank's fuel stops
-    Game.state.at = "SEA"
     Game.state.cargo = []
-    var tour := _test_job("trunk", "SAC")
-    Game.state.board = [tour]
-    if Game.job_reach(tour).ok or Game.take_job(int(tour.id)):
-        return "a job whose fuel stops go the long way round could be loaded"
-    print("TRIP range: Seattle to Sacramento refused, %d mi by way of its fuel stops" % int(Game.job_reach(tour).miles))
+    var ends: Array = ["SEA", "SAC"] if first else _long_way(depots)
+    if not ends.is_empty():
+        Game.state.at = ends[0]
+        var tour := _test_job("trunk", ends[1])
+        Game.state.board = [tour]
+        if Game.job_reach(tour).ok or Game.take_job(int(tour.id)):
+            return "a job whose fuel stops go the long way round could be loaded"
+        print("TRIP range: %s to %s refused, %d mi by way of its fuel stops" % [Game.towns[ends[0]].name, Game.towns[ends[1]].name, int(Game.job_reach(tour).miles)])
     # ... and the same limit when the trailer has to be dropped first: Albuquerque to Cheyenne by way of Dallas is four times the miles
     Game.state.at = "ABQ"
     Game.state.cargo = []
@@ -433,9 +442,10 @@ func _check_range() -> String:
         return "Albuquerque to Cheyenne is out of range without a trailer"
     Game.state.cargo = [_test_job("trailer", "DFW")]
     Game.state.board = [north]
-    if Game.job_reach(north).ok or Game.take_job(int(north.id)):
-        return "a job that goes the long way round by the trailer's drop could be loaded"
-    print("TRIP range: Albuquerque to Cheyenne refused while towing to Dallas, %d mi by way of the drop" % int(Game.job_reach(north).miles))
+    if first or Game.job_reach(north).after != "":      # (or this car tows all the way to Cheyenne)
+        if Game.job_reach(north).ok or Game.take_job(int(north.id)):
+            return "a job that goes the long way round by the trailer's drop could be loaded"
+        print("TRIP range: Albuquerque to Cheyenne refused while towing to Dallas, %d mi by way of the drop" % int(Game.job_reach(north).miles))
     # 4. every job a depot offers can be finished on the car it was offered to
     var offered := 0
     Game.state.cargo = []
@@ -452,6 +462,15 @@ func _check_range() -> String:
     main.current.refresh()
     await _frames(2)
     return ""
+
+func _long_way(depots: Array) -> Array:      # two depots that this car's fuel stops join only by a long way round; [] = there are none
+    for a in depots:
+        Game.state.at = a
+        for b in depots:
+            if a == b: continue
+            var r: Dictionary = Game.job_reach(_test_job("trunk", b))
+            if not r.ok and float(r.miles) > 0.0: return [a, b]
+    return []
 
 # ----- parts: buy the next one in a slot, the one after stays locked, anything owned refits for free
 func _check_parts() -> String:
@@ -1626,7 +1645,7 @@ func _check_feel() -> String:
         lean = maxf(lean, absf(run.rig.body.rotation.x))
     if there == 0 or there > 33:
         return "a lane change takes %d frames" % there
-    if first > 400:
+    if first > 400.0 * float(Game.car().share.steer):
         return "the car snaps sideways at once (%d cm/s in the first frame)" % first
     if far > 0.3:
         return "the car swings %.2f m past the spot it was steered to" % far
@@ -2537,18 +2556,18 @@ func _check_screens() -> String:
                     Game.state.owned[slot] = range(Game.CFG.slots[slot].parts.size())
                     Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
                 Game.state.liveries = Game.CFG.liveries.map(func(l): return l.id)
-            "loaded": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("trunk", "ELP"), _test_job("seat", "OKC")]
+            "loaded": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("trunk", "ELP"), _test_job("seat", "OKC")].slice(0, Spots.ids().size())
             "far": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("seat", "SEA")]
             "no board": Game.state.board = []
         if mood == "loaded":
             Game.state.cargo[1].cond = 31.0
-            Game.state.cargo[2].merge({"due": 1.0, "cond": 60.0, "person": "armed", "name": "A passenger with a long name"}, true)
+            Game.state.cargo[-1].merge({"due": 1.0, "cond": 60.0, "person": "armed", "name": "A passenger with a long name"}, true)
         Game.state.dmg = {"hood": 1.0, "bumpF": 1.0, "fenL": 1.0, "dFL": 1.0, "dFR": 0.6, "qR": 0.5} if mood in ["broke", "debt"] else {}
         Game.state.glass = {"ws": 1.0, "dw": 0.6, "gw": 0.6, "rw": 0.5} if mood in ["broke", "debt"] else {}
         main.go("garage")
         await _frames(4)
         var g: Node = main.current
-        for id in ["", "trailer", "trunk", "seat", "parts", "settings", "paint", "livery", "extras", "service", "custom"]:
+        for id in [""] + Spots.ids() + ["parts", "settings", "paint", "livery", "extras", "service", "custom"]:
             if id in ["service", "custom"]: g.open_tab(id)
             else:
                 g.sel = ""

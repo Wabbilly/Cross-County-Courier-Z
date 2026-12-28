@@ -42,7 +42,7 @@ func _pages(ear: Ear) -> String:
     t.main.go("garage", {"tab": "jobs"})
     await t._frames(4)
     var taps := 0
-    for name in ["Auto-pick", "Auto-pick", "Customize", "Engine", "Back", "Service", "Fix", "Jobs", "Trunk", "Back", "Map", "Jobs", "Customize", "Service"]:
+    for name in ["Auto-pick", "Auto-pick", "Customize", "Engine", "Back", "Service", "Fix", "Jobs", Spots.title(t._spots()[0]), "Back", "Map", "Jobs", "Customize", "Service"]:
         if not await _tap(name): return "taps: nothing to tap for \"%s\"" % name
         taps += 1
         if not ear.heard.is_empty(): return "taps: \"%s\" makes the engine complain: %s" % [name, ear.heard[0]]

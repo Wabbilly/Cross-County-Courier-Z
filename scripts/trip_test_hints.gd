@@ -94,19 +94,19 @@ func _quit() -> String:
 
 func _drop() -> String:
     Game.new_game("ABQ")
-    var mine: Dictionary = t._test_job("trunk", "DFW")
+    var mine: Dictionary = t._test_job(t._spots()[0], "DFW")
     mine.merge({"from": "FLG", "pay": 600.0}, true)
-    var local: Dictionary = t._test_job("seat", "DFW")
+    var local: Dictionary = t._test_job(t._spots()[1], "DFW")
     local.from = "ABQ"
     Game.state.cargo = [mine, local]
     Game.state.cash = 500.0
     t.main.go("garage")
     await t._frames(3)
     var g: Node = t.main.current
-    g._pick("seat")
+    g._pick(local.slot)
     await t._frames(2)
     if t._buttons_named("Drop it") > 0 or t._buttons_named("Take it off") != 1: return "a load from this depot costs a fee to leave"
-    g._pick("trunk")
+    g._pick(mine.slot)
     await t._frames(2)
     var bad: String = t._menu_ok("a load to drop", g.frame.sheet, g.frame.open_rect())
     if bad != "": return bad
@@ -115,7 +115,7 @@ func _drop() -> String:
     await t._frames(2)
     if Game.state.cargo.size() != 2: return "one tap dropped the load"
     g._pick("")      # looking elsewhere takes it back
-    g._pick("trunk")
+    g._pick(mine.slot)
     await t._frames(2)
     if t._buttons_named("Tap again") > 0: return "the drop button stays armed when you leave the page"
     t._press("Drop it")
@@ -396,10 +396,11 @@ func _save_up() -> String:
     if not Savings.pin().is_empty(): return "buying the part leaves the pin on"
     # exclusives: a part of this region, a paint of another
     var id: String = Game.regions.sells(Game.state.at, "part")
-    Savings.toggle({"extra": "part", "id": id})
-    if Savings.cost(Savings.pin()) != float(Game.extra_def("part", id).cost) or Savings.opens().get("extra", "") != id: return "an exclusive part cannot be saved for"
-    Game.buy_extra("part", id)
-    if not Savings.pin().is_empty(): return "buying an exclusive leaves the pin on"
+    if Game.fits_car("part", id):
+        Savings.toggle({"extra": "part", "id": id})
+        if Savings.cost(Savings.pin()) != float(Game.extra_def("part", id).cost) or Savings.opens().get("extra", "") != id: return "an exclusive part cannot be saved for"
+        Game.buy_extra("part", id)
+        if not Savings.pin().is_empty(): return "buying an exclusive leaves the pin on"
     var far := ""
     for p in Game.CFG.paints:
         if p.has("cost") and Game.extra_state("paint", String(p.name)) == "elsewhere": far = String(p.name)

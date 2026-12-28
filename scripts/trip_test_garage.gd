@@ -199,7 +199,7 @@ func _parts() -> String:
     if rig.part("Front_Stock").visible: return "the bumper that is torn off shows on its own page"
     if not t._press("Put it back on") or home.tab != "service": return "the page of a torn-off bumper does not lead to Service"
     Game.state.extras = ["toolbox", "airhorn"]
-    for id in ["toolbox", "airhorn"]:
+    for id in ["toolbox", "airhorn"].filter(func(q): return Game.fits_car("part", q)):
         home.open_tab("custom")
         home._pick("extras")
         home.choice["extra"] = id
@@ -270,6 +270,7 @@ func _touch(p: Vector2, to := Vector2.INF) -> void:
 
 func _tap() -> String:
     _whole()
+    Game.state.board = []      # (no job to look at, so Jobs opens on the whole car from behind, on the gun side)
     var rig := await _open("jobs")
     var home: Node = t.main.current
     home._place_camera(1.0)
@@ -293,7 +294,7 @@ func _tap() -> String:
     return ""
 
 # Looking never changes anything: to the map and back, out on the road and back, and a save from before.
-# Picking a storage spot opens what it is behind, and only that (note N47): the lid for the trunk, the driver-side back door for the back seat.
+# Picking a storage spot opens what it is behind, and only that (note N47): the lid for the trunk, the driver-side back door for the back seat, on another car what its file says.
 func _stands(rig: CarRig, open: String) -> String:
     for id in rig.car.lids:
         var want: float = rig.car.lids[id].turn.length() if id == open else 0.0
@@ -303,6 +304,10 @@ func _stands(rig: CarRig, open: String) -> String:
 
 func _opens() -> String:
     var tries := 0
+    var a: String = t._spots()[0]
+    var b: String = t._spots()[1]
+    var opens := {}
+    for s in Spots.all(): opens[s.id] = s.get("opens", "")
     for dmg in [{}, {"dRL": 0.6, "lid": 0.6}, {"dRL": 1.0, "lid": 1.0, "hood": 1.0}]:
         for loaded in [false, true]:
             _whole()
@@ -310,14 +315,15 @@ func _opens() -> String:
             Game.state.at = "ABQ"
             for i in range(200):
                 Game.refresh_board()
-                if not Game.board_for("trunk").is_empty() and not Game.board_for("seat").is_empty(): break
+                if not Game.board_for(a).is_empty() and not Game.board_for(b).is_empty(): break
             Game.state.dmg = dmg.duplicate()
+            for z in dmg: if not Game.car().zones.has(z): Game.state.dmg.erase(z)
             var rig := await _open("jobs")
             var home: Node = t.main.current
-            for step in [["trunk", "TrunkLid"], ["seat", "Door_RL"], ["trunk", "TrunkLid"], ["trailer", ""], ["seat", "Door_RL"], ["custom", ""], ["jobs", null], ["trunk", "TrunkLid"], ["service", ""]]:
+            for step in [[a, opens[a]], [b, opens[b]], [a, opens[a]], ["trailer", ""], [b, opens[b]], ["custom", ""], ["jobs", null], [a, opens[a]], ["service", ""]]:
                 if step[0] in ["custom", "jobs", "service"]: home.open_tab(step[0])
                 else: home._pick(step[0])
-                if loaded and step[1] and Game.slot_job(step[0]) == null:
+                if loaded and step[0] in [a, b] and Game.slot_job(step[0]) == null:
                     for j in Game.board_for(step[0]):
                         if Game.take_job(int(j.id)): break
                 home.refresh()
@@ -337,8 +343,9 @@ func _run() -> String:
     _whole()
     Game.state.at = "FLG"
     Game.state.cargo = []
-    Game.state.extras = Game.CFG.extras.keys()
-    Game.state.extras_on = Game.CFG.extras.keys()
+    var bolted: Array = Game.CFG.extras.keys().filter(func(q): return Game.fits_car("part", q))
+    Game.state.extras = bolted.duplicate()
+    Game.state.extras_on = bolted.duplicate()
     Game.pending_run = Game.plan_drive("ABQ").run
     t.main.go("run")
     await t._frames(4)
@@ -347,7 +354,7 @@ func _run() -> String:
     var made: int = CarWear.made.size()
     var least := 1.0
     for hurt in [0.6, 1.0]:
-        for z in ["dFL", "dRL", "dFR", "dRR"]:
+        for z in ["dFL", "dRL", "dFR", "dRR"].filter(func(q): return Game.car().zones.has(q)):
             Game.state.dmg[z] = hurt
             rig.show_damage(run, 20.0)
             var skin := rig._zone_skin(z)
@@ -366,7 +373,7 @@ func _run() -> String:
     for zone in ["", "hood", "bumpF", "bumpR", "fenL", "fenR", "lid"]:
         Game.state.dmg = {} if zone == "" else {zone: 1.0}
         rig.show_damage(run, 20.0)
-        for id in Game.CFG.extras:
+        for id in bolted:
             var n := rig.part("Extra_" + id) as MeshInstance3D
             var gone: bool = zone != "" and CarExtras.zone_of(rig.car, id) == zone
             if n.is_visible_in_tree() == gone: return "with the %s torn off the %s is %s" % [zone, id, "still there" if gone else "gone"]
@@ -378,7 +385,7 @@ func _run() -> String:
             elif hold < held[id] * 0.4: return "with the %s torn off the %s hangs in the air" % [zone, id]
     Game.state.dmg = {}
     rig.show_damage(run, 20.0)
-    if not rig.part("Extra_airhorn").is_visible_in_tree(): return "the fender is back on, its horn is not"
+    if bolted.has("airhorn") and not rig.part("Extra_airhorn").is_visible_in_tree(): return "the fender is back on, its horn is not"
     print("TRIP garage run: a dent in any door is at least %.1f mm in front of the skin behind it, worked out while the run loads; %d bolt-ons, none hangs in the air with any of 6 panels torn off" % [least * 1000.0, held.size()])
     return ""
 

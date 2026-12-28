@@ -16,7 +16,7 @@ func run(one := "") -> String:
             Game.state.merge({"car": Cars.FIRST, "parked": {}}, true)
         var error: String = await call("_" + check)
         Game.state = before
-        if String(before.car) == "test": lend()      # (the whole test runs in it: --drive=test)
+        if String(before.car) == "test": lend(0.0)      # (the whole test runs in it: --drive=test)
         else: _take_back()
         if error != "": return "cars, %s: %s" % [check, error]
     t.main.go("garage")
@@ -28,12 +28,13 @@ func run(one := "") -> String:
 const WING := {"name": "Wing", "short": "Wing", "what": "Holds it down in a bend.", "parts": [{"name": "No wing", "cost": 0, "steer": 1.0, "bend": 1.0}, {"name": "T1 · Road sign", "cost": 120, "steer": 1.04, "bend": 0.85}, {"name": "T2 · Steel", "cost": 300, "steer": 1.08, "bend": 0.75}]}
 const SHARES := {"health": 0.8, "speed": 0.92, "accel": 1.25, "steer": 1.2, "shoulder": 0.75, "ram": 1.3, "mpg": 1.25, "tank": 1.1, "ammo": 1.5, "rockets": 1.5, "belt": 0.75}
 const BACK := 0.12      # the people, the wheel and the gun sit this much further back,
-const UP := 0.04        # and the gun and who is behind it this much higher and further out
+const UP := 0.04        # and the gun and who is behind it this much higher and further out. (Not when the whole test runs in it, --drive=test: this low roof has no room for his eyes up there)
 
-static func other() -> Dictionary:
+static func other(up := UP) -> Dictionary:
     var car: Dictionary = Cars.of(Cars.FIRST).duplicate(true)
     car.merge({"id": "test", "name": "Test car", "had": {"how": "cash", "price": 15000.0}, "share": SHARES.duplicate(), "only": ["wing"], "called": {"roof": {"name": "Gun ring", "short": "Ring", "parts": ["Bare ring", "Barbed ring", "Tube ring", "Plate ring", "Glass ring"]}}}, true)
     car.merge({"ready": false, "paint": {"name": "Barn red", "color": "#7a2f2a"}, "liveries": ["Stripes"]}, true)
+    car.extras.erase("horns")      # (from this far back they would stand in his view of the road)
     car.upgrades.wheels = ["wheels", "tank", "wing"]
     car.size.merge({"wide": 0.88, "long": 2.5, "ball": 2.72, "sides": [-0.9, 0.3, 0.3], "tires": [0.8, -1.4, 1.35], "trunk": [0.3, 1.3, 1.5]}, true)
     car.spots = [car.spots[0], car.spots[2].duplicate(true)]
@@ -47,12 +48,12 @@ static func other() -> Dictionary:
     car.garage.pins.erase("trunk")
     for z in car.zones: car.zones[z].hp = float(car.zones[z].hp) * float(SHARES.health)
     # the two in front, and what they hold, further back; the cameras and the places that go with them too. The passenger sits on the gun side
-    car.parts.put.merge({"Crew_Driver": Vector3(0.05 - BACK, 0.0, -0.4), "Steering_Wheel": Vector3(0.5 - BACK, 0.99, -0.4), "Seat_Gunner_Track": Vector3(0.05 - BACK, 0.69 + UP, 0.4 + UP), "Boost_Button": Vector3(0.638 - BACK, 0.935, -0.12),
-        "Window_Crank_FL": Vector3(0.36 - BACK, 0.87, -0.706), "Gun_Carriage": Vector3(0.5 - BACK, 0.0, 0.0), "Gun_Yaw": Vector3(0.0, 1.11 + UP, 1.04 + UP), "BackSeat_Armed": Vector3(-0.95, 0.0, 0.4)}, true)
+    car.parts.put.merge({"Crew_Driver": Vector3(0.05 - BACK, 0.0, -0.4), "Steering_Wheel": Vector3(0.5 - BACK, 0.99, -0.4), "Seat_Gunner_Track": Vector3(0.05 - BACK, 0.69 + up, 0.4 + up), "Boost_Button": Vector3(0.638 - BACK, 0.935, -0.12), "Cabin_Mirror": Vector3(0.255 - BACK, 1.28, -0.371),
+        "Window_Crank_FL": Vector3(0.36 - BACK, 0.87, -0.706), "Gun_Carriage": Vector3(0.5 - BACK, 0.0, 0.0), "Gun_Yaw": Vector3(0.0, 1.11 + up, 1.04 + up), "BackSeat_Armed": Vector3(-0.95, 0.0, 0.4)}, true)
     var G: Dictionary = car.gun
-    G.pivot = [float(G.pivot[0]) + UP, float(G.pivot[1]) + UP]
-    G.from = [float(G.from[0]) + UP, float(G.from[1]) + UP]
-    G.brass = [float(G.brass[0]) + UP, float(G.brass[1]) + UP, G.brass[2]]
+    G.pivot = [float(G.pivot[0]) + up, float(G.pivot[1]) + up]
+    G.from = [float(G.from[0]) + up, float(G.from[1]) + up]
+    G.brass = [float(G.brass[0]) + up, float(G.brass[1]) + up, G.brass[2]]
     G.rest = float(G.rest) + BACK
     G.rail = [G.rail[0], float(G.rail[1]) + BACK, float(G.rail[2]) + BACK, BACK]
     G.ends = [float(G.ends[0]) - BACK, float(G.ends[1]) - BACK]
@@ -65,9 +66,9 @@ static func other() -> Dictionary:
     car.cams.Close = {"y": 3.9}      # (a tall car lifts a chase camera)
     return car
 
-static func lend() -> void:
+static func lend(up := UP) -> void:
     Game.CFG.slots.wing = WING.duplicate(true)
-    Cars.lend(other())
+    Cars.lend(other(up))
 static func _take_back() -> void:
     Cars.take_back("test")
     Game.CFG.slots.erase("wing")
@@ -464,7 +465,7 @@ func _swap() -> String:
     if Game.state.livery != "": return "a livery that does not fit the car went on"
     Game.set_livery("Stripes")
     if Game.state.livery != "Stripes" or GaragePaint.groups("color")[0][1].filter(func(it): return int(it.key) == -1).size() != 1: return "a livery that fits did not go on, or its own colour is not on the paint page"
-    if Cars.ready() != [Cars.FIRST]: return "a car that is not ready is on the list for players: %s" % str(Cars.ready())
+    if Cars.ready().has("test") or not Cars.ready().has(Cars.FIRST): return "the list for players is %s, with one on it that is not ready, or without the first" % str(Cars.ready())
     print("TRIP cars, swap: each car keeps its own parts, health, gas and paint, the crew takes its gear; the trailer stays on, one free spot takes the load worth most a mile, and it says beforehand what stays behind and why; its own colour and only the liveries that fit")
     return ""
 

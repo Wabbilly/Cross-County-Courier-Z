@@ -412,14 +412,14 @@ func _save() -> String:
     var back := 0
     for to in ["AMA", "ABQ", "DEN"]:
         for share in [0.02, 0.3, 0.55, 0.8, 0.98]:
-            for board in [["trunk", 90.0, 45.0], ["trunk", 30.0, 12.0]]:
+            for board in [[t._spots()[0], 90.0, 45.0], [t._spots()[0], 30.0, 12.0]]:
                 Game.new_game("FLG")
                 t._open_gates()
                 Game.state.cash = 1000.0
                 Game.pending_run = Game.route("FLG", to)
-                var a: Dictionary = t._test_job("trunk", to)
+                var a: Dictionary = t._test_job(board[0], to)
                 a.cond = board[1]
-                var p: Dictionary = t._test_job("seat", to)
+                var p: Dictionary = t._test_job(t._spots()[1], to)
                 p.merge({"id": 990011, "person": "helpless", "cond": board[2]}, true)
                 Game.state.cargo = [a, p]
                 Game.state.board = []
@@ -506,15 +506,15 @@ func _button() -> String:
 func _button_ways() -> String:
     var rows := {}
     for case in [["off", "wreck", 1, false], ["mock", "wreck", 1, false], ["mock", "wreck", 3, true], ["mock", "wreck", 3, true, 3], ["mock", "wreck", 3, true, 5], ["mock", "wreck", 0, false], ["mock", "gas", 1, false], ["mock", "arrive", 1, false], ["busy", "wreck", 2, false]]:
-        var n: int = case[2]
+        var n: int = mini(case[2], t._spots().size())
         var what := "%s with %d loads, store %s" % [case[1], n, case[0]]
         Store.mode = "off" if case[0] == "off" else "mock"
         Game.new_game("FLG")
         t._open_gates()
         Game.state.cash = 900.0
         Game.state.settings["no_ads"] = bool(case[3])
-        var all := [t._test_job("trunk", "AMA"), t._test_job("seat", "AMA"), t._test_job("trailer", "AMA")]
-        for i in range(3): all[i].merge({"id": 990020 + i, "name": ["Medicine crate", "Night nurse", "Lumber"][i], "cond": [90.0, 30.0, 100.0][i]}, true)
+        var all: Array = t._spots().map(func(s): return t._test_job(s, "AMA"))
+        for i in range(all.size()): all[i].merge({"id": 990020 + i, "name": ["Medicine crate", "Night nurse", "Lumber"][i], "cond": [90.0, 30.0, 100.0][i]}, true)
         Game.state.cargo = all.slice(0, n)
         Store.showing = case[0] == "busy"      # no ad to be had
         var s: RunSummary = await _over(String(case[1]), case[4] if case.size() > 4 else 1)

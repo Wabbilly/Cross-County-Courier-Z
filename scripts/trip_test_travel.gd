@@ -116,20 +116,21 @@ func _extras() -> String:
         var r: Dictionary = Game.regions.by_id[id]
         for what in ["part", "paint", "livery"]:
             var thing := String(r.sells.get(what, ""))
-            if thing == "": continue
+            if thing == "" or not Game.fits_car(what, thing): continue
             var elsewhere: String = shops.values()[0] if shops.values()[0] != shops[id] else shops.values()[1]
             Game.state.at = elsewhere
             if Game.extra_state(what, thing) != "elsewhere" or Game.buy_extra(what, thing): return "%s is sold outside %s" % [thing, r.name]
             Game.state.at = shops[id]
             if not Game.buy_extra(what, thing) or Game.extra_state(what, thing) != "owned" or Game.buy_extra(what, thing): return "%s cannot be bought once in %s" % [thing, r.name]
             n += 1
-    for id in Game.CFG.extras:
+    var fit: Array = Game.CFG.extras.keys().filter(func(q): return Game.fits_car("part", q))
+    for id in fit:
         var gives: String = Game.CFG.extras[id].gives.keys()[0]
         if not is_equal_approx(Game.perk(gives), float(Game.CFG.extras[id].gives[gives])): return "%s does nothing" % id
         Game.fit_extra(id, false)
         if Game.perk(gives) != 1.0: return "%s still works after it came off" % id
         Game.fit_extra(id, true)
-    if Game.livery_look("Midnight") != ["Stripes", "#c79a3a"] or Game.look().extras.size() != Game.CFG.extras.size(): return "the car does not show its extras"
+    if Game.livery_look("Midnight") != ["Stripes", "#c79a3a"] or Game.look().extras.size() != fit.size(): return "the car does not show its extras"
     # they survive the save, and a save from before they existed loads
     Game.save_game()
     var was: Array = Game.state.extras.duplicate()
@@ -175,7 +176,7 @@ func _free_travel() -> String:
     # loaded: the way to a place with no drop stops at the drops on it, and every other load is told what the detour costs it
     Game.state.at = "FLG"
     Game.state.day = 1.0
-    Game.state.cargo = [t._test_job("trunk", "ABQ"), t._test_job("seat", "LAX")]
+    Game.state.cargo = [t._test_job(t._spots()[0], "ABQ"), t._test_job(t._spots()[1], "LAX")]
     Game.state.cargo[0].due = 4.0
     Game.state.cargo[1].due = 4.0
     var plan: Dictionary = Game.plan_drive("AMA")
@@ -199,7 +200,12 @@ func _free_travel() -> String:
     Game.state.at = "FLG"
     Game.state.trip = ""
     Game.state.cargo = [t._test_job("trailer", "ABQ")]
-    if Game.plan_drive("SLC").kind != "far" or Game.plan_drive("SLC").get("after_trailer", "") != "ABQ" or Game.plan_drive("LAX").kind == "far": return "free travel does not use the towing range"
+    var out_of_it := "SLC"
+    if Game.state.car != Cars.FIRST:      # (one that goes further: the closest depot it cannot tow to, if there is one)
+        var beyond: Array = _depots().filter(func(id): return id != "FLG" and Game.plan_drive(id).kind == "far")
+        beyond.sort_custom(func(a, b): return Game.depot_miles("FLG", a) < Game.depot_miles("FLG", b))
+        out_of_it = "" if beyond.is_empty() else beyond[0]
+    if out_of_it != "" and (Game.plan_drive(out_of_it).kind != "far" or Game.plan_drive(out_of_it).get("after_trailer", "") != "ABQ") or Game.plan_drive("LAX").kind == "far": return "free travel does not use the towing range"
     print("TRIP free travel: an empty drive pays nothing and costs %s of gas, a loaded one stops at the drop on its way and shows the other load late, the towing range holds" % UI.money(paid))
     return ""
 
@@ -388,6 +394,7 @@ func _dry() -> String:
     var d: Dictionary = e.next
     while e.next == d and run.over == "" and n < 900:
         run.car_tx = run.LANES[1]
+        Game.state.health = Game.max_health()      # (what else is on the road does not matter here)
         await t._frames(1)
         n += 1
         if e.tag != "low": return "gas for 60 miles counts as %s with 310 to go" % e.tag

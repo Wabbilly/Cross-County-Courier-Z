@@ -66,10 +66,10 @@ func _pick() -> String:
         if want.is_empty(): return "nothing is picked in %s" % Game.state.at
         if Game.state.board.any(func(j): return Early.easy(j) and float(j.pay) > float(want.pay)): return "a better paid short job was passed over"
         var g: Node = t.main.current
-        if g._filling() != want.slot: return "Jobs opens on the %s, the load is for the %s" % [g._filling(), want.slot]
+        if g._filling() != Spots.of(want): return "Jobs opens on the %s, the load is for the %s" % [g._filling(), Spots.of(want)]
         if not t._press("Load"): return "no Load button"
         await t._frames(2)
-        if Game.slot_job(want.slot) == null or int(Game.slot_job(want.slot).id) != int(want.id): return "the yellow button loads something else"
+        if Game.slot_job(Spots.of(want)) == null or int(Game.slot_job(Spots.of(want)).id) != int(want.id): return "the yellow button loads something else"
         if not Early.pick().is_empty(): return "it still picks with a load on board"
         if not Game.plan_drive(want.dest).run.fuel.is_empty(): return "the first drive needs a fuel stop"
         shown += 1
@@ -168,13 +168,13 @@ func _screens() -> String:
     if not s.cash_now.text.contains("%s on board" % UI.money(1000.0 - part)): return "the board says \"%s\"" % s.cash_now.text
     if s.haul < part or s.net <= 0.0: return "the part is not in the total"
     if UI.text_width(s.cash_now.text, s.cash_now.get_theme_font_size("font_size"), "chalk") > s.cash_now.size.x + 1.0: return "\"%s\" is cut off" % s.cash_now.text
-    # the most there can be: three loads and a big sum
+    # the most there can be: every spot full and a big sum
     Game.state.at = "FLG"
     Game.state.cash = 12000.0
-    Game.state.cargo = [t._test_job("trunk", "OKC"), t._test_job("seat", "OKC"), t._test_job("trailer", "AMA")]
+    Game.state.cargo = t._spots().map(func(s): return t._test_job(s, "AMA" if s == "trailer" else "OKC"))
     for x in Game.state.cargo: x.pay = 3500.0
     s = await depot._end("arrive")
-    if s.sum.parts.size() != 3: return "three loads paid %d parts" % s.sum.parts.size()
+    if s.sum.parts.size() != Game.state.cargo.size() or s.sum.parts.is_empty(): return "%d loads paid %d parts" % [Game.state.cargo.size(), s.sum.parts.size()]
     if UI.text_width(s.cash_now.text, s.cash_now.get_theme_font_size("font_size"), "chalk") > s.cash_now.size.x + 1.0: return "\"%s\" is cut off" % s.cash_now.text
     var bad: String = t._menu_ok("after a fuel stop", s.frame.sheet, Rect2(0, 0, 390, 300))
     if bad != "": return bad
@@ -200,9 +200,9 @@ func _tag() -> String:
 func _saves() -> String:
     Game.new_game("ABQ")
     t._open_gates()
-    var j: Dictionary = t._test_job("trunk", "OKC")
+    var j: Dictionary = t._test_job(t._spots()[0], "OKC")
     j.merge({"from": "FLG", "miles": Game.depot_miles("FLG", "OKC"), "pay": 800.0}, true)
-    var bare: Dictionary = t._test_job("seat", "OKC")
+    var bare: Dictionary = t._test_job(t._spots()[1], "OKC")
     bare.erase("miles")
     Game.state.cargo = [j, bare]
     Game.state.cash = 77.0

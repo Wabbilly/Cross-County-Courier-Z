@@ -37,8 +37,8 @@ func _ammo() -> String:
         for old in [600.0, 480.0, 0.0]:      # a save from before the field, saves from a build with another multiplier
             var s: Dictionary = Game.state.duplicate(true)
             if old == 600.0: s.erase("ammo_full")
-            else: s.ammo_full = maxf(old, 1.0) if old > 0.0 else Game.ammo_max()
-            var full: float = 600.0 if old == 600.0 else float(s.ammo_full)
+            else: s.ammo_full = old if old > 0.0 else float(Game.CFG.ammo_max)
+            var full: float = (600.0 if old == 600.0 else float(s.ammo_full)) * float(Game.car().share.ammo)      # (the field is the first car's reserve, a car holds its share of that)
             s.ammo = full * share
             var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
             f.store_string(JSON.stringify(s))
@@ -81,7 +81,7 @@ func _pay() -> String:
 # One taken on here goes back on the board for free. One from elsewhere costs a fee, on the tab if need be, and is gone.
 func _drop() -> String:
     var here: Dictionary = t._test_job("trunk", "ABQ")
-    var far: Dictionary = t._test_job("seat", "PHX")
+    var far: Dictionary = t._test_job("seat", "PHX")      # (in a car with two spots the first two share one: nothing here looks at where they are)
     far.merge({"id": 5, "from": "LAX", "pay": 800.0}, true)
     var cheap: Dictionary = t._test_job("trailer", "PHX")
     cheap.merge({"id": 6, "from": "LAX", "pay": 90.0}, true)
