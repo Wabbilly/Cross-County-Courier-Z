@@ -178,6 +178,14 @@ func _list() -> String:
         for pin in car.spots.map(func(s): return s.id) + ["gun"]: if not car.garage.pins.has(pin): return "the %s's file does not say where its %s is (garage.pins), so it cannot be marked on it" % [id, pin]
         var dials := CarShop.dials(id)
         if id != Cars.FIRST and not (dials.any(func(d): return d[1] > 1.02) and dials.any(func(d): return d[1] < 0.98)): return "the dials of the %s are not some green and some red: every car has its good and its bad sides" % id
+        for d in dials:      # better goes up, worse goes down, far enough to be seen, and nothing is drawn for the same
+            var far := GarageCars.Dials.far(d[1])
+            if signf(far) != (0.0 if absf(d[1] - 1.0) < 0.02 else signf(d[1] - 1.0)) or far != 0.0 and (absf(far) < 0.3 or absf(far) > 1.0): return "%s of the %s is %d%% of the first car's, and its arrow goes %.2f" % [d[2], id, roundi(d[1] * 100.0), far]
+        var box := Vector2(112, 112)
+        var L := GarageCars.laid(box, id)
+        var red := Rect2(L.gun - Vector2(L.far, L.far), Vector2(L.far, L.far) * 2.0) if GarageCars._round(car) else Rect2(L.gun, Vector2(L.far, 1.0))
+        if L.far < 38.0 or not Rect2(Vector2.ZERO, box).encloses(red): return "the reach of the %s's gun is cut off on its plate: %s in %s" % [id, str(red), str(box)]
+        for q in L.spots: if not Rect2(Vector2.ZERO, box).encloses(Rect2(L.spots[q] - Vector2(9.5, 9.5), Vector2(19, 19))): return "the sign of the %s's %s is cut off on its plate" % [id, q]
     print("TRIP shop, list: %s, each with a way to get it, its four pictures, a place for its gun and every load, and good and bad sides on its dials" % ", ".join(Cars.ready().map(CarShop.name_of)))
     return ""
 
@@ -563,6 +571,11 @@ func _card() -> String:
     for want in ["3 loads won't fit", "Too late to wait: dropped for $150", "Goes back on the board here, and so does what it paid on the way: -$90", "Gone after Day 64: -$90", "too far for the convertible's tank", "Switch without them"]:
         if not says.contains(want): return "the card for three does not say \"%s\": %s" % [want, says]
     if _card_up().card.get_global_rect().position.y < 0.0 or _card_up().card.get_global_rect().end.y > 844.0: return "the card for three is taller than the screen (%d)" % int(_card_up().card.size.y)
+    # drawn on its two buttons: who rides along with the one, and what becomes of whom with the other
+    var signs := [["seat", "cross"], ["trailer", "pin"], ["trunk", "swap"]]
+    for b in _card_up().find_children("*", "Button", true, false):
+        if b.accessibility_name.begins_with("Keep") and [b.get_meta("aboard"), b.get_meta("stays")] != [signs, []]: return "on Keep it is drawn that %s ride along and %s stay" % [str(b.get_meta("aboard")), str(b.get_meta("stays"))]
+        if b.accessibility_name.begins_with("Switch") and [b.get_meta("aboard"), b.get_meta("stays")] != [[], signs]: return "on Switch it is drawn that %s ride along and %s stay" % [str(b.get_meta("aboard")), str(b.get_meta("stays"))]
     var cash: float = Game.state.cash
     t._press("Switch without them")
     await t._frames(2)

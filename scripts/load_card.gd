@@ -1,7 +1,8 @@
 class_name LoadCard
 extends Control
 # The card before you change into a car that has no room for something on board (note N58). It shows it: the car you want with a red no beside it, the load that stays behind on its ticket, and under that
-# the days as a strip: it waits here (the pin), it is due (the clock), it is gone (the cross) and what that costs. Two buttons with a car on each: the one you are in, or the other one. It never stops you.
+# the days as a strip: it waits here (the pin), it is due (the clock), it is gone (the cross) and what that costs. Two buttons with a car on each: the one you are in, with the load on it, or the other one,
+# with the load beside it under its pin. It never stops you.
 # Few words on purpose (Billy, Dec 28). What is drawn has its words in accessibility_name.
 
 const DAYS := 46.0       # how high the strip with the days is
@@ -55,14 +56,15 @@ func _fill() -> void:
     for it in loads: box.add_child(_load(it))
     var two := UI.hbox(8)
     var mine := MyCars.driven()
-    var keep := GarageCars.pick_button("Keep", mine, true, "Keep the %s" % CarShop.called(mine))
+    var whose: Array = loads.map(func(it): return [sign_of(it.job), {"waits": "pin", "board": "swap"}.get(String(it.fate), "cross")])      # (who rides along with the one, and what becomes of him with the other)
+    var keep := GarageCars.pick_button("Keep", mine, true, "Keep the %s" % CarShop.called(mine), whose)
     keep.pressed.connect(queue_free)
-    var leave := GarageCars.pick_button("Switch", to, false, leave_says(loads))
+    var leave := GarageCars.pick_button("Switch", to, false, leave_says(loads), [], whose)
     leave.pressed.connect(func():
         queue_free()
         go.call())
     for b in [keep, leave]: two.add_child(UI.grow(b))
-    keep.size_flags_stretch_ratio = 1.35
+    keep.size_flags_stretch_ratio = 1.35 if loads.size() < 2 else 1.0      # (room for what stays behind beside the other one)
     box.add_child(two)
     _place()
     await get_tree().process_frame

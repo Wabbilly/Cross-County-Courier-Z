@@ -253,37 +253,53 @@ static func note(id: String) -> String:      # what is drawn under it, in words;
     if not CarShop.for_cash(id): return "App Store"
     return UI.money(CarShop.price(id)) if CarShop.open() else "locked"
 
-# What it is like: from above, with where its loads go and how far round its gun reaches, and beside it six dials against the first car.
+# What it is like: from above, with where its loads go and how far round its gun reaches, and beside it what it does better and worse than the first car.
 static func _plate(id: String) -> Control:
     var p := UI.skinned("plate")
     p.custom_minimum_size.y = PLATE
     var face: SkinBox = p.get_theme_stylebox("panel")
-    face.content_margin_left = 12
-    face.content_margin_right = 14
+    face.content_margin_left = 10
+    face.content_margin_right = 12
     face.content_margin_top = 6
     face.content_margin_bottom = 6
-    var h := UI.hbox(10)
+    var h := UI.hbox(8)
     p.add_child(h)
-    var top := UI.space(122, PLATE - 12.0)
+    var top := UI.space(112, PLATE - 12.0)
     top.clip_contents = true
     top.accessibility_name = "Room for: %s. %s" % [", ".join(Cars.of(id).spots.map(func(s): return String(s.name).to_lower())), "Its gun reaches all the way round" if _round(Cars.of(id)) else "Its gun reaches one side"]
-    top.draw.connect(func(): plan(top, Vector2(59, 48), id))
+    top.draw.connect(func(): plan(top, id))
     h.add_child(top)
     h.add_child(UI.grow(Dials.new(CarShop.dials(id))))
     return p
 
 static func _round(car: Dictionary) -> bool: return car.gun.kind != "side" or car.gun.get("stands_for", "") == "round"      # (a stand-in has the first car's gun, but not its card)
 
-# A car from above, front up: the red is where its gun reaches, the coloured squares are its cargo spots where they are on the car. mid = where the zero of the car is. Every place comes from its file.
-static func plan(c: CanvasItem, mid: Vector2, id: String) -> void:
+# A car from above, front up: the red with the crosshair is where its gun reaches, the coloured squares are its cargo spots where they are on the car. Every place comes from its file.
+static func laid(box: Vector2, id: String) -> Dictionary:      # where the middle of the car goes, its gun, how far the red may go so that all of it fits, and the signs: {mid, gun, far, spots: {id: middle}}
     var car: Dictionary = Cars.of(id)
-    var at := func(v: Vector3) -> Vector2: return mid + Vector2(v.z, -v.x) * METRE
-    var gun: Vector2 = at.call(car.garage.pins.gun)
-    var a := [0.0, TAU] if _round(car) else [float(car.gun.swing[0]), float(car.gun.swing[1])]      # (0 is straight out of the gun's side, more is further back)
-    for ring in [[54.0, 0.2], [41.0, 0.2], [27.0, 0.22]]:
-        var fan := PackedVector2Array() if a[1] - a[0] >= TAU else PackedVector2Array([gun])
-        for i in range(41 if fan.size() > 0 else 40): fan.append(gun + Vector2.RIGHT.rotated(lerpf(a[0], a[1], i / 40.0)) * float(ring[0]))
+    var off := func(v: Vector3) -> Vector2: return Vector2(v.z, -v.x) * METRE
+    var pin: Vector2 = off.call(car.garage.pins.gun)
+    var mid := Vector2(box.x / 2.0 - pin.x if _round(car) else 45.0, clampf(box.y / 2.0 - pin.y, float(car.size.long) * METRE + 2.0, box.y - float(car.size.ball) * METRE - 23.0))
+    var gun := mid + pin
+    var far := minf(54.0, box.x - gun.x - 1.0)
+    if _round(car): far = minf(far, minf(gun.x, gun.y) - 1.0)
+    var spots := {}
+    for s in car.spots: spots[s.id] = mid + (Vector2(0, float(car.size.ball) * METRE + 13.0) if s.id == "trailer" else off.call(car.garage.pins[s.id]))
+    return {"mid": mid, "gun": gun, "far": far, "spots": spots}
+
+static func plan(c: Control, id: String) -> void:
+    var car: Dictionary = Cars.of(id)
+    var all_round := _round(car)
+    var L := laid(c.size, id)
+    var mid: Vector2 = L.mid
+    var gun: Vector2 = L.gun
+    var far: float = L.far
+    var a := [0.0, TAU] if all_round else [float(car.gun.swing[0]), float(car.gun.swing[1])]      # (0 is straight out of the gun's side, more is further back)
+    for ring in [[1.0, 0.2], [0.76, 0.2], [0.5, 0.22]]:
+        var fan := PackedVector2Array() if all_round else PackedVector2Array([gun])
+        for i in range(40 if all_round else 41): fan.append(gun + Vector2.RIGHT.rotated(lerpf(a[0], a[1], i / 40.0)) * far * float(ring[0]))
         c.draw_colored_polygon(fan, Color(0.78, 0.16, 0.08, ring[1]))
+    UI.icon(c, "aim", gun + Vector2.RIGHT.rotated(-0.7 if all_round else (a[0] + a[1]) / 2.0) * far * 0.76 - Vector2(9, 9), 18, Color("7d160b"))
     var pic := CarShop.picture(id, "top")
     if pic:
         var s := pic.get_size() * METRE / 40.0
@@ -293,16 +309,16 @@ static func plan(c: CanvasItem, mid: Vector2, id: String) -> void:
         var coat := CarShop.picture(id, "top_paint")
         if coat: c.draw_texture_rect(coat, r, false, color_of(id))
     for s in car.spots:
-        var q: Vector2 = at.call(car.garage.pins[s.id])
-        if s.id == "trailer":
-            q = mid + Vector2(0, float(car.size.ball) * METRE + 13.0)
-            c.draw_line(q, mid + Vector2(0, float(car.size.ball) * METRE - 1.0), UI.DARK, 2.0)
+        var q: Vector2 = L.spots[s.id]
+        if s.id == "trailer": c.draw_line(q, mid + Vector2(0, float(car.size.ball) * METRE - 1.0), UI.DARK, 2.0)
         c.draw_style_box(UI.box(UI.SLOT.get(s.id, UI.CHIP), 3, 0, Color("f2ead2")), Rect2(q - Vector2(9.5, 9.5), Vector2(19, 19)))
         UI.icon(c, s.id, q - Vector2(6, 6), 12, Color("f7f0dc"))
 
-# Six bars, always the same six in the same places, so that they move when you look at another car. The notch is the first car: green goes past it, red falls short of it.
+# Better or worse than the first car, at a glance: it stands on a line, and on that line six signs, always the same ones in the same places. Green goes up from a sign, red goes down, the longer the more.
+# Nothing there = the same.
 class Dials extends Control:
     const WAY := 0.28      # seconds they take to get there
+    const BEAD := 12.0     # half a sign's plate
     static var last: Array = []      # where they stood: the next car's start from there
     var what: Array
     var from: Array
@@ -313,27 +329,30 @@ class Dials extends Control:
         last = what.map(func(q): return q[1])
         if from != last: t = 0.0
         mouse_filter = Control.MOUSE_FILTER_IGNORE
-        accessibility_name = ", ".join(what.map(func(q): return "%s %d%%" % [q[2], int(round(float(q[1]) * 100.0))]))
+        accessibility_name = "Next to the %s: %s" % [CarShop.called(Cars.FIRST), ", ".join(what.map(func(q): return "%s %d%%" % [q[2], int(round(float(q[1]) * 100.0))]))]
     func _process(dt: float) -> void:
         if t >= 1.0: return
         t = minf(1.0, t + dt / WAY)
         queue_redraw()
+    static func far(share: float) -> float:      # how far an arrow goes: enough to be seen for a few percent, all the way at half as much again
+        var d := share - 1.0
+        return 0.0 if absf(d) < 0.02 else signf(d) * lerpf(0.36, 1.0, clampf(absf(d) / 0.5, 0.0, 1.0))
     func _draw() -> void:
-        var across := 2
-        var cell := Vector2(size.x / across, size.y / ceilf(what.size() / float(across)))
+        var mid := size.y / 2.0
+        var room := mid - BEAD - 3.0
+        draw_line(Vector2(0, mid), Vector2(size.x, mid), Color(UI.DARK, 0.85), 2.0)
+        GarageCars.paint(self, Rect2(0, mid - 22.0, 40, 23), Cars.FIRST)
+        var cell := (size.x - 42.0) / what.size()
         for i in range(what.size()):
-            var at := Vector2((i % across) * cell.x, (i / across) * cell.y)
-            var mid := at.y + cell.y / 2.0
-            UI.icon(self, what[i][0], Vector2(at.x, mid - 10.0), 20, UI.DARK)
-            var x := at.x + 27.0
-            var wide := cell.x - 27.0 - (10.0 if i % across == 0 else 0.0)
-            var one := wide * 0.62      # where the first car is
-            var share := lerpf(float(from[i]), float(what[i][1]), smoothstep(0.0, 1.0, t))
-            var till := clampf(one * (1.0 + (share - 1.0) * 1.2), 5.0, wide)
-            draw_rect(Rect2(x, mid - 6.0, wide, 12), Color(0.08, 0.09, 0.09, 0.28))
-            draw_rect(Rect2(x, mid - 6.0, minf(one, till), 12), Color("2c3033"))
-            if absf(till - one) > 0.5: draw_rect(Rect2(minf(one, till) + x, mid - 6.0, absf(till - one), 12), Color("2c9a4b") if share > 1.0 else Color("c23522"))
-            draw_rect(Rect2(x + one - 1.0, mid - 9.0, 2, 18), UI.DARK)
+            var x := 42.0 + cell * (i + 0.5)
+            var way := lerpf(far(float(from[i])), far(float(what[i][1])), smoothstep(0.0, 1.0, t))
+            if absf(way) > 0.02: _arrow(x, mid, -signf(way), BEAD + room * absf(way), Color("2c9a4b") if way > 0.0 else Color("c23522"))
+            draw_circle(Vector2(x, mid), BEAD, UI.DARK, true, -1.0, true)
+            UI.icon(self, what[i][0], Vector2(x - 8.0, mid - 8.0), 16, Color("f2ead2"))
+    func _arrow(x: float, y: float, up: float, long: float, color: Color) -> void:      # up: -1 or 1, long = from the line to its tip
+        var tip := y + up * long
+        var neck := tip - up * minf(12.0, long - 2.0)
+        draw_colored_polygon(PackedVector2Array([Vector2(x - 6.0, y), Vector2(x - 6.0, neck), Vector2(x - 12.0, neck), Vector2(x, tip), Vector2(x + 12.0, neck), Vector2(x + 6.0, neck), Vector2(x + 6.0, y)]), color)
 
 # What there is to do about it. One yellow button at most, and none at all while there is nothing to press.
 static func _button(g: Node, id: String) -> void:
@@ -367,7 +386,7 @@ static func _button(g: Node, id: String) -> void:
             g.choice["buy"] = id
             g.refresh())
         b.accessibility_name = "Buy the %s, %s" % [CarShop.called(id), UI.money(cost)]
-        UI.sub_line(b, [["spanner", "+ %s for parts" % UI.money(float(CarShop.C().bare.keep)), UI.DARK]])      # (it comes bare)
+        UI.sub_line(b, [["spanner", "+" + UI.money(float(CarShop.C().bare.keep)), UI.DARK]])      # (it comes bare)
 
 # Where the button will be: what it takes, and how far he is.
 static func _not_yet(sign_: String, of_: String, words_: String, share: float, says: String, parts := "") -> Button:      # parts: what its first ones cost on top
@@ -417,14 +436,29 @@ static func _ask(g: Node, id: String) -> void:
     take.size_flags_stretch_ratio = 1.35
     g.sheet.add_child(h)
 
-# A button with a car on it and one word: the one you are in, or the one you change into.
-static func pick_button(word: String, id: String, main: bool, says: String) -> Button:
+# A button with a car on it and one word: the one you are in, or the one you change into. What happens to a load is on it too: aboard = it rides along (its sign sits on the car), stays = it is left behind
+# (its sign stands beside the car, under what becomes of it: the pin, it waits here; two arrows, back on the board; a cross, gone). Both are [[sign of the load, what becomes of it], ...].
+static func pick_button(word: String, id: String, main: bool, says: String, aboard: Array = [], stays: Array = []) -> Button:
     var b := UI.skin_button("btn" if main else "spot", says)
     b.custom_minimum_size = Vector2(0, 104)
+    b.set_meta("aboard", aboard)
+    b.set_meta("stays", stays)
     b.draw.connect(func():
-        paint(b, Rect2(12, 8, b.size.x - 24.0, 58), id)
+        var left := 8.0 if stays.is_empty() else 14.0 + stays.size() * 25.0
+        var r := Rect2(left, 8, b.size.x - left - 8.0, 58)
+        paint(b, r, id)
+        for k in range(aboard.size()): _badge(b, Vector2(r.end.x - 25.0 * (aboard.size() - k) - 4.0, 42), aboard[k][0])
+        for k in range(stays.size()):
+            var at := Vector2(10.0 + k * 25.0, 42)
+            _badge(b, at, stays[k][0])
+            var bad: bool = stays[k][1] == "cross"
+            UI.icon(b, stays[k][1], at + Vector2(3, -19), 17, UI.BAD if bad else (UI.DARK if main else UI.INK))
         b.draw_string(UI.font("stencil"), Vector2(6, 92), word.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, b.size.x - 12.0, UI.fit_size(word.to_upper(), b.size.x - 20.0, 23, 14, "stencil"), UI.DARK if main else UI.INK))
     return b
+
+static func _badge(c: CanvasItem, at: Vector2, sign_: String) -> void:
+    c.draw_style_box(UI.box(UI.SLOT.get(sign_, UI.CHIP), 4, 0, Color("f2ead2")), Rect2(at, Vector2(23, 23)))
+    UI.icon(c, sign_, at + Vector2(4, 4), 15, Color("f7f0dc"))
 
 # ---------- its first parts: the cheapest next step of every slot, one tap each, until it can take a rough road
 static func lit(g: Node) -> Dictionary:      # the one that is tried on
@@ -451,7 +485,7 @@ static func first_fill(g: Node) -> void:
             g._look_at_tab()
             g.refresh()))
     g._board(tiles, 4)
-    g._before_after(GarageParts.changes(it.slot, int(it.i)), false)
+    g.sheet.add_child(_numbers(GarageParts.changes(it.slot, int(it.i))))
     if cash < it.cost:
         g.sheet.add_child(_not_yet("coin", "", "%s / %s" % [UI.money(cash), UI.money(it.cost)], cash / float(it.cost), "%s of %s" % [UI.money(cash), UI.money(it.cost)]))
         g.pin_beside(g.sheet.get_child(-1), {"slot": it.slot, "i": int(it.i)})
@@ -464,6 +498,50 @@ static func first_fill(g: Node) -> void:
         g._look_at_tab()
         g.refresh())
     b.accessibility_name = "Buy and fit it, %s" % UI.money(it.cost)
+
+# What a part changes, before and after: with a sign for what it is where there is one that says it, in words otherwise.
+const SIGNS := {"Ram damage to you": "ram", "Car health": "heart", "Miles on a tank": "pump", "Top speed": "speed", "Lane changes": "wheel", "Rounds that hit": "aim", "Hurt by zombies hanging on": "hand",
+    "Damage a round": "shell", "Shots you carry": "rocket", "To fill it": "coin", "Burst of speed": "bolt", "Ready every": "clock"}
+static func _numbers(rows: Array) -> Control:
+    var p := UI.skinned("plate")
+    var face: SkinBox = p.get_theme_stylebox("panel")
+    face.content_margin_top = 6
+    face.content_margin_bottom = 6
+    var h := UI.hbox(0)
+    p.add_child(h)
+    for i in range(rows.size()):
+        if i > 0:
+            var bar := ColorRect.new()
+            bar.color = Color(0.08, 0.09, 0.09, 0.4)
+            bar.custom_minimum_size = Vector2(2, 40)
+            h.add_child(UI.middle(bar))
+        var r: Array = rows[i]
+        var c := UI.space(0, 46)
+        c.accessibility_name = "%s: %s, now %s" % [r[0], r[2], r[1]]
+        c.draw.connect(_number.bind(c, r))
+        h.add_child(UI.grow(c))
+    return p
+
+static func _number(c: Control, r: Array) -> void:
+    var sign_: String = SIGNS.get(r[0], "")
+    var was := String(r[1])
+    var then := String(r[2])
+    var fit := 1.0
+    var head := 0.0 if sign_ == "" else 36.0
+    var wide := head + UI.text_width(was, 21, "body") + 38.0 + UI.text_width(then, 29, "heavy")
+    if wide > c.size.x - 6.0: fit = (c.size.x - 6.0) / wide
+    var x := (c.size.x - wide * fit) / 2.0
+    var y := 33.0
+    if sign_ != "": UI.icon(c, sign_, Vector2(x, 23.0 - 14.0 * fit), 28.0 * fit, UI.DARK)
+    else:
+        c.draw_string(UI.font("bold"), Vector2(0, 14), r[0], HORIZONTAL_ALIGNMENT_CENTER, c.size.x, UI.fit_size(r[0], c.size.x - 4.0, 16, 13, "bold"), UI.DARK)
+        y = 41.0
+    x += head * fit
+    c.draw_string(UI.font("body"), Vector2(x, y - 2.0), was, HORIZONTAL_ALIGNMENT_LEFT, -1, int(21 * fit), UI.DARK_MUT)
+    x += UI.text_width(was, 21, "body") * fit + 7.0 * fit
+    var a := Vector2(x, y - 9.0)
+    c.draw_polyline(PackedVector2Array([a, a + Vector2(22, 0) * fit, a + Vector2(15, -6) * fit, a + Vector2(22, 0) * fit, a + Vector2(15, 6) * fit]), UI.DARK, 2.4, true)
+    c.draw_string(UI.font("heavy"), Vector2(x + 31.0 * fit, y), then, HORIZONTAL_ALIGNMENT_LEFT, -1, int(29 * fit), UI.DARK_GOOD)
 
 # So many of its own upgrades out of the ones it needs: a socket for each, filled or empty. Green once it is through.
 static func pips(have: int, need: int, s := 19.0, color := UI.ACC) -> Control:
