@@ -555,7 +555,9 @@ func _check_damage() -> String:
     await _frames(3)
     if Game.zone_state("dFL") != 2 or Game.zone_torn("dFL") or not rig.part("Door_FL").visible or not rig.part("Door_FR").visible:
         return "a door did not rip, or a welded door left the car"
-    if not rig.is_open("Door_FR") and rig.part("Door_FR").rotation != rig.car.zones.dFR.get("ajar", Vector3.ZERO):      # (open: something is being put on the front seat)
+    var at_rest := func() -> bool: return rig.is_open("Door_FR") or rig.part("Door_FR").rotation == rig.car.zones.dFR.get("ajar", Vector3.ZERO)      # (open: something is being put on the front seat)
+    for i in range(60): if not at_rest.call(): await _frames(1)      # (and it may still be falling shut behind it)
+    if not at_rest.call():
         return "a gun-side door moved (they are welded shut), or does not hang ajar on a car where it does"
     if rig.part("Door_FL_Skin").mesh == rig.mesh0.get(rig.part("Door_FL_Skin")):
         return "a ripped door is not drawn dented"
