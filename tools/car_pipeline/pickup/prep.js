@@ -131,7 +131,7 @@
  for (const n of ['Nose_Bars', 'Nose_Lamp', 'Nose_Beaten']) { const o = find(n); o.parent.remove(o); flattenAll(o); const g = group(body, n); o.name = ''; g.add(o); g.visible = n !== 'Nose_Beaten'; o.visible = true }
  for (const n of ['Nose', 'Roll_Bar']) { const o = find(n); flattenAll(o); o.name = '' }
  every(body, o => { if (/^(Rocker_|Pillar_|Lamp_Rear_|Seat_Bench|Cab_Corner_)/.test(o.name)) o.name = '' });
- for (const n of ['Steering_Wheel', 'TowHitch', 'Wiper_L_Mesh', 'Wiper_R_Mesh']) every(find(n), o => { if (o.name !== n && o.name !== 'TowBall') o.name = '' });
+ for (const n of ['Steering_Wheel', 'TowHitch', 'Wiper_L_Mesh', 'Wiper_R_Mesh']) every(find(n), o => { if (o.name !== n && o.name !== 'TowBall' && !/^Cabin_/.test(o.name)) o.name = '' });
  { const inBody = o => { for (let p = o.parent; p; p = p.parent) if (p.name) return p === body; return false }, l = []; body.traverse(o => { if (o.isMesh && !o.name && (o.material === M.paintD || o.material === M.paint2) && inBody(o)) l.push(o) }); car.updateMatrixWorld(true); l.forEach(o => { const w = new T.Group(); w.matrixAutoUpdate = false; w.matrix.copy(SH.matrixWorld).invert().multiply(o.parent.matrixWorld); SH.add(w); w.add(o) }); meta.shell = l.length }
  for (const n of ['Hood_Dark']) { const o = find(n), g = group(body, n); o.name = ''; g.add(o) }
  for (const n of ['Under_Front', 'Under_Rear', 'Under_Tail', 'Under_Fender_FL', 'Under_Fender_FR', 'Engine_Bay', 'Bed_Ammo', 'FrontSeat_Crate']) flattenAll(find(n));

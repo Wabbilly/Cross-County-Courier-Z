@@ -2129,7 +2129,9 @@ func _check_cabin() -> String:
     if swept < 1.0 or run.cams.cabin.drops.size() >= wet: return "the wipers did not clear the windscreen (swept %.2f, %d drops of %d left)" % [swept, run.cams.cabin.drops.size(), wet]
     # what the car is fitted with and what has happened to it
     Game.state.cash = 99999.0
-    for step in [["win", 3, "Cabin_Louvres", "Win_T3_0"], ["win", 4, "Win_T4_0", "Cabin_Louvres"], ["engine", 2, "Engine_T3", "EngineBay"], ["gloves", 1, "Crew_Driver_ArmR_Hand_Gloved", "Crew_Driver_ArmR_Hand_Bare"]]:
+    var guard := "Win_T%d_0" if rig.part("Win_T3_0") else "Win_T%d_ws"      # what the car calls the guard on its windscreen, and the part of the big engine that stands up through its hood
+    var top := "EngineTop_T3" if rig.part("EngineTop_T3") else "Engine_T3"
+    for step in [["win", 3, "Cabin_Louvres", guard % 3], ["win", 4, guard % 4, "Cabin_Louvres"], ["engine", 2, top, rig.car.engine.bay], ["gloves", 1, "Crew_Driver_ArmR_Hand_Gloved", "Crew_Driver_ArmR_Hand_Bare"]]:
         for i in range(1, int(step[1]) + 1): Game.buy_part(step[0], i)
         Game.state.fit[step[0]] = int(step[1])
         rig.apply()
@@ -2149,7 +2151,7 @@ func _check_cabin() -> String:
     run.hud_ctl.tap("eye")
     await _frames(3)
     if run.cam_view != 0 or drawn.call("Cabin_Detail") or run.cams.cabin.eye_in.render_target_update_mode != SubViewport.UPDATE_DISABLED: return "the cockpit or its mirror is still drawn from behind the car"
-    if not drawn.call("Engine_T3"): return "the shaker does not stand up through the hood"
+    if not drawn.call(top): return "the shaker does not stand up through the hood"
     Game.state = keep
     Game.state.settings.cam = 0
     main.go("garage")
