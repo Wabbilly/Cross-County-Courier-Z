@@ -53,10 +53,11 @@ func _agrees(rig: CarRig) -> String:
         if rig.car.zones[z].get("door", false):      # and the body's skin behind the door does not cover the dent
             var behind := rig.part(String(rig.car.zones[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
             if (behind.mesh != rig.mesh0.get(behind, behind.mesh)) != (Game.zone_state(z) > 0): return "the skin behind %s does not follow its dents" % z
-    for z in ["dFL", "dFR", "dRR"]:      # these never open (a hard hit leaves the driver's own a little ajar)
+    for z in rig.car.zones:      # doors that are no lids never open (a hard hit leaves the driver's own a little ajar)
+        if not rig.car.zones[z].get("door", false) or rig.car.lids.has(rig.car.zones[z].pivot): continue
         var turn: Vector3 = rig.car.zones[z].get("ajar", Vector3.ZERO) if Game.zone_state(z) > 0 else Vector3.ZERO
         if rig.part(rig.car.zones[z].pivot).rotation.distance_to(turn) > 0.001: return "door %s has moved" % z
-    if rig.part("Door_RL").visible and rig.part("DoorHole_RL").visible == rig.is_open("Door_RL"): return "the skin behind the back door is %s with the door %s" % ["drawn" if rig.part("DoorHole_RL").visible else "missing", "open" if rig.is_open("Door_RL") else "shut"]
+    if rig.car.lids.has("Door_RL") and rig.part("Door_RL").visible and rig.part("DoorHole_RL").visible == rig.is_open("Door_RL"): return "the skin behind the back door is %s with the door %s" % ["drawn" if rig.part("DoorHole_RL").visible else "missing", "open" if rig.is_open("Door_RL") else "shut"]
     for z in ["hood", "lid"]:
         var n := rig.part(rig.car.zones[z].pivot)
         var up := rig.is_open(rig.car.zones[z].pivot)

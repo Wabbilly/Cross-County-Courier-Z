@@ -148,6 +148,10 @@ func _go() -> void:
     Game.pending_run.depart = scene == "depart"
     run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
+    if OS.get_cmdline_user_args().has("--same=1"):      # the dice for looks fall the same way every time too, as in balance.tscn: to compare two builds picture by picture
+        for one in [run.feel, run.crowd, run.cams.cabin, run.wreck, run.raiders, run.shots, run.rockets, run.blast, run.boss.mines]:
+            if one != null and one.get("rng") is RandomNumberGenerator: one.rng.seed = 5
+        run.hazards.dice.seed = 5
     run.calm = not scene in ["busy"]
     if view >= 0: run.cam_view = view
     if cam != "": run.test_cam = cam.split_floats(",")

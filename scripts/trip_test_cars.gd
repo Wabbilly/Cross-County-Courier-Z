@@ -7,10 +7,13 @@ var t: Node
 func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
-    for check in ["file", "numbers", "save", "swap"]:
+    for check in ["file", "numbers", "save", "swap", "road", "sides", "again", "trip"]:
         if one != "" and one != check: continue
         var before: Dictionary = Game.state.duplicate(true)
         if check != "file": lend()
+        if String(Game.state.car) != Cars.FIRST:      # (the whole test runs in another one, with --drive: these start in the first car all the same)
+            Game.state.merge(MyCars.stock(Cars.FIRST), true)
+            Game.state.merge({"car": Cars.FIRST, "parked": {}}, true)
         var error: String = await call("_" + check)
         Game.state = before
         if String(before.car) == "test": lend()      # (the whole test runs in it: --drive=test)
@@ -360,7 +363,7 @@ func _saves() -> String:
             MyCars.take(id)
             if Game.max_health() <= 0.0 or float(Game.state.health) <= 0.0 or Game.state.owned.size() < Game.slots().size(): return "with %s a car is not whole" % str(broken)
     Game.new_game("FLG")
-    if Game.state.car != Cars.FIRST or not Game.state.parked.is_empty(): return "a new game does not start with the first car alone"
+    if not Array(OS.get_cmdline_user_args()).any(func(q): return q.begins_with("--drive=")) and (Game.state.car != Cars.FIRST or not Game.state.parked.is_empty()): return "a new game does not start with the first car alone"
     print("TRIP cars, save: one from before comes back to the last digit, two cars keep their own things, one that this build does not have waits, broken ones open")
     return ""
 
@@ -463,4 +466,296 @@ func _swap() -> String:
     if Game.state.livery != "Stripes" or GaragePaint.groups("color")[0][1].filter(func(it): return int(it.key) == -1).size() != 1: return "a livery that fits did not go on, or its own colour is not on the paint page"
     if Cars.ready() != [Cars.FIRST]: return "a car that is not ready is on the list for players: %s" % str(Cars.ready())
     print("TRIP cars, swap: each car keeps its own parts, health, gas and paint, the crew takes its gear; the trailer stays on, one free spot takes the load worth most a mile, and it says beforehand what stays behind and why; its own colour and only the liveries that fit")
+    return ""
+
+# ---------- on the road with the other car: everything that comes near it goes by its size, and everything on it is where its file says. Each thing is done with both cars, so that a check that
+# would pass for any car does not count
+func _road() -> String:
+    MyCars.add("test")
+    var got := {}
+    for id in [Cars.FIRST, "test"]:
+        MyCars.take(id)
+        Game.state.extras_on = []
+        var row := {}
+        var why: String = await _drive(row)
+        if why != "": return "%s: %s" % [id, why]
+        got[id] = row
+    var a: Dictionary = got[Cars.FIRST]
+    var b: Dictionary = got.test
+    var A := CarSize.new(Cars.of(Cars.FIRST))
+    var B := CarSize.new(Cars.of("test"))
+    # who comes close: [what, by how much the two cars differ, by how much they should]
+    for q in [["one at its side gets hold of it", a.side - b.side, A.wide - B.wide, 0.06], ["one hangs", a.hang - b.hang, A.wide - B.wide, 0.001], ["one ahead goes under", a.front - b.front, A.long - B.long, 0.06],
+            ["a pickup is reached", a.pickup - b.pickup, A.wide - B.wide, 0.021], ["a bike keeps off", a.bike - b.bike, A.wide - B.wide, 0.001], ["the trailer hangs", a.ball - b.ball, A.ball - B.ball, 0.001],
+            ["the eye of the driver sits behind", a.eye - b.eye, BACK, 0.002], ["his head is behind", a.head - b.head, BACK, 0.02], ["the wheel is behind", a.rim - b.rim, BACK, 0.002],
+            ["the gun is higher", b.gun_y - a.gun_y, UP, 0.01], ["the gun is further out", b.gun_z - a.gun_z, UP, 0.01], ["rounds leave higher", b.muzzle.y - a.muzzle.y, UP, 0.001], ["rounds leave further out", b.muzzle.x - a.muzzle.x, UP, 0.001],
+            ["the gunner's eyes are behind", a.gunner - b.gunner, BACK, 0.03]]:
+        if absf(float(q[1]) - float(q[2])) > float(q[3]): return "%s: the two cars differ by %.3f m, their files by %.3f" % [q[0], q[1], q[2]]
+    if not a.scraped or b.scraped: return "a wreck that reaches 6 cm into the first car's way %s it and %s the narrower one" % ["hits" if a.scraped else "misses", "hits" if b.scraped else "misses"]
+    if a.passenger > 0.0 or b.passenger < 0.0: return "the passenger with the gun is on the wrong side (%.2f, %.2f)" % [a.passenger, b.passenger]
+    if absf(a.belt * float(SHARES.belt) - b.belt) > 1.01: return "it fires %d rounds before a pause, the first car %d" % [b.belt, a.belt]
+    if absf(a.close + 0.0 - 3.3) > 0.01 or absf(b.close - 3.9) > 0.01: return "the close camera stands at %.2f and %.2f" % [a.close, b.close]
+    print("TRIP cars, road: %.0f cm shorter and %.0f cm narrower, it is met that much later: zombies, a bike, a pickup, a wreck beside it; its hitch, its people, its gun and its cameras are where its file says" % [(A.long - B.long) * 200.0, (A.wide - B.wide) * 200.0])
+    return ""
+
+func _drive(row: Dictionary) -> String:
+    var run: Node = await t._stage()
+    var rig: CarRig = run.rig
+    var car: Dictionary = Game.car()
+    if rig.car.id != car.id or run.size.wide != float(car.size.wide): return "the run has another car"
+    run.car_x = 1.85
+    run.car_tx = 1.85
+    await t._frames(20)
+    var body: Transform3D = rig.body.global_transform.affine_inverse()
+    # ----- everybody in his place, with his hands on what he holds
+    row.rim = (body * rig.part("Steering_Wheel").global_position).x
+    row.head = (body * (rig.crew.DR.H as Node3D).global_position).x
+    row.eye = float(Game.cams()[t._cam_named("cabin")].at[0])
+    row.close = float(Game.cams()[1].y)
+    for arm in rig.crew.DR.arms:
+        var off: float = arm.wrist.distance_to(body * rig.part("Steering_Wheel").global_position)
+        if off < 0.08 or off > 0.26 or float(arm.short) > 0.01: return "the driver's hand is %.2f m from the middle of the wheel" % off
+    run._swap_seat()
+    for i in range(40):
+        run.aim = Vector2(0.0, 0.0)
+        await t._frames(1)
+    body = rig.body.global_transform.affine_inverse()
+    var pitch: Vector3 = body * rig.part("Gun_Pitch").global_position
+    row.gun_y = pitch.y
+    row.gun_z = pitch.z
+    row.gunner = (body * run.cam.global_position).x
+    row.muzzle = run.guns.muzzle_at(0.0) - Vector3(run.car_x, 0, 0)
+    for arm in rig.crew.GN.arms:
+        var grip: Vector3 = body * (rig.part("Gun_Pitch").global_transform * Vector3(float(car.gun.grips[0]), float(car.gun.grips[1]), float(arm.s) * float(car.gun.grips[2])))
+        if arm.wrist.distance_to(grip) > 0.03: return "the gunner's hand is %.2f m off its grip" % arm.wrist.distance_to(grip)
+    # ----- his gun reaches out to the side, and pauses when its belt says so
+    var far: Dictionary = t._put(run, false, "R", run.car_x + 6.0, 0.0)
+    far.sp = 0.0
+    var hp := float(far.hp)
+    run.cool = 0.0
+    run.heat = 0.0
+    var rounds := 0
+    var was := float(Game.state.ammo)
+    for i in range(400):
+        far.x = run.car_x + 6.0
+        far.z = 0.0
+        far.hp = 1e6
+        far.st = "walk"
+        run.aim = Vector2(0.0, 0.0)
+        run.fire_held = true
+        await t._frames(1)
+        if run.cool > 0.0: break
+    run.fire_held = false
+    row.belt = was - float(Game.state.ammo)
+    if float(far.hp) >= 1e6: return "the gunner shoots past what stands right beside the car (it had %.0f)" % hp
+    run._kill(far, false)
+    run._swap_seat()
+    run.cool = 1e9
+    await t._frames(20)
+    # ----- one comes in from the side, one stands in the way
+    var z: Dictionary = t._put(run, false, "L", run.car_x - 3.0, 0.0)
+    z.sp = 1.5
+    z.hp = 1e9
+    z.r = 0.35
+    row.side = INF
+    for i in range(200):
+        z.z = 0.0
+        if z.st != "walk": break
+        row.side = absf(z.x - run.car_x)
+        await t._frames(1)
+    if z.st != "grab": return "one that walks into its side does not get hold of it (%s)" % z.st
+    await t._frames(2)
+    row.hang = absf(z.x - run.car_x)
+    run._kill(z, false)
+    z = t._put(run, false, "F", run.car_x, -30.0)
+    for i in range(200):
+        if z.st != "walk": break
+        await t._frames(1)
+    if z.st != "dead": return "one right ahead was not run over (%s)" % z.st
+    z = t._put(run, false, "F", run.car_x, -4.5)      # at a crawl, to see how near he gets to the centimetre
+    z.r = 0.35
+    z.hp = 1e9
+    z.sp = 0.0
+    row.front = INF
+    for i in range(400):
+        run.speed = 0.02
+        if z.st != "walk": break
+        row.front = -float(z.z)
+        await t._frames(1)
+    if z.st == "walk": return "one right ahead of a car that crawls is never reached (%.2f)" % row.front
+    run._kill(z, false)
+    # ----- what lies on the road
+    row.pickup = 0.0
+    for k in range(60):      # how far beside it one is still reached
+        var off := 1.0 + k * 0.02
+        run.pickups._spawn("gas")
+        var it: Dictionary = run.pickups.items[-1]
+        it.node.position = Vector3(run.car_x + off, 0.0, -0.5)
+        Game.state.gas = 1.0
+        await t._frames(1)
+        var taken: bool = it.kind == ""
+        if not taken:
+            it.node.position.z = 99.0
+            break
+        row.pickup = off
+    Game.state.gas = Game.tank_gal()
+    row.bike = float(run.raiders.fitted("bike").contact)
+    var h: RunHazards = run.hazards
+    h.met_with.scrape = 0
+    h.met_with.crash = 0
+    run.car_x = -1.85
+    run.car_tx = -1.85
+    run.car_vx = 0.0
+    run.bend.flat = true
+    var g := h.put({"d": 0.0, "big": true, "kind": "car", "seed": 4001, "look": run.scenery.look_now()}, -60.0, {"row": [2], "barrel": false, "crowd": false})
+    var p: Dictionary = g.parts.filter(func(q): return q.big)[0]
+    p.x = run.car_x + 0.94 - p.wide.x      # its edge is 0.94 m from the middle of the car
+    p.node.position.x = p.x
+    for i in range(150):
+        run.car_x = -1.85
+        run.car_tx = -1.85
+        await t._frames(1)
+        if p.z + p.near > 8.0: break
+    row.scraped = h.met_with.scrape + h.met_with.crash > 0
+    h.clear()
+    # ----- with a load on the hitch, and a passenger who shoots
+    Game.repair()
+    Game.state.cargo = [t._test_job("trailer", "ABQ"), t._test_job("seat", "ABQ").merged({"person": "armed"}, true)]
+    Game.pending_run = Game.route(Game.state.at, "ABQ" if Game.state.at != "ABQ" else "FLG")
+    t.main.go("run")
+    await t._frames(5)
+    run = t.main.current
+    rig = run.rig
+    run.calm = true
+    run.raiders.plan.clear()
+    run.hazards.clear()
+    row.ball = run.trailer.position.z
+    if absf(run.trailer.z0 - row.ball - RunTrailer.FROM) > 0.001: return "the sides of the trailer do not begin behind its hitch"
+    if not run.armed_seat: return "the passenger with a gun is not on board"
+    var side: float = rig.crew.armed_side()
+    var prey: Dictionary = t._put(run, false, "R" if side > 0.0 else "L", run.car_x + side * 4.0, -1.0)
+    var shot := false
+    Game.state.fit.handgun = 0      # (the driver keeps out of it)
+    Game.state.ammo = 0.0
+    for i in range(240):
+        prey.x = run.car_x + side * 4.0
+        prey.z = -1.0
+        prey.sp = 0.0
+        prey.hp = 1e6
+        prey.st = "walk"
+        await t._frames(1)
+        if float(prey.hp) < 1e6: shot = true
+        if shot and rig.crew.am >= 1.0: break
+    if not shot or rig.crew.am < 1.0: return "the passenger does not shoot out of his own side"
+    row.passenger = (rig.body.global_transform.affine_inverse() * rig.part("BackSeat_Armed_Handgun").global_position).z
+    # ----- a hit on a place this car does not have lands on the one that stands for it
+    Game.state.dmg = {}
+    Game.hit(20.0, "side_mid_rear", "L")
+    if car.zones.has("dRL") != Game.state.dmg.has("dRL") or not car.zones.has("dRL") and float(Game.state.dmg.get("qL", 0.0)) <= 0.0: return "a hit on the rear door landed on %s" % str(Game.state.dmg)
+    # ----- losing it
+    run._hurt(1e6, "ram", 0.0)
+    await t._frames(5)
+    if run.over != "wreck": return "it cannot be wrecked"
+    for i in range(200):
+        if run.hud.has("done"): break
+        await t._frames(1)
+    if not run.hud.has("done"): return "after a wreck there is no summary"
+    for zone in Game.state.dmg: if not car.zones.has(zone): return "a wreck damaged its %s, which it does not have" % zone
+    await t._frames(5)
+    Game.state.cash = 99999.0
+    var price: float = ceilf(Game.max_health() - float(Game.state.health)) * Game.repair_price()
+    Depot.fill("health")
+    if float(Game.state.health) != Game.max_health() or absf(99999.0 - float(Game.state.cash) - price) > 1.0: return "putting it right cost %.0f, not %.0f" % [99999.0 - float(Game.state.cash), price]
+    if Game.state.dmg.values().any(func(v): return float(v) > 0.0): return "a full repair left it damaged"
+    return ""
+
+# ---------- a gun that turns all the way round (a kind that is still to come) leaves no safe side: whoever comes for the gunner then takes either one
+func _sides() -> String:
+    var run: Node = await t._stage()
+    for i in range(20): if run.guns.best_side() < 0.0 or run.guns.covers(run.car_x - 3.0): return "with a gun on one side they come to the other"
+    var came := {}
+    for k in range(30):      # the raiders' gun truck, until it has been on both
+        run = await t._stage()
+        run.calm = true
+        run.guns.one_side = false
+        run._swap_seat()
+        var r: Raider = run.raiders.spawn("technical")
+        if came.has(r.side): continue
+        Game.state.dmg = {}
+        for i in range(900):
+            Game.state.ammo = 0.0
+            for p in r.people: p.hp = 1e6
+            await t._frames(1)
+            if not Game.state.dmg.is_empty(): break
+        if signf(r.x - run.car_x) != r.side or not run.guns.covers(r.x): return "the truck for side %d drives at %.1f" % [int(r.side), r.x - run.car_x]
+        var mine := "R" if r.side > 0.0 else "L"
+        var hit: Array = Game.state.dmg.keys().filter(func(z): return z.right(1) in ["L", "R"])
+        if hit.is_empty() or hit.any(func(z): return z.right(1) != mine): return "a truck on side %s hits %s" % [mine, str(Game.state.dmg.keys())]
+        came[r.side] = true
+        if came.size() == 2: break
+    if came.size() != 2: return "for a gun that turns all the way round the truck only ever came to %s" % str(came.keys())
+    print("TRIP cars, sides: for a gun on one side they come to that one, for one that turns all the way round to either")
+    return ""
+
+# ---------- the checks the first car has to pass, once more with this one
+const AGAIN := ["feel", "parts", "crew", "tabs", "damage", "cargo_care", "rules", "headguns", "cams", "cabin", "hud", "people", "flatbed", "crashes", "run_end", "losing"]      # (parts buys everything there is, and the rest is made for a car that has it)
+
+func _again() -> String:
+    MyCars.add("test")
+    MyCars.take("test")
+    for name in AGAIN:
+        t.main.go("garage")
+        await t._frames(4)
+        var why: String = await t.call("_check_" + name)
+        if why != "": return "in the other car, %s: %s" % [name, why]
+        if Game.state.car != "test": return "%s changed the car" % name
+    print("TRIP cars, again: %s pass in the other car too" % ", ".join(AGAIN))
+    return ""
+
+# ---------- a whole job in the other car, bought for and driven like any other, then back into the first one at the depot
+func _trip() -> String:
+    MyCars.add("test")
+    MyCars.take("test")
+    Game.state.cash = 5000.0
+    Game.state.cargo = []
+    Game.refresh_board()
+    t.main.go("garage")
+    await t._frames(4)
+    var g = t.main.current
+    if g.rig.car.id != "test": return "the garage shows another car"
+    if g.pins.has("trunk") or not g.pins.has("seat") or not g.pins.has("trailer"): return "the garage hangs a placard on a spot this car does not have, or none on one it has"
+    g.open_tab("custom")
+    await t._frames(3)
+    g._open_part("wheels", "wing", 1)      # the slot only it has: its page, trying it on, buying it
+    await t._frames(4)
+    if t._buttons_named("Wing") == 0: return "there is no page for the slot only this car has"
+    if not t._press("Buy and fit it"): return "the wing cannot be bought"
+    await t._frames(3)
+    if Game.fitted("wing") != 1: return "the wing was bought, but it is not on the car"
+    g._pick("parts")
+    await t._frames(3)
+    if t._buttons_named("Gun ring") == 0: return "the list of parts does not call the roof by this car's name for it"
+    g._pick("")
+    g.open_tab("jobs")
+    await t._frames(3)
+    var how: String = await t._trip()
+    if t.error != "": return t.error
+    if not how in ["delivered", "lost", "wrecked"]: return "the job ended %s" % how
+    Game.save_game()
+    var was: Dictionary = Game.state.duplicate(true)
+    if not Game.load_game(): return "the save after the trip does not load"
+    var why := _differs(was, Game.state)
+    if why != "": return "the save after the trip came back changed: " + why
+    # and into the first car again, at this depot
+    Game.state.cargo = [_load(31, "trunk", "", "PHX" if Game.state.at != "PHX" else "FLG", 200.0)]
+    Game.state.cargo[0].slot = "seat"
+    var stay: Array = MyCars.take(Cars.FIRST)
+    if not stay.is_empty() or Game.state.cargo[0].slot != "trunk": return "the crate did not go into the first car's trunk"
+    t.main.go("garage")
+    await t._frames(4)
+    if t.main.current.rig.car.id != Cars.FIRST or not t.main.current.pins.has("trunk"): return "the garage still shows the other car"
+    Game.state.cargo = []
+    var run: Node = await t._stage()
+    if run.rig.car.id != Cars.FIRST or run.size.wide != 1.0 or run.size.long != 2.9 or Game.slots().has("wing"): return "something of the other car stayed"
+    print("TRIP cars, trip: a job in a car with two spots, bought for, %s, saved and loaded; then a change at the depot and on in the first car" % how)
     return ""
