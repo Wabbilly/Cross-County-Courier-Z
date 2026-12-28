@@ -113,7 +113,7 @@ let low=false;function lookLow(on){if(view!=='orbit'||on===low)return;low=on;tou
 // go and look at a part that was just hit, or back to the usual view
 const lookTo=p=>{if(!p)return;if(view!=='orbit')setView('orbit');low=false;touched=true;if(p==='home'){goal.th=.72;goal.ph=1.28;reframe()}else{goal.th=p[0];goal.ph=p[1]}};
 function lens(){camera.fov=view==='gunner'?Math.min(95,across(portrait()?72:88)):view==='driver'?DRIVER.fov():view==='chase'?across(portrait()?CHASE.fov:84):view==='orbit'||view==='side'||view==='above'?fovB:fovB;camera.updateProjectionMatrix()}
-function hint(){$('#hint').textContent=view==='gunner'?'Drag to turn the ring. It goes all the way around.':view==='chase'?'The game’s chase camera, at its real height and distance.':view==='driver'?'The game’s driver camera. The gauges and the mirrors work in the game.':''}
+function hint(){$('#hint').textContent=view==='gunner'?'Drag to turn the ring. It goes all the way around.':view==='chase'?'The game’s chase camera, at its real height and distance.':view==='driver'?'The game’s driver camera.':''}
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY})});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(ptr.size===2){const [a,b]=[...ptr.values()],dd=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)goal.d=clamp(goal.d*pinch/dd,2.2,34);pinch=dd;return}
