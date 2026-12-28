@@ -49,7 +49,7 @@ var legend: PanelContainer
 var highlighter: ShaderMaterial
 var paper: ShaderMaterial
 var sides := {}            # depot -> where its name goes, worked out per zoom step
-var shields := []          # roads whose number is shown
+var shields := []          # the plates of the roads: [place, kind, words] (plate_of)
 var sides_for := -1.0
 var strip_at := 0.0
 var jobs: MapJobs          # tickets at the drops on this depot's board
@@ -280,18 +280,28 @@ func _place_names() -> void:
     if zoom < 0.75: return
     for i in range(Game.roads.size()):      # road numbers, where there is room
         var r: Dictionary = Game.roads[i]
-        var n: int = Game.route_number(r.hwy)
-        if n <= 0: continue
+        var plate := plate_of(r.hwy)
+        if plate.is_empty(): continue
         if zoom < 2.2 and not (range_now.near.has(r.a) or range_now.near.has(r.b)): continue      # numbers for the roads around you
         var a := _town_pos(r.a) * zoom
         var b := _town_pos(r.b) * zoom
         if a.distance_to(b) < 52.0: continue
-        var m := (a + b) / 2.0 + (b - a).orthogonal().normalized() * 15.0
-        var box := Rect2(m - Vector2(12, 12), Vector2(24, 24))
-        if taken.any(func(t): return t.intersects(box)): continue
-        if shields.any(func(s): return s[1] == n and s[0].distance_to(m / zoom) * zoom < 170.0): continue
-        taken.append(box)
-        shields.append([m / zoom, n])
+        var half := Vector2(16, 10) if plate[0] == "toll" else Vector2(12, 12)
+        for spot in ([[0.5, 15.0]] if plate[0] == "interstate" else [[0.5, 17.0], [0.5, -17.0], [0.36, -17.0], [0.36, 17.0], [0.64, 17.0], [0.64, -17.0], [0.78, 17.0], [0.78, -17.0], [0.24, 17.0], [0.24, -17.0]]):      # (there is only one of each of these, so they look further for room)
+            var m := a.lerp(b, spot[0]) + (b - a).orthogonal().normalized() * float(spot[1])
+            var box := Rect2(m - half, half * 2.0)
+            if taken.any(func(t): return t.intersects(box)): continue
+            if shields.any(func(s): return s[1] == plate[0] and s[2] == plate[1] and s[0].distance_to(m / zoom) * zoom < 170.0): continue
+            taken.append(box)
+            shields.append([m / zoom, plate[0], plate[1]])
+            break
+
+# What the plate of a road says: [kind, words], or [] for none. Interstates and US routes have their number, the toll roads their initials.
+const TOLL_ROADS := {"FL Turnpike": "TPK", "NJ Turnpike": "TPK", "Garden State Parkway": "GSP", "AC Expressway": "ACE"}
+static func plate_of(hwy: String) -> Array:
+    if TOLL_ROADS.has(hwy): return ["toll", TOLL_ROADS[hwy]]
+    if hwy.begins_with("US-"): return ["us", hwy.trim_prefix("US-")]
+    return ["interstate", str(Game.route_number(hwy))] if Game.route_number(hwy) > 0 else []
 
 # State names are printed large and faint, but only where they fit inside the state and clear of everything else.
 func _place_state_names(taken: Array) -> void:
@@ -345,6 +355,9 @@ func _place_region_names(taken: Array) -> void:
             if taken.any(func(t): return t.intersects(box)): continue
             taken.append(box)
             region_names.append([text, box.get_center() / zoom, fs, skulls, w, boss])
+            if boss != "" and zoom > 0.55:      # and the line under it that says whose it is
+                var hw := UI.text_width("held by " + String(Game.regions.boss(boss).name), 17, "chalkb")
+                taken.append(Rect2(box.get_center() + Vector2(-hw / 2.0, fs), Vector2(hw, 21.0)))
             break
 
 func _draw_region_names() -> void:
@@ -402,7 +415,7 @@ func _draw_print() -> void:
         under.draw_multiline(roads, ROAD_EDGE, wide)
         for p in roads: under.draw_circle(p, wide / 2.0, ROAD_EDGE)
         if wide > 3.6: under.draw_multiline(roads, ROAD_FILL, wide - 2.6)
-    for s in shields: _shield(_to_screen(s[0]), s[1])
+    for s in shields: _shield(_to_screen(s[0]), s[1], s[2])
     _draw_region_names()
 
 func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
@@ -414,13 +427,17 @@ func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
             out.append(p)
         last = p
 
-func _shield(p: Vector2, n: int) -> void:      # a plain five-sided plate, not the Interstate badge
+# Printed plates, not the real badges: five-sided for an interstate, round-shouldered for a US route, a little ticket for a toll road.
+const PLATES := {"interstate": [[-10, -9], [-5, -7.5], [0, -10], [5, -7.5], [10, -9], [12, -3], [10.5, 3.5], [6, 9], [0, 12], [-6, 9], [-10.5, 3.5], [-12, -3]],
+    "us": [[-8, -10], [0, -8.5], [8, -10], [12, -6], [10, -1], [11.5, 4], [8, 9], [0, 11], [-8, 9], [-11.5, 4], [-10, -1], [-12, -6]],
+    "toll": [[-12, -9.5], [12, -9.5], [12.8, -6.8], [15.5, -6], [15.5, 6], [12.8, 6.8], [12, 9.5], [-12, 9.5], [-12.8, 6.8], [-15.5, 6], [-15.5, -6], [-12.8, -6.8]]}
+func _shield(p: Vector2, kind: String, says: String) -> void:
     var o := PackedVector2Array()
-    for q in [[-10, -9], [-5, -7.5], [0, -10], [5, -7.5], [10, -9], [12, -3], [10.5, 3.5], [6, 9], [0, 12], [-6, 9], [-10.5, 3.5], [-12, -3]]: o.append(p + Vector2(q[0], q[1]))
+    for q in PLATES[kind]: o.append(p + Vector2(q[0], q[1]))
     under.draw_colored_polygon(o, Color("fffaf0"))
     o.append(o[0])
     under.draw_polyline(o, ROAD_EDGE, 1.6, true)
-    under.draw_string(UI.font("heavy"), p + Vector2(-12, 5.5), str(n), HORIZONTAL_ALIGNMENT_CENTER, 24, 14, PEN)
+    under.draw_string(UI.font("heavy"), p + Vector2(-16, 5.5 if says.length() < 3 else 4.8), says, HORIZONTAL_ALIGNMENT_CENTER, 32, 14 if says.length() < 3 or kind != "toll" else 13, PEN)
 
 # ---------- what you drew on it
 func _draw_ink() -> void:
@@ -775,7 +792,7 @@ func _sheet_for() -> void:
     var fuel: int = r.fuel.size()
     var hwys := []
     for leg in r.legs:
-        if not hwys.has(leg.hwy): hwys.append(leg.hwy)
+        if not hwys.has(Game.road_called(leg.hwy)): hwys.append(Game.road_called(leg.hwy))
     var line := ("fuel up in %s" % Game.towns[r.fuel[0]].name if fuel == 1 else "%s, first %s" % [UI.count(fuel, "fuel stop"), Game.towns[r.fuel[0]].name]) if fuel > 0 else "on " + " and ".join(hwys.slice(0, 2)) + (" and more" if hwys.size() > 2 else "")
     if cost >= 0.5:
         line += ", gas %s" % UI.money(cost) + (" on the tab" if float(Game.state.cash) < cost else "")

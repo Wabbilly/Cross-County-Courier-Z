@@ -255,7 +255,7 @@ var CFG := {
         "relief": 4.0,                 # how strongly slopes catch the light (1 = real)
         # strength of [bends, hills] by the look of the country; 0 = straight or flat
         "looks": {"mountain": [1.15, 1.25], "high_pass": [1.15, 1.2], "smoky": [1.15, 1.15], "columbia": [1.0, 0.8], "ponderosa": [1.0, 1.0], "north": [1.0, 0.95], "northwoods": [0.75, 0.6], "pines": [0.8, 0.75], "golden": [0.9, 1.1], "hill_country": [0.9, 1.0], "red_rock": [0.8, 0.9], "badlands": [0.8, 0.95], "bigsky": [0.75, 0.8],
-            "lowcountry": [0.6, 0.2], "florida": [0.55, 0.2], "petro": [0.55, 0.25], "suburbs": [0.75, 0.6], "sunbelt": [0.7, 0.45], "strip": [0.6, 0.4], "valley": [0.45, 0.25], "dry_lake": [0.2, 0.1], "high_plains": [0.55, 0.7], "scrub": [0.6, 0.6], "mojave": [0.65, 0.75], "rust": [0.7, 0.55], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "other": [0.7, 0.6]}},
+            "lowcountry": [0.6, 0.2], "florida": [0.55, 0.2], "petro": [0.55, 0.25], "suburbs": [0.75, 0.6], "sunbelt": [0.7, 0.45], "strip": [0.6, 0.4], "valley": [0.45, 0.25], "dry_lake": [0.2, 0.1], "high_plains": [0.55, 0.7], "scrub": [0.6, 0.6], "mojave": [0.65, 0.75], "rust": [0.7, 0.55], "forest": [1.0, 1.0], "woods": [0.95, 0.9], "coast": [0.95, 0.55], "high_desert": [0.8, 0.85], "desert": [0.7, 0.6], "city": [0.75, 0.5], "farm": [0.6, 0.6], "swamp": [0.55, 0.2], "plains": [0.45, 0.4], "pine_barrens": [0.6, 0.3], "back_bay": [0.5, 0.12], "boardwalk": [0.5, 0.1], "other": [0.7, 0.6]}},
     # marker posts beside the road (scripts/run_road.gd)
     "road_dressing": {"posts": 44, "post_gap": 12.0, "post_out": 1.7, "post": "dedacb", "reflector": "ffb43c"},
     # headlight guns (scripts/run_guns.gd); what each tier does is in slots.headgun
@@ -617,7 +617,7 @@ var CFG := {
         "long": 230.0, "radius": 330.0, "most_turn": 0.6,      # how far it goes past the point where it leaves the road, how tightly it curves away, and the most it turns (sideways metres per metre ahead)
         "gore": 54.0, "chevrons_from": 18.0,      # the painted fork, and where its chevrons start
         "rise": [5.0, 7.5], "rise_after": 56.0, "rise_by": 155.0, "crest": 172.0, "bank": 1.6,      # how high it climbs or how deep it drops, where that starts, where it is reached, where a climbing one tips over, and how far its banks run out per metre of height
-        "up": 0.45, "down": 0.3, "level_looks": ["swamp", "lowcountry", "florida", "petro", "dry_lake"],      # the share that climb and that drop; the rest, and all in these looks, stay level
+        "up": 0.45, "down": 0.3, "level_looks": ["swamp", "lowcountry", "florida", "petro", "dry_lake", "back_bay", "boardwalk"],      # the share that climb and that drop; the rest, and all in these looks, stay level
         "apron": 16.0, "end_bank": 19.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
         "rail_from": 26.0, "rail_from_shut": 58.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose (and at a closed exit), how far outside the surface they stand, their posts
         "depot_before": 70.0, "start_at": 40.0,      # a depot's exit leaves the road this far before the depot; the ramp a trip starts on joins it this far in
@@ -669,11 +669,12 @@ var CFG := {
         # Overpass: an open-source cut of Highway Gothic, the lettering on real American road signs (assets/fonts/README.md)
         "font": "res://assets/fonts/overpass-latin-700-normal.woff", "font_heavy": "res://assets/fonts/overpass-latin-800-normal.woff",
         "speed_after": 150.0,        # a speed limit sign stands this many metres after the start and after each town
-        "speed": {"city": 55, "sunbelt": 55, "strip": 55, "suburbs": 65, "rust": 65, "smoky": 65, "high_pass": 65, "desert": 75, "mojave": 75, "high_desert": 75, "red_rock": 75, "painted": 75, "grassland": 75, "scrub": 75, "badlands": 75, "dry_lake": 75, "high_plains": 75, "plains": 75, "bigsky": 75, "mountain": 75},      # by scenery look
+        "speed": {"city": 55, "sunbelt": 55, "strip": 55, "boardwalk": 55, "suburbs": 65, "pine_barrens": 65, "back_bay": 65, "rust": 65, "smoky": 65, "high_pass": 65, "desert": 75, "mojave": 75, "high_desert": 75, "red_rock": 75, "painted": 75, "grassland": 75, "scrub": 75, "badlands": 75, "dry_lake": 75, "high_plains": 75, "plains": 75, "bigsky": 75, "mountain": 75},      # by scenery look
         "speed_default": 70,
         # The standard sign colours, darkened so they come out right under the game's sun.
         "colors": {"post": "55585c", "border": "c9c9c4", "guide": "06382b", "service": "0a2c62", "white": "c9c9c4", "black": "151618", "only": "c08a08",
             "text": "f4f4f0", "text_dark": "101113", "shield_white": "d6d6d2", "shield_red": "8e1f25", "shield_blue": "123a7c", "turnpike": "0b5a3c", "sun": "c9701a",
+            "ticket": "d8d0ba", "amber": "d4920c", "park": "4a2a17", "sunrise": "d2701c", "sea": "0c3f4e",
             "earth": "6b2f1c", "forest": "123f24"},
         # letter heights, metres
         "letters": {"town": 1.4, "line": 0.85, "heading": 0.62, "control": 0.95, "welcome": 1.6, "welcome_small": 0.8, "nickname": 0.62, "marker": 0.92, "marker_small": 0.38,
@@ -760,7 +761,7 @@ var SOUND_MIX := {
     "doppler": 0.0026,                 # how much the pitch of a passing vehicle bends per metre a second
     "kinds": {"bike": "bike_engine", "bike_smg": "bike_engine", "technical": "truck_engine", "flatbed": "truck_engine", "rammer": "rammer_engine", "boss": "boss_engine"},      # which engine each raider has
     "places": {"desert": "amb_desert", "mojave": "amb_desert", "high_desert": "amb_desert", "red_rock": "amb_desert", "painted": "amb_desert", "grassland": "amb_desert", "scrub": "amb_desert", "badlands": "amb_desert", "dry_lake": "amb_desert", "high_plains": "amb_desert", "plains": "amb_desert", "bigsky": "amb_desert", "golden": "amb_desert",
-        "swamp": "amb_swamp", "lowcountry": "amb_swamp", "petro": "amb_city", "city": "amb_city", "sunbelt": "amb_city", "strip": "amb_city", "rust": "amb_city"},
+        "swamp": "amb_swamp", "lowcountry": "amb_swamp", "back_bay": "amb_swamp", "boardwalk": "amb_city", "petro": "amb_city", "city": "amb_city", "sunbelt": "amb_city", "strip": "amb_city", "rust": "amb_city"},
 }
 var CARGO := {
     "trailer": [{"name": "Lumber", "trailer": "Flatbed"}, {"name": "Scrap steel", "trailer": "Flatbed"}, {"name": "Canned food", "trailer": "Box"},
@@ -893,6 +894,8 @@ func heading(from: String, to: String, hwy: String) -> String:
         return "EAST" if dx >= 0.0 else "WEST"
     return "SOUTH" if dy >= 0.0 else "NORTH"
 
+func road_called(hwy: String) -> String: return hwy if hwy.contains("-") else "the " + hwy.replace("FL ", "Florida ")      # in a sentence: "I-40", "the Garden State Parkway"
+
 func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that is not a numbered interstate
     var h := hwy.strip_edges().to_upper()
     if h.begins_with("I-") and h.substr(2).is_valid_int():
@@ -906,8 +909,9 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
 #   lines  [{at, from, to}]              state lines, with the state on each side in driving order
 #   exits  [{at, name, num, road, exit}] real towns passed between the map's towns, with the exit's real number ("" = none known), and
 #                                        which road and which exit of that road it is
-#   posts  [{from, to, hwy, real, by, mile0, mile1}]   the highway really followed, and (when real) its own miles at both ends: they
-#                                        start again at state lines and count down when it is driven south or west (mile_at)
+#   posts  [{from, to, hwy, real, by, dir, mile0, mile1}]   the highway really followed, and (when real) its own miles at both ends: they
+#                                        start again at state lines and count down when it is driven south or west (mile_at); dir = the way it
+#                                        is signed as driven, where the road says so ("dir" in data/world.json, as signed from its "a" end)
 #   landmarks [{at, name, kind, side}]   things worth seeing, side "left" or "right" as driven
 #   looks  [{from, to, look}]            which scenery look each stretch has (CFG.scenery.looks)
 #   blend                                how many miles a change of look is spread over on this trip
@@ -962,6 +966,7 @@ func trip_track(run: Dictionary) -> Dictionary:
             var p0 := float(p.at)
             var p1 := float(posts[i + 1].at) if i + 1 < posts.size() else length
             var q := {"from": at + (length - p1 if back else p0), "to": at + (length - p0 if back else p1), "hwy": String(p.hwy), "real": p.has("from"), "by": p.has("by")}
+            if p.has("dir"): q.dir = AGAINST[String(p.dir)] if back else String(p.dir)
             if q.real:
                 q.mile0 = float(p.to if back else p.from)
                 q.mile1 = float(p.from if back else p.to)
@@ -1003,9 +1008,11 @@ func post_at(t: Dictionary, at: float) -> Dictionary:
         if at < float(p.to): return p
     return t.posts[-1] if not t.posts.is_empty() else {}
 
-# The direction on a sign at a mile of a trip: by the way the real miles count there, or by the map when they are not known.
+# The direction on a sign at a mile of a trip: what the road says itself ("dir"), else by the way the real miles count there, or by the map when they are not known.
+const AGAINST := {"NORTH": "SOUTH", "SOUTH": "NORTH", "EAST": "WEST", "WEST": "EAST"}
 func sign_heading(t: Dictionary, at: float, fallback: String) -> String:
     var p := post_at(t, at)
+    if p.has("dir"): return String(p.dir)
     var num := route_number(String(p.get("hwy", "")))
     if num <= 0 or num > 99 or not p.get("real", false) or p.get("by", false): return fallback
     var up: bool = float(p.mile1) > float(p.mile0)
@@ -1058,7 +1065,7 @@ func _tidy(spans: Array, shortest: float) -> Array:
 # Checks: every position lies inside its road and in order; the states along a road start with the state of its "a"
 # town, follow on from one another and end with the state of its "b" town; names and looks exist; a road's miles fit the
 # distance between its towns on the map (CFG.map_scale); exit numbers are text; the real miles run the right way and start
-# again at state lines (_post_problems); landmarks lie inside the road.
+# again at state lines (_post_problems); a direction is one of four, a road's least time fits its miles; landmarks lie inside the road.
 func world_problems() -> Array:
     var out := []
     for id in towns:
@@ -1100,6 +1107,10 @@ func world_problems() -> Array:
                 out.append("%s: the exit number at mile %s is empty or not text" % [label, str(e.at)])
             last = float(e.at)
         out.append_array(_post_problems(r, label))
+        for p in r.get("posts", []):
+            if p.has("dir") and not AGAINST.has(p.dir): out.append("%s: \"%s\" at mile %s is no direction (NORTH, SOUTH, EAST or WEST)" % [label, str(p.dir), str(p.at)])
+        if r.has("secs") and (not typeof(r.secs) in [TYPE_INT, TYPE_FLOAT] or float(r.secs) < run_seconds(miles) or float(r.secs) > float(CFG.run_max_sec)):
+            out.append("%s: secs is %s, but %d miles take %d seconds anyway and no drive may take more than %d" % [label, str(r.secs), int(miles), int(run_seconds(miles)), int(CFG.run_max_sec)])
         for m in r.get("landmarks", []):
             if float(m.get("at", -1.0)) < 0.0 or float(m.get("at", -1.0)) > miles:
                 out.append("%s: the landmark \"%s\" is outside the road" % [label, m.get("name", "")])
@@ -1158,20 +1169,27 @@ func metres_per_mile(miles: float) -> float: return float(CFG.world_speed) * run
 
 # One run can go on past depots (note N17). Its time grows with the stretches between them, so a long trip is not squeezed into the time of a
 # short one and its signs, exits and events keep their room.
-func stretches(trip: Dictionary) -> Array:      # [{from, to, town}] in miles of the trip; town = the depot at its end
+# A short road with a lot on it can ask for more time than its miles would get: "secs" of a road in data/world.json.
+func stretches(trip: Dictionary) -> Array:      # [{from, to, town, secs}] in miles of the trip; town = the depot at its end, secs = how long it takes
     var out := []
     var at := 0.0
     var from := 0.0
+    var least := 0.0
     for i in range(trip.legs.size()):
         at += float(trip.legs[i].miles)
+        if trip.legs[i].has("road"): least = maxf(least, float(roads[int(trip.legs[i].road)].get("secs", 0.0)))
         if towns[trip.legs[i].to].depot or i == trip.legs.size() - 1:
-            out.append({"from": from, "to": at, "town": String(trip.legs[i].to)})
+            out.append({"from": from, "to": at, "town": String(trip.legs[i].to), "secs": maxf(run_seconds(at - from), least)})
             from = at
+            least = 0.0
     return out
+func stretch_seconds(trip: Dictionary, from: float, to: float) -> float:      # how long the stretch between these two miles takes
+    for s in stretches(trip): if absf(float(s.from) - from) < 0.01 and absf(float(s.to) - to) < 0.01: return float(s.secs)
+    return run_seconds(to - from)
 func trip_seconds(trip: Dictionary) -> float:
     if trip.has("mpm"): return float(trip.miles) * float(trip.mpm) / float(CFG.world_speed)      # (a run to a boss has road put in for the fight: scripts/run_boss.gd)
     var secs := 0.0
-    for s in stretches(trip): secs += run_seconds(float(s.to) - float(s.from))
+    for s in stretches(trip): secs += float(s.secs)
     return secs
 func trip_mpm(trip: Dictionary) -> float: return float(CFG.world_speed) * trip_seconds(trip) / maxf(1.0, float(trip.miles))      # metres of road for a mile of this trip
 

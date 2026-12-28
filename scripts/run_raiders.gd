@@ -65,7 +65,7 @@ func setup(r: Node) -> void:
 # Who comes on the stretch between two depots, miles of the trip. Rolled again for every stretch when the car gets to it (scripts/run_exits.gd).
 func roll(from: float, to: float) -> void:
     var long := to - from
-    var secs: float = Game.run_seconds(long)
+    var secs: float = Game.stretch_seconds(run.run, from, to)
     if secs < float(C.min_run_seconds) or randf() >= float(C.chance) * _tier(C.tier.often, from + long * 0.4):
         return
     var at: float = from + long * randf_range(float(C.at[0]), float(C.at[1]))

@@ -21,12 +21,12 @@ const DATA := {
         "bus_across": {"name": "Boarded-up bus", "often": [0.35, 0.4, 0.5, 0.5], "in": {"city": 1.5, "suburbs": 1.8, "sunbelt": 1.5, "strip": 1.2, "farm": 0.9}},
         # what the country itself puts in the way
         "hay_bales": {"name": "Cattle gate and hay bales", "only": true, "in": {"plains": 3.0, "farm": 2.4, "high_plains": 2.6, "bigsky": 2.4, "grassland": 1.6, "scrub": 1.4, "hill_country": 2.0, "valley": 1.6, "badlands": 1.2, "golden": 1.2}},
-        "boat_ashore": {"name": "Stranded shrimp boat", "only": true, "in": {"swamp": 3.0, "lowcountry": 3.5, "florida": 3.5, "petro": 3.0, "coast": 4.0}, "tint": ["d9dcd4", "b8ccc8", "d8c8a4"]},
+        "boat_ashore": {"name": "Stranded shrimp boat", "only": true, "in": {"swamp": 3.0, "lowcountry": 3.5, "florida": 3.5, "petro": 3.0, "coast": 4.0, "back_bay": 3.5, "boardwalk": 4.0}, "tint": ["d9dcd4", "b8ccc8", "d8c8a4"]},
         "tree_down": {"name": "Fallen cypress", "only": true, "in": {"swamp": 3.0, "lowcountry": 2.0, "florida": 1.2, "pines": 1.4, "woods": 1.0, "smoky": 1.0}},
         "snow_bank": {"name": "Snow bank", "only": true, "in": {"high_pass": 4.0, "mountain": 1.2}},
         "rockfall": {"name": "Rockfall", "only": true, "in": {"mountain": 2.4, "high_pass": 1.5, "smoky": 2.0, "red_rock": 2.0, "painted": 1.4, "columbia": 2.2, "badlands": 1.6, "golden": 1.0, "coast": 0.8}, "tint": "rock"},
-        "log_spill": {"name": "Spilled logs", "only": true, "in": {"forest": 2.6, "northwoods": 2.4, "north": 1.6, "ponderosa": 2.0, "pines": 1.6, "columbia": 1.0, "woods": 0.9, "smoky": 0.8}},
-        "sand_drift": {"name": "Drifted sand", "only": true, "in": {"desert": 3.5, "mojave": 4.0, "dry_lake": 4.0, "high_desert": 2.4, "painted": 1.4, "scrub": 0.8}, "tint": "ground"},
+        "log_spill": {"name": "Spilled logs", "only": true, "in": {"forest": 2.6, "northwoods": 2.4, "north": 1.6, "ponderosa": 2.0, "pines": 1.6, "pine_barrens": 1.6, "columbia": 1.0, "woods": 0.9, "smoky": 0.8}},
+        "sand_drift": {"name": "Drifted sand", "only": true, "in": {"desert": 3.5, "mojave": 4.0, "dry_lake": 4.0, "high_desert": 2.4, "painted": 1.4, "scrub": 0.8, "boardwalk": 2.0}, "tint": "ground"},
     },
     # ---- the boards on its signs: what they say in danger tier 1 to 4, and what was done to the sign
     "says": {"CLOSED": [1.0, 1.0, 0.8, 0.6], "NO EXIT": [0.8, 0.8, 0.6, 0.5], "INFECTED": [0.3, 0.5, 0.9, 1.3]},

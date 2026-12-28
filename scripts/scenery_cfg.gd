@@ -37,6 +37,8 @@ const WRECKS := [      # (wreck: there is more of it where the danger is higher)
     {"shape": "dead_car", "wreck": true, "n": 0.35, "x": [10.8, 15.0], "size": [0.97, 1.05], "tint": BURNT},
     {"shape": "litter", "n": 5.0, "x": [7.9, 14.0], "size": [0.8, 1.2], "verge": true, "tint": ["ffffff", "d8d0c0"]}]
 
+static func _static_init() -> void: SceneryJersey.add_to(DATA)      # (southern New Jersey has a file of its own)
+
 static var DATA := {
     "states": {      # what a state looks like where data/world.json says nothing ("biomes" of a road); every state not listed gets "fallback"
         "desert": ["AZ"], "high_desert": ["NV", "UT", "ID"], "grassland": ["NM"], "coast": ["CA"], "florida": ["FL"], "suburbs": ["NJ", "CT", "RI", "DE", "MD", "DC", "MA"],

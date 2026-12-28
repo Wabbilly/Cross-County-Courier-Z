@@ -1,10 +1,10 @@
 # Exit numbers and real miles
 
-Where the exit numbers (`num`), the mile data (`posts`) and the positions in `data/world.json` come from. Written Dec 18, 2026 by the roads-signs chat.
+Where the exit numbers (`num`), the mile data (`posts`) and the positions in `data/world.json` come from. Written Dec 18, 2026 by the roads-signs chat; Atlantic City and its two roads added on Dec 28, 2026.
 
-- 503 exits, 502 with a real number, 1 without.
+- 510 exits, 509 with a real number, 1 without.
 - Numbers and places of interchanges: the highway files of the **Travel Mapping** project (github.com/TravelMapping/HighwayData, its state of Dec 17, 2026), which list every interchange of every interstate with its current exit number and its coordinates. The repository states no licence, so only facts were taken from it (a number, a mileage), none of its files.
-- Checked against the exit lists in **Wikipedia** ("Interstate N in State") for 20 stretches of highway: I-5, I-15 CA; I-20 TX; I-29 ND and SD; I-40 AZ and NC; I-64 IN; I-65 AL; I-70 OH; I-80 NE and PA; I-81 VA; I-90 MN and NY; I-94 WI; I-95 FL and NC; the Ohio and Florida turnpikes. 94 of the exits below were looked up there and are marked "W". Every number compared was the same in both, with one exception: US-52 to Rochester, Minnesota is 217 in Wikipedia and 218 in Travel Mapping, so Rochester has the US-63 exit (209) instead.
+- Checked against the exit lists in **Wikipedia** ("Interstate N in State") for 20 stretches of highway: I-5, I-15 CA; I-20 TX; I-29 ND and SD; I-40 AZ and NC; I-64 IN; I-65 AL; I-70 OH; I-80 NE and PA; I-81 VA; I-90 MN and NY; I-94 WI; I-95 FL and NC; the Ohio and Florida turnpikes; and on Dec 28 for the New Jersey Turnpike, the Garden State Parkway and the Atlantic City Expressway. 101 of the exits below were looked up there and are marked "W". Every number compared was the same in both, with one exception: US-52 to Rochester, Minnesota is 217 in Wikipedia and 218 in Travel Mapping, so Rochester has the US-63 exit (209) instead.
 - The other exits are the interchange that serves the town best by its crossing road: a business loop named for the town, else the US or state route into it, else the nearest one to the town's centre. Which of two neighbouring exits a sign names for the town was not looked up for these.
 - Some states number interchanges 250A and 250B where this list has 250, or the other way round.
 - `at` is the real distance from the road's first town along the highway, scaled to the road's miles in the game.
@@ -1455,6 +1455,8 @@ Distance is from the town's centre to the interchange, in miles. "Crossing" is t
 | 62 | New Brunswick | 9 | I-95 NJ | 2.5 | NJTpk |  |
 | 84 | Newark | 14 | I-95 NJ | 2.3 | I-78, NJTP |  |
 
+(New York itself was signed as exit 15X until Dec 28. That is the exit of a railway station in the marshes at Secaucus; the way into New York is 16E, Route 495 to the Lincoln Tunnel.)
+
 **New York to Boston** (215 miles)
 
 | Mile | Town | Exit | On | Distance | Crossing | |
@@ -1500,6 +1502,56 @@ Distance is from the town's centre to the interchange, in miles. "Crossing" is t
 | 110 | Fort Pierce | 152 | FL Turnpike FL | 5.3 |  | W |
 | 165 | West Palm Beach | 99 | FL Turnpike FL | 5.3 |  | W |
 | 208 | Fort Lauderdale | 58 | FL Turnpike FL | 4.9 |  | W |
+
+
+### Garden State Parkway
+
+**New York to Atlantic City** (125 miles)
+
+| Mile | Town | Exit | On | Distance | Crossing | |
+|---|---|---|---|---|---|---|
+| 17 | Elizabeth | 13 | NJ Turnpike | 1.6 | I-278 | W |
+| 45 | Red Bank | 109 | Garden State Parkway | 2.0 | CR520 | W |
+| 73 | Toms River | 82 | Garden State Parkway | 0.8 | NJ37 | W |
+| 91 | Long Beach Island | 63 | Garden State Parkway | 7.1 | NJ72 | W |
+
+
+### AC Expressway
+
+**Philadelphia to Atlantic City** (60 miles)
+
+| Mile | Town | Exit | On | Distance | Crossing | |
+|---|---|---|---|---|---|---|
+| 22 | Williamstown | 38 | AC Expressway | 1.8 | CR536Spur | W |
+| 32 | Hammonton | 28 | AC Expressway | 2.1 | NJ54 | W |
+| 43 | Egg Harbor | 17 | AC Expressway | 2.2 | NJ50 | W |
+
+
+## The two roads to Atlantic City
+
+Measured along the highways: 123 miles from the Lincoln Tunnel, 61 from the middle of Philadelphia by the Walt Whitman Bridge. In the game 125 and 60.
+
+| Game mile | Highway | Its real miles | Signed |
+|---|---|---|---|
+| New York, 0 to 3 | the tunnel and Route 495 to the Turnpike | none | SOUTH |
+| 3 to 25 | New Jersey Turnpike | 113.3 to 91.0 | SOUTH |
+| 25 to 118 | Garden State Parkway | 129.5 to 37.2 | SOUTH |
+| 118 to 125 | Atlantic City Expressway | 7.2 to 0 | EAST |
+| Philadelphia, 0 to 7 | I-76 | 344 to 351 | EAST |
+| 7 to 9 | I-76 in New Jersey | none | EAST |
+| 9 to 16 | Route 42 | 13.2 to 6.3 | SOUTH |
+| 16 to 60 | Atlantic City Expressway | 44.2 to 0 | EAST |
+
+`dir` on a post is there because these highways count against their number: the Expressway runs east while its miles go down.
+
+Where the game bends the real roads:
+
+- The state line comes at mile 3 out of New York. Really it is in the middle of the Lincoln Tunnel, under two miles from the start.
+- The first 3 miles are signed as the New Jersey Turnpike. Really they are the tunnel and Route 495.
+- I-76 in New Jersey has no mile markers: it is 3 miles long and counts the other way. In the game it is 2.
+- Route 42 begins at mile 13.2, not 14.3.
+- Atlantic City is exit 2, US-40 and US-322 at the edge of the city, on both roads. Exit 1 is only the ramps to the convention center and the marina.
+- The Pine Barrens and the marsh begin at one mile. Really one turns into the other over ten.
 
 
 ## The ends of each road
@@ -1661,7 +1713,7 @@ The exit number of the town itself where a road starts and ends ("ends" in data/
 | I-95 | Richmond to Washington | 76B | - |
 | I-95 | Washington to Baltimore | - | 54 |
 | I-95 | Baltimore to Philadelphia | 54 | 22A |
-| I-95 | Philadelphia to New York | 22A | 15X |
+| I-95 | Philadelphia to New York | 22A | 16E |
 | I-95 | New York to Boston | - | 17A |
 | I-95 | Boston to Portland | 17A | 46 |
 | I-95 | Portland to Bangor | 46 | 184 |
@@ -1677,4 +1729,6 @@ The exit number of the town itself where a road starts and ends ("ends" in data/
 | I-5 | San Francisco to Los Angeles | 1C | 135A |
 | I-69 | Indianapolis to Detroit | 2 | 215A |
 | I-79 | Pittsburgh to Charleston | 71A | 1 |
+| Garden State Parkway | New York to Atlantic City | 16E | 2 |
+| AC Expressway | Philadelphia to Atlantic City | 345 | 2 |
 | US-93 | Kingman to Las Vegas | 67 | 75A |

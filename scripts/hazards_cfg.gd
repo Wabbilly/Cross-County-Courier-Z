@@ -3,9 +3,9 @@ class_name HazardsCfg
 # Metres of road unless it says otherwise. At speed 1 the car does 30 metres a second, so 1500 metres are 50 seconds.
 
 const ROCKY := ["red_rock", "painted", "badlands", "mountain", "high_pass", "smoky", "columbia", "mojave", "golden", "ponderosa", "high_desert"]
-const WOODED := ["ponderosa", "mountain", "woods", "smoky", "pines", "north", "northwoods", "forest", "columbia", "lowcountry", "golden", "hill_country", "swamp"]
+const WOODED := ["ponderosa", "mountain", "woods", "smoky", "pines", "north", "northwoods", "forest", "columbia", "lowcountry", "golden", "hill_country", "swamp", "pine_barrens"]
 const FARMED := ["farm", "plains", "bigsky", "high_plains", "grassland", "valley", "hill_country"]
-const BUILT := ["city", "suburbs", "sunbelt", "strip", "rust", "petro", "coast", "florida"]
+const BUILT := ["city", "suburbs", "sunbelt", "strip", "rust", "petro", "coast", "florida", "boardwalk"]
 
 const DATA := {
     "on": true,

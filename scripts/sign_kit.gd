@@ -244,6 +244,9 @@ func shield(hwy: String, x: float, y: float, k: float, z: float) -> void:
     var n := h.get_slice("-", h.get_slice_count("-") - 1)
     if h.begins_with("I-"): _interstate(n, x, y, k, z)
     elif h.begins_with("US-"): _us_route(n, x, y, k, z)
+    elif h == "NJ TURNPIKE": _nj_turnpike(x, y, k, z)
+    elif h == "GARDEN STATE PARKWAY": _parkway(x, y, k, z)
+    elif h == "AC EXPRESSWAY": _expressway(x, y, k, z)
     elif h.contains("TURNPIKE"): _turnpike(x, y, k, z)
     else: _state_route(n, x, y, k, z)
 
@@ -295,6 +298,62 @@ func _turnpike(x: float, y: float, k: float, z: float) -> void:
     plate(PackedVector2Array([Vector2(x - 0.5 * k, y - 0.97 * k), Vector2(x + 0.5 * k, y - 0.97 * k), Vector2(x + 0.12 * k, y - 0.42 * k), Vector2(x - 0.12 * k, y - 0.42 * k)]), z + 0.07, color("white"))
     text("FLORIDA'S", 0.34 * k, x, y + 1.0 * k, z + 0.08, "text", 2.1 * k)
     text("TURNPIKE", 0.46 * k, x, y + 0.48 * k, z + 0.08, "text", 2.2 * k, true)
+
+# The three toll roads of New Jersey have badges of our own, on purpose not lookalikes (note N62): the owner of the real Parkway has gone to court over one.
+# The real ones are a green and white plate with a monogram, a round green and yellow one with a map of the state, and a round blue one with a red flag.
+# Keep ours clear of that: other colours, no circle, no monogram, no map, no flag.
+static func toll(hwy: String) -> bool: return hwy.to_upper() in ["NJ TURNPIKE", "GARDEN STATE PARKWAY", "AC EXPRESSWAY"]      # (a yellow TOLL plate hangs under these)
+
+static func _cut(points: Array, x: float, y: float, k: float) -> PackedVector2Array:      # a whole outline, corner by corner
+    var out := PackedVector2Array()
+    for p in points: out.append(Vector2(x + float(p[0]) * k, y + float(p[1]) * k))
+    if Geometry2D.is_polygon_clockwise(out): out.reverse()
+    return out
+
+# The New Jersey Turnpike: the ticket it hands out, a bite out of every corner, with the road running to the horizon.
+func _nj_turnpike(x: float, y: float, k: float, z: float) -> void:
+    var ticket := func(wide: float, high: float, bite: float) -> PackedVector2Array:
+        var out := []
+        for c in [[1, 1, 270.0], [-1, 1, 360.0], [-1, -1, 90.0], [1, -1, 180.0]]:      # round the corners against the clock, each bitten out inwards
+            for i in range(5):
+                var a := deg_to_rad(float(c[2]) - 22.5 * i)
+                out.append([c[0] * wide + cos(a) * bite, c[1] * high + sin(a) * bite])
+        return _cut(out, x, y, k)
+    plate(ticket.call(1.74, 1.46, 0.36), z, color("black"), 0.06)
+    var paper: PackedVector2Array = ticket.call(1.66, 1.38, 0.4)
+    plate(paper, z + 0.04, color("ticket"))
+    for ink in Geometry2D.intersect_polygons(paper, _cut([[-2, -2], [2, -2], [2, -0.44], [-2, -0.44]], x, y, k)): plate(ink, z + 0.07, color("black"))
+    plate(_cut([[-1.12, -0.45], [1.12, -0.45], [0.13, 0.66], [-0.13, 0.66]], x, y, k), z + 0.07, color("black"))
+    for q in [[-0.4, -0.12, 0.085, 0.066], [0.03, 0.22, 0.056, 0.044], [0.34, 0.47, 0.036, 0.027]]: plate(_cut([[-q[2], q[0]], [q[2], q[0]], [q[3], q[1]], [-q[3], q[1]]], x, y, k), z + 0.1, color("amber"))
+    text("NEW JERSEY", 0.36 * k, x, y + 0.98 * k, z + 0.1, "text_dark", 2.3 * k, true)
+    text("TURNPIKE", 0.58 * k, x, y - 0.88 * k, z + 0.1, "text", 3.0 * k, true)
+
+# The Garden State Parkway: a brown gabled board as at the gate of a park, and a pitch pine.
+func _parkway(x: float, y: float, k: float, z: float) -> void:
+    plate(_cut([[0, 1.62], [1.7, 0.74], [1.7, -1.42], [-1.7, -1.42], [-1.7, 0.74]], x, y, k), z, color("ticket"), 0.06)
+    plate(_cut([[0, 1.48], [1.58, 0.665], [1.58, -1.3], [-1.58, -1.3], [-1.58, 0.665]], x, y, k), z + 0.04, color("park"))
+    plate(_cut([[-0.1, -0.2], [0.1, -0.2], [0.08, 0.3], [-0.08, 0.3]], x, y, k), z + 0.07, color("ticket"))
+    for q in [[0.06, 0.78, 0.5], [0.4, 0.62, 0.48], [0.74, 0.44, 0.48]]: plate(_cut([[-q[1], q[0]], [q[1], q[0]], [0, q[0] + q[2]]], x, y, k), z + 0.07, color("ticket"))
+    text("GARDEN STATE", 0.3 * k, x, y - 0.46 * k, z + 0.1, "text", 2.8 * k, true)
+    text("PARKWAY", 0.62 * k, x, y - 0.96 * k, z + 0.1, "text", 2.86 * k, true)
+
+# The Atlantic City Expressway: the sun coming up out of the sea.
+func _expressway(x: float, y: float, k: float, z: float) -> void:
+    var dome := func(r: float, foot: float) -> PackedVector2Array:
+        var out := [[r, foot]]
+        for i in range(19): out.append([cos(PI * i / 18.0) * r, -0.3 + sin(PI * i / 18.0) * r])
+        out.append([-r, foot])
+        return _cut(out, x, y, k)
+    plate(dome.call(1.74, -1.42), z, color("ticket"), 0.06)
+    var inner: PackedVector2Array = dome.call(1.62, -1.3)
+    plate(inner, z + 0.04, color("sunrise"))
+    for w in [[-0.14, "ticket", 0.06], [-0.27, "sea", 0.08]]:      # a white crest, and the sea under it
+        var wave := [[2, -2]]
+        for i in range(25): wave.append([1.8 - 3.6 * i / 24.0, float(w[0]) + 0.075 * cos(i * PI / 3.0)])
+        wave.append([-2, -2])
+        for piece in Geometry2D.intersect_polygons(inner, _cut(wave, x, y, k)): plate(piece, z + float(w[2]), color(w[1]))
+    text("AC", 0.96 * k, x, y + 0.55 * k, z + 0.1, "text_dark", 1.8 * k, true)
+    text("EXPRESSWAY", 0.5 * k, x, y - 0.83 * k, z + 0.11, "text", 2.94 * k, true)
 
 # ---------- what they hang on
 func post(x: float, top: float, thick := 0.24) -> void:

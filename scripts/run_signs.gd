@@ -102,15 +102,17 @@ func _goes_on(t: Dictionary, town: String, last: bool) -> Dictionary:
         if last or i + 1 >= t.towns.size():
             var before: float = float(here.at) - 1.0
             var p: Dictionary = Game.post_at(t, before)
-            return {"hwy": String(p.get("hwy", here.hwy)), "heading": Game.sign_heading(t, before, _map_heading(t, i)), "control": _beyond(town, t.towns[i - 1].town if i > 0 else String(run.run.stops[0]), String(p.get("hwy", here.hwy)))}
+            return {"hwy": String(p.get("hwy", here.hwy)), "heading": Game.sign_heading(t, before, _map_heading(t, i)), "control": _beyond(town, t.towns[i - 1].town if i > 0 else String(run.run.stops[0]), String(p.get("hwy", here.hwy)), Game.sign_heading(t, before, _map_heading(t, i)))}
         var after: float = float(here.at) + 1.0
         var q: Dictionary = Game.post_at(t, after)
         return {"hwy": String(q.get("hwy", t.towns[i + 1].hwy)), "heading": Game.sign_heading(t, after, _map_heading(t, i + 1)), "control": String(t.towns[i + 1].control)}
     return {"hwy": "", "heading": "", "control": ""}
 
-func _beyond(town: String, from: String, hwy: String) -> String:      # the control city of the same highway past a town, coming from another ("" = it goes no further on the map)
+func _beyond(town: String, from: String, hwy: String, heading: String) -> String:      # the control city of the same highway past a town, coming from another ("" = it goes no further on the map)
     for r in Game.roads:
         if r.hwy != hwy or not (town in [r.a, r.b]) or from in [r.a, r.b]: continue
+        var p: Dictionary = {} if r.get("posts", []).is_empty() else r.posts[0 if r.a == town else -1]
+        if p.has("dir") and (String(p.dir) if r.a == town else String(Game.AGAINST[p.dir])) != heading: continue      # (the Expressway ends in Atlantic City: from New York it does not go on EAST to Philadelphia)
         return String(r.control[1] if r.a == town else r.control[0])
     return ""
 
@@ -308,6 +310,9 @@ func _shield(k: SignKit, s: Dictionary) -> void:
     k.face(x, 7.75, 3.5, 1.2, "shield_blue" if blue else "white", "shield_white" if blue else "black")
     k.text(String(s.heading), k.tall("banner"), x, 7.75, 0.22, "text" if blue else "text_dark", 2.9)
     k.shield(String(s.hwy), x, 5.2, 1.28, 0.1)
+    if SignKit.toll(String(s.hwy)):
+        k.face(x, 2.75, 2.5, 0.92, "only", "black")
+        k.text("TOLL", k.tall("banner"), x, 2.75, 0.22, "text_dark", 1.9)
 
 func _speed(k: SignKit, s: Dictionary) -> void:
     var x := float(C.side_x) + 1.7
@@ -415,15 +420,20 @@ func _exit(k: SignKit, s: Dictionary) -> void:
     k.arrow(r, 5.7, 0.22, 1.1, -90.0, "text_dark")
     if String(s.hwy) != "": _through(k, s, -3.3, 7.35, 8.6)
 
+# A shield on a panel over the road. The boards of the toll roads are wider than a shield: a little smaller there, and off the name beside them.
+func _on_panel(k: SignKit, hwy: String, x: float, y: float, size: float) -> void:
+    var wide := SignKit.toll(hwy)
+    k.shield(hwy, x - (0.12 if wide else 0.0), y, size * (0.9 if wide else 1.0), 0.2)
+
 # Where the road goes on to: shield, direction, control city, and an arrow down at the lanes.
 func _through(k: SignKit, s: Dictionary, x: float, y: float, wide: float) -> void:
     var city := String(s.control)
     k.face(x, y, wide, 4.0, "guide")
     if city == "":      # nothing beyond is known: the shield and the direction alone
-        k.shield(String(s.hwy), x - 1.7, y + 0.35, 0.86, 0.2)
+        _on_panel(k, String(s.hwy), x - 1.7, y + 0.35, 0.86)
         k.text(String(s.heading), k.tall("line"), x + 1.7, y + 0.35, 0.22, "text", 3.0)
     else:
-        k.shield(String(s.hwy), x - wide / 2.0 + 1.75, y + 0.45, 0.78, 0.2)
+        _on_panel(k, String(s.hwy), x - wide / 2.0 + 1.75, y + 0.45, 0.78)
         k.text(String(s.heading), k.tall("heading"), x + 1.25, y + 1.2, 0.22, "text", wide - 4.4)
         k.text(city, k.tall("control"), x + 1.25, y + 0.05, 0.22, "text", wide - 4.0)
     for a in [-1.9, 1.9]: k.arrow(x + a, y - 1.42, 0.22, 0.85, -90.0)
@@ -492,7 +502,7 @@ func _guide(k: SignKit, s: Dictionary) -> void:
     k.face(x, 7.35, wide, 4.0, "guide")
     var sx := x - wide / 2.0 + 1.75
     k.text(String(s.heading), k.tall("heading"), sx, 8.75, 0.22, "text", 2.6)
-    k.shield(String(s.hwy), sx, 7.0, 0.78, 0.2)
+    _on_panel(k, String(s.hwy), sx, 7.0, 0.78)
     var room := wide - 3.9
     var tx := sx + 1.55 + room / 2.0
     k.text(String(s.name), k.tall("town"), tx, 7.95, 0.22, "text", room)
@@ -501,7 +511,7 @@ func _guide(k: SignKit, s: Dictionary) -> void:
         var n: Dictionary = s.then
         k.face(4.35, 7.35, 8.2, 4.0, "guide")
         k.text("JCT", k.tall("heading"), 1.95, 8.75, 0.22, "text", 2.4)
-        k.shield(String(n.hwy), 1.95, 7.0, 0.78, 0.2)
+        _on_panel(k, String(n.hwy), 1.95, 7.0, 0.78)
         k.text(String(n.heading), k.tall("heading"), 5.6, 8.45, 0.22, "text", 4.2)
         k.text(String(n.control), k.tall("control"), 5.6, 7.15, 0.22, "text", 4.4)
         k.arrow(5.6, 6.0, 0.22, 1.0, 45.0)

@@ -269,7 +269,7 @@ func _past() -> String:
     if e.depots.size() < 3 or Game.pending_run.to != to: return "Flagstaff to Oklahoma City passes %d depots" % (e.depots.size() - 1)
     if e.kind(e.depots[-1]) != "stop" or e.kind(e.depots[0]) == "stop": return "the stops are not where the drops are"
     var sum_secs := 0.0
-    for s in e.parts: sum_secs += Game.run_seconds(float(s.to) - float(s.from))
+    for s in e.parts: sum_secs += float(s.secs)
     if absf(run.miles / run.mi_per_sec - sum_secs) > 0.1: return "a long trip is squeezed into %.0f seconds" % (run.miles / run.mi_per_sec)
     var passed := []
     for i in range(e.depots.size() - 1):

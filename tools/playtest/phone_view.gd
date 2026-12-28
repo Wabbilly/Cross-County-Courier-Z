@@ -22,6 +22,9 @@ const SPOTS := [
     {"id": "desert_driver", "road": "PHX:TUS@70", "view": "driver", "ground": 0.01},
     {"id": "rain_close", "road": "PDX:SEA@90", "view": "close", "ground": 0.03, "air": {"rain": 1.0}},
     {"id": "city", "road": "CHI:TOL@5", "view": "chase", "ground": 0.02},
+    {"id": "pine_barrens", "road": "PHL:ACY@33", "view": "chase", "ground": 0.03},      # southern New Jersey, look by look
+    {"id": "back_bay", "road": "NYC:ACY@100", "view": "chase", "ground": 0.05},
+    {"id": "boardwalk", "road": "PHL:ACY@56", "view": "chase", "ground": 0.03},
     {"id": "fight", "road": "HOU:MSY@55", "view": "chase", "play": "full", "ground": 0.03},
     {"id": "fight_gun", "road": "HOU:MSY@55", "view": "gunner", "play": "full", "ground": 0.03},
     {"id": "wreck", "road": "DEN:SLN@200", "view": "chase", "lies": "heli", "ground": 0.02},      # what lies in the road, with its smoke and the fuel in front

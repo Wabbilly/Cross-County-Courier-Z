@@ -674,3 +674,21 @@ func at_104_bare() -> void:
     await _map("", "DEN")
     main.current._drive(false)
 
+# The toll roads and the US route have plates on the map as well (note N62)
+func _near(at: String, by: float) -> void:
+    Game.state.board = []
+    await _map()
+    await _frames(30)
+    main.current._zoom_at(main.current._to_screen(main.current._town_pos(at)), by / main.current.zoom)
+
+func at_99_map_shore() -> void:
+    _new("PHL", 2400.0)
+    await _map("", "ACY")
+
+func at_99b_map_plates() -> void:
+    _new("PHL", 2400.0)
+    await _near("ACY", 5.0)
+
+func at_99c_map_florida() -> void:
+    _new("ORL", 2400.0)
+    await _near("MIA", 2.6)

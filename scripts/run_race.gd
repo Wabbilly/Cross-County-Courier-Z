@@ -49,7 +49,7 @@ func roll(from: float, to: float) -> void:
     result = ""
     at_miles = -1.0
     var c: Dictionary = Game.CFG.race
-    if Game.run_seconds(to - from) >= float(c.min_run_seconds) and randf() < float(c.chance) and float(Game.state.cash) >= 20.0:
+    if Game.stretch_seconds(run.run, from, to) >= float(c.min_run_seconds) and randf() < float(c.chance) and float(Game.state.cash) >= 20.0:
         at_miles = from + (to - from) * randf_range(float(c.at[0]), float(c.at[1]))
         stake = minf(roundf(randf_range(float(c.stake[0]), float(c.stake[1])) / 10.0) * 10.0, floorf(float(Game.state.cash) / 10.0) * 10.0)
 

@@ -153,6 +153,7 @@ func _go() -> void:
     if error == "": error = await _check_road()
     if error == "": error = await load("res://scripts/trip_test_roads.gd").new(self).run()
     if error == "": error = await _check_exits()
+    if error == "": error = await _check_jersey()
     if error == "": error = await _check_travel()
     if error == "": error = await _check_comfort()
     if error == "": error = await _check_depot()
@@ -2480,6 +2481,7 @@ func _check_travel() -> String:      # regions, gates, pay, free travel, depots 
 func _check_terms() -> String:      # ammo, pay for damaged loads, calling a run off, dropping a load, the broke rule
     return await load("res://scripts/trip_test_terms.gd").new(self).run()
 
+func _check_jersey() -> String: return await load("res://scripts/trip_test_jersey.gd").new(self).run()      # Atlantic City and its two roads
 func _check_exits() -> String: return await load("res://scripts/trip_test_exits.gd").new(self).run()      # closed exits and the lamps at open ones
 func _check_losing() -> String:      # losing focus, smoke that stays with its source, the crash
     return await load("res://scripts/trip_test_losing.gd").new(self).run()
