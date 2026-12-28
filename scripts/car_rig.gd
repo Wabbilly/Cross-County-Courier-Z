@@ -555,6 +555,11 @@ func _dent_list(skin: MeshInstance3D, zone: String, st: int) -> Array:
     var arr: Array = mesh0[skin].surface_get_arrays(0)
     var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
     var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+    for si in range(1, mesh0[skin].get_surface_count()):      # (a panel in more than one paint: anywhere on it)
+        if not String(mesh0[skin].surface_get_material(si).resource_name) in car.parts.coats.keys() + [car.parts.bands.get("mat", "")]: continue
+        arr = mesh0[skin].surface_get_arrays(si)
+        verts.append_array(arr[Mesh.ARRAY_VERTEX])
+        norms.append_array(arr[Mesh.ARRAY_NORMAL])
     var rng := RandomNumberGenerator.new()
     rng.seed = hash(zone)
     var out := []

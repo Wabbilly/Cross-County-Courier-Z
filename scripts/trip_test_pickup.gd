@@ -3,7 +3,7 @@ extends RefCounted
 #   -- --trip-test --only=pickup      or one of them:  --only=pickup_drive      The whole test in it: --drive=pickup
 
 const CAR := "pickup"
-const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit"]
+const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit", "harm"]
 var t: Node
 
 func _init(test: Node) -> void: t = test
@@ -353,3 +353,108 @@ func _kit() -> String:
     if tight < 0.01 or low < 0.1: return "a launcher has %.1f cm above it and hangs %.1f cm over the road" % [tight * 100.0, low * 100.0]
     print("TRIP pickup, kit: %d upgrades at the first car's prices, by their own names, each shows; barn red and side stripes from the start, bone white below every paint; every launcher has %.1f cm above it and hangs %.0f cm over the road" % [MyCars.upgrades(CAR)[1], tight * 100.0, low * 100.0])
     return ""
+
+# ---------- its damage: every hit lands on a panel it has, what is bolted on tears off and shows what is behind it, what is welded stays on, nothing behind a panel sticks out through its dents, a repair
+# puts everything back as it was
+func _harm() -> String:
+    Game.state.health = Game.max_health()
+    for source in Game.CFG.damage.sources:
+        for side in ["L", "R"]:
+            Game.state.dmg = {}
+            Game.state.glass = {}
+            Game.state.health = Game.max_health()
+            for i in range(6): Game.hit(6.0, source, side)
+            for z in Game.state.dmg: if not Game.car().zones.has(z): return "a hit (%s, %s) lands on %s, which it does not have" % [source, side, z]
+            if Game.state.dmg.is_empty() and Game.state.glass.is_empty() and source != "fall": return "a hit (%s, %s) does nothing to it" % [source, side]
+    var run: Node = await t._stage()
+    var rig: CarRig = run.rig
+    var zones: Dictionary = rig.car.zones
+    var behind := {"bumpF": ["Under_Front", "Nose_Beaten"], "bumpR": ["Under_Rear"], "lid": ["Under_Tail"], "fenL": ["Under_Fender_FL", "Engine_Bay"], "fenR": ["Under_Fender_FR", "Engine_Bay"], "hood": ["Engine_Bay"]}
+    for z in zones:
+        Game.state.dmg = {z: 1.0}
+        var flying: int = run.get_children().filter(func(n): return n is Debris).size()
+        rig.show_damage(run, 20.0)
+        await t._frames(1)
+        var off: bool = Game.zone_torn(z)
+        if off != behind.has(z): return "%s at the end of its strength %s" % [zones[z].name, "is off" if off else "is still on"]
+        for n in rig._zone_pivots(z): if n.visible == off: return "%s is %s, but %s is %s" % [zones[z].name, "off" if off else "on", n.name, "drawn" if n.visible else "not"]
+        if off and run.get_children().filter(func(n): return n is Debris).size() <= flying: return "%s comes off and does not fly" % zones[z].name
+        for id in ["Under_Front", "Nose_Beaten", "Under_Rear", "Under_Tail", "Under_Fender_FL", "Under_Fender_FR", "Engine_Bay"]:
+            if rig.part(id).visible != (off and behind[z].has(id)): return "with %s off, %s is %s" % [zones[z].name, id, "drawn" if rig.part(id).visible else "missing"]
+        Game.state.dmg = {}
+        rig.show_damage(null)
+    # the ring, the gun, the rockets, the headlight guns and the wheels never come off
+    Game.wreck_damage()
+    for z in zones: Game.state.dmg[z] = 1.0
+    for slot in ["headgun", "rocket", "roof"]: Game.state.fit[slot] = 2
+    rig.apply(Game.look())
+    for id in ["Ring_T2", "Gun_Pitch", "Seat_Gunner_Track", "HeadlightGun_L", "HeadlightGun_R", "Wheel_FL", "Wheel_RR", "TowHitch"]: if not rig.part(id).is_visible_in_tree(): return "a wreck loses its %s" % id
+    if not rig.has_meta("rockets") or not rig.get_meta("rockets").visible: return "a wreck loses its launcher"
+    # what is behind a panel does not come through its dents: lines from outside into every one of them, as a run draws it and from close by, bare and with riveted armor
+    var met := 0
+    var lines := 0
+    for close in [false, true]:
+        for armor in [0, 3]:
+            var car := CarRig.new()
+            car.close_up = close
+            t.main.current.add_child(car)
+            for slot in Game.slots(): Game.state.fit[slot] = 0
+            Game.state.fit.plate = armor
+            for hurt in [0.6, 1.0]:
+                Game.state.dmg = {}
+                for z in zones: Game.state.dmg[z] = 0.6 if zones[z].bolt_on else hurt
+                car.apply(Game.look())
+                await t._frames(1)
+                for z in zones:
+                    var skin := car._zone_skin(z)
+                    if skin == null or (hurt == 1.0 and zones[z].bolt_on): continue
+                    var got := _through(car, skin, z)
+                    lines += got[0]
+                    met += got[1]
+                    if got[1] > got[0] * (0.0 if zones[z].get("door", false) else 0.13): return "%s, %s: %d of %d lines into its dents meet %s first" % [zones[z].name, "from close by" if close else "in a run", got[1], got[0], got[2]]
+            # and all of it back again
+            Game.state.dmg = {}
+            Game.state.glass = {}
+            Game.state.holed = false
+            Game.state.health = Game.max_health()
+            car.apply(Game.look())
+            for z in zones:
+                var skin := car._zone_skin(z)
+                if skin and skin.mesh != car.mesh0.get(skin, skin.mesh): return "after a repair %s is not as it was" % zones[z].name
+            for id in ["DoorHole_FL", "DoorHole_FR"]: if car.part(id).mesh != car.mesh0.get(car.part(id), car.part(id).mesh): return "after a repair the sheet behind a door is still pushed in"
+            car.queue_free()
+    print("TRIP pickup, harm: %d kinds of hits land on its 11 panels, 6 of them tear off and show what is behind, ring, guns, launcher and wheels stay; %d of %d lines into its dents meet the frame round a panel before the panel, none anything behind a door" % [Game.CFG.damage.sources.size(), met, lines])
+    return ""
+
+# Lines from outside into the dents of a panel: [how many, how many of them meet something that was behind the panel first, what].
+func _through(car: CarRig, skin: MeshInstance3D, zone: String) -> Array:
+    var st: int = car.state_of(zone)
+    var dents: Array = CarWear.spots(car, skin, zone, st) if car.close_up or car.car.zones[zone].get("door", false) else car._dent_list(skin, zone, st)
+    var now := skin.mesh.generate_triangle_mesh()
+    var whole: TriangleMesh = car.mesh0.get(skin, skin.mesh).generate_triangle_mesh()
+    var others := []
+    for m in car.find_children("*", "MeshInstance3D", true, false):
+        if m == skin or not m.is_visible_in_tree() or ["Holes", "Plate_"].any(func(w): return String(m.name).begins_with(w)): continue
+        var x: Transform3D = m.global_transform.affine_inverse() * skin.global_transform
+        if (x * skin.mesh.get_aabb().grow(0.12)).intersects(m.get_aabb()): others.append([m, m.mesh.generate_triangle_mesh(), x, car.mesh0.get(m, m.mesh).generate_triangle_mesh()])
+    var out := [0, 0, ""]
+    for s in dents:
+        if s.h <= 0.0: continue
+        var side: Vector3 = s.d.cross(Vector3.UP if absf(s.d.y) < 0.7 else Vector3.BACK).normalized()
+        for k in range(31):
+            var p: Vector3 = s.c + (side * cos(k * 2.4) + s.d.cross(side) * sin(k * 2.4)) * float(s.r) * 0.85 * sqrt(k / 31.0)
+            var a: Vector3 = p - s.d * 0.25
+            var b: Vector3 = p + s.d * 0.25
+            var on := now.intersect_segment(a, b)
+            var was := whole.intersect_segment(a, b)
+            if on.is_empty() or was.is_empty(): continue
+            out[0] += 1
+            for o in others:
+                var hit: Dictionary = o[1].intersect_segment(o[2] * a, o[2] * b)
+                if hit.is_empty() or (o[2] * a).distance_to(hit.position) > a.distance_to(on.position) - 0.002: continue
+                var before: Dictionary = o[3].intersect_segment(o[2] * a, o[2] * b)
+                if not before.is_empty() and (o[2] * a).distance_to(before.position) < a.distance_to(was.position) - 0.0005: continue      # (it was in front of the panel to begin with)
+                out[1] += 1
+                out[2] = String(o[0].name)
+                break
+    return out

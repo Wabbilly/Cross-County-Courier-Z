@@ -103,7 +103,7 @@ func _puffs() -> String:
     Game.state.health = Game.max_health() * 0.3
     run.rig.show_damage(run, 0.0)
     await t._frames(10)
-    if run.rig.smoke == null or not run.rig.smoke is FxPuffs or run.rig.smoke.global_position.distance_to(run.rig.body.to_global(Vector3(1.75, 1.02, 0.0))) > 0.02: return "the engine's smoke is not at the engine"
+    if run.rig.smoke == null or not run.rig.smoke is FxPuffs or run.rig.smoke.global_position.distance_to(run.rig.body.to_global(run.rig.car.engine.smoke)) > 0.02: return "the engine's smoke is not at the engine"
     run._boost()
     run.boost_t = 1.0
     await t._frames(3)

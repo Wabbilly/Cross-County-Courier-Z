@@ -63,7 +63,10 @@ func _agrees(rig: CarRig) -> String:
         var up := rig.is_open(rig.car.zones[z].pivot)
         var ajar: float = rig.car.zones[z].ajar.z if Game.zone_state(z) == 1 else 0.0
         if not up and n.visible and absf(n.rotation.z - ajar) > 0.002: return "the %s stands %.3f open" % [z, n.rotation.z]
-    if rig.part("EngineBay").visible != (Game.zone_torn("hood") or rig.is_open("Hood")): return "the engine bay is %s" % ("drawn" if rig.part("EngineBay").visible else "missing")
+    var bay := rig.part(rig.car.engine.bay)
+    if bay.visible != (rig.car.engine.seen.any(func(z): return Game.zone_torn(z)) or rig.is_open(rig.car.engine.lid)): return "the engine bay is %s" % ("drawn" if bay.visible else "missing")
+    for id in rig.car.parts.under: if rig.part(id).visible != rig.car.parts.under[id].any(func(z): return Game.zone_torn(z)): return "%s is %s" % [id, "drawn" if rig.part(id).visible else "missing"]
+    for id in rig.car.parts.over: if rig.part(id).visible == rig.car.parts.over[id].any(func(z): return Game.zone_torn(z)): return "%s is %s" % [id, "drawn" if rig.part(id).visible else "missing"]
     for k in rig.car.panes:
         for pane in rig.car.panes[k].parts:
             for n in rig.all("Glass_" + pane):
@@ -320,7 +323,10 @@ func _opens() -> String:
             for z in dmg: if not Game.car().zones.has(z): Game.state.dmg.erase(z)
             var rig := await _open("jobs")
             var home: Node = t.main.current
+            var was := ""
             for step in [[a, opens[a]], [b, opens[b]], [a, opens[a]], ["trailer", ""], [b, opens[b]], ["custom", ""], ["jobs", null], [a, opens[a]], ["service", ""]]:
+                if step[0] == was: continue      # (a second tap on the same spot lets go of it)
+                was = step[0]
                 if step[0] in ["custom", "jobs", "service"]: home.open_tab(step[0])
                 else: home._pick(step[0])
                 if loaded and step[0] in [a, b] and Game.slot_job(step[0]) == null:
