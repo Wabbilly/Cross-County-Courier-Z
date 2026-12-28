@@ -689,7 +689,7 @@ func _check_people() -> String:
             var body: float = r.tg.hp
             run._damage(r.tg, 10.0)
             if man.hp >= man.hp_max: return "a round aimed at the bed gunner missed him"
-            run.aim = Vector2(run.aim.x, -0.2)
+            run.aim = run.guns.aim_at(run.bend.point(Vector3(r.tg.x, 0.3, r.tg.z)))      # low into its side, under both of them
             run._damage(r.tg, 10.0)
             if float(r.tg.hp) != body - 10.0: return "a round into the truck's side did not hurt the truck (%.0f of %.0f)" % [r.tg.hp, body]
             run._swap_seat()
@@ -742,6 +742,8 @@ func _check_people() -> String:
     b.st = "pace"
     await _frames(2)
     rs.car_tx = rs.car_x - 5.0
+    b.alert = 0.001      # (this one does not see it coming: 7 in 10 do, and get away)
+    b.wary = false
     for i in range(40):
         await _frames(1)
         if b.gone: break
