@@ -130,7 +130,7 @@ func _film() -> void:
             var run := _start(road[0], road[1], float(spot.get_slice("@", 1)))
             run.cam_view = maxi(0, int(VIEWS.get(v, 0)))
             if args.has("near"):
-                for c in Game.CFG.run.cams: c.near = float(args.near)
+                for c in Game.cams(): c.near = float(args.near)
             if args.has("fit"):      # --fit=front:4+plate:3  parts on the car
                 Game.state.cash = 1e6
                 for f in String(args.fit).split("+"):

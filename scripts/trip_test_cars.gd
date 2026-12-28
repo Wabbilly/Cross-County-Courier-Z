@@ -116,6 +116,15 @@ func _places_of(rig: CarRig) -> String:
     for spot in car.spots: if spot.has("opens") and not car.garage.views.has(spot.id): return "the garage does not look into the %s" % spot.id
     if car.gun.tip.size() != Game.CFG.slots.gun.parts.size() + 1 or car.gun.hot.size() != car.gun.tip.size(): return "the machine guns' muzzles are not given for every tier"
     if car.headgun.tip.size() != Game.CFG.slots.headgun.parts.size(): return "the headlight guns' muzzles are not given for every tier"
+    var names: Array = Game.CFG.run.cams.map(func(c): return c.name)
+    for n in car.cams: if not names.has(n): return "it has something to say about a camera called %s, and there is none" % n
+    for c in Cars.cams(car):
+        if c.has("on_car") and (not c.has("at") or not box.has_point(Vector3(c.at[0], c.at[1], c.at[2]))): return "the %s camera sits beside the car, or nowhere" % c.name
+    var saved: Array = Cars.of(Cars.FIRST).gunner.views.map(func(v): return v.id)      # (the save remembers a view by its number, whichever car it was picked in)
+    if car.gunner.views.map(func(v): return v.id) != saved: return "the gunner's views are not the first car's, in its order"
+    for who in ["driver", "armed"]:
+        var hand: Array = car.crew[who].window
+        if absf(float(hand[2])) < box.end.z - 0.45 or absf(float(hand[0])) > 2.0: return "the %s holds his handgun out at %s, and that is not out of a window" % [who, hand]
     var K: Dictionary = car.rockets
     if float(K.tip) < box.end.x - 0.7 or float(K.tip) > box.end.x: return "the rockets start at %.2f, the car ends at %.2f" % [float(K.tip), box.end.x - 0.25]
     if float(K.long) < 0.66: return "the rockets' tubes are %.2f m long, and a big rocket is 0.62" % float(K.long)

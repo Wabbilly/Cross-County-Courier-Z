@@ -42,11 +42,11 @@ func _all() -> String:
         r.set_process(false)
         r.takeover = Callable()
         var mpm: float = r.signs.metres_per_mile
-        for c in range(r.R.cams.size()):
+        for c in range(Game.cams().size()):
             r.cam_view = c
             for i in range(60): r._camera(0.2)
             for extra in [0.0, 6.0]:      # (the most a raider or a boss pulls it back)
-                if extra > 0.0 and r.R.cams[c].has("on_car"): continue
+                if extra > 0.0 and Game.cams()[c].has("on_car"): continue
                 for s in r.signs.plan(r.run, r.track):
                     if not s.kind in ["advance", "exit", "guide", "welcome", "mileage", "closed"] or kinds.has("%s %d %s %d" % [s.kind, c, tow, int(extra)]): continue
                     kinds["%s %d %s %d" % [s.kind, c, tow, int(extra)]] = true
@@ -63,15 +63,15 @@ func _all() -> String:
                         r.cam_room.y = maxf(r.cam_room.y, extra)
                         r._camera(0.0)
                         var eye: Vector3 = r.cam.global_position
-                        if eye.y > float(r.R.cam_ceiling) + 0.35: return "camera %s stands %.1f m high with %s: in the roads that cross over" % [r.R.cams[c].name, eye.y, tow if tow != "" else "no trailer"]
+                        if eye.y > float(r.R.cam_ceiling) + 0.35: return "camera %s stands %.1f m high with %s: in the roads that cross over" % [Game.cams()[c].name, eye.y, tow if tow != "" else "no trailer"]
                         var gap: float = eye.z - n.global_position.z
                         var over: float = eye.y + float(S.room) - n.global_position.y - float(n.get_meta("low"))
                         var thin: bool = n.material_override == RunSigns.thin()
                         if over <= 0.0:
-                            if thin: return "camera %s passes under the %s sign, yet it goes see-through" % [r.R.cams[c].name, s.kind]
+                            if thin: return "camera %s passes under the %s sign, yet it goes see-through" % [Game.cams()[c].name, s.kind]
                         elif gap > 0.0 and gap < 3.0:
                             hit = true
-                            if not thin or RunSigns.thin().distance_fade_min_distance < 5.0: return "camera %s with %s goes through the %s sign: it fills the picture" % [r.R.cams[c].name, tow if tow != "" else "no trailer", s.kind]
+                            if not thin or RunSigns.thin().distance_fade_min_distance < 5.0: return "camera %s with %s goes through the %s sign: it fills the picture" % [Game.cams()[c].name, tow if tow != "" else "no trailer", s.kind]
                     if n.material_override != null: return "the %s sign stays see-through once it is passed" % s.kind
                     passed += 1
                     under += int(not hit)

@@ -66,7 +66,7 @@ func _state() -> Dictionary:
     var r = main.current
     if main.screen != "run" or not is_instance_valid(r) or r.get("crowd") == null or not r.is_inside_tree(): return out
     out.seat = r.mode
-    out.camera = String(r.R.cams[r.cam_view].name)
+    out.camera = String(Game.cams()[r.cam_view].name)
     out.boost = r.boost_t > 0.0
     out.over = r.over
     out.look = r.scenery.look_now()

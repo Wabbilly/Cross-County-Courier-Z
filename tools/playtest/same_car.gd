@@ -20,6 +20,8 @@ var numbers := false
 var told := {}
 var shapes := {}      # mesh -> what it is made of, in a few numbers
 var pics := 0
+var cams: Array:      # (an older build keeps them all in CFG.run)
+    get: return Game.call("cams") if Game.has_method("cams") else Game.CFG.run.cams
 
 func _ready() -> void:
     for a in OS.get_cmdline_user_args():
@@ -168,12 +170,12 @@ func _run() -> void:
         var id := "run_%s_%s" % [q[0], "bad" if q[1] else "whole"]
         var run := _road()
         await _frames(30)
-        for v in range(Game.CFG.run.cams.size()):
+        for v in range(cams.size()):
             run.cam_view = v
             await _frames(20)
             await _take("%s_cam%d" % [id, v], run.rig, run.cam)
         run._swap_seat()
-        for v in range(Game.CFG.gun_cams.size()):
+        for v in range(RunGunView.cams().size()):
             run.gun_view = v
             run.gunview.mix = v
             for k in AIMS:

@@ -14,7 +14,7 @@ var f := 0
 var at := -1.0      # --at=miles  start there
 var in_bend := false      # --bend  start any scene in the tightest bend of the trip
 var gun := false    # --gun  watch from the gunner's seat (he holds his aim straight out)
-var gun_cam := 0   # --guncam=1  which of the gunner's views (CFG.gun_cams); --guncam=2 goes from one to the other all the time
+var gun_cam := 0   # --guncam=1  which of the gunner's views (the car's file, gunner.views); --guncam=2 goes from one to the other all the time
 var arms := false   # --arms   print how far the gunner's arms go into the door, and how fast his elbows jump, over the whole film
 var arm_in := []
 var arm_jump := []
@@ -30,7 +30,7 @@ var tapes           # the recorder
 var region := "heartland"      # --region=south  whose boss, in the boss scenes
 var bot: BossBot
 var long := 0                  # --frames=900  film this many frames
-var view := -1      # --view=3  film through this driver's camera (CFG.run.cams)
+var view := -1      # --view=3  film through this driver's camera (Game.cams())
 var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offsets from it)
 var how := ""                  # --how=roll  how the car goes in the wreck scene: roll or spin
 var keep := []                 # --keep=45,60  only these frames, as PNG at full size (the App Store pictures: tools/ios/store_shots.sh)

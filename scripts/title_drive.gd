@@ -111,7 +111,7 @@ func _hero(dt: float) -> void:
     rig.body.position.y += sin(clock * 2.6) * float(H.rock[1])
     rig.crew.roll(float(H.wheels) * dt)
     if rig.part("Gun_Yaw"): rig.part("Gun_Yaw").rotation.y = -deg_to_rad(float(H.gun))
-    if rig.part("Window_R_Long"): rig.part("Window_R_Long").position.y = -0.37
+    if rig.part("Window_R_Long"): rig.part("Window_R_Long").position.y = -float(rig.car.crew.window_drop)
 
 func _chasers() -> void:      # drawn straight into the crowd's own meshes; the run knows nothing of them
     var c: Dictionary = ZombieCrowd.kit.bodies[0].clips

@@ -33,7 +33,7 @@ const CAR := {
         # ... and of those, what the camera does see when it goes across the cabin to the gun
         "cross": ["Door_R", "DoorHole_R", "Gun_"],
         # From the gunner's seat (scripts/run_gunview.gd): the far side of the car and what is under it never get into the picture, whichever way the gun points. Found with
-        # tools/playtest/gunner_views.tscn -- --probe : run it again when the cameras in gun_cams move. In the seat his own body goes too.
+        # tools/playtest/gunner_views.tscn -- --probe : run it again when the cameras in gunner.views move. In the seat his own body goes too.
         "far_side": ["Boost_Button", "Bumper_Rear", "Crew_Driver", "DoorHole_FL", "DoorHole_RL", "Door_FL", "Door_RL", "Driver_Ha", "FX_BeltLoose", "Fender_FL", "Quarter_RL", "Rim", "Shifter", "Steering_Wheel", "TowHitch", "Wheel_", "Wiper_L"],
         "gun_hides": {"shoulder": [], "seat": ["Crew_Gunner_Upper", "Front_"]}},
 
@@ -78,14 +78,66 @@ const CAR := {
 
     # ---------- guns
     # The machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.
+    # grips = the two behind the pitch pivot (the gun side's, the other is its mirror image); pivot = how high that pivot is and how far out from the middle of the car; sink = how far the grips may come below their place when it aims down;
     # tip = its muzzle ahead of the pitch pivot; hot = where its barrel glows: middle, and how much thicker than the glow was made (a 0.64 m tube, 0.02 thin); flash = the flash's middle, ahead of the muzzle
-    "gun": {"tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
+    "gun": {"grips": [-0.305, 0.005, 0.042], "pivot": [1.1, 1.04], "sink": -0.02,
+        "tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
     # The guns beside the headlights. run = how far the barrels slide, as exported (shut) to out; tip = each tier's muzzle ahead of the gun's own pivot; twin = half the gap between T4's two barrels;
     # glow = their light on the road, and muzzle = where rounds leave a car without the model, both on the gun side (the other is its mirror image)
     "headgun": {"run": 0.31, "tip": [0.0, 0.19, 0.225, 0.265, 0.275], "twin": 0.027, "glow": Vector3(4.3, 0.05, 0.5), "muzzle": Vector3(2.95, 0.74, 0.4)},
     # The rocket launcher under the nose (scripts/rocket_rig.gd, note N57), measured in claude/new-car-playbook.md, "Rockets". tip = its muzzles, just behind the bumper's front edge; long = the tubes;
     # top = the tops of the tubes, one number, or one for each front end; lip = the valance's lower edge, plate = the saddle plate on it; hangers and rail = what holds it (a middle, and how long); lamp = its light in the garage
     "rockets": {"at": Vector3(1.72, 0.36, 0.0), "tip": 2.86, "long": 1.0, "top": 0.285, "lip": 0.25, "plate": 2.581, "hangers": [2.14, 2.44], "rail": [2.32, 0.5], "lamp": Vector3(3.72, 0.24, 0.75)},
+
+    # ---------- the people (scripts/crew_rig.gd). Every person is a part of the model with his chest, head and arms under it; a place on him is measured from that part, as he sits.
+    # What is on the driver's side has a minus in front of its last number, or stands for the gun side and is mirrored
+    "crew": {
+        # their build, as the model has it (this car's two are shrunk to fit under the roof): upper arm and forearm, the hand, half the thickness of both halves of an arm (with a little to spare), the head in its cap; the shoulder; from the seat down to where the chest turns
+        "arm": [0.30, 0.28], "hand": 0.075, "fat": [0.056, 0.046], "skull": 0.105, "shoulder": Vector3(-0.075, 1.05, 0.17), "hips": Vector3(0.1, -0.84, 0.0),
+        "lap": Vector3(0.13, 0.948, 0.11),      # where idle hands lie
+        "window_drop": 0.37,      # how far a side window goes down, metres
+        # the driver: the steering wheel's radius, his thigh (the free hand), the holster (where, and which way his hand goes), the handle on the window's crank, and in car space where he holds his handgun out of the window
+        "driver": {"rim": 0.15, "thigh": Vector3(0.16, 0.955, 0.12), "holster": [Vector3(0.03, 1.0, -0.215), Vector3(-0.2, -0.98, 0.0)], "crank": Vector3(0.058, 0, 0.105), "window": [0.2, 1.15, -0.98]},
+        # the gunner: how his seat follows the gun along the car (this far behind it, further when it is swung round, on a track from and to), where he holds his handgun out of the window (from his seat, height, out),
+        # and what he grabs when something big is about to hit (car space): the dash with his left hand, the window's ledge with his right
+        "gunner": {"seat": {"behind": 0.05, "swung": 0.32, "track": [-0.8, 0.05]}, "window": [-0.02, 1.27, 1.1], "brace": [Vector3(0.555, 1.035, 0.3), Vector3(0.3, 1.08, 0.655)]},
+        # a passenger who shoots: where he holds his handgun out (car space; the last number says which side he sits on), and the glass that goes down for it
+        "armed": {"window": [-0.8, 1.17, -0.99], "glass": "Window_RL"},
+        # what the gunner's arms go round, in car space: the top of his doors with the window down by distance from the middle of the car ([out, height]: the sill, the bar the glass comes out of, the skin rounding off), from where to where along
+        # the car; the gun's rail (height, out) and its ends; its feet, and their size (from this far out, half as long, height); the front pillar and from where on it counts; no elbow higher than, no pistol hand lower than; when a hand counts as over the door (out, height)
+        "door": {"top": [Vector2(0.68, 1.03), Vector2(0.775, 1.03), Vector2(0.78, 1.052), Vector2(0.825, 1.052), Vector2(0.83, 1.027), Vector2(0.9, 1.022), Vector2(0.95, 0.992), Vector2(0.98, 0.962), Vector2(1.005, 0.91)], "along": [-1.02, 0.92],
+            "rail": Vector2(1.042, 1.035), "rail_ends": [-1.26, 0.82], "feet": [-1.14, -0.67, -0.2, 0.27, 0.74], "foot": [0.78, 0.07, 1.045], "pillar": [Vector3(0.2, 1.365, 0.785), Vector3(0.93, 1.01, 0.785)], "pillar_from": 0.1,
+            "elbow": 1.14, "hand": 1.155, "over": [[0.5, 0.66], [0.98, 1.06]]}},
+
+    # ---------- the cameras that ride on the car, by their name in CFG.run.cams: what is said here comes on top of what is said there (a tall car can lift a chase camera the same way).
+    # at: car space (forward, up, toward the gun side); look: degrees up; fov: degrees across
+    "cams": {
+        "Bumper": {"at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0},
+        "Driver": {"at": [0.1, 1.255, -0.4], "look": -12.5}},
+    # the cockpit from the driver's eyes (scripts/run_cabin.gd)
+    #   room = metres a hit can lift his head before it is in the roof; pistol = where he holds his handgun when you look through his eyes, and how far ahead he aims it at least; mirror_from = where the mirror looks back from (metres behind the middle of the car);
+    #   mirror_back = the corners at the back of the mirror's shell; wiper = how far a blade sweeps (radians), its length; blood = the part of the windscreen it lands on: from and to along the bottom (from the driver's pillar), from and to up the glass
+    "cabin": {"room": 0.014, "pistol": [0.6, 1.03, -0.82], "pistol_ahead": 0.95, "mirror_from": 0.4, "mirror_back": Vector3(0.0483, 0.0143, -0.0125), "wiper": {"sweep": 1.5, "reach": 0.6}, "blood": [0.03, 0.8, 0.08, 0.72]},
+
+    # ---------- the gunner's seat (scripts/run_gunview.gd)
+    "gunner": {
+        # his two views, in the order the eye button steps through them; the save remembers the number. Car space (forward, up, toward the gun side); pairs are [gun straight out, gun along the car]. look: how far the camera looks down.
+        # lean: how the gunner sits for it: push = the gun run forward on its mount, behind = his hips behind its grips, y and z0 to z1 = where his hips are, fwd and out = how far his chest leans over the gun and out of the window (radians)
+        "views": [
+            {"id": "shoulder", "name": "Over the shoulder", "head": [0.36, 1.5, 0.86], "back": [0.5, 0.7], "up": [0.6, 0.36], "side": 0.24, "look": -0.24, "fov": 68.0, "near": 0.08, "brass": 0.8,
+                "lean": {"push": 0.28, "behind": 0.29, "y": 0.93, "z0": 0.6, "z1": 0.84, "fwd": 0.3, "out": 0.4, "dip": 0.45}},
+            {"id": "seat", "name": "In the seat", "back": 0.54, "y": 1.25, "z": [0.56, 0.95], "look": -0.05, "fov": 80.0, "near": 0.04, "brass": 0.5,
+                "lean": {"push": 0.14, "behind": 0.34, "y": 0.91, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
+        # the cloth under the roof, seen from the seat: along the car, height and the lowest it hangs under a beaten-in roof, half its width and that of the sheet above it, its panels and colours, and bars that cover gaps round it (from, to, half as thick)
+        "liner": {"x": [-1.02, 0.2], "y": 1.333, "least": 1.27, "z": 0.742, "sheet": 0.75, "panels": 5, "cloth": "c2a982", "seam": "5a4c39", "seal": "1a1715",
+            "trim": [[0.19, 1.368, 0.779, 0.93, 1.016, 0.779, 0.009], [0.176, 1.366, 0.792, 0.214, 1.36, 0.792, 0.013], [0.19, 1.33, 0.738, 0.925, 0.985, 0.738, 0.013]]},
+        # changing seats: the camera's way between the driver's camera and the gunner's (RunGunView.way). Car space, metres, as [front, height, out to the gun side]; shares of the way.
+        #   from outside the car: it swings this far "round" the gun side, is "level" with the window by then and at its height by "down"; "over" = how far above his arms it comes in when the gun points along the car
+        #   from the driver's own eyes: "via" = out of the open window behind the gunner (ahead of him when he aims back), then up over his shoulder; "across" = to his eyes. "turn" = when it gets there, over the shoulder and
+        #   in the seat; "leaves" = until when the cockpit is what is drawn. "secs" = how long the whole way takes, so the window is down first
+        #   "sill" = the height it goes through the window at, between its frame and the door, if it is lower than "top"; "frame" = where the window is, and how far to either side that counts; "between" = how far out it swings from one of his views to the other
+        "way": {"round": 2.6, "level": 0.75, "down": 0.85, "over": 0.5, "via": [[-0.55, 1.3, 1.2], [0.3, 1.3, 1.2]], "across": [-0.25, 1.19, 0.5], "turn": [0.55, 0.7], "leaves": [0.55, 0.94], "secs": 0.45, "sill": 1.23, "top": 1.4, "frame": [0.76, 0.2], "near": 0.03,
+            "between": 0.55}},
 
     # ---------- what only one region sells (CFG.extras): those that fit this car, and where each is bolted on (scripts/car_extras.gd says what the numbers are for)
     #   lid = it stands on the trunk lid and lifts with it; zone = the panel it stands on and leaves with; ahead = seen over the hood from the driver's seat; view = the garage looks at the "nose" or the "flank" for it, else at the tail

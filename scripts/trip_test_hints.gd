@@ -579,11 +579,11 @@ func _messages() -> String:
     var kept: Vector2 = UI.pretend_edges
     for edges in [Vector2.ZERO, Vector2(55, 30)]:
         UI.pretend_edges = edges
-        for v in range(run.R.cams.size() + 1):
+        for v in range(Game.cams().size() + 1):
             run = await _hint_run()
             Game.state.settings.hints = false
             M = run.hud.msg
-            var gun: bool = v == run.R.cams.size()
+            var gun: bool = v == Game.cams().size()
             run.cam_view = 0 if gun else v
             if gun: run._swap_seat()
             await t._frames(40)
@@ -598,7 +598,7 @@ func _messages() -> String:
             h._place()
             for i in range(20): M.tick(0.05)
             var r := M.area()
-            var name_ := "gunner" if gun else String(run.R.cams[v].name)
+            var name_ := "gunner" if gun else String(Game.cams()[v].name)
             var hud: RunHud = run.hud_ctl
             var clear := {"the gauges": Rect2(0, 0, hud.size.x, hud.top_origin().y + 50.0 + hud.top_height()), "the bar": run.hud.race.get_global_rect(), "the hint": Rect2(h.global_position + h.face().position, h.face().size),
                 "the wheel": Rect2(hud._c_wheel() - Vector2(77, 77), Vector2(154, 154)), "a badge on the left": Rect2(0, hud.size.y * 0.33 - 34.0, 47, hud.size.y * 0.35),

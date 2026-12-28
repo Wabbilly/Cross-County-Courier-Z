@@ -73,7 +73,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   `bike_wreck.gd` a bike going down), the technical, the flatbed with two riflemen, and the rammer with four moves. Kill the shooters and
   the driver drops back and comes again to ram or kick; kill the driver and it crashes. `scripts/enemy_rig.gd` and `enemy_parts.gd` run
   the models in `assets/enemies/`; `scripts/limb_ik.gd` keeps hands and feet on what they hold.
-- Cameras (`CFG.run.cams`, the eye button, kept in the save by number, so new ones go at the end): three chase cameras and the
+- Cameras (`Game.cams()`: the list in `CFG.run.cams` with what the car's own file says on top; the eye button, kept in the save by number, so new ones go at the end): three chase cameras and the
   ones that ride on the car (`scripts/run_cams.gd`, entries with `on_car`). Bumper: at the very front, with the fitted front end in
   frame and what you run down hitting the view. Those views draw only the parts of the car they can see (render layers, `CarRig.SEEN`),
   and the HUD marks what is hanging on, beside or coming up behind (`RunHud.threats`). An exit or merge camera takes over by setting

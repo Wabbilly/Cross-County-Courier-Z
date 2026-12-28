@@ -1,5 +1,5 @@
 extends Node
-# Pictures of the two views from the gunner's seat (CFG.gun_cams, scripts/run_gunview.gd), the same frozen moment each time: a raider beside the car, zombies ahead and behind.
+# Pictures of the two views from the gunner's seat (the car's file, gunner.views, scripts/run_gunview.gd), the same frozen moment each time: a raider beside the car, zombies ahead and behind.
 #   xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/gunner_views.tscn -- --out=/tmp/g
 # Writes <out>/<view><tag>_<aim>.jpg and prints draw calls and triangles of each.
 #   --styles=shoulder,seat   --aims=fwd,half,side,back   --aimat=-0.4 (any one angle)   --up=0.2 (how high the gun points)   --tag=x   --nohud

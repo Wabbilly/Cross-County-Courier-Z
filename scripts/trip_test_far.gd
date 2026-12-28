@@ -111,13 +111,13 @@ func lenses() -> String:
     var run: Node = await _start("GAL", "ABQ")
     run.set_process(true)
     if float(Game.CFG.run.cam_far) < Vector2(float(S.see_ahead), 0.0).length() + 15.0: return "the picture ends %d m off, before the haze is complete" % int(Game.CFG.run.cam_far)
-    for i in range(Game.CFG.run.cams.size()):
-        var c: Dictionary = Game.CFG.run.cams[i]
+    for i in range(Game.cams().size()):
+        var c: Dictionary = Game.cams()[i]
         if not NEAR.has(c.name): return "nobody has measured how close the view %s may cut" % c.name
         if float(c.near) > float(NEAR[c.name]): return "the view %s begins %.2f m off: more than %.2f cuts into the car" % [c.name, c.near, NEAR[c.name]]
         run.cam_view = i
         await t._frames(3)
         if absf(run.cam.near - float(c.near)) > 0.001 or absf(run.cam.far - float(Game.CFG.run.cam_far)) > 0.5: return "the view %s does not use its own near and far" % c.name
     run.cam_view = 0
-    print("TRIP lenses: %s; all see %d m" % [", ".join(Game.CFG.run.cams.map(func(c): return "%s from %.2f m" % [c.name, c.near])), int(Game.CFG.run.cam_far)])
+    print("TRIP lenses: %s; all see %d m" % [", ".join(Game.cams().map(func(c): return "%s from %.2f m" % [c.name, c.near])), int(Game.CFG.run.cam_far)])
     return ""

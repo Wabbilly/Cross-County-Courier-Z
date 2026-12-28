@@ -2,11 +2,12 @@ class_name RunCabin
 extends RefCounted
 # What lives in the cockpit while the driver's view is on: the gauges, the mirror, the wipers and what hits the windscreen, the tags that
 # swing, and how his head moves. The model is Cabin_* in the car file (drawn from his seat only, see CarRig.ON_CABIN). Nothing here runs,
-# and the mirror's camera does not draw, in any other view. Numbers: CFG.cabin.
+# and the mirror's camera does not draw, in any other view. Numbers: CFG.cabin, and what is measured on the car in its file ("cabin").
 
 var run: Node
 var rig: CarRig
 var K: Dictionary = Game.CFG.cabin
+var C: Dictionary               # the car's "cabin"
 var on := false
 var rng := RandomNumberGenerator.new()      # its own dice: looks never change how a run plays out
 var clock := 0.0
@@ -37,12 +38,14 @@ var mirror_seen: Transform3D    # that place as his eye sees it
 func setup(r: Node) -> void:
     run = r
     rig = run.rig
+    C = rig.car.cabin
     rng.randomize()
     var n := rig.part("Cabin_Glass_ws") as MeshInstance3D
     if n == null: return
     var low := []
     var high := []
-    for p in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: (low if p.y < 1.2 else high).append(p)
+    var middle: float = n.mesh.get_aabb().get_center().y
+    for p in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: (low if p.y < middle else high).append(p)
     low.sort_custom(func(a, b): return a.z < b.z)
     high.sort_custom(func(a, b): return a.z < b.z)
     var along: Vector3 = (low[1] - low[0]).normalized()
@@ -73,13 +76,13 @@ func hang(cam: Camera3D) -> void:
 func _headroom(cam: Camera3D) -> void:
     var car: Transform3D = rig.body.global_transform
     var up: float = (car.affine_inverse() * cam.global_position).y - float(run.cams.current().at[1])
-    var room: float = float(K.head.room)
+    var room: float = float(C.room)
     if up > 0.0: cam.global_position -= car.basis.y * (up - room * (1.0 - exp(-up / room))) * (1.0 - smoothstep(0.0, 0.1, run.view))
 
 # The four corners at the back of the mirror's shell, in its own space.
 func back_corners() -> Array:
     var g := rig.part("Cabin_Mirror_Glass")
-    return [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(func(k): return g.transform * Vector3(0.0483 * k.x, 0.0143 * k.y, -0.0125))
+    return [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)].map(func(k): return g.transform * Vector3(C.mirror_back.x * k.x, C.mirror_back.y * k.y, C.mirror_back.z))
 
 # Switched to or away from the driver's view.
 func show(yes: bool) -> void:
@@ -127,7 +130,7 @@ func tick(dt: float) -> void:
     if eye_in and mirror_n % int(K.mirror.every) == 0:
         _thin_out()
         var m := rig.part("Cabin_Mirror_Glass")
-        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.0, float(K.mirror.look), 1.0)), Vector3(run.car_x, m.global_position.y, (RunTrailer.Z1 + 0.2) if run.trailer else float(K.mirror.from)))      # from his place (the car itself is not in the picture), or from behind the trailer: that would fill it
+        eye_cam.global_transform = Transform3D(Basis.looking_at(Vector3(0.0, float(K.mirror.look), 1.0)), Vector3(run.car_x, m.global_position.y, (RunTrailer.Z1 + 0.2) if run.trailer else float(C.mirror_from)))      # from his place (the car itself is not in the picture), or from behind the trailer: that would fill it
         eye_in.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _readings() -> Dictionary:
@@ -190,7 +193,8 @@ func splat(big: bool) -> void:
     if blood == null: _blood()
     for i in range(int(K.blood.big if big else K.blood.small)):
         var r := rng.randf_range(0.025, 0.075) * (1.5 if big and i == 0 else 1.0)
-        drops.append({"at": Vector2(rng.randf_range(0.03 + r * 1.8, 0.8), rng.randf_range(0.08, 0.72)), "r": r, "turn": rng.randf() * TAU, "age": 0.0})      # (clear of the pillar: blood is on the glass)
+        var B: Array = C.blood
+        drops.append({"at": Vector2(rng.randf_range(float(B[0]) + r * 1.8, float(B[1])), rng.randf_range(float(B[2]), float(B[3]))), "r": r, "turn": rng.randf() * TAU, "age": 0.0})      # (clear of the pillar: blood is on the glass)
     while drops.size() > int(K.blood.most): drops.pop_front()
     if wipe_t > float(K.wiper.wait) + float(K.wiper.time) * int(K.wiper.sweeps): wipe_t = 0.0
 
@@ -228,7 +232,7 @@ func _wipe(dt: float) -> void:
     wipe_t += dt
     var x: float = (wipe_t - float(W.wait)) / float(W.time)
     var was := wipe_a
-    wipe_a = float(W.sweep) * 0.5 * (1.0 - cos(TAU * x)) if x > 0.0 and x < float(W.sweeps) else 0.0
+    wipe_a = float(C.wiper.sweep) * 0.5 * (1.0 - cos(TAU * x)) if x > 0.0 and x < float(W.sweeps) else 0.0
     if was != wipe_a:
         for id in wiper_rest:
             var r: Transform3D = wiper_rest[id]
@@ -243,7 +247,7 @@ func _wipe(dt: float) -> void:
             var from: Vector3 = glass.affine_inverse() * (wiper_rest[id] as Transform3D).origin
             var away: Vector2 = d.at - Vector2(from.x, from.y)
             var a := away.angle()
-            if away.length() < float(W.reach) and a >= minf(was, wipe_a) - 0.06 and a <= maxf(was, wipe_a) + 0.06 and was != wipe_a: d.age = 99.0
+            if away.length() < float(C.wiper.reach) and a >= minf(was, wipe_a) - 0.06 and a <= maxf(was, wipe_a) + 0.06 and was != wipe_a: d.age = 99.0
         if d.age < float(K.blood.dries): keep.append(d)
     drops = keep
     for i in range(mm.instance_count):
@@ -262,7 +266,7 @@ func _mirror() -> void:
     mirror = rig.part("Cabin_Mirror")
     if mirror:
         mirror_rest = mirror.transform
-        mirror_seen = still_eye(Game.CFG.run.cams.filter(func(c): return c.get("on_car", "") == "cabin")[0]).affine_inverse() * mirror_rest
+        mirror_seen = still_eye(Game.cams().filter(func(c): return c.get("on_car", "") == "cabin")[0]).affine_inverse() * mirror_rest
     if m == null or int(M.every) <= 0: return
     eye_in = SubViewport.new()
     eye_in.size = Vector2i(int(M.size[0]), int(M.size[1]))

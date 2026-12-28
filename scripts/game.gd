@@ -194,12 +194,12 @@ var CFG := {
             {"name": "Chase", "y": 5.4, "back": 10.5, "look_y": -2.4, "look_z": -16.0, "fov": 54.0, "near": 0.5},
             {"name": "Close", "y": 3.3, "back": 7.4, "look_y": -1.4, "look_z": -16.0, "fov": 58.0, "near": 0.4},
             {"name": "High", "y": 9.5, "back": 13.5, "look_y": -6.5, "look_z": -14.0, "fov": 54.0, "near": 0.5},
-            # cameras that ride on the car (scripts/run_cams.gd). New ones go at the end: the save remembers the number.
-            # at: car space, metres (forward, up, toward the gun side). look: degrees up. sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
-            {"name": "Bumper", "on_car": "nose", "at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0, "near": 0.15, "sway": 0.7, "into": 0.6},
+            # cameras that ride on the car (scripts/run_cams.gd): where they sit and look is in the car's file ("cams"). New ones go at the end: the save remembers the number.
+            # sway: share of the car's own turning, diving and leaning it takes part in. into: how far it looks into a bend
+            {"name": "Bumper", "on_car": "nose", "near": 0.15, "sway": 0.7, "into": 0.6},
             # jolt: share of a hit's shake that moves the camera from its place (from his seat a full one would put his head through the roof)
             # cabin: how muffled the world outside is (scripts/run_sound.gd)
-            {"name": "Driver", "on_car": "cabin", "near": 0.03, "at": [0.1, 1.255, -0.4], "look": -12.5, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
+            {"name": "Driver", "on_car": "cabin", "near": 0.03, "fov": 58.0, "tall": 74.0, "jolt": 0.12, "sway": 0.75, "into": 0.5, "cabin": 0.8}],
         "steer_keys": 12.0,            # the same on the arrow keys, metres a second
         "steer_spring": 9.0,           # how hard the car chases the spot you steered to
         "grip": 85.0, "grip_shoulder": 0.55, "grip_towing": 0.8,      # sideways pull of the tires, m/s2, times what wheels, gloves and stance add; share left on the shoulder and with a trailer
@@ -272,23 +272,8 @@ var CFG := {
         "aim": 1.0,                # metres beside the car's width they will still turn a round onto
         "hit": 0.88, "through_keep": 0.7,      # share of rounds that go where they are aimed; what is left of a round after each one it went through
         "ai": {"floor": 0.2, "reach": 28.0, "burst": 0.6, "wait": 0.8}},      # you on the main gun: the AI driver fires bursts (seconds, and the wait between) at what is in his lane this close, never below this share of the ammo
-    # the two views from the gunner's seat (scripts/run_gunview.gd), in the order the eye button steps through them; the save remembers the number.
-    # Car space, metres (forward, up, toward the gun side); pairs are [gun straight out, gun along the car]. look: how far the camera looks down.
-    # lean: how the gunner sits for it: push = the gun run forward on its mount, behind = his hips behind its grips, y and z0 to z1 = where his
-    # hips are, fwd and out = how far his chest leans over the gun and out of the window (radians).
-    "gun_cams": [
-        {"id": "shoulder", "name": "Over the shoulder", "head": [0.36, 1.5, 0.86], "back": [0.5, 0.7], "up": [0.6, 0.36], "side": 0.24, "look": -0.24, "fov": 68.0, "near": 0.08, "brass": 0.8,
-            "lean": {"push": 0.28, "behind": 0.29, "y": 0.93, "z0": 0.6, "z1": 0.84, "fwd": 0.3, "out": 0.4, "dip": 0.45}},
-        {"id": "seat", "name": "In the seat", "back": 0.54, "y": 1.25, "z": [0.56, 0.95], "look": -0.05, "fov": 80.0, "near": 0.04, "brass": 0.5,
-            "lean": {"push": 0.14, "behind": 0.34, "y": 0.91, "z0": 0.3, "z1": 0.86, "fwd": 0.12, "out": 0.15, "dip": 0.55}}],
-    "headliner": {"x": [-1.02, 0.2], "y": 1.333, "least": 1.27, "z": 0.742, "panels": 5, "cloth": "c2a982", "seam": "5a4c39", "seal": "1a1715", "trim": [[0.19, 1.368, 0.779, 0.93, 1.016, 0.779, 0.009], [0.176, 1.366, 0.792, 0.214, 1.36, 0.792, 0.013], [0.19, 1.33, 0.738, 0.925, 0.985, 0.738, 0.013]]},      # the cloth under the roof, seen from the seat
-    # changing seats: the camera's way between the driver's camera and the gunner's (RunGunView.way). Car space, metres, as [front, height, out to the gun side]; shares of the way.
-    #   from outside the car: it swings this far "round" the gun side, is "level" with the window by then and at its height by "down"; "over" = how far above his arms it comes in when the gun points along the car
-    #   from the driver's own eyes: "via" = out of the open window behind the gunner (ahead of him when he aims back), then up over his shoulder; "across" = to his eyes. "turn" = when it gets there, over the shoulder and
-    #   in the seat; "leaves" = until when the cockpit is what is drawn. "secs" = how long the whole way takes, so the window is down first
-    #   "sill" = the height it goes through the window at, between its frame and the door; "frame" = where the window is, and how far to either side that counts
-    "seat_way": {"round": 2.6, "level": 0.75, "down": 0.85, "over": 0.5, "via": [[-0.55, 1.3, 1.2], [0.3, 1.3, 1.2]], "across": [-0.25, 1.19, 0.5], "turn": [0.55, 0.7], "leaves": [0.55, 0.94], "secs": 0.45, "sill": 1.23, "frame": [0.76, 0.2], "near": 0.03},
-    "gun_cam_change": 0.3,             # seconds from one to the other
+    # the gunner's two views and the camera's way to him are in the car's file ("gunner", scripts/run_gunview.gd)
+    "gun_cam_change": 0.3,             # seconds from one of his views to the other
     "gun_rate": 11.0, "gun_cooldown": 2.6, "stowed_range_mult": 1.6,
     # the dash HUD (scripts/run_hud.gd): pixels of pull for full brake and of push for flat out, how far the thumb may drift either way and still
     # be in the middle, when the ammo can and the trailer lamp start to flash,
@@ -563,21 +548,18 @@ var CFG := {
     "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
         {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17, "steer": 0.93, "shoulder": 0.94, "note": "Barely slows on the shoulder, slower steering"}],
-    # where things sit on the car, in car space (x forward, y up, z toward the gun side), from the Dev Tool's rig notes
-    "rig": {"window_drop": 0.37},
-    # the cockpit from the driver's seat (scripts/run_cabin.gd)
+    # the cockpit from the driver's seat (scripts/run_cabin.gd); what is measured on the car is in its file ("cabin")
     "cabin": {
         "head": {"lean": 0.0042, "nod": 0.003, "most": Vector3(0.04, 0.0, 0.06), "stiff": 60.0, "damp": 11.0,      # metres his head is thrown per m/s2, and the limit
-            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0, "room": 0.014},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun; metres a hit can lift it before the roof
+            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun
         "needle": 7.0, "shiver": 0.35, "temp": [0.4, 0.86], "oil": [0.66, 0.2],      # how quickly needles follow, degrees they tremble; temperature and oil: with a whole car and with a wreck
         "revs": {"idle": 0.12, "change_up": 0.66, "change_down": 0.38},      # shares of the tachometer
-        # the mirror's picture, drawn every so many frames (0 = plain glass): pixels, degrees across, metres it sees, where it looks from (metres behind the middle of the car), how far it looks down, how bright (over 1 makes up for
+        # the mirror's picture, drawn every so many frames (0 = plain glass): pixels, degrees across, metres it sees, how far it looks down, how bright (over 1 makes up for
         # the picture being toned twice); hold: how much of its place in his view it keeps while his head moves (0 = fixed to the car); clear: metres it stays off the windscreen; full: raiders behind that it draws in full, the rest as one small mesh each; mark: see RunCabin.marks()
-        "mirror": {"size": [512, 134], "every": 2, "fov": 25.0, "far": 120.0, "from": 0.4, "look": -0.02, "light": 1.1, "hold": 0.85, "clear": 0.004, "full": 1, "mark": {"badge": 26.0, "most": 5}},
-        "wiper": {"wait": 0.35, "time": 0.95, "sweeps": 2, "sweep": 1.5, "reach": 0.6},      # seconds, radians, metres
+        "mirror": {"size": [512, 134], "every": 2, "fov": 25.0, "far": 120.0, "look": -0.02, "light": 1.1, "hold": 0.85, "clear": 0.004, "full": 1, "mark": {"badge": 26.0, "most": 5}},
+        "wiper": {"wait": 0.35, "time": 0.95, "sweeps": 2},      # seconds
         "blood": {"small": 3, "big": 7, "most": 16, "dries": 9.0},
-        "tags": {"stiff": 70.0, "damp": 2.2}, "smoke": 0.3,      # smoke: how much of the engine's smoke he sees
-        "gun_at": [0.6, 1.03, -0.82], "gun_ahead": 0.95},      # where he holds his handgun out of the window when you look through his eyes
+        "tags": {"stiff": 70.0, "damp": 2.2}, "smoke": 0.3},      # smoke: how much of the engine's smoke he sees
     # ads and the remove-ads purchase (scripts/store.gd). mode: "off" = none of it exists, "mock" = stand-in ads to try the flow,
     # "live" = real AdMob and StoreKit on a phone (needs the two plugins, see docs/ios-release.md).
     "store": {"mode": "off",                 # everywhere but in the App Store build: the Mac, the trip test, the test app
@@ -829,6 +811,7 @@ func _ready() -> void:
 
 # ---------- the car you drive (note N58): its file, scripts/cars. Everything about it that another car would have otherwise is in there
 func car() -> Dictionary: return Cars.of(String(state.get("car", Cars.FIRST)))
+func cams() -> Array: return Cars.cams(car())      # the cameras to drive it with, in the order the eye button steps through them
 
 # ---------- derived numbers
 func part(slot: String) -> Dictionary:      # the part fitted in a slot

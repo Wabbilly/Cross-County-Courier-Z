@@ -133,7 +133,7 @@ func _place() -> void:
     place = id
     if id != "": Sfx.loop("place_" + id, id)
 
-# A camera in CFG.run.cams that looks out from inside the car carries "cabin": 0..1.
+# A camera (Game.cams()) that looks out from inside the car carries "cabin": 0..1.
 func _cabin() -> void:
     if run.view > 0.5: Sfx.cabin(float(M.cabin.gunner))
-    else: Sfx.cabin(float(run.R.cams[run.cam_view].get("cabin", 0.0)))
+    else: Sfx.cabin(float(Game.cams()[run.cam_view].get("cabin", 0.0)))

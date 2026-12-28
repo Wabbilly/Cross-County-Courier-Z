@@ -73,8 +73,8 @@ var hud_ctl: RunHud             # the dash HUD: gauges on top, buttons and the w
 var brake := 0.0                # 0..1, how far the wheel is pulled back (or the down arrow)
 var push := 0.0                 # 0..1, how far it is pushed forward (or the up arrow)
 var throttle := 0.0             # 0..1, how much of that the car has picked up by now (floored)
-var cam_view := 0               # which chase camera (CFG.run.cams); the eye button steps through them
-var gun_view := 0               # which view from the gunner's seat (CFG.gun_cams)
+var cam_view := 0               # which chase camera (Game.cams()); the eye button steps through them
+var gun_view := 0               # which view from the gunner's seat (RunGunView.cams())
 var gunview := RunGunView.new() # the camera in the gunner's seat (scripts/run_gunview.gd)
 var mats := {}
 var events := []                # lines for the arrival summary: races, roadblocks, paint cans
@@ -111,7 +111,7 @@ func _ready() -> void:
     _danger()
     Store.run_started()
     cash0 = float(Game.state.cash) + float(run.get("gas_paid", 0.0))
-    cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, R.cams.size() - 1)
+    cam_view = clampi(int(Game.state.get("settings", {}).get("cam", 0)), 0, Game.cams().size() - 1)
     miles = float(run.miles)
     mi_per_sec = miles / Game.trip_seconds(run)
     track = run.track if run.has("track") else Game.trip_track(run)
@@ -150,7 +150,7 @@ func _ready() -> void:
     cam = Camera3D.new()
     cam.keep_aspect = Camera3D.KEEP_WIDTH
     cam.fov = 54
-    cam.near = 0.08      # (each view has its own: CFG.run.cams)
+    cam.near = 0.08      # (each view has its own: Game.cams())
     cam.far = float(R.cam_far)
     add_child(cam)
     signs = RunSigns.new()
@@ -328,9 +328,9 @@ func next_view() -> void:
         gunview.next()
         _say("VIEW: %s" % String(gunview.now().name).to_upper(), 1.2)
         return
-    cam_view = (cam_view + 1) % R.cams.size()
+    cam_view = (cam_view + 1) % Game.cams().size()
     Game.state.settings.cam = cam_view
-    _say("VIEW: %s" % String(R.cams[cam_view].name).to_upper(), 1.2)
+    _say("VIEW: %s" % String(Game.cams()[cam_view].name).to_upper(), 1.2)
 
 func _swap_seat() -> void:
     if over != "": return
@@ -904,12 +904,12 @@ func _camera(k: float) -> void:
         takeover.call(cam, k)
         signs.clear_of(cam)
         return
-    view = gunview.step(view, 1.0 if mode == "gun" else 0.0, k, String(R.cams[cam_view].get("on_car", "")) == "cabin")
+    view = gunview.step(view, 1.0 if mode == "gun" else 0.0, k, String(Game.cams()[cam_view].get("on_car", "")) == "cabin")
     var room: Vector2 = raiders.camera() if raiders else Vector2.ZERO      # make room to see a raider, and to see the car over a trailer
     if trailer: room.y = maxf(room.y, float(R.tow_camera))
     room = boss.camera(room)
     cam_room = cam_room.lerp(room, minf(1.0, k * 0.5))
-    var cv: Dictionary = R.cams[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
+    var cv: Dictionary = Game.cams()[cam_view]      # the chase camera looks down a little, so the car sits above the wheel
     var chase_pos := Vector3.ZERO
     var chase_look := Vector3.ZERO
     var lean := 0.0
@@ -931,7 +931,7 @@ func _camera(k: float) -> void:
     cam.position = gunview.way(chase_pos, eye[0], view, cabin)
     cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
     cam.fov = lerpf(cams.fov(), float(eye[2]), view)
-    cam.near = float(gunview.now().near) if view >= 0.98 else (float(cv.near) if view < 0.002 else float(Game.CFG.seat_way.near))      # each view as far out as it allows, so that far things do not flicker (CFG.run.cams). In the seat the roof is right over your eyes, and so is the window frame on the way there
+    cam.near = float(gunview.now().near) if view >= 0.98 else (float(cv.near) if view < 0.002 else float(rig.car.gunner.way.near))      # each view as far out as it allows, so that far things do not flicker (CFG.run.cams). In the seat the roof is right over your eyes, and so is the window frame on the way there
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)
     feel.camera(cam, view)
     cams.cabin.hang(cam)      # (the driver's mirror)
@@ -1045,7 +1045,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
                 zs[-1].z = -14.0 - 7.0 * i
                 zs[-1].x = car_x + (-1.0 if sp[0] == "L" else 1.0) * (3.0 + i)
         if a == "--boost": _boost()
-        if a.begins_with("--view="): cam_view = clampi(int(a.trim_prefix("--view=")), 0, R.cams.size() - 1)      # --view=1  a chase camera
+        if a.begins_with("--view="): cam_view = clampi(int(a.trim_prefix("--view=")), 0, Game.cams().size() - 1)      # --view=1  a chase camera
         if a == "--wide": gunview.next()      # the second view from the gunner's seat
         if a == "--brake": brake = 1.0
         if a == "--push": push = 1.0

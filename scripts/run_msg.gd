@@ -150,7 +150,7 @@ func under_bars() -> float:      # below the gauges, the bars and a race offer
 
 # [foot of the newest line, how many lines]. In the sky if two lines fit there (not from every camera, and not under a race offer), else low over the wheel.
 func place() -> Array:
-    var v: Dictionary = C.views["gun" if run.view > 0.5 else String(run.R.cams[run.cam_view].name)]
+    var v: Dictionary = C.views["gun" if run.view > 0.5 else String(Game.cams()[run.cam_view].name)]
     var row := float(C.row)
     if v.has("low") and run.hud.has("mid"):
         var top: float = under_bars() + run.hud.hints.room()

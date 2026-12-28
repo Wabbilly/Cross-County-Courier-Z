@@ -3,7 +3,7 @@ extends Node
 # and after a change to the HUD, the pause menu, the hints or the messages and lay the two folders side by side:
 #   XDG_DATA_HOME=$(mktemp -d) xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 \
 #       res://tools/playtest/hud.tscn -- --out=/tmp/hud [--only=busy,race] [--views=0,4,gun,seat] [--notch=55,30] [--list]
-# --views: which cameras to look through: 0 to 4 as in CFG.run.cams, "gun" over the gunner's shoulder, "seat" his own eyes. Only the scenes in MANY take more than the first.
+# --views: which cameras to look through: 0 to 4 as in Game.cams(), "gun" over the gunner's shoulder, "seat" his own eyes. Only the scenes in MANY take more than the first.
 
 const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint", "rocket_ready", "rocket_pack", "rocket_busy", "rocket_push", "rocket_pull"]      # looked at from every camera asked for
 

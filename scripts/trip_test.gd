@@ -1323,7 +1323,7 @@ func _check_hud() -> String:
     if run.boost_t <= 0.0:
         return "the NOS button did not fire the boost"
     # the eye steps through the chase cameras and comes back round
-    var views: int = Game.CFG.run.cams.size()
+    var views: int = Game.cams().size()
     for i in range(views):
         h.tap("eye")
         if run.cam_view != (i + 1) % views:
@@ -1656,7 +1656,7 @@ func _check_feel() -> String:
         for i in range(12):
             run.feel.trauma = 1.0
             await _frames(1)
-            far_out = maxf(far_out, absf(run.cam.position.y - float(Game.CFG.run.cams[run.cam_view].y)))
+            far_out = maxf(far_out, absf(run.cam.position.y - float(Game.cams()[run.cam_view].y)))
         moved.append(far_out)
     Game.state.settings.shake = true
     if moved[0] < 0.02 or moved[1] > 0.02:
@@ -1994,12 +1994,12 @@ func _check_headguns() -> String:
 
 # ----- the cameras that ride on the car: in the eye button's cycle, kept in the save, and they say what they cannot show
 func _cam_named(what: String) -> int:
-    for i in range(Game.CFG.run.cams.size()):
-        if String(Game.CFG.run.cams[i].get("on_car", "")) == what: return i
+    for i in range(Game.cams().size()):
+        if String(Game.cams()[i].get("on_car", "")) == what: return i
     return -1
 
 func _check_cams() -> String:
-    var names: Array = Game.CFG.run.cams.map(func(c): return String(c.name))
+    var names: Array = Game.cams().map(func(c): return String(c.name))
     if names.slice(0, 3) != ["Chase", "Close", "High"]:
         return "the first three cameras moved: saves remember them by number"
     var nose := _cam_named("nose")
@@ -2012,7 +2012,7 @@ func _check_cams() -> String:
     if not Game.load_game() or int(Game.state.settings.cam) != nose:
         return "the bumper camera is not remembered"
     await _frames(40)
-    var c: Dictionary = Game.CFG.run.cams[nose]
+    var c: Dictionary = Game.cams()[nose]
     var tip: Vector3 = run.rig.body.global_transform * Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2]))
     if run.cam.position.distance_to(tip) > 0.15 or run.cam.cull_mask != CarRig.SEEN.nose or -run.cam.global_transform.basis.z.z < 0.0 and run.cam.global_transform.basis.z.z < 0.8:
         return "the bumper camera is not at the front of the car looking ahead"
@@ -2061,7 +2061,7 @@ func _check_cars(one := "") -> String: return await load("res://scripts/trip_tes
 
 func _check_cabin() -> String:
     var cabin := _cam_named("cabin")
-    if cabin != Game.CFG.run.cams.size() - 1 or float(Game.CFG.run.cams[cabin].get("cabin", 0.0)) <= 0.0:
+    if cabin != Game.cams().size() - 1 or float(Game.cams()[cabin].get("cabin", 0.0)) <= 0.0:
         return "the driver's view is not the last camera, or it does not tell the sound it is inside"
     var keep: Dictionary = Game.state.duplicate(true)
     Game.state.settings.cam = cabin - 1
@@ -2081,7 +2081,7 @@ func _check_cabin() -> String:
         if not drawn.call(id): return "from the driver's seat there is no %s" % id
     for id in ["Crew_Driver_Head", "Crew_Driver_Upper", "Glass_ws", "Crack_ws", "Cabin_Crack_ws", "Cabin_Shards_ws", "Cabin_Louvres"]:
         if drawn.call(id): return "the driver's view draws %s" % id
-    var eye: Array = Game.CFG.run.cams[cabin].at
+    var eye: Array = Game.cams()[cabin].at
     if (rig.body.global_transform.affine_inverse() * run.cam.position).distance_to(Vector3(float(eye[0]), float(eye[1]), float(eye[2]))) > 0.2:
         return "the driver's view is not at his eyes"
     if run.hud_ctl.widget_at(run.hud_ctl._c_wheel()) != "wheel": return "the thumb has no wheel to drag in the driver's view"

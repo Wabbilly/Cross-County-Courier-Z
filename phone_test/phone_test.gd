@@ -124,7 +124,7 @@ func where() -> String:
     var s: String = main.get("screen") if main.get("screen") is String else "?"
     if s == "run" and is_instance_valid(main.current) and main.current is Node3D and main.current.get("run") is Dictionary:
         var r = main.current
-        s += " %s-%s mile %d %s" % [Game.state.at, r.run.get("to", "?"), int(r.prog), ("gunner" if r.mode == "gun" else String(r.R.cams[r.cam_view].name).to_lower())]
+        s += " %s-%s mile %d %s" % [Game.state.at, r.run.get("to", "?"), int(r.prog), ("gunner" if r.mode == "gun" else String(Game.cams()[r.cam_view].name).to_lower())]
         if r.raiders and not r.raiders.cars.is_empty(): s += " raiders %d" % r.raiders.cars.size()
         s += " zombies %d" % r.zs.size()
     return s

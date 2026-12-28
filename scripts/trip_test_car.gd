@@ -229,7 +229,7 @@ func _extras() -> String:
                 if not tm.intersect_segment(x * p, x * (p + way)).is_empty(): return "a horn all but lies on %s at %s" % [other.name, p]
     # the driver sees the road over them, and the bumper camera does not see them at all
     if (horns.layers & CarRig.ON_NOSE) != 0: return "the horns are in the bumper camera's picture"
-    var eye: Array = Game.CFG.run.cams[t._cam_named("cabin")].at
+    var eye: Array = Game.cams()[t._cam_named("cabin")].at
     for p in mine.horns[1]:
         if absf(p.z) < 0.5 and (p.y - float(eye[1])) / (p.x - float(eye[0])) > -0.07: return "the horns stand in the driver's view of the road (%s)" % p      # (from 18 m ahead of him on, the road is free)
     print("TRIP extras: all %d stand on the car, at most %.1f mm into a panel with %d sets of parts round them, hood and trunk open or shut, none in another; daylight under the horns" % [ids.size(), deepest * 1000.0, states.size()])
@@ -319,10 +319,10 @@ func _guns() -> String:
             rig.apply()
             for pose in poses:
                 rig.part("Gun_Carriage").position.x = pose[0]
-                run.win.position.y = run.win_y - (0.0 if pose == poses[0] else float(Game.CFG.rig.window_drop))      # (the window comes down before the gun swings out)
+                run.win.position.y = run.win_y - (0.0 if pose == poses[0] else float(rig.car.crew.window_drop))      # (the window comes down before the gun swings out)
                 rig.part("Gun_Yaw").rotation.y = pose[1]
                 rig.part("Gun_Pitch").rotation.z = pose[2]
-                rig.part("Gun_Pitch").position.y = maxf(0.0, CrewRig.GRIPS_OVER + 0.305 * sin(pose[2]))
+                rig.part("Gun_Pitch").position.y = maxf(0.0, rig.crew.grips_over(pose[2]))
                 tried += 1
                 for id in ["Gun_T%d" % (g + 1), "Gun_T%d_Cover" % (g + 1)]:
                     var n: MeshInstance3D = rig.part(id)
@@ -333,7 +333,7 @@ func _guns() -> String:
                         for i in range(faces.size()):
                             var hit: Dictionary = c[1].intersect_segment(x * faces[i], x * faces[i + 1 if i % 3 < 2 else i - 2])
                             if hit.is_empty(): continue
-                            if c[0].name == "Body" and absf((rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).z - CrewRig.RAIL.y) < 0.037: continue
+                            if c[0].name == "Body" and absf((rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).z - rig.car.crew.door.rail.y) < 0.037: continue
                             var told := "machine gun %d is in the car's %s at %s (armor %d, rail %.2f, swing %.0f, tilt %.2f)" % [g + 1, c[0].name, (rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).snapped(Vector3.ONE * 0.001), armor, pose[0], rad_to_deg(pose[1]), pose[2]]
                             if not OS.get_cmdline_user_args().has("--all"): return told
                             print("GUNS ", told)
@@ -370,7 +370,7 @@ func _swap() -> String:
         var solid := []      # [mesh, triangles]
         for m in run.rig.find_children("*", "MeshInstance3D", true, false):
             if m.layers & ~1 and m.is_visible_in_tree() and not "Flash" in m.name and not String(m.name).begins_with("Crack_") and not String(m.name).begins_with("FX_") and m.mesh: solid.append([m, m.mesh.generate_triangle_mesh()])
-        for c in range(Game.CFG.run.cams.size()):
+        for c in range(Game.cams().size()):
             for g in range(RunGunView.cams().size()):
                 for a in ([Vector2(0.0, -0.03), Vector2(1.4, -0.03), Vector2(-1.2, -0.03)] if fit.is_empty() else [Vector2(0.3, -0.03)]):
                     run.cam_view = c
@@ -400,7 +400,7 @@ func _swap() -> String:
                                 if OS.get_cmdline_user_args().has("--where") and how != "": print("SWAP where %s %s %s view %.3f near %.2f: %s" % [String(p[0].name), way, i, run.view, run.cam.near, ends.map(func(e): return "" if p[1].intersect_segment(inv * at, inv * e).is_empty() else str((run.rig.body.global_transform.affine_inverse() * p[0].global_transform * p[1].intersect_segment(inv * at, inv * e).position).snapped(Vector3.ONE * 0.001)))])
                                 if how == "": continue
                                 var id := String(p[0].name)
-                                if not hits.has(id): hits[id] = [0, "%s %s, %s, from %s to %s, aim %s, frame %d at %s, parts %s" % [how, id, way, Game.CFG.run.cams[c].name, RunGunView.cams()[g].name, a, i, (run.rig.body.global_transform.affine_inverse() * at).snapped(Vector3.ONE * 0.01), fit]]
+                                if not hits.has(id): hits[id] = [0, "%s %s, %s, from %s to %s, aim %s, frame %d at %s, parts %s" % [how, id, way, Game.cams()[c].name, RunGunView.cams()[g].name, a, i, (run.rig.body.global_transform.affine_inverse() * at).snapped(Vector3.ONE * 0.01), fit]]
                                 hits[id][0] += 1
                             was = run.rig.body.global_transform.affine_inverse() * at
     if OS.get_cmdline_user_args().has("--all"): for id in hits: print("SWAP %d times: %s" % hits[id])

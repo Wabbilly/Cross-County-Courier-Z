@@ -1,6 +1,6 @@
 class_name RunCams
 extends RefCounted
-# The cameras that ride on the car (an entry in CFG.run.cams with "on_car"): "nose" sits at the very front, "cabin" is the driver's eye.
+# The cameras that ride on the car (an entry in CFG.run.cams with "on_car"): "nose" sits at the very front, "cabin" is the driver's eye. Where they sit is in the car's file ("cams").
 # scripts/run.gd asks for the spot and the aim every frame (_camera) and blends it with the gunner's view; this also decides which
 # parts of the car are drawn from there. The chase cameras need none of this.
 
@@ -13,7 +13,7 @@ func setup(r: Node) -> void:
     run = r
     cabin.setup(r)
 
-func current() -> Dictionary: return R.cams[run.cam_view]
+func current() -> Dictionary: return Game.cams()[run.cam_view]
 
 # "nose" or "cabin" while the driver looks out from the car, else "". The gunner's seat is its own view.
 # Changing seats from the driver's eye, the camera goes across the cabin, so it stays inside until it is half way.

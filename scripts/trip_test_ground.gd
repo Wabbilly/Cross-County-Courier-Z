@@ -109,12 +109,12 @@ func shadows() -> String:
     run.set_process(true)
     var sun: DirectionalLight3D = run.scenery.sun
     if sun.directional_shadow_mode != DirectionalLight3D.SHADOW_ORTHOGONAL: return "the sun's shadows are drawn in halves: the car goes into both of them and gets its shadow from the coarse one"
-    for v in range(run.R.cams.size() + 2):
-        if v < run.R.cams.size(): run.cam_view = v
-        elif v == run.R.cams.size(): run._swap_seat()
+    for v in range(Game.cams().size() + 2):
+        if v < Game.cams().size(): run.cam_view = v
+        elif v == Game.cams().size(): run._swap_seat()
         else: run.gun_view = 1
         await t._frames(60)
-        var on_car: bool = v >= run.R.cams.size() or run.R.cams[v].has("on_car")
+        var on_car: bool = v >= Game.cams().size() or Game.cams()[v].has("on_car")
         var far := sun.directional_shadow_max_distance
         if on_car and far > 30.0: return "camera %d is on the car, and the shadows go %.0f m far: too coarse for the cabin" % [v, far]
         if not on_car and far * sun.directional_shadow_fade_start < float(Game.CFG.zombies.shadow_far) - 0.1: return "in camera %d shadows fade before the zombies stop throwing one" % v
