@@ -29,7 +29,10 @@ const CAR := {
     "rig": "res://assets/cars/muscle/car_rig.json",             # what the model starts hidden (for the tools and the trip test)
     "pictures": "res://assets/cars/muscle/parts/",              # its own pegboard pictures, <slot>_<number>.webp. What is not in there is the common one in assets/ui/parts
     # the side view on the dash (scripts/run_hud.gd), drawn by tools/hud/make_hud_car.py, and which zones each of its three stretches stands for
-    "hud": {"file": "res://assets/cars/muscle/hud_car.json", "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dRL", "dFR", "dRR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]}},
+    "hud": {"file": "res://assets/cars/muscle/hud_car.json", "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dRL", "dFR", "dRR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]},
+        # the same car drawn by hand, nose to the right: in chalk on the board after a run (y 38 is where the wheels turn), and on the tiles of the Stance page (from the middle of the tile, y 4 is its underside)
+        "chalk": {"rear": [[3, 22], [14, 17], [44, 15], [44, 37], [4, 37]], "cabin": [[44, 15], [56, 4], [84, 3], [97, 15], [97, 37], [44, 37]], "front": [[97, 15], [134, 19], [138, 25], [138, 37], [97, 37]], "wheels": [27.0, 112.0]},
+        "tile": {"body": [[-42, 4], [-40, -5], [-20, -7], [-10, -18], [12, -18], [22, -7], [42, -4], [43, 4]], "wheels": [-24.0, 24.0]}},
 
     # ---------- the parts of the model (scripts/car_rig.gd)
     "parts": {
@@ -44,6 +47,7 @@ const CAR := {
         # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
         # ("Body", the sixteen pieces inside the shell, is left out on purpose: the shell throws the same shadow, and it cost 32 draw calls.)
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"],
+        "cabin_loose": true,      # in the garage the shutters, cracks and splinters of its cockpit are drawn at all times, whatever is on the car. A fault (found Dec 28, 2026), left as it is until Billy says so: false takes them away
         "grime": ["Plate_", "Front_", "Roof_T", "Win_T", "Bumper_Rear"],      # what gets dirty besides the paint: everything bolted on the outside (scripts/car_wear.gd)
         # who sees what (the layers in CarRig): from the bumper camera only these
         "nose": ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"],
@@ -61,10 +65,10 @@ const CAR := {
     # ---------- how big it is on the road (scripts/car_size.gd). Everything a run measures against the car goes by the first two: what hits it, what hangs on it, how close a raider comes. Metres from its middle; along the road the front is minus
     #   wide, long = half its width, half its length from bumper to bumper; sides = along its side, where the front fender ends, the front door, the rear door (what hits there: "side_front", "side_mid_front", "side_mid_rear", "side_rear" in CFG.damage);
     #   ball = its tow ball; tires = how far out they stand, the front ones, the rear ones; tumble = half its width and height when it rolls over;
-    #   hull = the boxes bodies land on (size, middle); trunk = where a raider lies who jumped on (aside, how high, how far back); pipes = its tailpipes, lamps = its brake lights and their glow's size (both in car space, the gun side's);
+    #   hull = the boxes bodies land on (size, middle); trunk = where a raider lies who jumped on (aside, how high, how far back), lid = what he is thrown off; pipes = its tailpipes, lamps = its brake lights and their glow's size (both in car space, the gun side's);
     #   fire = where a raider's fire bottle burns on it (car space: at the driver's window)
     "size": {"wide": 1.0, "long": 2.9, "sides": [-1.0, 0.2, 1.2], "ball": 3.12, "tires": [0.84, -1.5, 1.45], "tumble": [0.95, 0.72],
-        "hull": [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]], "trunk": [0.42, 1.12, 1.75],
+        "hull": [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]], "trunk": [0.42, 1.12, 1.75], "lid": "trunk",
         "pipes": Vector3(-2.95, 0.34, 0.62), "lamps": {"at": Vector3(-2.83, 0.71, 0.5), "size": Vector2(0.75, 0.3)}, "fire": Vector3(-0.1, 1.25, -0.95)},
 
     # ---------- what it carries: its cargo spots, in the order the screens list them. The id is what a job calls the spot it rides in
@@ -104,7 +108,7 @@ const CAR := {
     "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"zone": "lid", "turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
         "Door_RL": {"zone": "dRL", "turn": Vector3(0, -PI / 3.0, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035, "behind": "DoorHole_RL",
             "light": {"at": Vector3(-0.35, 1.3, -0.5), "turn": Vector3(-38, 90, 0), "color": "ffe2b0", "energy": 3.2, "angle": 62.0, "range": 1.7}}},
-    "engine": {"lid": "Hood", "bay": "EngineBay", "seen": ["hood"], "dark": "", "smoke": Vector3(1.75, 1.02, 0.0), "fire": Vector3(1.75, 1.0, 0.0), "column": Vector3(1.5, 0.9, 0.0)},      # what covers it, what is hidden with it while that is shut, the zones that show both once they are off, a dark sheet that is there while nothing does; where it smokes; of a wreck, where the fire is and the thick smoke
+    "engine": {"lid": "Hood", "bay": "EngineBay", "seen": ["hood"], "dark": "", "smoke": Vector3(1.75, 1.02, 0.0), "fire": Vector3(1.75, 1.0, 0.0), "column": Vector3(1.5, 0.9, 0.0), "pitch": 1.0},      # what covers it, what is hidden with it while that is shut, the zones that show both once they are off, a dark sheet that is there while nothing does; where it smokes; of a wreck, where the fire is and the thick smoke; pitch = how high it sounds next to the recordings
 
     # ---------- guns
     # The machine gun: one model a tier (Gun_T1 to Gun_T4 on Gun_Pitch, their covers on Gun_FeedCover), all on the same carriage, pivots and grips.

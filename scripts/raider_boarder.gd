@@ -1,6 +1,6 @@
 class_name RaiderBoarder
 extends RefCounted
-# A pillion who has jumped from his bike onto the trunk. He holds on and beats at the car until he is thrown off by swerving hard, or
+# A pillion who has jumped from his bike onto the back of the car (the trunk, or over the tailgate into the bed). He holds on and beats at the car until he is thrown off by swerving hard, or
 # shot by whoever covers his side. He is a ragdoll that is posed by hand while he holds, so letting go is the same body falling.
 # Numbers: CFG.raiders.board.
 
@@ -116,6 +116,6 @@ func fall(how: String) -> void:
         ev.off += 1
         var money := roundf(float(C.bounty) * ev._tier(ev.C.tier.bounty, run.prog) / 5.0) * 5.0
         Game.state.cash = float(Game.state.cash) + money
-        run.events.append("%s a raider off the trunk: +%s" % ["Threw" if how == "shake" else "Shot", UI.money(money)])
+        run.events.append("%s a raider off the %s: +%s" % ["Threw" if how == "shake" else "Shot", run.rig.car.size.lid, UI.money(money)])
         run._say("HE IS OFF · +%s" % UI.money(money), 1.8)
         Sfx.soon(float(Game.SOUND_MIX.thud_after), "body_thud", 0.12, 0.0, 1.0, Vector3(tg.x, 0.3, 4.0))

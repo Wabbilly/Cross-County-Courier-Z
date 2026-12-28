@@ -20,6 +20,7 @@ const ON_MIRROR := 32
 const ON_SHOULDER := 64    # the gunner's two views (RunGunView)
 const ON_SEAT := 128
 const ON_CROSS := 256      # what the driver never sees from his seat, but the camera does when it goes across the cabin to the gun
+const LOOSE := ["Cabin_Glass_", "Cabin_Crack_", "Cabin_Shards_", "Cabin_Holes_", "Cabin_Louvres"]      # what the glass, the shutters and the wear show from the driver's seat: run_cabin.gd says which, nothing else does
 const SEEN := {"": 1 | ON_CAR, "nose": 1 | ON_NOSE, "cabin": 1 | ON_CABIN | ON_EYE, "cross": 1 | ON_CABIN | ON_EYE | ON_CROSS, "shoulder": 1 | ON_SHOULDER, "seat": 1 | ON_SEAT}      # view -> cull mask (1 is the world)
 const DENTS := [3, 7]                 # pushes per panel when dented / ripped
 const DENT_DEPTH := [1.0, 2.1]
@@ -112,7 +113,7 @@ func _layers(n: Node, path: Array) -> void:
         if path.any(func(id): return P.cross.any(func(p): return id.begins_with(p))): n.layers |= ON_CROSS
         for id in P.gun_hides:
             if not path.any(func(q): return (String(q).begins_with("Cabin_") and not (id == "seat" and String(q) == "Cabin_Detail")) or (P.far_side + P.gun_hides[id]).any(func(p): return String(q).begins_with(p))): n.layers |= ON_SHOULDER if id == "shoulder" else ON_SEAT
-    if String(n.name).begins_with("Cabin_"): n.visible = true      # (exported hidden)
+    if String(n.name).begins_with("Cabin_"): n.visible = bool(car.parts.cabin_loose) or not close_up or not LOOSE.any(func(p): return String(n.name).begins_with(p))      # (exported hidden; in the garage it is seen through the windows)
     for c in n.get_children():
         _layers(c, path)
 

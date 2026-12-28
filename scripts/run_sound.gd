@@ -81,8 +81,9 @@ func _engine(dt: float) -> void:
     var up := smoothstep(0.12, 0.42, revs)      # from the idle recording to the driving ones
     var name := "engine_t%d" % tier
     var dead: bool = run.over == "gas" or (run.over == "wreck" and run.speed < 0.15)
-    var pitch := lerpf(float(E.pitch[0]), float(E.pitch[1]), revs)
-    Sfx.loop("engine_idle", name + "_idle", 0.0 if dead else 1.0 - up, lerpf(float(E.idle_pitch[0]), float(E.idle_pitch[1]), revs))
+    var deep: float = run.rig.car.engine.pitch      # (a small truck does not sound like the muscle car)
+    var pitch := lerpf(float(E.pitch[0]), float(E.pitch[1]), revs) * deep
+    Sfx.loop("engine_idle", name + "_idle", 0.0 if dead else 1.0 - up, lerpf(float(E.idle_pitch[0]), float(E.idle_pitch[1]), revs) * deep)
     Sfx.loop("engine", name, 0.0 if dead else up * lerpf(0.0, 1.0, sqrt(p)), pitch)
     Sfx.loop("engine_off", name + "_off", 0.0 if dead else up * sqrt(1.0 - p), pitch)
     if tier == 4: Sfx.loop("blower", "blower", 0.0 if dead else up * (0.35 + 0.65 * p), lerpf(float(E.blower_pitch[0]), float(E.blower_pitch[1]), revs))

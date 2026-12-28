@@ -17,7 +17,7 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():       # writes the parts catalogue as JSON, for the Dev Tool's copy:  -- --dump-parts=/tmp/parts.json
         if a.begins_with("--dump-parts="):
             var f := FileAccess.open(a.trim_prefix("--dump-parts="), FileAccess.WRITE)
-            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.groups(), "slots": Game.CFG.slots, "stances": Game.CFG.stances, "region_goods": Game.region_goods()}))
+            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.groups(), "slots": Game.CFG.slots, "stances": _stances(), "region_goods": Game.region_goods()}))
             f.close()
             get_tree().quit()
             return
@@ -65,6 +65,14 @@ func _open_with_intro(ahead: ReadAhead, up := StudioIntro.new()) -> void:      #
         if Store.ads: Store.ads.free_now())      # one that came meanwhile shows now
     add_child(intro)
     for path in Game.CFG.title.early + RunWarm.paths(): ResourceLoader.load_threaded_request(path)
+
+func _stances() -> Array:      # with how the first car stands in each: that is the one the Dev Tool's garage shows
+    var out := []
+    for i in range(Game.CFG.stances.size()):
+        var s: Dictionary = Game.CFG.stances[i]
+        var how: Array = Cars.of(Cars.FIRST).parts.stand[i]
+        out.append({"name": s.name, "radius": how[0], "width": how[1], "body": how[2]}.merged(s))
+    return out
 
 func go(to: String, open := {}) -> void:
     opening = open

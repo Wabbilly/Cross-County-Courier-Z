@@ -3,7 +3,8 @@ extends RefCounted
 #   -- --trip-test --only=pickup      or one of them:  --only=pickup_drive      The whole test in it: --drive=pickup
 
 const CAR := "pickup"
-const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit", "harm"]
+const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit", "harm", "views", "ends"]
+const HIDDEN := 6.0      # metres of road past the front bumper the car may hide from the Close camera, at any tier
 var t: Node
 
 func _init(test: Node) -> void: t = test
@@ -458,3 +459,59 @@ func _through(car: CarRig, skin: MeshInstance3D, zone: String) -> Array:
                 out[2] = String(o[0].name)
                 break
     return out
+
+# ---------- the cameras: its own cockpit, the road over the gunner's head from close behind, and what else is drawn for one car and not for the other
+func _views() -> String:
+    var cockpit: String = await t._check_cabin()
+    if cockpit != "": return "in the cockpit: " + cockpit
+    var worst := 0.0
+    var run: Node
+    for tier in [0, 2, 3, 4]:
+        for slot in Game.slots(): Game.state.fit[slot] = mini(tier, Game.CFG.slots[slot].parts.size() - 1)
+        run = await t._stage()
+        run.cam_view = Game.cams().map(func(c): return String(c.name)).find("Close")
+        await t._frames(25)
+        for heading in [0.0, 0.5, -0.5]:
+            for i in range(3):
+                run.guns.ring.own = heading
+                run.guns.ring.idle = 0.0
+                await t._frames(1)
+            var solid := []
+            for m in run.rig.find_children("*", "MeshInstance3D", true, false):
+                if m.mesh == null or not m.is_visible_in_tree() or (m.layers & run.cam.cull_mask) == 0: continue
+                var tris: TriangleMesh = m.mesh.generate_triangle_mesh()
+                if tris: solid.append([m.name, m.global_transform.affine_inverse(), tris])
+            for aside in [-0.8, 0.0, 0.8]:
+                for k in range(0, 40):
+                    var d := k * 0.5
+                    for e in solid:
+                        if (e[2] as TriangleMesh).intersect_segment(e[1] * run.cam.global_position, e[1] * Vector3(run.car_x + aside, 0.0, -run.size.long - d)).is_empty(): continue
+                        if d > HIDDEN: return "from the Close camera %s hides the road %.1f m past the bumper (tier %d, gun turned %.1f)" % [e[0], d, tier, heading]
+                        worst = maxf(worst, d)
+                        break
+    # a raider who jumps on lies over the tailgate, clear of the ring at every tier, and is thrown off that and not a trunk
+    var at: Array = run.rig.car.size.trunk
+    var hips := Vector2(-float(at[2]), float(at[0]))
+    for k in [0.2, 0.4, 0.6]:      # his body, from the hips to the head
+        var gap: float = Vector2(hips.x + k - float(run.rig.car.gun.ring.x), hips.y).length()
+        if gap < 0.72: return "a raider on the tailgate has %.2f m of him inside the ring" % (0.72 - gap)
+    if float(at[2]) - 0.6 > -float(run.rig.car.zones.lid.at.x): return "a raider lies behind the tailgate, not on it"
+    # its engine is the deeper one; the little drawings of it can be drawn, and are not the first car's
+    var first: Dictionary = Cars.of(Cars.FIRST)
+    if float(Game.car().engine.pitch) >= float(first.engine.pitch): return "its engine does not sound deeper than the first car's"
+    for c in [first, Game.car()]:
+        for shape in [c.hud.chalk.rear, c.hud.chalk.cabin, c.hud.chalk.front, c.hud.tile.body]:
+            if Geometry2D.triangulate_polygon(PackedVector2Array(shape.map(func(p): return Vector2(p[0], p[1])))).is_empty(): return "%s: a small drawing of it cannot be filled" % c.name
+    if Game.car().hud.chalk == first.hud.chalk or Game.car().hud.tile == first.hud.tile: return "the small drawings show the other car"
+    for slot in ["front", "plate", "win", "roof"]:
+        for i in range(5):
+            if GarageParts.picture(slot, i) == null or not GarageParts.picture(slot, i).resource_path.begins_with(String(Game.car().pictures)): return "the pegboard shows another car's part (%s %d)" % [slot, i]
+    print("TRIP pickup, views: its own cockpit with every dial true; from the Close camera at most %.1f m of road past the bumper are hidden; its own pictures on the pegboard, the tiles and the board" % worst)
+    return ""
+
+# ---------- the end of a run: wrecked, out of gas, arrived with a load and zombies hanging on, all of it as in the first car
+func _ends() -> String:
+    for check in ["_check_run_end", "_check_losing"]:
+        var error: String = await t.call(check)
+        if error != "": return error
+    return ""

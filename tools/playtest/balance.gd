@@ -8,7 +8,8 @@ extends Node
 # buys the cheapest next part when it can, and prints a CAREER line per run. --style=home takes only jobs that stay in the home region,
 # --style=out the long haul and whatever is dropped on its way, --style=fill the best paid set that goes the same way (auto-pick once the first hours are over). --boost=1 takes the boosted take after every run, --save=1 saves the load after every wreck.
 # --parts=19 gives the car the first 19 parts a career buys instead of an even half. --hp=0.6 --ammo=288 sets out hurt and short of rounds, as a broke player does.
-# --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes.
+# --own=gun:2,ammo:1,plate:3 adds exactly these parts, up to these tiers, for asking what a fight really takes. --miles=8000 is a player who has driven that far already: a new second car, late in the game.
+# --drive=pickup plays another car (the ids are in scripts/cars/cars.gd).
 # --set=threat.hurt:1,2;big_rate:0.1 tries other numbers without changing the game. --gates=open plays a career with every boss beaten.
 # --set=hazards.on:0 is a run without wrecks and small stuff in the road ("lay" in the RUN line: what lay there and what became of it).
 # --kit=2:1:3 fits exactly this launcher, warhead and rack (0:0:0 = none). What is owned stays as it is, so the same zombies come with and without. The bot fires at
@@ -82,9 +83,13 @@ func _prepare(sd: int) -> void:
     if arg.has("hp"): Game.state.health = Game.max_health() * float(arg.hp)
     if arg.has("ammo"): Game.state.ammo = float(arg.ammo)
     Game.state.stats.miles = MILES[arg.car] if MILES.has(arg.car) else lv * 4000.0
+    if arg.has("miles"):      # --miles=8000  late in the game: a player who has driven that far, whatever is on the car
+        Game.state.stats.miles = float(arg.miles)
+        Game.state.runs = 50 + sd % 1000
     var base := {"from": Game.state.at, "dest": arg.to, "miles": 400.0, "pay": 300.0, "due": 99.0, "cond": 100.0}
     Game.state.cargo = [base.merged({"id": 1, "name": "Crate", "slot": "trunk", "trailer": "", "person": "", "fragile": true}),
         base.merged({"id": 2, "name": "Passenger", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false})]
+    Game.state.cargo = Game.state.cargo.filter(func(j): return Game.car().spots.any(func(s): return s.id == j.slot))      # (a car without a trunk sets out without the crate)
     if arg.trailer == "1":
         Game.state.cargo.append(base.merged({"id": 3, "name": "Load", "slot": "trailer", "trailer": "Box", "person": "", "fragile": false}))
     Game.pending_run = Game.route(Game.state.at, arg.to) if not arg.has("boss") else BossBot.stage(arg.boss)
@@ -250,6 +255,7 @@ func _bot(run) -> void:
     if run.race.state == "offer": run.race.decline()
     if run.ramp_drive.doing == "in": run.ramp_drive.skip()
     if arg.play == "idle": return
+    if arg.play == "gunner" and run.guns.ring: return _on_the_ring(run)
     if arg.play == "gunner":      # in the gunner's seat: aims at the closest thing on the gun side and fires
         var tgt = run._nearest(1.0, Game.gun_range(), run.car_x + 1.1, false, true)
         run.aim_down = tgt != null
@@ -276,10 +282,21 @@ func _bot(run) -> void:
     _exit(run)
     if arg.play != "noshoot":
         for z in run.zs:
-            if (z.big or arg.play == "fire") and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and absf(z.x - run.car_x - 1.1) < 1.6: run.fire_held = true
+            var beside: float = absf(z.x - run.car_x) + 0.1 if run.guns.ring else absf(z.x - run.car_x - 1.1)      # (a gun on a ring shoots down the middle of its own lane)
+            if (z.big or arg.play == "fire") and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and beside < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
     if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0
     _rocket(run)
+
+# On a gun that turns all the way round: the nearest thing it gets down to, turned to as fast as a finger turns it, and fired once the mark is on it.
+func _on_the_ring(run) -> void:
+    var tgt = run.guns.ring.pick(Game.gun_range())
+    run.aim_down = false
+    if tgt == null: return
+    var way: Array = run.guns.ring.way_to(run.bend.point(run.guns._mid(tgt)))
+    var want: Vector2 = run.guns.aim_at(run.bend.point(run.guns._mid(tgt)))
+    run.guns.aim_toward(want, float(run.guns.G.turns[1]) / 30.0, 1.0)
+    run.aim_down = absf(angle_difference(run.aim.x, want.x)) < 0.03 + atan2(float(tgt.r), float(way[2]))
 
 # Fires a rocket when there is something worth it: a pack, a raider, or what shuts the road at a roadblock. It takes him a moment to see it.
 func _rocket(run) -> void:

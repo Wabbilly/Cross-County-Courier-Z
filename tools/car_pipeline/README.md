@@ -82,6 +82,12 @@ tools/car_pipeline/build_car.sh pickup /tmp/car /path/to/godot      # page -> mo
 - `graft.py` copies from the muscle car's model what is the same on every car: the two leads with all their tiers of gear, the four machine guns, the headlight guns, the handguns. So those four
   things have to be right in ONE model only. After a change to them run it again for every other car.
 - `hud.args`: how the car is cut up for the little picture on the dash (`tools/hud/make_hud_car.py`).
+- `pictures.json`: the parts that look different on this car, for the garage's pegboard: `tools/menu_art/car_parts.gd` draws them from the model, `car_parts.py` trims them into
+  `assets/cars/<id>/parts`. Run both again after a change to the look of a part. What is not in there is the common picture in `assets/ui/parts`.
+
+The cockpit is a file of the page as well (`page/pickup/cabin.js`, seen there with the Driver view). Everything in it is called `Cabin_*`, is exported hidden and is drawn from the driver's seat only.
+What `scripts/run_cabin.gd` looks for is listed at the end of that file. Things that cost time: a needle must hang on its dial with no turn of its own but about z, the windshield's pane has to be a
+plain sheet with four corners, and the two mirrors plain sheets that look along their own z.
 
 Names the game goes by, beyond the muscle car's: `Ring_T1` to `_T4` (stand still) and `Ring_T1_Turn` (turn with the gun, under `Gun_Yaw`), `RingBase`, `RingFloor`, `EngineTop_T3` (what comes through
 the hood, a part of its own, so it stays when the hood is gone), `DoorHole_FL` (the dark sheet behind a door), `Window_FL` (the glass that goes down, with its crack and its guards), `Under_*` (seen once

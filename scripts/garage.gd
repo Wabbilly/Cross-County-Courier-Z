@@ -1032,12 +1032,15 @@ func _stance_sheet() -> void:
                 var c := r.position + r.size / 2.0 + Vector2(0, 4)
                 var lift: float = [5.0, 0.0, -7.0][i]
                 b.draw_rect(Rect2(r.position.x + 12, r.end.y - 3, r.size.x - 24, 3), Color(0, 0, 0, 0.5))
-                for x in [-24.0, 24.0]: b.draw_circle(Vector2(c.x + x, r.end.y - 11), 9.0, Color("15120f"))
-                b.draw_colored_polygon(PackedVector2Array([c + Vector2(-42, 4 + lift), c + Vector2(-40, -5 + lift), c + Vector2(-20, -7 + lift), c + Vector2(-10, -18 + lift), c + Vector2(12, -18 + lift), c + Vector2(22, -7 + lift), c + Vector2(42, -4 + lift), c + Vector2(43, 4 + lift)]), Color(Game.look().paint))))
+                var T: Dictionary = Game.car().hud.tile
+                for x in T.wheels: b.draw_circle(Vector2(c.x + x, r.end.y - 11), 9.0, Color("15120f"))
+                b.draw_colored_polygon(PackedVector2Array(T.body.map(func(p): return c + Vector2(p[0], p[1] + lift))), Color(Game.look().paint))))
     _board(tiles, 3)
     var now: Dictionary = Game.stance()
     var then: Dictionary = Game.CFG.stances[at]
-    _before_after([["Lane changes", GarageParts.pct(now.steer), GarageParts.pct(then.steer)], ["Speed on the shoulder", GarageParts.pct(now.shoulder), GarageParts.pct(then.shoulder)]], at == int(Game.state.stance))
+    var own: Dictionary = Game.car().share
+    var off_road := func(st: Dictionary) -> String: return GarageParts.pct(minf(1.0, float(st.shoulder) * float(own.shoulder)))
+    _before_after([["Lane changes", GarageParts.pct(float(now.steer) * float(own.steer)), GarageParts.pct(float(then.steer) * float(own.steer))], ["Speed on the shoulder", off_road.call(now), off_road.call(then)]], at == int(Game.state.stance))
     if at == int(Game.state.stance):
         _go("Back to the car", "", _pick.bind(""))
     else:

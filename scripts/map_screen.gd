@@ -820,7 +820,7 @@ func _far_sheet(town: String) -> void:
     else:
         _title("%s: out of reach" % town, "", UI.BAD)
         _far_line()
-        _go("Get more range", "bigger tank or roof cans", func(): get_parent().go("garage", {"tab": "custom"}))
+        _go("Get more range", "bigger tank or %s cans" % String(Game.slot_def("roof").short).to_lower(), func(): get_parent().go("garage", {"tab": "custom"}))
 
 func _far_line() -> void:      # how far it is, and how far a tank goes
     sheet.add_child(UI.signs([["pump", "%s miles on a %s mile tank" % [UI.miles(plan.miles), UI.miles(full_range)], UI.BAD]], 18))

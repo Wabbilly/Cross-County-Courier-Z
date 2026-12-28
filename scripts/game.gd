@@ -1,7 +1,9 @@
 extends Node
 # Game state, tuning numbers and save data. Autoloaded as "Game".
 
-const SAVE_PATH := "user://save.json"
+var save_name := _save_name()      # "save", or a game kept beside yours, to try something in:  -- --game=pickup --drive=pickup
+var SAVE_PATH: String:
+    get: return "user://%s.json" % save_name
 const SCENERY_LAYERS := {"far": ["none", "mesas", "peaks", "range", "ridges", "hills", "plains", "woods", "conifers", "skyline", "coast", "swamp", "farms", "works"], "clouds": ["scattered", "streaks", "overcast", "evening"]}      # the order of the strips in assets/scenery/far.webp and clouds.webp
 
 # ---- every tuning number in one place
@@ -823,7 +825,7 @@ func owns(slot: String, i: int) -> bool:
     return i == 0
 func stance() -> Dictionary: return CFG.stances[clampi(int(state.stance), 0, CFG.stances.size() - 1)]
 # (car().share: this car's pros and cons, as shares of the first one's total)
-func max_health() -> float: return (float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)) * float(car().share.health)
+func max_health() -> float: return roundf((float(CFG.base_health) + float(part("front").health) + float(part("plate").health) + float(part("roof").health)) * float(car().share.health))      # (a whole number: the signs show it as one)
 func tank_gal() -> float: return float(part("tank").gallons) * float(car().share.tank) + float(part("roof").cans_gal)
 func mpg() -> float: return float(CFG.mpg) * float(car().share.mpg)
 func ammo_max() -> float: return float(CFG.ammo_max) * float(car().share.ammo)      # rounds on board when it is full
@@ -2156,8 +2158,13 @@ func finish_run(kind: String, info: Dictionary) -> Dictionary:
 # ---------- save
 const SAVE_VERSION := 3
 const OLD_RESERVE := 600.0      # a full reserve until Dec 19, 2026, for saves without "ammo_full"
-const SAVE_BACKUP := "user://save.bak"
-const SAVE_TEMP := "user://save.tmp"
+var SAVE_BACKUP: String:
+    get: return "user://%s.bak" % save_name
+var SAVE_TEMP: String:
+    get: return "user://%s.tmp" % save_name
+static func _save_name() -> String:
+    for a in OS.get_cmdline_user_args(): if a.begins_with("--game="): return "save-" + a.trim_prefix("--game=").validate_filename()
+    return "save"
 
 # A brand-new save, before the car is filled up.
 func _blank_state(start: String) -> Dictionary:
@@ -2206,11 +2213,11 @@ func save_game() -> void:
     var dir := DirAccess.open("user://")
     if dir == null:
         return
-    if dir.file_exists("save.json"):
-        if dir.file_exists("save.bak"):
-            dir.remove("save.bak")
-        dir.rename("save.json", "save.bak")
-    dir.rename("save.tmp", "save.json")
+    if dir.file_exists(SAVE_PATH):
+        if dir.file_exists(SAVE_BACKUP):
+            dir.remove(SAVE_BACKUP)
+        dir.rename(SAVE_PATH, SAVE_BACKUP)
+    dir.rename(SAVE_TEMP, SAVE_PATH)
 
 func load_game() -> bool:
     for path in [SAVE_PATH, SAVE_BACKUP, SAVE_TEMP]:      # newest first; the others only matter after a crash mid-save

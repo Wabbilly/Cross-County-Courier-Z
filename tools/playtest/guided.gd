@@ -129,7 +129,10 @@ func _hands(run) -> void:
     if run.mode == "gun":
         run.aim_down = id == "swap" and held > 1.2 and fmod(held, 1.6) > 0.3
         var tgt = run._nearest(1.0, Game.gun_range(), run.car_x + 1.1, false, true)
-        if tgt != null and id == "swap": run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), maxf(0.02, tgt.x - run.car_x - 1.12)), -1.3, 1.5)
+        if run.guns.ring:
+            tgt = run.guns.ring.pick(Game.gun_range())
+            if tgt != null and id == "swap": run.guns.aim_toward(run.guns.aim_at(run.bend.point(run.guns._mid(tgt))), 0.1, 0.05)
+        elif tgt != null and id == "swap": run.aim.x = clampf(atan2(-(tgt.z + run.carriage.position.x), maxf(0.02, tgt.x - run.car_x - 1.12)), -1.3, 1.5)
         if id == "back" and held > 1.3:
             run.aim_down = false
             run.hud_ctl.tap("swap")

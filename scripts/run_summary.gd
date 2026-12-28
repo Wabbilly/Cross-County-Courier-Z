@@ -235,6 +235,7 @@ func _car() -> void:
     var h := UI.hbox(12)
     var pic := UI.space(142, 56)
     var Z: Dictionary = Game.car().hud.zones
+    var C: Dictionary = Game.car().hud.chalk
     var worst := func(zones: Array, panes: Array) -> Color:
         var s := 0
         for z in zones: s = maxi(s, Game.zone_state(z))
@@ -248,10 +249,10 @@ func _car() -> void:
             pic.draw_colored_polygon(v, c)
             v.append(v[0])
             pic.draw_polyline(v, CHALK, 1.8, true)
-        part.call([[3, 22], [14, 17], [44, 15], [44, 37], [4, 37]], worst.call(Z.rear, ["rw"]))      # tail
-        part.call([[44, 15], [56, 4], [84, 3], [97, 15], [97, 37], [44, 37]], worst.call(Z.cabin, ["ws", "dw", "gw"]))      # cabin
-        part.call([[97, 15], [134, 19], [138, 25], [138, 37], [97, 37]], worst.call(Z.front, []))      # nose
-        for x in [27.0, 112.0]:
+        part.call(C.rear, worst.call(Z.rear, ["rw"]))      # tail
+        part.call(C.cabin, worst.call(Z.cabin, ["ws", "dw", "gw"]))      # cabin
+        part.call(C.front, worst.call(Z.front, []))      # nose
+        for x in C.wheels:
             pic.draw_circle(o + Vector2(x, 38), 9.5, Color("1d2422"))
             pic.draw_arc(o + Vector2(x, 38), 8.5, 0, TAU, 24, CHALK, 1.8, true))
     h.add_child(UI.middle(pic))

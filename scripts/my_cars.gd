@@ -33,6 +33,7 @@ static func add(id: String) -> void:      # from now on it is one of yours, and 
 # For the test tools, the trip test and trying a car that is not ready: with --drive=<id> behind the "--" a new game starts in that one, the first one parked beside it.
 static func start() -> void:
     for a in OS.get_cmdline_user_args():
+        if a.begins_with("--cash="): Game.state.cash = float(a.trim_prefix("--cash="))      # and with this much money, to try its parts
         if not a.begins_with("--drive="): continue
         var id := a.trim_prefix("--drive=")
         if not Cars.has(id) and id != "test": push_error("there is no car called \"%s\", only %s" % [id, ", ".join(Cars.ids())])      # ("test" is the trip test's own, and it brings it itself)

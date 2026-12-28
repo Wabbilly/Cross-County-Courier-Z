@@ -26,7 +26,9 @@ const CAR := {
     "model": "res://assets/cars/pickup/pickup.glb",
     "rig": "res://assets/cars/pickup/car_rig.json",
     "pictures": "res://assets/cars/pickup/parts/",
-    "hud": {"file": "res://assets/cars/pickup/hud_car.json", "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dFR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]}},
+    "hud": {"file": "res://assets/cars/pickup/hud_car.json", "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dFR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]},
+        "chalk": {"rear": [[6, 17], [15, 17], [18, 6], [47, 6], [50, 17], [55, 17], [55, 37], [7, 37]], "cabin": [[55, 17], [58, 2], [84, 2], [95, 17], [95, 37], [55, 37]], "front": [[95, 17], [130, 19], [134, 23], [134, 37], [95, 37]], "wheels": [34.0, 110.0]},
+        "tile": {"body": [[-42, 4], [-42, -8], [-37, -8], [-35, -14], [-16, -14], [-14, -8], [-9.5, -8], [-8, -20], [9, -20], [16.5, -8.5], [40, -7], [42, -3], [42, 4]], "wheels": [-23.5, 26.5]}},
 
     # ---------- the parts of the model
     "parts": {
@@ -40,6 +42,7 @@ const CAR := {
         "under": {"Under_Front": ["bumpF"], "Nose_Beaten": ["bumpF"], "Under_Rear": ["bumpR"], "Under_Tail": ["lid"], "Under_Fender_FL": ["fenL"], "Under_Fender_FR": ["fenR"]},
         "over": {"Nose_Bars": ["bumpF"], "Nose_Lamp": ["bumpF"], "Fender_Back_L": ["fenL"], "Fender_Back_R": ["fenR"]},
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "Tailgate_Skin", "Door_", "Fender_F", "Bed_Side_", "Hood_T", "Wheel_", "Front_", "RingFloor", "Ring_T"],
+        "cabin_loose": false,
         "grime": ["Plate_", "Front_", "Ring_T", "Win_T", "Bumper_Rear"],
         "nose": ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"],
         "cabin_hides": ["Crew_Driver_Upper", "Crew_Gunner", "Glass_", "Crack_ws", "Crack_rw", "Crack_dp", "Ring", "Gun_", "Bumper_Rear", "TowHitch", "Tailgate", "Bed_", "Seat_Gunner_Track", "Plate_", "Fuel_", "FrontSeat_", "BackSeat_",
@@ -50,7 +53,7 @@ const CAR := {
 
     # ---------- how big it is on the road
     "size": {"wide": 0.9, "long": 2.52, "sides": [-0.97, 0.17, 0.55], "ball": 2.72, "tires": [0.735, -1.55, 1.37], "tumble": [0.88, 0.92],
-        "hull": [[Vector3(1.72, 0.68, 2.95), Vector3(0, 0.84, -0.93)], [Vector3(1.72, 0.32, 1.85), Vector3(0, 0.66, 1.48)], [Vector3(1.4, 0.6, 1.25), Vector3(0, 1.49, -0.08)]], "trunk": [0.46, 1.24, 2.12],
+        "hull": [[Vector3(1.72, 0.68, 2.95), Vector3(0, 0.84, -0.93)], [Vector3(1.72, 0.32, 1.85), Vector3(0, 0.66, 1.48)], [Vector3(1.4, 0.6, 1.25), Vector3(0, 1.49, -0.08)]], "trunk": [0.52, 1.29, 2.55], "lid": "tailgate",
         "pipes": Vector3(-2.31, 0.40, 0.86), "lamps": {"at": Vector3(-2.43, 1.0, 0.785), "size": Vector2(0.34, 0.5)}, "fire": Vector3(0.3, 1.42, -0.86)},
 
     # ---------- what it carries: something on the hitch, and one thing or one person beside the driver
@@ -79,7 +82,7 @@ const CAR := {
     "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45},
         "Door_FR": {"zone": "dFR", "turn": Vector3(0, PI / 2.9, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035, "behind": "DoorHole_FR",
             "light": {"at": Vector3(0.5, 1.62, 0.36), "turn": Vector3(-58, 90, 0), "color": "ffe2b0", "energy": 3.0, "angle": 62.0, "range": 1.7}}},
-    "engine": {"lid": "Hood", "bay": "Engine_Bay", "seen": ["hood", "fenL", "fenR"], "dark": "Hood_Dark", "smoke": Vector3(1.7, 1.2, 0.0), "fire": Vector3(1.66, 1.14, 0.0), "column": Vector3(1.45, 1.06, 0.0)},
+    "engine": {"lid": "Hood", "bay": "Engine_Bay", "seen": ["hood", "fenL", "fenR"], "dark": "Hood_Dark", "smoke": Vector3(1.7, 1.2, 0.0), "fire": Vector3(1.66, 1.14, 0.0), "column": Vector3(1.45, 1.06, 0.0), "pitch": 0.9},
 
     # ---------- guns
     # kind "ring": on a ring in the bed. Floor, seat, man, gun and shield turn as one round "ring" (car space); it reaches all the way round, and over the cab it lifts itself clear of the roof

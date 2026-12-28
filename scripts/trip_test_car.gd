@@ -184,6 +184,9 @@ func _extras() -> String:
         var n := rig.part("Extra_" + id) as MeshInstance3D
         if n == null or not n.is_visible_in_tree(): return "the %s is not on the car" % id
         mine[id] = [n, _edges(n)]
+    if ids.is_empty():      # (a car that no bolt-on fits)
+        print("TRIP extras: none of them fits this car")
+        return ""
     # on top of each other
     for a in ids:
         for b in ids:
