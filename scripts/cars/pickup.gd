@@ -8,7 +8,7 @@ const RING := Vector3(-1.42, 0.0, 0.0)      # the middle of the ring in the bed
 
 const CAR := {
     "id": "pickup", "name": "Pickup",
-    "ready": false,
+    "ready": true,
     "had": {"how": "cash", "price": 15000},
     "paint": {"name": "Barn red", "color": "#7a1d18"}, "comes": [{"id": "Side stripes", "name": "Side stripes", "colors": ["#d8a03a", "#c9602a", "#7e2a22"]}], "liveries": [],
 
@@ -49,7 +49,10 @@ const CAR := {
             "Win_T3_ws", "Win_T1_rw", "Win_T2_rw", "Win_T3_rw", "Win_T4_rw", "Wheel_R", "Axle_", "Under_", "HeadlightGun_", "Flash_HeadlightGun_"],
         "cross": [],
         "far_side": ["Boost_Button", "Steering_Wheel", "Crew_Driver", "Driver_Ha", "Under_Front", "Nose_"],
-        "gun_hides": {"shoulder": [], "seat": ["Crew_Gunner_Upper"]}},
+        "gun_hides": {      # (gunner_views.tscn -- --probe, all the way round, whole and with every panel gone, at every tier)
+            "shoulder": ["Axle_F", "Wheel_F", "Fender_FL_Mesh", "Fender_FR_Mesh", "Front_Stock", "Front_T3", "Front_T4", "Under_Fender_FR", "Under_Rear", "Wiper_", "Win_T1_ws", "Win_T3_ws", "Win_T4_rw"],
+            "seat": ["Crew_Gunner_Upper", "Axle_", "Wheel_", "Flare_", "Fender_Back_", "Fender_FL_Mesh", "Fender_FR_Mesh", "Front_Stock", "Front_T3", "Front_T4", "Fuel_", "Bumper_Rear", "TowHitch", "Tailgate_Mesh", "DoorHole_FR", "Door_FR_Skin",
+                "Engine_T", "Hood_Dark", "Plate_T1_Cab", "Plate_T2_", "Plate_T3_", "Plate_T4_", "Under_Fender_", "Under_Rear", "Window_Crank_FL", "Wiper_", "Win_T1_ws", "Win_T1_df", "Win_T2_ws", "Win_T3_ws", "Win_T3_df", "Win_T3_dp", "Win_T4_"]}},
 
     # ---------- how big it is on the road
     "size": {"wide": 0.9, "long": 2.52, "sides": [-0.97, 0.17, 0.55], "ball": 2.72, "tires": [0.735, -1.55, 1.37], "tumble": [0.88, 0.92],

@@ -114,8 +114,8 @@
  { const rb = find('Ring_Base'); rb.name = 'RingBase'; find('Ring_Base_Mesh').name = ''; flattenAll(rb);
   every(turret, o => { if (o.isMesh && o.geometry.type === 'TorusGeometry') { const q = o.geometry.parameters; o.geometry = new T.TorusGeometry(q.radius, q.tube, 6, 36) } });
   const rf = group(turret, 'RingFloor'); [...turret.children].forEach(o => { if (o !== rf && !/^(Ring_T|Gun_Mount)/.test(o.name)) { o.name = ''; rf.add(o) } });
-  // barbed wire: as many turns, fewer corners
-  const w = find('Ring_Wire'); w.name = ''; w.geometry = new T.TubeGeometry(new RingCoil(.766, 1.860, .034, 50), 50 * 7, .0042, 3, true);
+  // barbed wire: a few turns less, and fewer corners
+  const w = find('Ring_Wire'); w.name = ''; w.geometry = new T.TubeGeometry(new RingCoil(.766, 1.860, .034, 44), 44 * 5, .0044, 3, true);
   if (!find('Ring_Stock').children.length) kill(find('Ring_Stock')) }
  function flattenAll(o) { every(o, q => { if (q !== o) q.name = '' }) }
  // each can has a name in the page; here they are part of the tier that brings them
