@@ -11,7 +11,8 @@ const OWED := 0.35              # how far, in radians, a finger can get ahead of
 const FACE := 14.0              # how quickly it settles on what he has turned to
 
 var run: Node
-var guns: RunGuns
+var guns: RunGuns:              # (asked of the run and not kept: they would hold on to each other for ever)
+    get: return run.guns
 var G: Dictionary
 var swing: float:               # radians from straight ahead, + = toward the passenger's side
     get: return wrapf(PI / 2.0 - run.aim.x, -PI, PI) if run.mode == "gun" else own
@@ -32,7 +33,6 @@ var look := 0.0                 # where he looks meanwhile
 var dice := RandomNumberGenerator.new()      # his own: where he looks never changes how a run plays out
 
 func setup(g: RunGuns) -> void:
-    guns = g
     run = g.run
     G = g.G
     high = float(G.high) + run.rig.stand(int(Game.state.stance)).z

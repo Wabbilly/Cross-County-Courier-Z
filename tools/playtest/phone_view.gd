@@ -84,7 +84,7 @@ func _spot(s: Dictionary) -> void:
     var got := {"draws": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "tris": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)}
     if run:
         got.ground = await Pictures.ground(get_viewport(), run)
-        got.wants = float(s.ground)
+        got.wants = float(s.ground) * (0.6 if s.view in ["gunner", "seat"] and run.guns.ring else 1.0)      # (a gunner in the open looks down on his own car)
         if s.get("even", false): got.even = await _even(run)
     seen[s.id] = got
 
