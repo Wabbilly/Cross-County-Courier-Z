@@ -8,7 +8,6 @@ const CHALK := Color("f2f1e8")
 const DUST := Color("c3cbc2")
 const GOLD := Color("ffd45e")
 const SORE := Color("ff8f78")
-const VIEW := [2.62, 0.157, 7.4, Vector3(0.1, 0.85, -0.4)]      # turn, height, distance, what it looks at
 
 var run: Node3D
 var sum := {}
@@ -72,8 +71,6 @@ func _scene() -> void:
     var rig := CarRig.new()
     rig.close_up = true
     room.add_child(rig)
-    for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # see scripts/garage.gd
-        if rig.part(id): rig.part(id).position = Vector3.ZERO
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:
         if rig.part(id): rig.part(id).visible = false
     room.place("arrive", Game.look())
@@ -91,7 +88,8 @@ func _hide_road() -> void:
 func _process(_dt: float) -> void:
     if room == null: return
     _hide_road()
-    room.aim(cam, frame.open_rect(), VIEW[0], VIEW[1], VIEW[2], VIEW[3])
+    var v: Array = Game.car().garage.views.after
+    room.aim(cam, frame.open_rect(), v[0], v[1], v[2], v[3])
 
 func _draw() -> void:      # the floor fades into the dark behind the board
     if frame == null: return
@@ -236,6 +234,7 @@ func _count(n: float) -> void:
 func _car() -> void:
     var h := UI.hbox(12)
     var pic := UI.space(142, 56)
+    var Z: Dictionary = Game.car().hud.zones
     var worst := func(zones: Array, panes: Array) -> Color:
         var s := 0
         for z in zones: s = maxi(s, Game.zone_state(z))
@@ -249,9 +248,9 @@ func _car() -> void:
             pic.draw_colored_polygon(v, c)
             v.append(v[0])
             pic.draw_polyline(v, CHALK, 1.8, true)
-        part.call([[3, 22], [14, 17], [44, 15], [44, 37], [4, 37]], worst.call(["qL", "qR", "lid", "bumpR"], ["rw"]))      # tail
-        part.call([[44, 15], [56, 4], [84, 3], [97, 15], [97, 37], [44, 37]], worst.call(["dFL", "dRL", "dFR", "dRR", "roof"], ["ws", "dw", "gw"]))      # cabin
-        part.call([[97, 15], [134, 19], [138, 25], [138, 37], [97, 37]], worst.call(["bumpF", "hood", "fenL", "fenR"], []))      # nose
+        part.call([[3, 22], [14, 17], [44, 15], [44, 37], [4, 37]], worst.call(Z.rear, ["rw"]))      # tail
+        part.call([[44, 15], [56, 4], [84, 3], [97, 15], [97, 37], [44, 37]], worst.call(Z.cabin, ["ws", "dw", "gw"]))      # cabin
+        part.call([[97, 15], [134, 19], [138, 25], [138, 37], [97, 37]], worst.call(Z.front, []))      # nose
         for x in [27.0, 112.0]:
             pic.draw_circle(o + Vector2(x, 38), 9.5, Color("1d2422"))
             pic.draw_arc(o + Vector2(x, 38), 8.5, 0, TAU, 24, CHALK, 1.8, true))

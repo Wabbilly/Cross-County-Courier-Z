@@ -41,6 +41,13 @@ func _ready() -> void:
 func go(_to: String) -> void:
     pass
 
+# --same=1  the dice that only decide how things look fall the same way every time too. They are not supposed to change a run, but the gun rides on a car that bobs, so they
+# do by a hair, and that is another run half a minute later. With this the same seed gives the same run to the last digit, on two builds as well (note N58).
+func _same(run) -> void:
+    if not arg.has("same"): return
+    for one in [run.feel, run.crowd, run.cams.cabin, run.wreck, run.raiders, run.shots, run.rockets, run.blast, run.boss.mines]:
+        if one != null and one.get("rng") is RandomNumberGenerator: one.rng.seed = 5
+
 func _prepare(sd: int) -> void:
     seed(sd)
     Game.new_game(Game.start_town)
@@ -123,6 +130,7 @@ func _career(n: int) -> void:
         var hp0: float = float(Game.state.health) / Game.max_health()
         var run = load("res://tools/playtest/probe_run.gd").new()
         add_child(run)
+        _same(run)
         var guard := 0
         while run.over == "" and guard < 30 * 600:
             _bot(run)
@@ -157,6 +165,7 @@ func _fight(i: int) -> void:
     var odds := BossReady.odds(arg.boss)
     var run = load("res://tools/playtest/probe_run.gd").new()
     add_child(run)
+    _same(run)
     await get_tree().process_frame
     BossBot.skip_to_fight(run)
     if arg.play == "gunner": run._swap_seat()
@@ -189,6 +198,7 @@ func _go() -> void:
         _prepare(int(arg.seed) * 1000 + i)
         var run = load("res://tools/playtest/probe_run.gd").new()
         add_child(run)
+        _same(run)
         if arg.has("raider"):      # --raider=rammer  that raider in every run, a quarter of the way in
             run.raiders.plan = [{"at": run.miles * 0.25, "kind": arg.raider}]
         if arg.play == "gunner": run._swap_seat()

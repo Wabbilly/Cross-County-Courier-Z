@@ -5,6 +5,7 @@ extends "res://scripts/run.gd"
 # sound, and nothing of it touches the save. Numbers: CFG.title.
 
 var T: Dictionary = Game.CFG.title
+var on: Dictionary = Game.car().title      # and what of it goes by the car (scripts/cars)
 var clock := 0.0
 var from := 0.0                # the mile the picture starts at
 
@@ -34,7 +35,7 @@ func _ready() -> void:
     scenery.weather.has = {}      # a clear evening, so that the name can be read
     for part in [scenery, signs, ramps, depots, exits]: part.jump()
     bend.flat = true      # the road runs straight away behind the car
-    rig.whole = Game.CFG.damage.zones.keys()
+    rig.whole = Game.car().zones.keys()
     rig.apply(best())
     rig.nose_out = int(rig.look.headgun) > 0
     crowd.rng.seed = int(T.dead)      # the two reaching for it are plainly dead: green, both arms on
@@ -46,7 +47,7 @@ func _ready() -> void:
     l.light_energy = float(T.lamp.energy)
     add_child(l)
     l.look_at_from_position(Vector3(T.lamp.from[0], T.lamp.from[1], T.lamp.from[2]), Vector3.ZERO)
-    for x in T.lamp.heads:      # the headlights, on
+    for x in on.heads:      # the headlights, on
         for k in [[0.36, Color(1.0, 0.93, 0.75, 0.7)], [1.3, Color(1.0, 0.72, 0.38, 0.13)]]:      # the lamp, and its glare
             var g := MeshInstance3D.new()
             g.mesh = QuadMesh.new()
@@ -56,7 +57,7 @@ func _ready() -> void:
             m.vertex_color_use_as_albedo = false
             m.albedo_color = k[1]
             g.material_override = m
-            g.position = Vector3(float(x), float(T.lamp.high), float(T.lamp.ahead))
+            g.position = Vector3(float(x), float(on.high), float(on.ahead))
             rig.add_child(g)
     speed = 0.0
     car_x = float(T.lane)
@@ -85,8 +86,7 @@ static func best() -> Dictionary:
     l.rim = top.call("wheels")
     l.gloves = top.call("gloves") > 0
     l.shades = top.call("shades") > 0
-    l.trunk = ""
-    l.seat = ""
+    l.load = {}
     return l
 
 func _process(dt: float) -> void:
@@ -128,7 +128,7 @@ func _chasers() -> void:      # drawn straight into the crowd's own meshes; the 
 
 func _dust() -> void:      # what the wheels throw up
     for side in [-1.0, 1.0]:
-        var p := Fx.cloud(self, Vector3(car_x + side * 0.9, 0.15, -1.6), 1.5, 14)
+        var p := Fx.cloud(self, Vector3(car_x + side * float(on.dust[0]), float(on.dust[1]), float(on.dust[2])), 1.5, 14)
         p.color_ramp = null
         p.color = Color(0.86, 0.62, 0.42, 0.22)
         p.speed_scale = 0.35
@@ -136,8 +136,8 @@ func _dust() -> void:      # what the wheels throw up
 func _look(c: Camera3D, _k: float) -> void:
     var drift := sin(clock * float(T.drift)) * 0.22
     c.keep_aspect = Camera3D.KEEP_WIDTH      # as much of the car on an iPad as on a phone
-    c.position = Vector3(car_x + float(T.eye[0]) + drift, float(T.eye[1]), float(T.eye[2]))
-    c.look_at(Vector3(car_x + float(T.at[0]) + drift * 0.2, float(T.at[1]), float(T.at[2])))
+    c.position = Vector3(car_x + float(on.eye[0]) + drift, float(on.eye[1]), float(on.eye[2]))
+    c.look_at(Vector3(car_x + float(on.at[0]) + drift * 0.2, float(on.at[1]), float(on.at[2])))
     c.rotate_object_local(Vector3.FORWARD, deg_to_rad(float(T.roll)))
     c.fov = float(T.fov)
     c.near = 0.08

@@ -101,8 +101,8 @@ area(0,5.7,1.2,0,0,1.2,6.0,105,(1,.80,.58)); area(3.5,4.6,6.5,-2,1,-2,2.5,95,(1,
 wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; wd.node_tree.nodes['Background'].inputs[0].default_value=(.10,.085,.07,1) if 'Background' in wd.node_tree.nodes else None; wd.node_tree.nodes['Background'].inputs[1].default_value=.55
 # the car itself, only to throw its shadow
 if MODE!='nocar':
-    before=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/car/road_runner_z.glb'); new=[o for o in bpy.data.objects if o not in before]
-    import json; hid=set(json.load(open('/home/claude/cross-county-courier-z/assets/car/car_rig.json'))['hidden'])
+    before=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/cars/muscle/road_runner_z.glb'); new=[o for o in bpy.data.objects if o not in before]
+    import json; hid=set(json.load(open('/home/claude/cross-county-courier-z/assets/cars/muscle/car_rig.json'))['hidden'])
     def is_h(o):
         while o:
             if o.name.split('.')[0] in hid: return True

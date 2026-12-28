@@ -357,8 +357,9 @@ func round_at_car(muzzle: Vector3, m: Dictionary, side: float) -> void:
 func dent(source: String, side: String, amount: float) -> void:
     var zones: Array = Game.CFG.damage.sources.get(source, {}).get("zones", [])
     if zones.is_empty() or run.over != "": return
-    var id := String(zones[0][0]).replace("?", side)
-    Game.state.dmg[id] = clampf(float(Game.state.dmg.get(id, 0.0)) + amount, 0.0, 1.0 if not bool(Game.CFG.damage.zones[id].bolt_on) else 0.97)      # (a bike alone never tears a part off)
+    var id: String = Game.zone_here(String(zones[0][0]).replace("?", side))
+    if id == "": return
+    Game.state.dmg[id] = clampf(float(Game.state.dmg.get(id, 0.0)) + amount, 0.0, 1.0 if not bool(Game.car().zones[id].bolt_on) else 0.97)      # (a bike alone never tears a part off)
     run.rig.show_damage(run, run.road_v())
 
 # ---------- fire bottles

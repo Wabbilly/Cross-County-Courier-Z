@@ -7,7 +7,7 @@ CW,CH=118,76
 side=(0,1,.12); front=(1,0,.15); q=(.75,.55,.45); top=(.35,.35,1)
 L=[('handgun_1',['Driver_Handgun'],(1,0,.12)),('handgun_1b',['Driver_Handgun'],(-.2,0.3,1)),('tank_1',['Fuel_BigTank'],(-.35,1,.25))]
 COLS=3; ROWS=-(-len(L)//COLS); reset(CW*COLS,CH*ROWS,3,64,.6)
-had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/car/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
+had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/cars/muscle/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
 base=lambda o:o.name.split('.')[0]
 def anc(o,n):
     while o:

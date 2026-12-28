@@ -11,7 +11,7 @@ if not which or 'peg' in which:
     hm=flat('hole','050403',.95,.1); lm=flat('hlip','6b4c2b',.6,.2)
     for j in range(-1,12):
         for i in range(-1,21): x,y=7+i*19.8,8+j*19.8; cyl(x,y,3.1,-.001,.0022,lm,0,None,18); cyl(x,y,2.5,-.0005,.0032,hm,0,None,18)
-    had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/car/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
+    had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/cars/muscle/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
     def anc(o,n):
         while o:
             if o.name.split('.')[0]==n: return True

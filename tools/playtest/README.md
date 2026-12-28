@@ -5,7 +5,7 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
 - `balance.tscn`: many bot runs, one JSON line each: what hurt the car, what each zombie did, what happened to the load. `--car=stock|mid|max --play=all|idle|noshoot|noswerve|nobrake|gunner --runs=14 --to=ABQ`. With `--career=20` it plays that many runs in a row from a new game, buying parts as it goes. `--car=0.62` is any share of the parts,
   `--parts=19` the first 19 a career would buy (always the cheapest next one), `--tier=3` the danger, `--hp=0.6 --ammo=288` a start as a broke player. In careers `--style=home|out|fill` is
   how jobs are picked, `--gates=open` a player who has beaten every boss, `--boost=1` one who watches the ad after every run, `--save=1` one who saves the load after every wreck (note N43). `--set=threat.hurt:1,2;big_rate:0.1` tries other numbers without
-  touching the game. `--push=1` holds the wheel all the way forward for the whole run. One row of 14 runs is good to about 3 points of health, a career is mostly luck: play several seeds.
+  touching the game. `--same=1` makes a seed play out the same to the last digit (the dice for looks move the gun a hair otherwise), so two builds can be compared run by run. `--push=1` holds the wheel all the way forward for the whole run. One row of 14 runs is good to about 3 points of health, a career is mostly luck: play several seeds.
   Every RUN line has `road`: the quiet stretches, what the road director brought and when, its breathers. `--set=director.on:0` is a run without it; the numbers are in
   claude/godot-build-status.md. `film.tscn` has `quiet_on` and `quiet_off` (the same lull with and without it) and `look_wreck`.
 - `film.tscn`: films one situation at 10 pictures a second (`--scene=`, `--out=`; `--list` prints the scenes) and prints draw calls and triangles. Needs a display, so on a server run it under `xvfb-run`.
@@ -13,6 +13,8 @@ They play the real run (`probe_run.gd` extends `scripts/run.gd` and only takes n
   does that for every move and cuts the clips the Dev Tool's Enemies tab plays. Run it again and publish the file there after any change to
   how raiders move.
 - `proofs.tscn`: small staged situations that show whether a suspected rule problem is real.
+- `same_car.sh <godot> <an older checkout>`: does the car still look the same? 350 fixed moments (every garage page, every part tried on, every camera, both gunner's views, every trailer and load; stock, half and finished, whole
+  and badly damaged) on both builds, compared as pictures and as numbers. `--numbers` is a minute and needs no screen: run it after any change to the code of the car.
 
 Found with these on Dec 15, 2026: claude/gameplay-audit.md in the project.
 
@@ -65,7 +67,7 @@ Menus: `menus.tscn` takes a picture of every screen between two runs in the same
 need `--store=mock`.
 
 The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
-extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `CarRig.GUN_HIDES`:
+extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `far_side` and `gun_hides` in the car's file, `scripts/cars`:
 run it again after moving a camera in `CFG.gun_cams`), `--arms` measures whether any of his arms is in the door, the rail, the pillar or his head at every aim, `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to
 the nearest target and shoots), `--guncam=1` films from the second view and `--guncam=2` changes view all the time.
 

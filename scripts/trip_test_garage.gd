@@ -41,7 +41,7 @@ func _scraped(n: MeshInstance3D) -> bool:
 # Is everything on this car the way Game.state says? "" or what is not.
 func _agrees(rig: CarRig) -> String:
     var from := float(Game.CFG.damage.close.scuff_at)
-    for z in CarRig.ZONE_NODES:
+    for z in rig.car.zones:
         var off: bool = Game.zone_torn(z)
         for n in rig._zone_pivots(z):
             if n.visible == off: return "%s is %s, but %s is %s" % [z, "torn off" if off else "on the car", n.name, "drawn" if n.visible else "not"]
@@ -50,21 +50,21 @@ func _agrees(rig: CarRig) -> String:
         var hurt := float(Game.state.dmg.get(z, 0.0)) >= from
         if _scraped(skin) != hurt: return "%s at %.2f, scraped: %s" % [z, float(Game.state.dmg.get(z, 0.0)), _scraped(skin)]
         if not hurt and skin.mesh != rig.mesh0.get(skin, skin.mesh): return "%s is whole, but not drawn so" % z
-        if z.begins_with("d"):      # and the body's skin behind the door does not cover the dent
-            var behind := rig.part(String(rig.ZONE_NODES[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
+        if rig.car.zones[z].get("door", false):      # and the body's skin behind the door does not cover the dent
+            var behind := rig.part(String(rig.car.zones[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
             if (behind.mesh != rig.mesh0.get(behind, behind.mesh)) != (Game.zone_state(z) > 0): return "the skin behind %s does not follow its dents" % z
     for z in ["dFL", "dFR", "dRR"]:      # these never open (a hard hit leaves the driver's own a little ajar)
-        var turn: Vector3 = CarRig.ZONE_NODES[z].get("ajar", Vector3.ZERO) if Game.zone_state(z) > 0 else Vector3.ZERO
-        if rig.part(CarRig.ZONE_NODES[z].pivot).rotation.distance_to(turn) > 0.001: return "door %s has moved" % z
+        var turn: Vector3 = rig.car.zones[z].get("ajar", Vector3.ZERO) if Game.zone_state(z) > 0 else Vector3.ZERO
+        if rig.part(rig.car.zones[z].pivot).rotation.distance_to(turn) > 0.001: return "door %s has moved" % z
     if rig.part("Door_RL").visible and rig.part("DoorHole_RL").visible == rig.is_open("Door_RL"): return "the skin behind the back door is %s with the door %s" % ["drawn" if rig.part("DoorHole_RL").visible else "missing", "open" if rig.is_open("Door_RL") else "shut"]
     for z in ["hood", "lid"]:
-        var n := rig.part(CarRig.ZONE_NODES[z].pivot)
-        var up := rig.is_open(CarRig.ZONE_NODES[z].pivot)
-        var ajar: float = CarRig.ZONE_NODES[z].ajar.z if Game.zone_state(z) == 1 else 0.0
+        var n := rig.part(rig.car.zones[z].pivot)
+        var up := rig.is_open(rig.car.zones[z].pivot)
+        var ajar: float = rig.car.zones[z].ajar.z if Game.zone_state(z) == 1 else 0.0
         if not up and n.visible and absf(n.rotation.z - ajar) > 0.002: return "the %s stands %.3f open" % [z, n.rotation.z]
     if rig.part("EngineBay").visible != (Game.zone_torn("hood") or rig.is_open("Hood")): return "the engine bay is %s" % ("drawn" if rig.part("EngineBay").visible else "missing")
-    for k in CarRig.GLASS_NODES:
-        for pane in CarRig.GLASS_NODES[k]:
+    for k in rig.car.panes:
+        for pane in rig.car.panes[k].parts:
             for n in rig.all("Glass_" + pane):
                 if n.visible != (Game.glass_state(k) < 2): return "%s is in state %d, its glass is %s" % [k, Game.glass_state(k), n.visible]
             for n in rig.all("Crack_" + pane):
@@ -92,7 +92,7 @@ func _shown() -> String:
     for step in [["ram", 3], ["gunfire", 4], ["ram_big", 3], ["rear", 6], ["side_rear", 5], ["roadblock", 6], ["fire", 6], ["side_mid_rear", 14], ["ram", 12], ["side_front", 12], ["rear", 16]]:
         for i in range(step[1]): Game.hit(Game.max_health() * 0.03, step[0], "L" if i % 2 == 0 else "R")
         Game.state.health = maxf(Game.max_health() * 0.05, float(Game.state.health))
-        for z in CarRig.ZONE_NODES: seen["%s%d" % [z, Game.zone_state(z)]] = true
+        for z in Game.car().zones: seen["%s%d" % [z, Game.zone_state(z)]] = true
         for tab in ["service", "jobs", "custom"]:
             var rig := await _open(tab)
             for i in range(18): await t.get_tree().process_frame      # (lids take a moment)
@@ -273,7 +273,7 @@ func _tap() -> String:
     var home: Node = t.main.current
     home._place_camera(1.0)
     if not rig.hurt_places(home.cam.global_position).is_empty(): return "a whole car has damaged places"
-    var at: Vector2 = home._on_screen(rig.at(CarRig.PLACE.qR[0]))
+    var at: Vector2 = home._on_screen(rig.at(rig.car.zones.qR.at))
     _touch(at)
     if home.tab != "jobs": return "a tap on a whole car opens Service"
     Game.state.dmg = {"qR": 0.5, "fenL": 1.0}
@@ -294,9 +294,9 @@ func _tap() -> String:
 # Looking never changes anything: to the map and back, out on the road and back, and a save from before.
 # Picking a storage spot opens what it is behind, and only that (note N47): the lid for the trunk, the driver-side back door for the back seat.
 func _stands(rig: CarRig, open: String) -> String:
-    for id in CarRig.LIDS:
-        var want: float = Game.CFG.lids[id].turn.length() if id == open else 0.0
-        var got: float = (rig.part(id).rotation - (CarRig.ZONE_NODES[CarRig.LIDS[id]].ajar if Game.zone_state(CarRig.LIDS[id]) > 0 else Vector3.ZERO)).length()
+    for id in rig.car.lids:
+        var want: float = rig.car.lids[id].turn.length() if id == open else 0.0
+        var got: float = (rig.part(id).rotation - (rig.car.zones[rig.car.lids[id].zone].ajar if Game.zone_state(rig.car.lids[id].zone) > 0 else Vector3.ZERO)).length()
         if rig.is_open(id) != (id == open) or (rig.part(id).visible and absf(got - want) > 0.002): return "%s stands %.2f open, not %.2f" % [id, got, want]
     return _agrees(rig)
 
@@ -350,9 +350,9 @@ func _run() -> String:
             Game.state.dmg[z] = hurt
             rig.show_damage(run, 20.0)
             var skin := rig._zone_skin(z)
-            var behind := rig.part(String(rig.ZONE_NODES[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
+            var behind := rig.part(String(rig.car.zones[z].pivot).replace("Door_", "DoorHole_")) as MeshInstance3D
             if skin.mesh == rig.mesh0[skin] or behind.mesh == rig.mesh0[behind]: return "%s at %.1f has no dents in a run" % [z, hurt]
-            var door := rig.part(rig.ZONE_NODES[z].pivot)
+            var door := rig.part(rig.car.zones[z].pivot)
             var turn := door.rotation
             door.rotation = Vector3.ZERO      # (where a dent leaves it hanging would only add room)
             for s in CarWear.spots(rig, skin, z, Game.zone_state(z)):
@@ -367,7 +367,7 @@ func _run() -> String:
         rig.show_damage(run, 20.0)
         for id in Game.CFG.extras:
             var n := rig.part("Extra_" + id) as MeshInstance3D
-            var gone: bool = zone != "" and (CarExtras.ON_PANEL.get(id, "") == zone or (zone == "lid" and id in CarExtras.LID))
+            var gone: bool = zone != "" and CarExtras.zone_of(rig.car, id) == zone
             if n.is_visible_in_tree() == gone: return "with the %s torn off the %s is %s" % [zone, id, "still there" if gone else "gone"]
             if gone: continue
             var hold := _held_by(rig, n)

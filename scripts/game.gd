@@ -493,25 +493,13 @@ var CFG := {
                 "brake_lamps": {"at": [-3.68, 1.15, 0.95], "size": [0.34, 0.2]}, "wreck": {"brake": 9.0, "aside": 0.8, "sound": "crash"}}}},
     # ---- visible damage (a proposal, see the overview). Every hit lowers health as before AND lands on zones of the car.
     # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
-    # what swings open in the garage, as in the Dev Tool: how far (radians on its hinge), seconds to open and to shut; a door also goes past its stop and jumps when it slams.
-    # "stay" = how long the one you have just loaded something into stays open, so you see it in there
-    "lids": {"Hood": {"turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
-        "Door_RL": {"turn": Vector3(0, -PI / 3.0, 0), "secs": 0.9, "shut": 0.72, "over": 0.8, "bounce": 0.035}, "stay": 1.1,
-        "dome": {"at": Vector3(-0.35, 1.3, -0.5), "turn": Vector3(-38, 90, 0), "color": "ffe2b0", "energy": 3.2, "angle": 62.0, "range": 1.7}},      # the cabin light that comes on with the back door
+    # Which zones and panes a car has, how much each takes and what it looks like is in the car's file (scripts/cars).
+    "lid_stays": 1.1,      # seconds the trunk or the back door stays open in the garage after you have loaded something into it, so you see it in there
     "damage": {
         "dent_at": 0.4, "tear_at": 1.0, "crack_at": 0.45,
         "hud_worn": 0.7,            # between dented and torn: the HUD's car picture turns that stretch orange (yellow from dent_at, red at tear_at)
-        "zones": {      # hp = how much health-damage aimed at this zone takes it from new to torn off / ripped
-            "bumpF": {"name": "Front bumper", "hp": 34.0, "bolt_on": true}, "hood": {"name": "Hood", "hp": 30.0, "bolt_on": true},
-            "fenL": {"name": "Driver fender", "hp": 26.0, "bolt_on": true}, "fenR": {"name": "Gun-side fender", "hp": 26.0, "bolt_on": true},
-            "lid": {"name": "Trunk lid", "hp": 26.0, "bolt_on": true}, "bumpR": {"name": "Rear bumper", "hp": 30.0, "bolt_on": true},
-            "dFL": {"name": "Driver front door", "hp": 30.0, "bolt_on": false}, "dRL": {"name": "Driver rear door", "hp": 30.0, "bolt_on": false},
-            "dFR": {"name": "Gun-side front door", "hp": 30.0, "bolt_on": false}, "dRR": {"name": "Gun-side rear door", "hp": 30.0, "bolt_on": false},
-            "qL": {"name": "Driver rear quarter", "hp": 30.0, "bolt_on": false}, "qR": {"name": "Gun-side rear quarter", "hp": 30.0, "bolt_on": false},
-            "roof": {"name": "Roof", "hp": 40.0, "bolt_on": false}},
-        "glass": {"ws": {"name": "Windshield", "hp": 26.0}, "rw": {"name": "Back glass", "hp": 22.0},
-            "dw": {"name": "Driver windows", "hp": 18.0}, "gw": {"name": "Gun window", "hp": 22.0}},
         # where each kind of hit lands: [zone, share of the hit]. "?" becomes L or R for the side the hit came from. "glass": [pane, share].
+        # A car without one of these zones says in its file which one takes its hits ("instead").
         "sources": {
             "ram": {"zones": [["bumpF", 0.75], ["hood", 0.25]], "glass": ["ws", 0.08]},
             "ram_big": {"zones": [["bumpF", 0.55], ["hood", 0.45]], "glass": ["ws", 0.3]},
@@ -575,7 +563,6 @@ var CFG := {
     "stances": [{"name": "Lowered", "radius": 0.34, "width": 0.27, "body": -0.06, "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "radius": 0.36, "width": 0.26, "body": 0.0, "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
         {"name": "Lifted", "radius": 0.41, "width": 0.32, "body": 0.17, "steer": 0.93, "shoulder": 0.94, "note": "Barely slows on the shoulder, slower steering"}],
-    "roof_sign_lift": [0.0, 0.0, 0.17, 0.045, 0.095],
     # where things sit on the car, in car space (x forward, y up, z toward the gun side), from the Dev Tool's rig notes
     "rig": {"window_drop": 0.37},
     # the cockpit from the driver's seat (scripts/run_cabin.gd)
@@ -623,12 +610,13 @@ var CFG := {
     "guide": GuideCfg.DATA.duplicate(true),      # a new player's guided start (note N51)
     "messages": MessagesCfg.DATA.duplicate(true),
     # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; hour: how low the sun, how warm, toward what color;
-    # lamp: a light on its face, and where its headlights are; hero: the car, degrees turned from facing you, nose up, leaning, metres off the road, how it bobs (metres, pace), how fast its wheels spin, the gun's swing; slow: how fast the road creeps by, m/s, and for how many metres
-    # before it starts again; eye and at: the camera and what it looks at, from the car in metres; chasers: the dead, those in front only as arms from below [aside, behind the camera's side of it, move, 1 = a big one, turned, up]; fetch: what the garage needs, loaded behind the title
+    # lamp: a light on its face; hero: the car, degrees turned from facing you, nose up, leaning, metres off the road, how it bobs (metres, pace), how fast its wheels spin, the gun's swing; slow: how fast the road creeps by, m/s, and for how many metres
+    # before it starts again; chasers: the dead, those in front only as arms from below [aside, behind the camera's side of it, move, 1 = a big one, turned, up]; fetch: what the garage needs, loaded behind the title.
+    # Where the camera stands, what it looks at and where the headlights are is in the car's file ("title")
     "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.55, "warm": 0.75, "tone": "ff7a30"}, "lane": 0.0, "drift": 0.35, "dead": 212,
         "hero": {"yaw": 0.0, "rock": [0.7, 0.012], "wheels": 9.0, "gun": 50.0}, "slow": 0.7, "room": 45.0,
-        "eye": [-2.35, 1.25, 4.75], "at": [0.02, 1.52, 1.2], "roll": -8.0, "fov": 49.0,
-        "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6, "heads": [-0.80, -0.56, 0.56, 0.80], "high": 0.70, "ahead": -2.70}, "fade": 0.45, "chase_pace": 0.35,
+        "roll": -8.0, "fov": 49.0,
+        "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6}, "fade": 0.45, "chase_pace": 0.35,
         "chasers": [[-1.92, 3.28, "hang", 0, 2.7, -1.14], [-0.85, 3.70, "hang", 0, 3.5, -1.24], [4.4, -28.0, "run", 0, 0.1, 0.0], [5.6, -34.0, "run", 1, 0.0, 0.0]],
         "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"],
         "early": ["res://scripts/title_drive.gd"]},      # read while the studio's intro plays
@@ -838,6 +826,9 @@ func _ready() -> void:
     if not load_game():
         new_game(start_town, false, OS.get_cmdline_user_args().is_empty())      # (a test switch: not a player)
     gates_changed()
+
+# ---------- the car you drive (note N58): its file, scripts/cars. Everything about it that another car would have otherwise is in there
+func car() -> Dictionary: return Cars.of(String(state.get("car", Cars.FIRST)))
 
 # ---------- derived numbers
 func part(slot: String) -> Dictionary:      # the part fitted in a slot
@@ -1197,14 +1188,11 @@ func trip_mpm(trip: Dictionary) -> float: return float(CFG.world_speed) * trip_s
 
 # What the car looks like right now, for CarRig: which part is fitted in each slot and what is on board.
 func look() -> Dictionary:
-    var trunk = slot_job("trunk")
-    var seat = slot_job("seat")
-    var seat_kind := ""
-    if seat != null:
-        seat_kind = "item" if seat.person == "" else String(seat.person)
+    var load := {}      # cargo spot -> what lies or sits there
+    for j in state.cargo: if j.slot != "trailer": load[j.slot] = "item" if j.person == "" else String(j.person)
     return {"front": fitted("front"), "plate": fitted("plate"), "win": fitted("win"), "roof": fitted("roof"), "engine": fitted("engine") + 1,
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
-        "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "trunk": "Crate" if trunk != null else "", "seat": seat_kind,
+        "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "load": load,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
         "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1, "rocket": fitted("rocket"), "warhead": fitted("warhead")}
 
@@ -1212,7 +1200,9 @@ func look() -> Dictionary:
 func zone_state(z: String) -> int:      # 0 fine, 1 dented, 2 torn off (bolt-on parts) or ripped (welded panels)
     var d := float(state.dmg.get(z, 0.0))
     return 2 if d >= float(CFG.damage.tear_at) else (1 if d >= float(CFG.damage.dent_at) else 0)
-func zone_torn(z: String) -> bool: return zone_state(z) == 2 and bool(CFG.damage.zones[z].bolt_on)
+func zone_torn(z: String) -> bool: return zone_state(z) == 2 and bool(car().zones.get(z, {}).get("bolt_on", false))
+# The zone that takes the hits meant for this one: itself, or on a car that does not have it the one its file names. "" = nothing takes them.
+func zone_here(z: String) -> String: return z if car().zones.has(z) else String(car().get("instead", {}).get(z, ""))
 func glass_state(k: String) -> int:      # 0 fine, 1 cracked, 2 shattered
     var d := float(state.glass.get(k, 0.0))
     return 2 if d >= 1.0 else (1 if d >= float(CFG.damage.crack_at) else 0)
@@ -1234,32 +1224,36 @@ func ram_factor() -> float:              # a torn-off front end protects nothing
 func hit(amount: float, source: String, side := "L") -> Array:
     state.health = float(state.health) - amount
     var D: Dictionary = CFG.damage
+    var C := car()
     var src: Dictionary = D.sources.get(source, {})
     var changes := []
     for zs in src.get("zones", []):
-        var z: String = String(zs[0]).replace("?", side)
+        var z := zone_here(String(zs[0]).replace("?", side))
+        if z == "": continue
         var before := zone_state(z)
         var shield := 1.0 - (float(D.plate_shield) * fitted("plate") if D.plated.has(z) else 0.0)
-        state.dmg[z] = minf(1.0, float(state.dmg.get(z, 0.0)) + amount * float(zs[1]) * shield / float(D.zones[z].hp))
+        state.dmg[z] = minf(1.0, float(state.dmg.get(z, 0.0)) + amount * float(zs[1]) * shield / float(C.zones[z].hp))
         if zone_state(z) != before:
             changes.append({"zone": z, "state": zone_state(z)})
     if src.has("glass"):
         var k: String = src.glass[0]
         if k == "side":
             k = "dw" if side == "L" else "gw"
-        var gb := glass_state(k)
-        state.glass[k] = minf(1.0, float(state.glass.get(k, 0.0)) + amount * float(src.glass[1]) * float(part("win").grab) / float(D.glass[k].hp))
-        if glass_state(k) != gb:
-            changes.append({"glass": k, "state": glass_state(k)})
+        if C.panes.has(k):
+            var gb := glass_state(k)
+            state.glass[k] = minf(1.0, float(state.glass.get(k, 0.0)) + amount * float(src.glass[1]) * float(part("win").grab) / float(C.panes[k].hp))
+            if glass_state(k) != gb:
+                changes.append({"glass": k, "state": glass_state(k)})
     if src.get("holes", false):
         state.holed = true
     return changes
 
 func wreck_damage() -> void:            # what a wreck leaves the car looking like
-    for z in CFG.damage.wreck.zones:
-        state.dmg[z] = maxf(float(state.dmg.get(z, 0.0)), float(CFG.damage.wreck.zones[z]))
+    for of in CFG.damage.wreck.zones:
+        var z := zone_here(of)
+        if z != "": state.dmg[z] = maxf(float(state.dmg.get(z, 0.0)), float(CFG.damage.wreck.zones[of]))
     for k in CFG.damage.wreck.glass:
-        state.glass[k] = maxf(float(state.glass.get(k, 0.0)), float(CFG.damage.wreck.glass[k]))
+        if car().panes.has(k): state.glass[k] = maxf(float(state.glass.get(k, 0.0)), float(CFG.damage.wreck.glass[k]))
     state.holed = true
 
 # A short list of what is wrong with the body, for the garage and the run summary.
@@ -1267,10 +1261,11 @@ func damage_report() -> Array:
     var torn := []
     var ripped := 0
     var dented := 0
-    for z in CFG.damage.zones:
+    var C := car()
+    for z in C.zones:
         match zone_state(z):
             2:
-                if bool(CFG.damage.zones[z].bolt_on): torn.append(String(CFG.damage.zones[z].name).to_lower())
+                if bool(C.zones[z].bolt_on): torn.append(String(C.zones[z].name).to_lower())
                 else: ripped += 1
             1: dented += 1
     var out := []
@@ -1278,9 +1273,9 @@ func damage_report() -> Array:
     if ripped > 0: out.append("%d panel%s ripped" % [ripped, "" if ripped == 1 else "s"])
     if dented > 0: out.append("%d dented" % dented)
     var broken := []
-    for k in CFG.damage.glass:
+    for k in C.panes:
         if glass_state(k) > 0:
-            broken.append("%s %s" % [String(CFG.damage.glass[k].name).to_lower(), "cracked" if glass_state(k) == 1 else "shattered"])
+            broken.append("%s %s" % [String(C.panes[k].name).to_lower(), "cracked" if glass_state(k) == 1 else "shattered"])
     if not broken.is_empty(): out.append(", ".join(broken))
     return out
 

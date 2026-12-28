@@ -239,7 +239,7 @@ func _turn() -> String:
     t.main.go("garage")
     await t._frames(3)
     var g = t.main.current
-    var jobs: Array = g.SPOTS.filter(func(s): return s[4] == "jobs")
+    var jobs: Array = g.spots.filter(func(s): return s[4] == "jobs")
     var behind := 0
     for open in g.ORDER:
         g.open_tab("jobs")

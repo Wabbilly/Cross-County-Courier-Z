@@ -31,8 +31,10 @@ static func short(slot: String, i: int) -> String:
 
 # The cut-out picture of a part, or null for the ones with no model (they hang as a tag with their number on it).
 static func picture(slot: String, i: int) -> Texture2D:
-    var path := "res://assets/ui/parts/%s_%d.webp" % [slot, i]
-    return load(path) if ResourceLoader.exists(path) else null
+    for from in [String(Game.car().pictures), "res://assets/ui/parts/"]:      # (the car's own first: a part may look different on it)
+        var path := "%s%s_%d.webp" % [from, slot, i]
+        if ResourceLoader.exists(path): return load(path)
+    return null
 
 # The one number that says what this part is, for its tag: [number, unit].
 static func number(slot: String, i: int) -> Array:

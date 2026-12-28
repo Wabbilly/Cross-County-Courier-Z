@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
-"""Traces the side view of the game's car into data/hud_car.json, for the run HUD's damage picture.
+"""Traces the side view of a car into its hud_car.json, for the run HUD's damage picture.
 
     pip install trimesh opencv-python-headless numpy
-    python3 tools/hud/make_hud_car.py
+    python3 tools/hud/make_hud_car.py [muscle] [--cuts=-0.995,0.945] [--glass=pl]
 
-It loads assets/car/road_runner_z.glb, leaves out everything car_rig.json starts hidden (plus the crew, the
+It loads the model in assets/cars/<car>, leaves out everything car_rig.json starts hidden (plus the crew, the
 tow hitch and effects), draws the car from the gun side onto a mask and traces three zones (rear, cabin,
-front), the gun, the gun-side window and the wheels. Units in the JSON: 20 per metre, y down, nose to the right.
-Re-run it whenever the car model changes shape.
+front), the gun, the gun-side window and the wheels. cuts = where along the car (metres) the cabin begins and
+ends, glass = the pane of car_rig.json's "win" that is the window on the gun side ("" for none).
+Units in the JSON: 20 per metre, y down, nose to the right. Re-run it whenever the car model changes shape.
 """
-import json, re, os
+import glob, json, re, os, sys
 import numpy as np, cv2, trimesh
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-CAR = os.path.join(ROOT, "assets", "car")
+CAR = os.path.join(ROOT, "assets", "cars", ([a for a in sys.argv[1:] if not a.startswith("--")] + ["muscle"])[0])
+opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
+CUTS = [float(c) for c in opts.get("cuts", "-0.995,0.945").split(",")]
+GLASS = opts.get("glass", "pl")
 rig = json.load(open(os.path.join(CAR, "car_rig.json")))
 hidden = set(rig["hidden"])
-sc = trimesh.load(os.path.join(CAR, "road_runner_z.glb"))
+sc = trimesh.load(glob.glob(os.path.join(CAR, "*.glb"))[0])
 g = sc.graph
 par = g.transforms.parents
 SKIP = ("Flash_", "FX_", "Window_", "Crew_", "Seat_Gunner", "Steering_Wheel", "Shifter", "Boost_Button", "TowHitch")
@@ -81,14 +85,14 @@ def zone(xa, xb, eps=2.4):
     cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     return [pts_of(c, eps) for c in cs if cv2.contourArea(c) > 400]
 
-out = {"rear": zone(-3.3, -1.02), "cabin": zone(-0.97, 0.92), "front": zone(0.97, 3.0)}
+out = {"rear": zone(-3.3, CUTS[0] - 0.025), "cabin": zone(CUTS[0] + 0.025, CUTS[1] - 0.025), "front": zone(CUTS[1] + 0.025, 3.0)}      # (5 cm of nothing between them)
 gs, _ = cv2.findContours(cv2.morphologyEx(gun, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 out["gun"] = [pts_of(c, 2.0) for c in gs if cv2.contourArea(c) > 300]
-out["glass"] = [[[round((p[0] + LEFT) * SC, 1), round((TOP - p[1]) * SC, 1)] for p in rig["win"]["pl"]["p"]]]
+out["glass"] = [[[round((p[0] + LEFT) * SC, 1), round((TOP - p[1]) * SC, 1)] for p in rig["win"][GLASS]["p"]]] if GLASS else []
 out["wheels"] = [[round((x + LEFT) * SC, 1), round((TOP - y) * SC, 1), round(r * SC, 1)] for x, y, r in wheels]
 ys, xs = np.nonzero(solid)
 out["w"] = round((xs.max() / S + X0 + LEFT) * SC + 0.6, 1)
 out["h"] = round(TOP * SC + 0.4, 1)
-path = os.path.join(ROOT, "data", "hud_car.json")
+path = os.path.join(CAR, "hud_car.json")
 json.dump(out, open(path, "w"), separators=(",", ":"))
 print("wrote", os.path.normpath(path), {k: (sum(len(p) for p in v) if k not in ("wheels", "w", "h") else v) for k, v in out.items()})

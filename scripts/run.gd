@@ -816,7 +816,7 @@ func _hurt(amount: float, source: String, side: float) -> void:
     for c in changes:
         if c.has("zone") and Game.zone_torn(c.zone):
             Sfx.play("panel_tear", 0.08, 0.2)
-            _say("%s TORN OFF" % String(Game.CFG.damage.zones[c.zone].name).to_upper(), 1.8)
+            _say("%s TORN OFF" % String(Game.car().zones[c.zone].name).to_upper(), 1.8)
         elif c.has("glass"):
             Sfx.play("glass_shatter" if int(c.state) == 2 else "glass_crack", 0.08, 0.2)
 
@@ -1035,9 +1035,9 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             rig.apply()
         if a.begins_with("--seat="):     # --seat=armed | helpless  put a passenger on the back seat
             var l: Dictionary = Game.look()
-            l.seat = a.trim_prefix("--seat=")
+            l.load.seat = a.trim_prefix("--seat=")
             rig.apply(l)
-            armed_seat = l.seat == "armed"
+            armed_seat = l.load.seat == "armed"
         if a.begins_with("--spawn="):    # --spawn=L:4  small zombies about to reach that side of the car
             var sp := a.trim_prefix("--spawn=").split(":")
             for i in range(int(sp[1])):

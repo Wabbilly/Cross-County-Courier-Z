@@ -32,7 +32,7 @@ func _run(args: PackedStringArray) -> void:
     sun.rotation = Vector3(-0.9, 0.7, 0)
     world.add_child(sun)
     var look := {"front": 0, "plate": 0, "win": 0, "roof": 0, "engine": 1, "fuel": 0, "rim": 1, "stance": 1, "paint": "#3d7fbf", "livery": "",
-        "trunk": "", "seat": "", "driver_handgun": true, "gunner_handgun": false, "gloves": false, "shades": false}
+        "load": {}, "driver_handgun": true, "gunner_handgun": false, "gloves": false, "shades": false}
     var rig: Node3D = load("res://scripts/car_rig.gd").new()      # loaded here, not named as a type: the game scripts need the autoloads, which a -s script compiles before
     world.add_child(rig)
     rig.apply(look)

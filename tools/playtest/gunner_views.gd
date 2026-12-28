@@ -5,7 +5,7 @@ extends Node
 #   --styles=shoulder,seat   --aims=fwd,half,side,back   --aimat=-0.4 (any one angle)   --up=0.2 (how high the gun points)   --tag=x   --nohud
 #   --fit=front:3,win:3  --glass=1|2  --dents=0.6|1  --extras=spare,horns  --livery=Taxi  --dry (out of ammo)  --arms [--turns] (no picture: is any of his arms in the door, the rail or the pillar, at every aim)  --fire  --road=FLG:ABQ --at=0.3
 #   --film   the gun swung all the way round and back      --cost   what the draw calls go to
-#   --probe  which parts of the car a view never shows, for CarRig.GUN_HIDES      --pick=x,y;x,y   which part is at that spot of the picture
+#   --probe  which parts of the car a view never shows, for "far_side" and "gun_hides" in the car's file      --pick=x,y;x,y   which part is at that spot of the picture
 var run
 var out := "/tmp/g"
 var styles := PackedStringArray(["shoulder", "seat"])
@@ -71,8 +71,8 @@ func _go() -> void:
         for i in range(1, int(pair.get_slice(":", 1)) + 1): Game.buy_part(pair.get_slice(":", 0), i)
     Game.state.cash = 500.0
     for arg in OS.get_cmdline_user_args():      # --glass=1 cracked, 2 gone;  --dents=0.6 (dented) or 1 (torn off);  --extras=spare,horns;  --livery=taxi
-        if arg.begins_with("--glass="): for k in Game.CFG.damage.glass: Game.state.glass[k] = [0.0, 0.7, 1.0][int(arg.trim_prefix("--glass="))]
-        if arg.begins_with("--dents="): for k in Game.CFG.damage.zones: Game.state.dmg[k] = float(arg.trim_prefix("--dents="))
+        if arg.begins_with("--glass="): for k in Game.car().panes: Game.state.glass[k] = [0.0, 0.7, 1.0][int(arg.trim_prefix("--glass="))]
+        if arg.begins_with("--dents="): for k in Game.car().zones: Game.state.dmg[k] = float(arg.trim_prefix("--dents="))
         if arg.begins_with("--extras="): Game.state.extras_on = Array(arg.trim_prefix("--extras=").split(","))
         if arg.begins_with("--livery="): Game.state.livery = arg.trim_prefix("--livery=")
     var ends := road.split(":")

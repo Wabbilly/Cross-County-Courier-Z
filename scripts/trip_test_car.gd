@@ -225,7 +225,7 @@ func _extras() -> String:
         var tm: TriangleMesh = other.mesh.generate_triangle_mesh()
         for p in mine.horns[1]:
             if absf(p.z) < 0.16: continue
-            for way in [Vector3(0, -0.025, 0), -CarExtras.NOSE_OUT * 0.025, Vector3(-0.025, 0, 0)]:
+            for way in [Vector3(0, -0.025, 0), -rig.car.extras.horns.lip_out * 0.025, Vector3(-0.025, 0, 0)]:
                 if not tm.intersect_segment(x * p, x * (p + way)).is_empty(): return "a horn all but lies on %s at %s" % [other.name, p]
     # the driver sees the road over them, and the bumper camera does not see them at all
     if (horns.layers & CarRig.ON_NOSE) != 0: return "the horns are in the bumper camera's picture"
@@ -266,7 +266,7 @@ func _trailer() -> String:
     await t._frames(3)
     t.main.current.sel = "trailer"
     t.main.current._look_at_tab()
-    if t.main.current.goal.focus != t.main.current.VIEWS.trailer[3]: return "trailer: the garage does not look at the trailer when its spot is open"
+    if t.main.current.goal.focus != t.main.current.rig.car.garage.views.trailer[3]: return "trailer: the garage does not look at the trailer when its spot is open"
     Game.state.cargo = []
     t.main.current.refresh()
     await t._frames(2)

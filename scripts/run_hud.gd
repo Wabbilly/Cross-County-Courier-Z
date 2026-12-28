@@ -8,7 +8,7 @@ extends Control
 #           steering wheel (driver) or spade grips (gunner) to drag. The wheel steers sideways, goes faster pushed forward and brakes pulled back.
 # It is laid out for a 390 wide screen and reads everything live from the run (scripts/run.gd) and Game.
 # Touches are tracked one finger at a time, so one thumb can hold FIRE while the other steers.
-# The picture of the car is data/hud_car.json, traced from the real model by tools/hud/make_hud_car.py.
+# The picture of the car is traced from its model by tools/hud/make_hud_car.py; which one, and which zones each stretch of it stands for, is in the car's file ("hud").
 
 const CREAM := Color("f4eedd")
 const CHROME := Color("c9ccd1")
@@ -30,12 +30,11 @@ const CAP_OLIVE := Color("55622c")
 const ROUND := Color("f5d547")      # the ammo can's own yellow
 # trailer lamp: health share -> colour, read top to bottom (it flashes below CFG.hud.trailer_flash)
 const TRAILER_SCALE := [[1.0, "7bc47f"], [0.85, "a6cf6a"], [0.7, "d4d455"], [0.55, "f2c230"], [0.4, "f29a2c"], [0.25, "e8612c"], [0.1, "b3261e"]]
-const ZONES := {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dRL", "dFR", "dRR", "roof"], "rear": ["qL", "qR", "lid", "bumpR"]}
 
 var run                              # the run screen (scripts/run.gd)
 var font: Font
 var bold: Font
-var car := {}                        # zone name -> Array of PackedVector2Array, plus "wheels", "w", "h"
+var car := {}                        # its picture: zone name -> Array of PackedVector2Array, plus "wheels", "w", "h", and "zones"
 var touches := {}                    # finger index -> {"w": widget, "p0": where it went down, "p": where it is}
 var down := {}                       # widget -> true while it is held (drawn pressed in)
 var safe_top := 0.0
@@ -60,7 +59,8 @@ func setup(r) -> void:
     safe_bottom = edges.y
 
 func _load_car() -> void:
-    var f := FileAccess.open("res://data/hud_car.json", FileAccess.READ)
+    car.zones = Game.car().hud.zones
+    var f := FileAccess.open(String(Game.car().hud.file), FileAccess.READ)
     if f == null:
         return
     var d = JSON.parse_string(f.get_as_text())
@@ -472,7 +472,7 @@ func _pump(c: Vector2, col: Color) -> void:      # a small gas pump, about 10 wi
 func zone_look(zone: String) -> Dictionary:
     var worst := 0.0
     var gone := false
-    for z in ZONES[zone]:
+    for z in car.zones[zone]:
         worst = maxf(worst, float(Game.state.dmg.get(z, 0.0)))
         if Game.zone_torn(z):
             gone = true

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Dev Tool's copy of what is in the car file: data/assets.json and the textures in assets/tex/.
 
-  python3 dev_tool_assets.py ../../assets/car/road_runner_z.glb ../../assets/car/car_rig.json <out folder>
+  python3 dev_tool_assets.py ../../assets/cars/muscle/road_runner_z.glb ../../assets/cars/muscle/car_rig.json <out folder>
 
 Run it after every car re-export, then publish data/assets.json and the textures that changed to the Dev Tool artifact.
 """

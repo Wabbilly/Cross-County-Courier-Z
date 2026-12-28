@@ -1,13 +1,15 @@
 # Car pipeline: Dev Tool garage to the game's car
 
+This is the muscle car. Every car has a folder of its own in `assets/cars` and a file of its own in `scripts/cars`: claude/new-car-playbook.md, "How a car's file works".
+
 The car is built from code in the Dev Tool's Garage tab (`garage.html`, three.js r128). These three scripts turn
-that page into `assets/car/road_runner_z.glb` plus `assets/car/car_rig.json`.
+that page into `assets/cars/muscle/road_runner_z.glb` plus `assets/cars/muscle/car_rig.json`.
 
 ```
 npm i three@0.128.0                                   # three.js and its GLTFExporter, loaded from disk
 python3 mkpage.py path/to/garage.html                 # local copy of the page that exposes its internals
 python3 export_car.py                                 # headless Chrome (Playwright) -> raw_car.glb, raw_meta.json
-python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/car/road_runner_z.glb ../../assets/car/car_rig.json --report
+python3 optimize_car.py raw_car.glb raw_meta.json ../../assets/cars/muscle/road_runner_z.glb ../../assets/cars/muscle/car_rig.json --report
 ```
 
 Needs: Python 3 with `numpy`, `pillow`, `meshoptimizer` and `playwright` (with Chrome), and Node for the `three` package.
@@ -55,7 +57,7 @@ The pegboard pictures of these guns and of the front ends come from `tools/menu_
 
 Machine guns: one model a tier, `Gun_T1` to `Gun_T4` on `Gun_Pitch` and their covers `Gun_T1_Cover` to `Gun_T4_Cover` on `Gun_FeedCover`. `Gun_Pitch` itself has only what they share:
 the two grips, the bar between them and the cradle. Ammo boxes hang ahead of x 0.035 and above y -0.034, or they sink into the rail and the door when the gun swings round; tops stay under y 0.09,
-out of the gunner's eyes' way. Each muzzle (`MGTIP` in the page) is also `CarRig.MG_TIP`. The trip test (`--only=car_guns`, `--only=fight_views`) checks all of it. Their paint (`mgTan`, `mgBand`,
+out of the gunner's eyes' way. Each muzzle (`MGTIP` in the page) is also `gun.tip` in the car's file (`scripts/cars`). The trip test (`--only=car_guns`, `--only=fight_views`) checks all of it. Their paint (`mgTan`, `mgBand`,
 `mgDark`, `mgRed`) is stored the way it should look, like the crew's. Pegboard pictures: `tools/menu_art/part_pictures.gd`.
 
 The cockpit (`Cabin_*`) is exported hidden and switched on by `scripts/car_rig.gd` on the driver's render layer. The gauge faces are one

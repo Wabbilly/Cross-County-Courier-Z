@@ -12,10 +12,13 @@ The launcher only re-downloads when `build.txt` changes, so write a new stamp in
 that should reach the Mac. The Godot version the launcher fetches is pinned in `tools/godot-version.txt`.
 
 ## What is here
-- `assets/car/road_runner_z.glb`: the car from the Dev Tool garage, with every moving, swappable and breakable part as a
+- `assets/cars/muscle/road_runner_z.glb`: the car from the Dev Tool garage, with every moving, swappable and breakable part as a
   named node, optimized for phones (about 98,900 triangles in the whole file, about 47,400 on a stock build, 4.8 MB).
-  `assets/car/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
+  `assets/cars/muscle/car_rig.json` lists what starts hidden, the hinge points and the breakable parts. `tools/car_pipeline/`
   rebuilds both from the Dev Tool's garage page. `scripts/car_rig.gd` shows and hides parts to match the save.
+- `scripts/cars/`: one file per car with everything the game knows about that car and no other (note N58): its parts and which camera sees them, its
+  cargo spots, damage zones, guns, where things are bolted on, the garage's cameras. `Game.car()` is the file of the car you drive, `scripts/cars/cars.gd`
+  the list of all of them. No other script holds a number of a car. How to add one: claude/new-car-playbook.md in the project.
 - Garage (home): the car in 3D. Drag to spin it. Tap Trunk, Back seat or Hitch to load a job from this
   depot's board. Tap Armor, Gun, Rockets, Engine, Wheels or Crew for parts: 20 slots that each climb on their own (the next
   part needs only the one before it in that slot; warheads and racks also need a launcher). Everything bought stays owned and refits for free; "Parts you own"
@@ -37,7 +40,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   The thin red line under the bar is the car's health. A screen edge glows red when the car is hit from that side.
   On a Mac: mouse drag on the wheel steers, arrow keys or WASD steer, speed up and brake, Space fires, Shift or B boosts,
   R fires a rocket, Tab or G swaps seats, V changes the view, P or Esc pauses.
-  The car picture is `data/hud_car.json`, traced from the car model by `tools/hud/make_hud_car.py`.
+  The car picture is `assets/cars/muscle/hud_car.json`, traced from the car model by `tools/hud/make_hud_car.py`.
 - A trip is one run past every depot on its way. Each depot has an exit lane on the gun side: steer into it to stop there,
   or stay left and drive on (`scripts/run_exits.gd`; the card about the depot ahead is `run_exit_card.gd`). The depot where
   a load is due is always a stop. `run_ramp_drive.gd` films the car coming down the on-ramp and going up the exit, and
@@ -52,13 +55,13 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   front of some clear the way when they are shot, and nothing says so. `run.hazards.blast()` does the same for anything else that blows up. The models
   come from `tools/scenery_pipeline/models_road.py`; `tools/playtest/hazards.tscn` takes a picture of each.
 - Rockets (note N57; `scripts/run_rockets.gd`, what can be bought is `CFG.slots.rocket`, `.warhead` and `.rack`, every other number `scripts/rockets_cfg.gd`): four
-  launchers bolted under the nose (`scripts/rocket_rig.gd` builds them, and says where on the car they hang), three warheads, three racks. One tap throws everything the
+  launchers bolted under the nose (`scripts/rocket_rig.gd` builds them, the car's file says where they hang), three warheads, three racks. One tap throws everything the
   launcher holds down the lane. It goes off at the first wreck, roadblock, fuel or raider, or a little inside the first zombies, and a yellow ring shows where that is. The
   button is `scripts/run_hud_rocket.gd`. A blast never hurts the car. What anything that blows up looks like is `scripts/run_blast.gd` (`run.blast.boom()`, all of it one draw call).
 - Packs (`scripts/run_packs.gd`, `CFG.packs`): 26 to 90 zombies right across the road, only for who has a launcher and a shot for it, smaller on a slow phone. When a blast
   takes many at once five are limp bodies with physics and the rest play recorded falls (`tools/people_pipeline/bake_falls.gd`). `tools/playtest/rockets.tscn` films all of
   this and prints what it costs.
-- Damage you can see: every hit lands on a zone of the body (`CFG.damage` in `scripts/game.gd`). Panels dent, bolt-on
+- Damage you can see: every hit lands on a zone of the body (`CFG.damage` in `scripts/game.gd`, the zones are in the car's file). Panels dent, bolt-on
   parts (bumpers, hood, trunk lid, front fenders) tear off and tumble away, welded ones (doors, rear quarters, roof)
   dent and rip but stay on, glass cracks and shatters, and a tired car picks up bullet holes, soot and engine smoke.
   `scripts/car_rig.gd` (`show_damage`) draws it; `scripts/debris.gd` is a part flying off. Service puts it back.
@@ -78,7 +81,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - The driver's view (the last camera, `"on_car": "cabin"`): the cockpit is the `Cabin_*` nodes of the car file, drawn on their own render
   layer so no other view pays for them. `scripts/run_cabin.gd` (numbers in `CFG.cabin`) runs the needles, the mirror (a small picture of
   the road behind, drawn every second frame, `mirror.every` 0 turns it off), the wipers, blood on the glass, the swinging tags, his head,
-  and which cracks, splinters, holes and shutters show. `CarRig.CABIN_HIDES` lists what he does not see. Markers for what is behind stand
+  and which cracks, splinters, holes and shutters show. What he does not see is listed in the car's file (`parts.cabin_hides`). Markers for what is behind stand
   over the mirror.
 - Guns (`scripts/run_guns.gd`): every gun on the car in a run. Headlight guns are an upgrade (slot `headgun`, T1 to T4, numbers in
   `CFG.slots.headgun` and `CFG.headgun`): one beside the inside edge of each pair of lamps, behind a door in the grille. Hold FIRE and

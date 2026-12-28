@@ -6,7 +6,7 @@ extends Node3D
 # Metres; the car stands on 0, 0, 0 with its nose toward -z and the gun side toward +x.
 # Passes: beauty (dusk light), key, rim, fill (one lamp at a time, white), flat (paint colours without light), id (which part is what), normal, depth.
 
-const LOOK := {"front": 0, "plate": 0, "win": 0, "roof": 0, "engine": 1, "fuel": 0, "rim": 1, "stance": 1, "paint": "", "livery": "", "trunk": "", "seat": "",
+const LOOK := {"front": 0, "plate": 0, "win": 0, "roof": 0, "engine": 1, "fuel": 0, "rim": 1, "stance": 1, "paint": "", "livery": "", "load": {},
     "driver_handgun": false, "gunner_handgun": false, "gloves": false, "shades": false, "gun": 2, "headgun": 0}
 
 var rig: CarRig

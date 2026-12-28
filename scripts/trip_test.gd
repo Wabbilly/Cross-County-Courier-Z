@@ -74,6 +74,7 @@ func _go() -> void:
             var name: String = a.trim_prefix("--only=")
             _open_gates()
             if name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
+            elif name.begins_with("cars_"): error = await _check_cars(name.trim_prefix("cars_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("hazards_"): error = await _check_hazards(name.trim_prefix("hazards_"))
@@ -129,6 +130,7 @@ func _go() -> void:
     if error == "": error = await _check_cams()
     if error == "": error = await _check_cabin()
     if error == "": error = await _check_car()
+    if error == "": error = await _check_cars()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_push()
@@ -335,13 +337,13 @@ func _check_tabs() -> String:
                 g._place_tags()
                 turns += 1
                 var shown := []
-                for s in g.SPOTS:
+                for s in g.spots:
                     if not g.pins.has(s[0]) or not g.pins[s[0]].visible:
                         continue
                     if s[4] != t[0]:
                         return "the %s tag shows on the %s tab" % [s[1], t[1]]
                     shown.append(Rect2(g.pins[s[0]].position, g.pins[s[0]].size))
-                if shown.size() != g.SPOTS.filter(func(s): return s[4] == t[0] and s[5] != 0).size():
+                if shown.size() != g.spots.filter(func(s): return s[4] == t[0] and s[5] != 0).size():
                     return "a tag is missing on the %s tab" % t[1]
                 var free: Rect2 = g.frame.open_rect()
                 for i in range(shown.size()):
@@ -2054,6 +2056,8 @@ func _check_cams() -> String:
 
 # ----- the driver's view: the cockpit is drawn there and nowhere else, its gauges read true, and glass, shutters, gloves, engine and mirror follow the car
 func _check_car(one := "") -> String: return await load("res://scripts/trip_test_car.gd").new(self).run(one)      # the driver's mirror, the bolt-on extras
+
+func _check_cars(one := "") -> String: return await load("res://scripts/trip_test_cars.gd").new(self).run(one)      # every car's file, and a car that is nothing like the first one (note N58)
 
 func _check_cabin() -> String:
     var cabin := _cam_named("cabin")

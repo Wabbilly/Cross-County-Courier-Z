@@ -4,7 +4,7 @@ extends SceneTree
 # then, for each: convert headgun_1.png -trim +repage -resize 250x150 -quality 88 assets/ui/parts/headgun_1.webp      (front ends: -resize 326x200; machine guns gun_0.png to gun_3.png: -resize 326x170)
 func _initialize() -> void:
     var out: String = OS.get_cmdline_user_args()[0]
-    var car: Node3D = load("res://assets/car/road_runner_z.glb").instantiate()
+    var car: Node3D = load("res://assets/cars/muscle/road_runner_z.glb").instantiate()
     for i8 in range(12):
         var tier := i8 % 4 + 1
         var front := i8 >= 4 and i8 < 8

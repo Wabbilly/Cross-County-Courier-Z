@@ -6,14 +6,7 @@ extends Node3D
 
 const ROOM := "res://assets/garage/depot.glb"
 const WALLS := ["floor", "north", "south", "west", "east", "roof"]
-const PEOPLE := {"greaser": "res://assets/people/greaser.glb", "seventies": "res://assets/people/seventies.glb"}
-# Where the leads stand in each view: [who, x, z, turned (degrees)].
-const PLACES := {
-    "jobs": [["seventies", 2.35, -1.6, 25]],
-    "custom": [["seventies", -2.5, 0.6, 160]],
-    "service": [["seventies", -2.5, 0.6, 160]],
-    "crew": [["greaser", 2.2, -2.0, 140], ["seventies", 1.35, -2.5, 165]],
-    "arrive": [["greaser", 2.45, 0.9, 150], ["seventies", -2.2, -1.1, 185]]}
+const PEOPLE := {"greaser": "res://assets/people/greaser.glb", "seventies": "res://assets/people/seventies.glb"}      # where they stand beside a car is in its file ("garage", "people")
 # How they stand: bone -> degrees turned from the rest pose.
 const POSES := {      # arms: less than 0 on x swings forward, and an elbow or knee only bends the way a person's does (elbow below 0)
     "greaser": {"LeftUpperArm": [16, 0, 16], "LeftLowerArm": [-62, 0, -34], "RightUpperArm": [16, 0, -16], "RightLowerArm": [-62, 0, 34], "LeftUpperLeg": [0, 0, 5],
@@ -82,7 +75,7 @@ func _ready() -> void:
         add_child(l)
         signs.append(l)
     signs[1].text = "COURIER DEPOT"
-    blob(Vector3(0, 0.013, 0), Vector2(3.0, 6.6), 0.55, self)
+    blob(Vector3(0, 0.013, 0), Game.car().garage.shade, 0.55, self)
 
 func _sun(turn: Vector3, color: Color, energy: float) -> void:
     var d := DirectionalLight3D.new()
@@ -150,11 +143,11 @@ func show_for(cam: Camera3D) -> void:
     walls.east.visible = p.x < 4.6
     walls.roof.visible = p.y < 3.8
 
-# Who stands where for a view of PLACES. "look" is Game.look(): gloves and sunglasses show on both of them.
+# Who stands where in a view. "look" is Game.look(): gloves and sunglasses show on both of them.
 func place(view: String, look: Dictionary) -> void:
     var here := {}
     if bool(Game.CFG.garage_people):
-        for p in PLACES.get(view, []):
+        for p in Game.car().garage.people.get(view, []):
             here[p[0]] = p
     for who in PEOPLE:
         if not here.has(who):

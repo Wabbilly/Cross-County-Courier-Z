@@ -4,44 +4,19 @@ extends Node3D
 # The frame (top plate, drawer, tabs) is scripts/screen_frame.gd, the look is scripts/ui.gd, the room is scripts/garage_room.gd.
 
 const TABS := [["jobs", "Jobs"], ["custom", "Customize"], ["service", "Service"]]
-const SPOTS := [
-    # id, label, point on the car (car space), kind, tab, row its placard stands in (-1 above the car, 1 below, 0 no placard)
-    ["trailer", "Trailer", Vector3(-4.6, 1.0, 0.3), "slot", "jobs", -1],
-    ["trunk", "Trunk", Vector3(-2.0, 1.12, 0.0), "slot", "jobs", -1],
-    ["seat", "Back seat", Vector3(-0.75, 1.25, 0.0), "slot", "jobs", -1],
-    ["engine", "Engine", Vector3(1.75, 1.0, 0.0), "group", "custom", -1],
-    ["paint", "Paint", Vector3(-0.35, 1.45, 0.0), "paint", "custom", -1],
-    ["gun", "Gun", Vector3(0.45, 1.2, 0.9), "group", "custom", -1],
-    ["extras", "Exclusives", Vector3(-1.9, 1.08, 0.0), "extras", "custom", -1],
-    ["armor", "Armor", Vector3(-0.6, 0.62, 1.05), "group", "custom", 1],
-    ["crew", "Crew", Vector3(0.55, 1.2, -0.1), "group", "custom", 1],
-    ["wheels", "Wheels", Vector3(1.55, 0.4, 1.02), "group", "custom", 1],
-    ["rockets", "Rockets", Vector3(2.66, 0.3, 0.0), "group", "custom", 1],
-    ["parts", "Parts you own", Vector3.ZERO, "inventory", "custom", 0],
-    ["settings", "Settings", Vector3.ZERO, "settings", "", 0],
-]
-# Where the camera stands for a tab, a spot or a slot: [turn, height (both radians), distance, point it looks at].
-const VIEWS := {
-    "jobs": [0.656, 0.189, 9.76, Vector3(-0.25, 0.92, 0.7)],
-    "trailer": [0.72, 0.15, 10.2, Vector3(-0.35, 1.1, 2.4)],      # with one on the hitch
-    "trunk": [0.42, 0.42, 6.6, Vector3(0.0, 0.85, 1.35)], "trunk_towing": [0.86, 0.52, 6.2, Vector3(0.0, 0.85, 1.45)],      # (past the corner of a tall trailer)
-    "seat": [-1.56, 0.2, 4.0, Vector3(-0.35, 0.85, 0.65)],      # both look into what stands open
-    "custom": [2.62, 0.14, 6.9, Vector3(0.15, 0.62, -0.4)],
-    "service": [2.62, 0.2, 8.0, Vector3(0.15, 0.62, -0.4)],
-    "front": [2.62, 0.157, 7.2, Vector3(0.15, 0.62, -0.4)], "plate": [-1.95, 0.16, 7.4, Vector3(0, 0.7, 0.1)], "win": [-1.95, 0.2, 6.4, Vector3(0, 0.95, 0.1)],
-    "roof": [2.5, 0.5, 7.4, Vector3(0, 0.95, 0.0)], "gun": [1.02, 0.3, 3.7, Vector3(0.9, 1.0, -0.72)], "engine": [2.75, 0.42, 5.8, Vector3(0, 0.85, -1.3)],
-    "wheels": [2.2, 0.12, 6.6, Vector3(0.1, 0.6, -0.5)], "tank": [0.75, 0.24, 7.0, Vector3(0, 0.75, 1.2)], "paint": [2.45, 0.22, 7.8, Vector3(0, 0.7, 0.0)],
-    "headgun": [2.72, 0.08, 3.3, Vector3(0.1, 0.72, -2.2)],
-    "rocket": [2.46, 0.06, 2.9, Vector3(0.02, 0.25, -2.35)], "warhead": [2.36, 0.07, 1.9, Vector3(0.0, 0.2, -2.62)], "rack": [2.46, 0.06, 2.9, Vector3(0.02, 0.3, -2.35)],
-    "tail": [0.42, 0.3, 5.6, Vector3(0.0, 0.75, 1.7)], "nose": [2.75, 0.24, 5.4, Vector3(0.1, 0.75, -1.6)], "flank": [0.95, 0.1, 6.8, Vector3(0.1, 0.55, 0.2)],      # the extras
-    "crew": [2.82, 0.06, 5.6, Vector3(1.75, 1.0, -2.2)]}
-const CAR_BOX := AABB(Vector3(-3.1, 0.0, -1.1), Vector3(5.7, 1.5, 2.3))      # what the car fills: placards stand clear of it
+# What has a page of its own, after the car's cargo spots: id, label, kind, tab, row its placard stands in (-1 above the car, 1 below, 0 no placard). Where each is on the
+# car, and where the camera stands for it, is in the car's file (scripts/cars, "garage").
+const PLACES := [
+    ["engine", "Engine", "group", "custom", -1], ["paint", "Paint", "paint", "custom", -1], ["gun", "Gun", "group", "custom", -1], ["extras", "Exclusives", "extras", "custom", -1],
+    ["armor", "Armor", "group", "custom", 1], ["crew", "Crew", "group", "custom", 1], ["wheels", "Wheels", "group", "custom", 1], ["rockets", "Rockets", "group", "custom", 1],
+    ["parts", "Parts you own", "inventory", "custom", 0], ["settings", "Settings", "settings", "", 0]]
 const TAG_GAP := 6.0
 const TAG_CLEAR := 22.0
 const EDGE := 8.0
 const CHIP_COLOR := {"red": Color("c23522"), "green": Color("1c5a33"), "dark": Color("2b2f31"), "amber": Color("7a5410")}
 
 var rig: CarRig
+var spots := []          # all of them for this car: [id, label, point on the car (car space), kind, tab, row]
 var room: GarageRoom
 var cam: Camera3D
 var yaw := 0.656
@@ -77,14 +52,14 @@ var just_loaded := ""         # the spot a load has just gone into: it stays ope
 var press := Vector2.INF      # where a finger went down on the room, until it moves
 
 func _ready() -> void:
+    var car := Game.car()
+    for q in car.spots.map(func(s): return [s.id, s.name, "slot", "jobs", -1]) + PLACES: spots.append([q[0], q[1], car.garage.pins.get(q[0], Vector3.ZERO), q[2], q[3], q[4]])
     room = GarageRoom.new()
     add_child(room)
     room.set_town(String(Game.towns[Game.state.at].name))
     rig = CarRig.new()
     rig.close_up = true
     add_child(rig)
-    for id in ["Window_FL_Mesh", "Window_RL_Mesh", "Window_R_Long_Mesh"]:      # the car file puts the side windows and their guards a metre too low
-        if rig.part(id): rig.part(id).position = Vector3.ZERO
     cam = Camera3D.new()
     cam.environment = room.env
     cam.keep_aspect = Camera3D.KEEP_WIDTH
@@ -244,7 +219,7 @@ func _hints() -> Array:
     return out
 
 func _spot(id: String) -> Array:
-    for s in SPOTS:
+    for s in spots:
         if s[0] == id: return s
     return []
 
@@ -280,7 +255,7 @@ func _show_car() -> void:
         if not look.extras.has(id): look.extras.append(id)
     rig.whole = _under_new_part()
     rig.apply(look)
-    var off: Array = Game.CFG.damage.zones.keys().filter(func(z): return Game.zone_torn(z))
+    var off: Array = rig.car.zones.keys().filter(func(z): return Game.zone_torn(z))
     var back := were_off.filter(func(z): return not off.has(z))
     were_off = off
     if not back.is_empty(): rig.bolt_on(back)
@@ -302,17 +277,17 @@ func _show_car() -> void:
 func _under_new_part() -> Array:
     if not trying: return []
     var out := []
+    var zones: Dictionary = rig.car.zones
+    var under := func(what: String) -> Array: return zones.keys().filter(func(z): return zones[z].get("on", []).has(what))      # the panels that carry that
     match sel:
-        "armor":
-            var slot := _open_slot("armor")
-            if _picked(slot) != Game.fitted(slot): out = {"front": ["bumpF"], "plate": ["fenL", "fenR"]}.get(slot, [])
-        "engine":
-            if _open_slot("engine") == "engine" and _picked("engine") != Game.fitted("engine"): out = ["hood"]
+        "armor", "engine":
+            var slot := _open_slot(sel)
+            if _picked(slot) != Game.fitted(slot): out = under.call(slot)
         "paint":
-            if paint_page != "color" and _picked_livery() != String(Game.state.livery): out = ["hood", "lid", "fenL", "fenR"]
+            if paint_page != "color" and _picked_livery() != String(Game.state.livery): out = under.call("livery")
         "extras":
             var e := _picked_extra()
-            if not e.is_empty() and not _extra_on("part", e[1]): out = ["lid"] if CarExtras.LID.has(e[1]) else (["fenL"] if e[1] == "airhorn" else [])
+            if not e.is_empty() and not _extra_on("part", e[1]): out = [CarExtras.zone_of(rig.car, e[1])]
     return out.filter(func(z): return Game.zone_torn(z))
 
 func _button_row(title: String, right: Control = null) -> void:      # the line on top of the drawer: what this is, and the settings gear
@@ -395,30 +370,30 @@ func _pick(id: String) -> void:
     refresh()
 
 func _view(id: String) -> void:
-    var v: Array = VIEWS[id]
+    var v: Array = rig.car.garage.views[id]
     goal = {"yaw": v[0], "pitch": v[1], "dist": v[2], "focus": v[3]}
 
 func _look_at_tab() -> void:
     var open := sel
     var into := _opened()
-    rig.open_part("TrunkLid", into == "trunk")
-    rig.open_part("Door_RL", into == "seat")
+    var views: Dictionary = rig.car.garage.views
+    for s in rig.car.spots: if s.has("opens"): rig.open_part(s.opens, into == s.id)
     var guided: String = _guide_pick().slot if _guide_home() else ""
-    rig.open_part("Hood", open == "engine" or guided in ["engine", "boost", "trans"])
+    rig.open_part(rig.car.engine.lid, open == "engine" or guided in ["engine", "boost", "trans"])
     if open in ["armor", "engine", "gun", "rockets", "wheels", "crew"]:
         var slot := _open_slot(open)
-        _view(slot if VIEWS.has(slot) else open)
+        _view(slot if views.has(slot) else open)
     elif guided != "":
-        _view(guided if VIEWS.has(guided) else ("engine" if guided in ["boost", "trans"] else "gun"))
+        _view(guided if views.has(guided) else ("engine" if guided in ["boost", "trans"] else "gun"))
     elif open == "paint":
         _view("paint")
     elif open == "extras":
         var e := _picked_extra()
-        _view("paint" if e.is_empty() else String({"horns": "nose", "airhorn": "nose", "flaps": "flank", "sidepipes": "flank"}.get(e[1], "tail")))
+        _view("paint" if e.is_empty() else String(rig.car.extras.get(e[1], {}).get("view", "tail")))
     elif tab == "jobs" and open == "trailer" and Game.slot_job("trailer") != null:
         _view("trailer")
-    elif into in ["trunk", "seat"]:
-        _view("trunk_towing" if into == "trunk" and Game.slot_job("trailer") != null else into)
+    elif views.has(into) and into != "trailer":
+        _view(into + "_towing" if views.has(into + "_towing") and Game.slot_job("trailer") != null else into)
     else:
         _view(tab)
 
@@ -429,7 +404,7 @@ func _opened() -> String:
 
 func _put_in(slot: String) -> void:
     just_loaded = slot
-    get_tree().create_timer(float(Game.CFG.lids.stay)).timeout.connect(func():
+    get_tree().create_timer(float(Game.CFG.lid_stays)).timeout.connect(func():
         if not is_inside_tree() or just_loaded != slot: return
         just_loaded = ""
         _look_at_tab())
@@ -1278,7 +1253,7 @@ func _fill_pins() -> void:
         UI.drop(pins[id])
     pins = {}
     var lit := _filling() if tab == "jobs" else ""
-    for s in SPOTS:
+    for s in spots:
         if s[5] == 0 or s[4] != tab or sel in ["settings", "parts"] or (tab == "custom" and sel != "") or _guide_home():
             continue
         var title := String(s[1]) if s[0] != "extras" else String(Game.regions.of_town(Game.state.at).name)
@@ -1323,7 +1298,7 @@ func _spot_on_screen(w: Vector3) -> Vector2:
 func _place_tags() -> void:
     pin_lines = []
     var rows := {-1: [], 1: []}
-    for s in SPOTS:
+    for s in spots:
         if not pins.has(s[0]):
             continue
         var b: Button = pins[s[0]]
@@ -1332,8 +1307,9 @@ func _place_tags() -> void:
         rows[s[5]].append({"tag": b, "spot": _spot_on_screen(rig.at(s[2]))})
     var top := INF
     var low := -INF
+    var box := AABB(rig.car.garage.box[0], rig.car.garage.box[1])
     for i in range(8):
-        var y := _on_screen(rig.at(CAR_BOX.get_endpoint(i))).y
+        var y := _on_screen(rig.at(box.get_endpoint(i))).y
         top = minf(top, y)
         low = maxf(low, y)
     var open := frame.open_rect()
@@ -1451,7 +1427,7 @@ func test_hook() -> void:      # testing:  -- --pick=engine --cam=yaw,pitch,dist
             for pair in a.trim_prefix("--dmg=").split(","):
                 var kv := pair.split(":")
                 if kv[0] == "health": Game.state.health = float(kv[1])
-                elif Game.CFG.damage.glass.has(kv[0]): Game.state.glass[kv[0]] = float(kv[1])
+                elif rig.car.panes.has(kv[0]): Game.state.glass[kv[0]] = float(kv[1])
                 else: Game.state.dmg[kv[0]] = float(kv[1])
             rig.apply()
         elif a == "--noui":

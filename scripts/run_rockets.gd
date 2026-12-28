@@ -176,7 +176,7 @@ func fire() -> bool:
     var rig: RocketRig = run.rig.get_meta("rockets") if run.rig.has_meta("rockets") else null
     if rig: rig.out = true
     var volley := {"left": int(p.tubes)}
-    var at: Array = RocketRig.mouths(Game.fitted("rocket"))      # where each tube ends: how far aside, how high, how far ahead
+    var at: Array = RocketRig.mouths(Game.car(), Game.look())      # where each tube ends: how far aside, how high, how far ahead
     for i in range(int(p.tubes)):
         var m: Vector3 = at[i]
         var f: Dictionary = pool.pop_back() if not pool.is_empty() else _rocket()

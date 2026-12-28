@@ -11,11 +11,10 @@ extends RefCounted
 #   - the engine's smoke is lighter, so it can be told from a dark wall
 # CarRig.close_up switches it on. Numbers: CFG.damage.close. The two pictures are drawn by tools/car_wear/make_wear.py.
 
-const PAINTS := ["paint", "paintD"]
-const ARMOR := ["Plate_", "Front_", "Roof_T", "Win_T", "Bumper_Rear"]      # what else gets dirty: everything bolted on the outside
+const PAINTS := ["paint", "paintD"]      # (what else gets dirty is in the car's file, parts.grime)
 
 static var _scuff: StandardMaterial3D
-static var made := {}      # panels already worked out, "zone:state:mesh:spots" -> mesh, and where each gets hit: kept, so the garage has what the screen after the run made
+static var made := {}      # panels already worked out, "car zone:state:mesh:spots" -> mesh, and where each gets hit: kept, so the garage has what the screen after the run made
 static var hits := {}
 
 static func K() -> Dictionary: return Game.CFG.damage.close
@@ -58,7 +57,7 @@ static func dress(rig: CarRig) -> void:      # once, when the car is put up
         if rig.mats.has(id): rig.mats[id] = mine.get(rig.mats[id], rig.mats[id])
 
 static func _dress(n: Node, rig: CarRig, mine: Dictionary, armor: bool) -> void:
-    armor = armor or ARMOR.any(func(p): return String(n.name).begins_with(p))
+    armor = armor or rig.car.parts.grime.any(func(p): return String(n.name).begins_with(p))
     if n is MeshInstance3D and n.mesh:
         for i in range(n.mesh.get_surface_count()):
             var m := n.mesh.surface_get_material(i) as StandardMaterial3D
@@ -98,16 +97,13 @@ static func spots(rig: CarRig, skin: MeshInstance3D, zone: String, st: int) -> A
         var from := float(K().scuff_at)
         if d < from: return []
         many = 1 + int((d - from) / (float(Game.CFG.damage.dent_at) - from) * 2.0)
-    var key := "%s %s" % [zone, skin.name]
-    if not hits.has(key): hits[key] = _open_spots(rig.mesh0.get(skin, skin.mesh), zone, CarRig.DENTS[1])
+    var key := "%s %s %s" % [rig.car.id, zone, skin.name]
+    if not hits.has(key): hits[key] = _open_spots(rig.mesh0.get(skin, skin.mesh), zone, rig.car.zones[zone].out, CarRig.DENTS[1])
     var out := []
     for s in hits[key].slice(0, many): out.append({"c": s.c, "d": s.d, "r": s.r, "h": s.h * CarRig.DENT_DEPTH[st - 1] if st > 0 else 0.0})
     return out
 
-const FACE := {"hood": Vector3.UP, "lid": Vector3.UP, "roof": Vector3.UP, "bumpF": Vector3.RIGHT, "bumpR": Vector3.LEFT}      # which way a panel looks, car space; the rest look to their side
-
-static func _open_spots(src: Mesh, zone: String, many: int) -> Array:
-    var face: Vector3 = FACE.get(zone, Vector3.FORWARD if zone.ends_with("L") else Vector3.BACK)
+static func _open_spots(src: Mesh, zone: String, face: Vector3, many: int) -> Array:      # face = which way the panel looks, car space
     var tris := []
     var sizes := PackedFloat32Array()
     var total := 0.0

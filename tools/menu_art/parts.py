@@ -14,7 +14,7 @@ L=[('front_0',['Front_Stock'],front),*[('front_%d'%i,['Front_T%d'%i],front) for 
  *[('tank_%d'%i,[n,n+'_QuarterRL'],(-.35,1,.2)) for i,n in enumerate(('Fuel_Stock','Fuel_BigTank','Fuel_Cell'))],
  ('handgun_1',['Driver_Handgun'],(0.05,1,.1)),('gloves_1',['Crew_Driver_ArmL_Hand_Gloved_Open'],(.6,.6,.6)),('shades_1',['Crew_Gunner_Sunglasses'],(1,.35,.2))]
 COLS=6; ROWS=-(-len(L)//COLS); reset(CW*COLS,CH*ROWS,3,64,.6)
-had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/car/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
+had=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath='/home/claude/cross-county-courier-z/assets/cars/muscle/road_runner_z.glb'); bpy.context.view_layer.update(); new=[o for o in bpy.data.objects if o not in had]; objs=[o for o in new if o.type=='MESH']
 base=lambda o:o.name.split('.')[0]
 def anc(o,n):
     while o:

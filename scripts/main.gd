@@ -7,6 +7,7 @@ var intro: StudioIntro      # the studio's intro, while it is up
 var opening := {}      # what the next screen should open on: {"tab": "service"} for the garage, {"town": "AMA"} for the map
 
 func _ready() -> void:
+    CarRig.model_of(Game.car())      # the car you drive is read with the game, not when the first screen asks for it
     var want := "title" if get_tree().current_scene == self else "garage"      # (the playtest tools make a main of their own and go where they like)
     for a in OS.get_cmdline_user_args():       # a test switch goes straight in
         if ["--screen", "--trip-test", "--shot", "--phone-test", "--dump-parts", "--check-world", "--road"].any(func(s): return a.begins_with(s)): want = "garage"
