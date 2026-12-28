@@ -34,6 +34,8 @@ var plain := {}                 # raiders the mirror shows as their one small me
 var mirror: Node3D              # the whole mirror, and where the car file puts it: that is its place for a head that keeps still
 var mirror_rest: Transform3D
 var mirror_seen: Transform3D    # that place as his eye sees it
+var mirror_on: Transform3D      # where the part it hangs on stands in the car
+var wiper_on := {}              # and what the wipers hang on
 
 func setup(r: Node) -> void:
     run = r
@@ -50,9 +52,11 @@ func setup(r: Node) -> void:
     high.sort_custom(func(a, b): return a.z < b.z)
     var along: Vector3 = (low[1] - low[0]).normalized()
     var up: Vector3 = ((high[0] + high[1]) * 0.5 - (low[0] + low[1]) * 0.5).normalized()
-    glass = Transform3D(Basis(along, up, along.cross(up)), low[0])
+    glass = rig.stands(n) * Transform3D(Basis(along, up, along.cross(up)), low[0])
     if glass.basis.z.x < 0.0: glass.basis.z = -glass.basis.z
-    for id in ["Wiper_L", "Wiper_R"]: wiper_rest[id] = rig.part(id).transform
+    for id in ["Wiper_L", "Wiper_R"]:
+        wiper_rest[id] = rig.part(id).transform
+        wiper_on[id] = rig.stands(rig.part(id).get_parent())
     _mirror()
 
 # His eye as the car file was built for: at its place, looking straight ahead and down a little. Car space.
@@ -68,8 +72,8 @@ func hang(cam: Camera3D) -> void:
     var to: Transform3D = (mirror.get_parent() as Node3D).global_transform.orthonormalized().affine_inverse() * cam.global_transform * mirror_seen
     mirror.transform = mirror_rest.interpolate_with(to, float(K.mirror.hold) * (1.0 - smoothstep(0.0, 0.2, run.view)))      # (it stays in the car when you leave his seat)
     var out := -1.0      # a hard swerve throws him so far that it would go through the windscreen: there it stops short of the glass
-    for c in back_corners(): out = maxf(out, (glass.affine_inverse() * (mirror.transform * c)).z + float(K.mirror.clear))
-    if out > 0.0: mirror.position -= glass.basis.z * out
+    for c in back_corners(): out = maxf(out, (glass.affine_inverse() * (mirror_on * (mirror.transform * c))).z + float(K.mirror.clear))
+    if out > 0.0: mirror.position -= mirror_on.basis.inverse() * (glass.basis.z * out)
 
 # A hard hit throws him up in his seat, and the roof is a hand's width over his eyes: the nearer he comes to it the less he still rises, so that the
 # picture is never cut open by the edge of the headliner. (Changing seats, the camera leaves his head and goes its own way.)
@@ -236,7 +240,7 @@ func _wipe(dt: float) -> void:
     if was != wipe_a:
         for id in wiper_rest:
             var r: Transform3D = wiper_rest[id]
-            rig.part(id).transform = Transform3D(Basis(glass.basis.z, wipe_a) * r.basis, r.origin)
+            rig.part(id).transform = Transform3D(Basis((wiper_on[id] as Transform3D).basis.inverse() * glass.basis.z, wipe_a) * r.basis, r.origin)
     if blood == null: return
     # a blade takes what it passes over, the rest dries and goes by itself
     var mm := blood.multimesh
@@ -244,7 +248,7 @@ func _wipe(dt: float) -> void:
     for d in drops:
         d.age += dt
         for id in wiper_rest:
-            var from: Vector3 = glass.affine_inverse() * (wiper_rest[id] as Transform3D).origin
+            var from: Vector3 = glass.affine_inverse() * ((wiper_on[id] as Transform3D) * (wiper_rest[id] as Transform3D).origin)
             var away: Vector2 = d.at - Vector2(from.x, from.y)
             var a := away.angle()
             if away.length() < float(C.wiper.reach) and a >= minf(was, wipe_a) - 0.06 and a <= maxf(was, wipe_a) + 0.06 and was != wipe_a: d.age = 99.0
@@ -266,7 +270,8 @@ func _mirror() -> void:
     mirror = rig.part("Cabin_Mirror")
     if mirror:
         mirror_rest = mirror.transform
-        mirror_seen = still_eye(Game.cams().filter(func(c): return c.get("on_car", "") == "cabin")[0]).affine_inverse() * mirror_rest
+        mirror_on = rig.stands(mirror.get_parent())
+        mirror_seen = still_eye(Game.cams().filter(func(c): return c.get("on_car", "") == "cabin")[0]).affine_inverse() * mirror_on * mirror_rest
     if m == null or int(M.every) <= 0: return
     eye_in = SubViewport.new()
     eye_in.size = Vector2i(int(M.size[0]), int(M.size[1]))

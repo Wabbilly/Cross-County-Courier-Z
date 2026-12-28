@@ -146,6 +146,14 @@ func _index(n: Node) -> void:
     for c in n.get_children():
         _index(c)
 
+# Where a part stands in the car (car space, from its Body), with all it hangs on counted in: a car may have its whole cockpit further back in the model.
+func stands(n: Node) -> Transform3D:
+    var at := Transform3D.IDENTITY
+    while n is Node3D and n != body and n != model:
+        at = (n as Node3D).transform * at
+        n = n.get_parent()
+    return at
+
 func part(id: String) -> Node3D:
     var l: Array = by_name.get(id, [])
     return l[0] if not l.is_empty() else null

@@ -35,7 +35,7 @@ static func _once(car: Dictionary, what: String, make: Callable) -> Array:
     if not had.has(what): had[what] = make.call()
     return had[what]
 
-# For the trip test: a car that is in no list and no build, only there until it is taken away again.
+# For the trip test: a car that is on no list, only there until it is taken away again.
 static func lend(car: Dictionary) -> void:
     _open[String(car.id)] = car
     _made.erase(car.id)

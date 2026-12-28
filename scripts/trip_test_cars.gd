@@ -6,37 +6,42 @@ var t: Node
 
 func _init(test: Node) -> void: t = test
 
+const CHECKS := ["file", "numbers", "save", "swap", "road", "sides", "again", "trip"]
+
 func run(one := "") -> String:
-    for check in ["file", "numbers", "save", "swap", "road", "sides", "again", "trip"]:
+    if one != "" and not CHECKS.has(one): return "there is no check called \"cars_%s\"" % one
+    for check in CHECKS:
         if one != "" and one != check: continue
         var before: Dictionary = Game.state.duplicate(true)
         if check != "file": lend()
-        if String(Game.state.car) != Cars.FIRST:      # (the whole test runs in another one, with --drive: these start in the first car all the same)
-            Game.state.merge(MyCars.stock(Cars.FIRST), true)
-            Game.state.merge({"car": Cars.FIRST, "parked": {}}, true)
+        Game.state.merge(MyCars.stock(Cars.FIRST), true)      # each starts in the first car as --only=cars has it, whatever the whole test has bought by now, or runs in (--drive)
+        Game.state.merge({"car": Cars.FIRST, "parked": {}, "cargo": [], "cash": 99999.0}, true)
+        for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)
         var error: String = await call("_" + check)
         Game.state = before
-        if String(before.car) == "test": lend(0.0)      # (the whole test runs in it: --drive=test)
+        if String(before.car) == "test": lend(true)      # (the whole test runs in it: --drive=test)
         else: _take_back()
         if error != "": return "cars, %s: %s" % [check, error]
     t.main.go("garage")
     await t._frames(3)
     return ""
 
-# ---------- a car that is nothing like the first one, for these checks only: it is in no list and in no build. The first car's model with another size, other numbers, other places for the
+# ---------- a car that is nothing like the first one, for these checks only: it is on no list, and nobody but the trip test can bring it in. The first car's model with another size, other numbers, other places for the
 # people and the gun, two cargo spots, words of its own for a slot, and a slot no other car has
 const WING := {"name": "Wing", "short": "Wing", "what": "Holds it down in a bend.", "parts": [{"name": "No wing", "cost": 0, "steer": 1.0, "bend": 1.0}, {"name": "T1 · Road sign", "cost": 120, "steer": 1.04, "bend": 0.85}, {"name": "T2 · Steel", "cost": 300, "steer": 1.08, "bend": 0.75}]}
 const SHARES := {"health": 0.8, "speed": 0.92, "accel": 1.25, "steer": 1.2, "shoulder": 0.75, "ram": 1.3, "mpg": 1.25, "tank": 1.1, "ammo": 1.5, "rockets": 1.5, "belt": 0.75}
 const BACK := 0.12      # the people, the wheel and the gun sit this much further back,
-const UP := 0.04        # and the gun and who is behind it this much higher and further out. (Not when the whole test runs in it, --drive=test: this low roof has no room for his eyes up there)
+const UP := 0.04        # and the gun and who is behind it this much higher and further out
 
-static func other(up := UP) -> Dictionary:
+# calm = for the whole test (--drive=test), which looks into every corner of it: under the first car's low roof there is no room for the gunner's eyes any higher, and its windscreen has to stay where the body has one.
+static func other(calm := false) -> Dictionary:
+    var up := 0.0 if calm else UP
     var car: Dictionary = Cars.of(Cars.FIRST).duplicate(true)
     car.merge({"id": "test", "name": "Test car", "had": {"how": "cash", "price": 15000.0}, "share": SHARES.duplicate(), "only": ["wing"], "called": {"roof": {"name": "Gun ring", "short": "Ring", "parts": ["Bare ring", "Barbed ring", "Tube ring", "Plate ring", "Glass ring"]}}}, true)
     car.merge({"ready": false, "paint": {"name": "Barn red", "color": "#7a2f2a"}, "liveries": ["Stripes"]}, true)
     car.extras.erase("horns")      # (from this far back they would stand in his view of the road)
     car.upgrades.wheels = ["wheels", "tank", "wing"]
-    car.size.merge({"wide": 0.88, "long": 2.5, "ball": 2.72, "sides": [-0.9, 0.3, 0.3], "tires": [0.8, -1.4, 1.35], "trunk": [0.3, 1.3, 1.5]}, true)
+    car.size.merge({"wide": 0.88, "long": 2.5, "ball": 2.72, "sides": [-0.9, 0.3, 0.3], "tires": [0.8, -1.4, 1.35], "trunk": [0.3, 1.3, 1.5], "fire": Vector3(-0.2, 1.05, -0.85)}, true)
     car.spots = [car.spots[0], car.spots[2].duplicate(true)]
     car.spots[1].name = "Front seat"
     car.zones.erase("dRL")
@@ -48,7 +53,7 @@ static func other(up := UP) -> Dictionary:
     car.garage.pins.erase("trunk")
     for z in car.zones: car.zones[z].hp = float(car.zones[z].hp) * float(SHARES.health)
     # the two in front, and what they hold, further back; the cameras and the places that go with them too. The passenger sits on the gun side
-    car.parts.put.merge({"Crew_Driver": Vector3(0.05 - BACK, 0.0, -0.4), "Steering_Wheel": Vector3(0.5 - BACK, 0.99, -0.4), "Seat_Gunner_Track": Vector3(0.05 - BACK, 0.69 + up, 0.4 + up), "Boost_Button": Vector3(0.638 - BACK, 0.935, -0.12), "Cabin_Mirror": Vector3(0.255 - BACK, 1.28, -0.371),
+    car.parts.put.merge({"Crew_Driver": Vector3(0.05 - BACK, 0.0, -0.4), "Steering_Wheel": Vector3(0.5 - BACK, 0.99, -0.4), "Seat_Gunner_Track": Vector3(0.05 - BACK, 0.69 + up, 0.4 + up), "Boost_Button": Vector3(0.638 - BACK, 0.935, -0.12), ("Cabin_Mirror" if calm else "Cabin_Detail"): Vector3(0.255 - BACK, 1.28, -0.371) if calm else Vector3(-BACK, 0.0, 0.0),
         "Window_Crank_FL": Vector3(0.36 - BACK, 0.87, -0.706), "Gun_Carriage": Vector3(0.5 - BACK, 0.0, 0.0), "Gun_Yaw": Vector3(0.0, 1.11 + up, 1.04 + up), "BackSeat_Armed": Vector3(-0.95, 0.0, 0.4)}, true)
     var G: Dictionary = car.gun
     G.pivot = [float(G.pivot[0]) + up, float(G.pivot[1]) + up]
@@ -66,9 +71,9 @@ static func other(up := UP) -> Dictionary:
     car.cams.Close = {"y": 3.9}      # (a tall car lifts a chase camera)
     return car
 
-static func lend(up := UP) -> void:
+static func lend(calm := false) -> void:
     Game.CFG.slots.wing = WING.duplicate(true)
-    Cars.lend(other(up))
+    Cars.lend(other(calm))
 static func _take_back() -> void:
     Cars.take_back("test")
     Game.CFG.slots.erase("wing")
@@ -123,6 +128,8 @@ func _parts_of(rig: CarRig) -> String:
         for i in range(Game.CFG.slots[slot].parts.size()):
             if not any.call(pre + CarRig.tier_name(i)) and not (i == 0): return "there is no %s for %s %d" % [pre + CarRig.tier_name(i), slot, i]
     for n in P.put.keys() + P.roof_signs.parts + [car.engine.bay, car.engine.lid]: if rig.part(n) == null: return "there is no part %s" % n
+    if not CarRig.PAINT_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so no paint would show on it" % CarRig.PAINT_MATS[0]
+    if not car.liveries.is_empty() and not CarRig.STRIPE_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so its stripes would have no colour" % CarRig.STRIPE_MATS[0]
     if P.roof_signs.lift.size() != Game.CFG.slots.roof.parts.size(): return "the roof signs' height is not given for every roof"
     for z in car.zones:
         var def: Dictionary = car.zones[z]
@@ -192,6 +199,7 @@ func _places_of(rig: CarRig) -> String:
         var at: Vector3 = rig.model.global_transform.affine_inverse() * n.global_position
         if absf(-at.x - float(w[1])) > 0.2 or absf(absf(at.z) - S.out) > 0.15: return "%s stands at %.2f along the road and %.2f out, its file says %.2f and %.2f" % [w[0], -at.x, absf(at.z), w[1], S.out]
     if S.ball < S.long - 0.1 or S.ball > S.long + 0.6: return "its tow ball is %.2f behind its middle, and its tail at %.2f" % [S.ball, S.long]
+    if not box.has_point(car.size.fire): return "a fire bottle burns at %s, beside the car" % car.size.fire
     if absf(float(car.size.pipes.x)) > S.long + 0.2 or float(car.size.pipes.x) > 0.0: return "its tailpipes end at %s" % car.size.pipes
     if absf(float(car.size.trunk[2])) > S.long - 0.4 or float(car.size.trunk[1]) < 0.6: return "a raider who jumps on lies at %s, and that is not on the car" % [car.size.trunk]
     var names: Array = Game.CFG.run.cams.map(func(c): return c.name)
@@ -490,8 +498,9 @@ func _road() -> String:
             ["a pickup is reached", a.pickup - b.pickup, A.wide - B.wide, 0.021], ["a bike keeps off", a.bike - b.bike, A.wide - B.wide, 0.001], ["the trailer hangs", a.ball - b.ball, A.ball - B.ball, 0.001],
             ["the eye of the driver sits behind", a.eye - b.eye, BACK, 0.002], ["his head is behind", a.head - b.head, BACK, 0.02], ["the wheel is behind", a.rim - b.rim, BACK, 0.002],
             ["the gun is higher", b.gun_y - a.gun_y, UP, 0.01], ["the gun is further out", b.gun_z - a.gun_z, UP, 0.01], ["rounds leave higher", b.muzzle.y - a.muzzle.y, UP, 0.001], ["rounds leave further out", b.muzzle.x - a.muzzle.x, UP, 0.001],
-            ["the gunner's eyes are behind", a.gunner - b.gunner, BACK, 0.03]]:
+            ["the gunner's eyes are behind", a.gunner - b.gunner, BACK, 0.03], ["a fire bottle burns lower", a.fire.y - b.fire.y, 0.2, 0.001], ["and further in", b.fire.x - a.fire.x, 0.1, 0.001]]:
         if absf(float(q[1]) - float(q[2])) > float(q[3]): return "%s: the two cars differ by %.3f m, their files by %.3f" % [q[0], q[1], q[2]]
+    if (a.mirror as Vector3).distance_to(b.mirror) > 0.02: return "its cockpit stands as much further back as its driver does, and yet he has the mirror at %s from his eye, the first one at %s" % [b.mirror, a.mirror]
     if not a.scraped or b.scraped: return "a wreck that reaches 6 cm into the first car's way %s it and %s the narrower one" % ["hits" if a.scraped else "misses", "hits" if b.scraped else "misses"]
     if a.passenger > 0.0 or b.passenger < 0.0: return "the passenger with the gun is on the wrong side (%.2f, %.2f)" % [a.passenger, b.passenger]
     if absf(a.belt * float(SHARES.belt) - b.belt) > 1.01: return "it fires %d rounds before a pause, the first car %d" % [b.belt, a.belt]
@@ -619,6 +628,22 @@ func _drive(row: Dictionary) -> String:
         if p.z + p.near > 8.0: break
     row.scraped = h.met_with.scrape + h.met_with.crash > 0
     h.clear()
+    # ----- a fire bottle hits it
+    var on_it: Array = rig.get_children()
+    run.raiders.throw_bottle(Vector3(run.car_x - 3.0, 1.2, 0.0), Vector3(run.car_x, 1.1, 0.0), {"bottle_fly": 0.1, "bottle": 0.1})
+    var burns: Array = []
+    for i in range(12):
+        await t._frames(1)
+        burns = rig.get_children().filter(func(n): return n is FxPuffs and not on_it.has(n))
+        if not burns.is_empty(): break
+    if burns.is_empty(): return "a fire bottle that hits it does not burn on it"
+    row.fire = burns[0].spot
+    # ----- through the driver's own eyes
+    run.cam_view = t._cam_named("cabin")
+    await t._frames(40)
+    row.mirror = run.cam.global_transform.affine_inverse() * rig.part("Cabin_Mirror_Glass").global_position
+    run.cam_view = 0
+    await t._frames(3)
     # ----- with a load on the hitch, and a passenger who shoots
     Game.repair()
     Game.state.cargo = [t._test_job("trailer", "ABQ"), t._test_job("seat", "ABQ").merged({"person": "armed"}, true)]

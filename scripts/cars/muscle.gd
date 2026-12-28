@@ -56,10 +56,11 @@ const CAR := {
     # ---------- how big it is on the road (scripts/car_size.gd). Everything a run measures against the car goes by the first two: what hits it, what hangs on it, how close a raider comes. Metres from its middle; along the road the front is minus
     #   wide, long = half its width, half its length from bumper to bumper; sides = along its side, where the front fender ends, the front door, the rear door (what hits there: "side_front", "side_mid_front", "side_mid_rear", "side_rear" in CFG.damage);
     #   ball = its tow ball; tires = how far out they stand, the front ones, the rear ones; tumble = half its width and height when it rolls over;
-    #   hull = the boxes bodies land on (size, middle); trunk = where a raider lies who jumped on (aside, how high, how far back); pipes = its tailpipes, lamps = its brake lights and their glow's size (both in car space, the gun side's)
+    #   hull = the boxes bodies land on (size, middle); trunk = where a raider lies who jumped on (aside, how high, how far back); pipes = its tailpipes, lamps = its brake lights and their glow's size (both in car space, the gun side's);
+    #   fire = where a raider's fire bottle burns on it (car space: at the driver's window)
     "size": {"wide": 1.0, "long": 2.9, "sides": [-1.0, 0.2, 1.2], "ball": 3.12, "tires": [0.84, -1.5, 1.45], "tumble": [0.95, 0.72],
         "hull": [[Vector3(1.9, 0.62, 5.2), Vector3(0, 0.66, 0)], [Vector3(1.5, 0.4, 2.0), Vector3(0, 1.17, 0.35)]], "trunk": [0.42, 1.12, 1.75],
-        "pipes": Vector3(-2.95, 0.34, 0.62), "lamps": {"at": Vector3(-2.83, 0.71, 0.5), "size": Vector2(0.75, 0.3)}},
+        "pipes": Vector3(-2.95, 0.34, 0.62), "lamps": {"at": Vector3(-2.83, 0.71, 0.5), "size": Vector2(0.75, 0.3)}, "fire": Vector3(-0.1, 1.25, -0.95)},
 
     # ---------- what it carries: its cargo spots, in the order the screens list them. The id is what a job calls the spot it rides in
     #   takes = what fits there: a "trailer", "goods", a "person"; opens = the lid that stands open in the garage while you look into it

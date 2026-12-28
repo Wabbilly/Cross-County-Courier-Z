@@ -22,7 +22,7 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():
         if a.begins_with("--seed="):
             sd = int(a.trim_prefix("--seed="))
-    if OS.get_cmdline_user_args().has("--drive=test"): load("res://scripts/trip_test_cars.gd").lend(0.0)
+    if OS.get_cmdline_user_args().has("--drive=test"): load("res://scripts/trip_test_cars.gd").lend(true)
     seed(sd)
     Game.new_game(Game.start_town)
     _go.call_deferred()
@@ -88,7 +88,9 @@ func _go() -> void:
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
             elif name.begins_with("depot_"): error = await _check_depot(name.trim_prefix("depot_"))
             elif name.begins_with("rockets_"): error = await _check_rockets(name.trim_prefix("rockets_"))
-            else: error = await _check_fight(name.trim_prefix("fight_")) if name.begins_with("fight_") else await call("_check_" + name)
+            elif name.begins_with("fight_"): error = await _check_fight(name.trim_prefix("fight_"))
+            elif has_method("_check_" + name): error = await call("_check_" + name)
+            else: error = "there is no check called \"%s\"" % name
             if error != "": return _fail(error)
             print("TRIP TEST PASS (only %s)" % a.trim_prefix("--only="))
             return get_tree().quit(0)

@@ -234,6 +234,7 @@ func _chase() -> String:
 # ----- the street race: cruising is told to floor it and loses by more than flat out does; on the gun the crew floors it
 func _race() -> String:
     var fight = load("res://scripts/trip_test_fight.gd").new(t)
+    Game.state.at = "FLG"      # (on a short road the depot ends the race early, and cruising loses it by next to nothing)
     Game.fit_part("boost", 0)
     var flat: Array = await fight._drive_race("hold")
     var slow: Array = await fight._drive_race("cruise")
