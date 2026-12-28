@@ -152,8 +152,8 @@ func shot_at(who: RaiderPerson, amount: float) -> void:
 # the rest go into the vehicle.
 func _struck(who: RaiderPerson) -> RaiderPerson:
     if run.mode == "gun":
-        var dir := Vector3(cos(run.aim.x) * cos(run.aim.y), sin(run.aim.y), -sin(run.aim.x) * cos(run.aim.y))
-        var from: Vector3 = run.guns.muzzle_at(-run.carriage.position.x if run.carriage else 0.0)
+        var dir: Vector3 = run.guns.aim_dir()
+        var from: Vector3 = run.guns.gun_at()
         var best := float(ev.C.person_size)
         var got: RaiderPerson = null
         for p in people:

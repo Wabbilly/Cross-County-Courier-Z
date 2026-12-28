@@ -84,10 +84,12 @@ const CAR := {
     # ---------- guns
     # kind "ring": on a ring in the bed. Floor, seat, man, gun and shield turn as one round "ring" (car space); it reaches all the way round, and over the cab it lifts itself clear of the roof
     #   arm = how far the pitch pivot is from the middle of the ring; high = and how high; turns = radians a second it turns by itself, and at most under your finger; tilt = as far down and up as the mount goes;
-    #   clear = how far the barrel stays above what is in "over": boxes in car space, [from x, to x, from z, to z, top]
+    #   clear = how far the barrel stays above what is in "over": boxes in car space, [from x, to x, from z, to z, top]; pistol = where he holds his handgun once the belts are empty: ahead of the
+    #   middle of the ring, and above the gun; brass = where the empty cases come out, from the pitch pivot
     "gun": {"kind": "ring", "ring": RING, "arm": 0.62, "high": 2.075, "turns": [6.0, 3.0], "tilt": [-0.5236, 0.7854], "clear": 0.085,
         "over": [[-0.48, 0.585, -0.72, 0.72, 1.82], [0.98, 2.34, -0.85, 0.85, 1.20], [-0.71, -0.58, -0.70, 0.70, 1.775], [-2.38, -0.59, 0.755, 0.89, 1.195], [-2.38, -0.59, -0.89, -0.755, 1.195], [-2.44, -2.38, -0.86, 0.86, 1.175]],
-        "swing": [-PI, PI], "back": PI, "cross": 18.0, "from": [0.0, 2.075], "rest": 1.42, "rail": [0.0, 0.0, 0.0, 0.0], "ends": [0.0, 0.0], "brass": [0.0, 1.95, 0.1],
+        "pistol": [0.46, 0.21],
+        "swing": [-PI, PI], "back": PI, "cross": 18.0, "from": [0.0, 2.075], "rest": 1.42, "rail": [0.0, 0.0, 0.0, 0.0], "ends": [0.0, 0.0], "brass": [0.02, 0.03, 0.05],
         "grips": [-0.305, 0.005, 0.042], "pivot": [2.075, 0.62], "sink": -0.02,
         "tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
     "headgun": {"run": 0.31, "tip": [0.0, 0.19, 0.225, 0.265, 0.275], "twin": 0.027, "glow": Vector3(3.95, 0.05, 0.45), "muzzle": Vector3(2.62, 0.92, 0.34)},
@@ -99,7 +101,8 @@ const CAR := {
         "lap": Vector3(0.13, 0.948, 0.11),
         "window_drop": 0.45,
         "driver": {"rim": 0.165, "thigh": Vector3(0.16, 0.955, 0.12), "holster": [Vector3(0.03, 1.0, -0.215), Vector3(-0.2, -0.98, 0.0)], "crank": Vector3(0.058, 0, 0.105), "window": [0.24, 1.36, -0.94]},
-        "gunner": {"seat": {"behind": 0.05, "swung": 0.0, "track": [-0.8, 0.05]}, "window": [0.42, 2.17, 0.0], "brace": [Vector3(0.60, 1.86, -0.24), Vector3(0.60, 1.86, 0.24)]},
+        "gunner": {"seat": {"behind": 0.05, "swung": 0.0, "track": [-0.8, 0.05]}, "window": [0.42, 2.17, 0.0], "brace": [Vector3(0.60, 1.86, -0.24), Vector3(0.60, 1.86, 0.24)],
+            "over": [0.55, 0.5]},      # how far he bends ahead over his gun, and up, for every radian it points down
         "armed": {"window": [0.2, 1.36, 0.94], "glass": "Window_FR"},
         "door": {}},      # (nothing near him that his arms would have to go round)
 
@@ -111,14 +114,15 @@ const CAR := {
     "cabin": {"room": 0.03, "pistol": [0.62, 1.27, -0.80], "pistol_ahead": 0.95, "mirror_from": 0.4, "mirror_back": Vector3(0.0483, 0.0143, -0.0125), "wiper": {"sweep": 1.5, "reach": 0.6}, "blood": [0.03, 0.8, 0.08, 0.72]},
 
     # ---------- the gunner's seat (scripts/run_gunview.gd)
+    # "at": where the camera is, from the middle of the ring: along the barrel, above the road (as the car stands in the middle stance) and to his left. It turns with him.
+    # "over": how far it goes ahead and up for every radian the gun points down, so that neither the gun nor its shield hides what he shoots at
     "gunner": {
         "views": [
-            {"id": "shoulder", "name": "Over the shoulder", "head": [0.0, 2.36, 0.0], "back": [0.95, 0.95], "up": [0.42, 0.42], "side": 0.34, "look": -0.2, "fov": 68.0, "near": 0.08, "brass": 0.8,
-                "lean": {"push": 0.0, "behind": 0.34, "y": 0.86, "z0": 0.0, "z1": 0.0, "fwd": 0.1, "out": 0.0, "dip": 0.0}},
-            {"id": "seat", "name": "In the seat", "back": 0.21, "y": 2.405, "z": [0.0, 0.0], "look": -0.1, "fov": 80.0, "near": 0.04, "brass": 0.5,
-                "lean": {"push": 0.0, "behind": 0.34, "y": 0.86, "z0": 0.0, "z1": 0.0, "fwd": 0.05, "out": 0.0, "dip": 0.0}}],
+            {"id": "shoulder", "name": "Over the shoulder", "at": [-1.1, 2.82, -0.12], "over": [0.0, 1.3], "look": -0.2, "fov": 68.0, "near": 0.08, "brass": 0.8, "lean": {}},
+            {"id": "seat", "name": "In the seat", "at": [-0.21, 2.405, 0.0], "over": [0.55, 0.5], "look": -0.16, "fov": 80.0, "near": 0.04, "brass": 0.5, "lean": {}}],
         "liner": {},
-        "way": {"round": 1.6, "level": 0.75, "down": 0.85, "over": 0.5, "via": [[-0.4, 2.5, 0.9], [-0.4, 2.5, 0.9]], "across": [-0.6, 2.6, 0.5], "turn": [0.55, 0.7], "leaves": [0.4, 0.4], "secs": 0.5, "sill": 1.23, "top": 0.0, "frame": [0.76, 0.2], "near": 0.03, "between": 0.0}},
+        "way": {"over": 0.9, "via": [[-0.05, 1.5, -1.2], [-0.05, 1.5, -1.2]], "turn": [0.35, 0.35], "leaves": [0.35, 0.35], "secs": 0.5, "near": 0.03, "between": 0.0,
+            "round": 0.0, "level": 0.0, "down": 0.0, "across": [0.0, 0.0, 0.0], "sill": 0.0, "top": 0.0, "frame": [0.0, 0.0]}},      # (the rest is for a gunner in a window)
 
     "lid": {}, "extras": {},
 

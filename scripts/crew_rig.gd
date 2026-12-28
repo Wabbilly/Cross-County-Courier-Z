@@ -71,6 +71,7 @@ var lean_aim := Vector2.ZERO     # run.aim: x = swing toward the front, y = up
 var lean_x := 0.0                # where along the car he is
 var eye := Vector3.INF           # where you look from when that is his own seat (car space); his arms keep out of the middle of your picture
 var pistol_k := 0.0              # 1 = out of belt ammo: his handgun is up in both hands instead
+var climbing := false            # the camera is on its way out of the driver's own window (to a gunner in the open), so that is down
 var from_seat := false          # the camera is in the driver's head
 var brace := 0.0                 # 0..1: something big is about to hit
 var has_driver_gun := false
@@ -497,12 +498,14 @@ func _driver_pose(it: Dictionary, k: int, th: float) -> Vector3:
     return Vector3(0.1, -1, -0.3)
 
 func _driver_gun(dt: float, a: float) -> void:
+    if win_fl and climbing: win_fl.position.y = float(win_y[win_fl]) - drop
     var gun = guns.get("driver")
     if gun == null or crank == null:
         return
     gun.node.visible = has_driver_gun
     if not has_driver_gun:
         dg = 0.0
+        if win_fl and not climbing: win_fl.position.y = win_y[win_fl]
         return
     var tm := _dg_times()
     dg_want -= dt
@@ -517,7 +520,7 @@ func _driver_gun(dt: float, a: float) -> void:
         left.arc = 0.035
     var dn := sq(tm[1], tm[2], u)
     crank.rotation.z = -PI * 4.0 * dn
-    if win_fl: win_fl.position.y = float(win_y[win_fl]) - drop * dn
+    if win_fl: win_fl.position.y = float(win_y[win_fl]) - drop * (1.0 if climbing else dn)
     var aimed := sq(tm[3] + 0.14, tm[4], u)
     gun.up = Vector3(-1.0 + aimed, aimed, 0.0)
     if u > tm[3] + 0.07:
@@ -620,24 +623,56 @@ func _gunner_in_ring(dt: float) -> void:
     fired_v += dt
     recoil *= pow(0.8, dt * 60.0)
     rumble = move_toward(rumble, 1.0 if fired_v < 0.15 else 0.0, dt * (14.0 if fired_v < 0.15 else 5.0))
+    var up := _ring_pistol(dt, left, right)
     pitch.position.x = pitch_x0 - recoil
     pitch.position.y = pitch_y0
-    pitch.rotation.z = tilt
+    pitch.rotation.z = lerpf(tilt, maxf(0.0, minf(tilt, 0.12)), up)      # (empty: it lies level, out of the way of his handgun)
     flash_mg_t -= dt
     if flash_mg: flash_mg.visible = flash_mg_t > 0.0
-    torso(GN, 0.03 - (recoil * 1.5 + rumble * 0.02) - tilt * 0.12, 0.0, rumble * 0.012 * sin(t * 83.0))
+    var bent := over(C.gunner.over, tilt) * (1.0 - up)
+    torso(GN, 0.03 - (recoil * 1.5 + rumble * 0.02) - maxf(0.0, tilt) * 0.12 + bent.x * 0.8, 0.0, rumble * 0.012 * sin(t * 83.0))
+    GN.U.position += Vector3(bent.x * 0.6, bent.y, 0.0)
     head(GN, -0.02 - tilt * 0.55 + recoil * 1.4 - rumble * 0.03, rumble * 0.012 * sin(t * 67.0), 0.0)
     GN.U.position.x -= recoil * 0.35
     for a in [left, right]:
         on_grip(a.A, a.s)
         a.pole = yaw.global_transform.basis.orthonormalized() * Vector3(-0.15, -1.0, 0.55 * float(a.s))
         a.pole = to_body.basis * (a.pole as Vector3)
-        if br > 0.0:      # something big is about to hit: both hands on the rail in front of him, and his head down
+        if br > 0.0 and up <= 0.0:      # something big is about to hit: both hands on the rail in front of him, and his head down
             var hold_on: Vector3 = C.gunner.brace[0 if a.s < 0.0 else 1]
             put(a.B, yaw, hold_on, Vector3(0.5, -0.3, 0.2 * float(a.s)))
             a.mix = br
             a.arc = 0.05
-    _gunner_gun(dt)
+
+# How far he bends over his gun to see past it when it points down: [ahead, up], metres.
+static func over(by: Array, down: float) -> Vector2: return Vector2(by[0], by[1]) * maxf(0.0, -down - 0.05)
+
+# The belts are empty: he lets go of the grips and holds his handgun over the gun in both hands. By himself he draws it first (gunner_gun), in your hands (pistol_k) it is simply up.
+# Returns how far up it is.
+func _ring_pistol(dt: float, left: Dictionary, right: Dictionary) -> float:
+    var gun = guns.get("gunner")
+    if gun == null: return 0.0
+    var tm := _gg_times()
+    gg_want -= dt
+    gg = clampf(gg + (dt if gg_want > 0.0 else -dt), 0.0, float(tm[3]) + 0.01)
+    if lean_k > 0.5: gg = 0.0
+    var up := maxf(pistol_k if lean_k > 0.5 else 0.0, sq(tm[1] + 0.1, tm[3], gg))
+    var in_jacket := hold(tm[0], tm[1], tm[1] + 0.1, tm[2], gg)
+    gun.node.visible = up > 0.3 if lean_k > 0.5 else gg > tm[1] + 0.05
+    if gun.node.visible:
+        gun.arm = right
+        right.gun = gun
+    if up <= 0.0 and in_jacket <= 0.0: return 0.0
+    var at := Vector3(float(G.pistol[0]) - 0.05 * float(gun.k), float(G.high) + float(G.pistol[1]) + sin(tilt) * 0.3, 0.02)
+    put(right.B, yaw, at, Vector3(cos(tilt), sin(tilt), 0.0))
+    if up < 0.02: put_torso(right.B, GN, Vector3(0.05, 1.0, -0.06), Vector3(-0.25, -0.35, -0.9))
+    right.mix = maxf(up, in_jacket)
+    right.arc = 0.04
+    left.follow = right      # the other hand comes up under it
+    left.mix = up
+    left.arc = 0.03
+    head(GN, 0.12 * up, 0.0, 0.0)
+    return up
 
 # You are on the gun: his hips go behind it (on the window's edge, or in the seat), his chest over it, his hands on its grips or round his
 # handgun. Returns how far the gun is run forward on its mount, so that his arms reach it from outside the window too.
@@ -680,6 +715,7 @@ func _on_the_gun(left: Dictionary, right: Dictionary, cx: float) -> float:
 # The gunner's handgun (machine gun out of ammo). Same use as driver_gun.
 func gunner_gun(target: Vector3) -> bool:
     gg_want = float(Game.CFG.crew.gun_linger)
+    if G.kind == "ring": return gg >= _gg_times()[3]      # (his whole seat turns to it, scripts/run_ring.gd)
     var p: Vector3 = to_body * target
     gg_th = lerp_angle(gg_th, clampf(atan2(p.x - seat.position.x, p.z - float(C.gunner.window[2])), -0.8, 0.9), 0.25)
     return gg >= _gg_times()[3]

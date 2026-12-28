@@ -8,6 +8,10 @@ extends Node3D
 const AXLE := 4.6              # its wheels behind the tow ball
 const FROM := 0.78             # its sides behind the ball, front and back: what a zombie can hang on to
 const TO := 6.18
+const TOPS := {               # how high each load stands, for a gun that has to shoot over it: stretches [from, to behind the ball, half its width, its top], by model and variant
+    "flatbed": [[[0.85, 5.9, 1.02, 1.69]], [[0.85, 6.2, 1.07, 1.71]], [[0.85, 5.95, 1.02, 2.0]], [[0.85, 1.0, 1.02, 1.69], [1.0, 5.6, 0.9, 1.44]]],
+    "box": [[[0.85, 6.2, 1.09, 2.37]], [[0.85, 6.2, 1.12, 2.3]], [[0.85, 6.2, 1.09, 2.3]]], "tanker": [[[0.95, 2.4, 1.0, 2.31], [2.4, 3.0, 1.02, 2.47], [3.0, 6.2, 1.0, 2.33]]],
+    "hauler": [[[1.15, 2.8, 0.88, 1.65], [2.8, 5.0, 0.87, 2.07], [5.0, 6.1, 0.9, 1.65]], [[1.0, 2.7, 0.88, 1.76], [2.7, 5.4, 0.87, 2.42], [5.4, 6.2, 0.93, 1.94]], [[1.15, 2.8, 0.88, 1.65], [2.8, 5.8, 0.88, 2.13], [5.8, 6.1, 0.9, 1.65]]]}
 const WHEELS := [Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE - 0.45)), Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE + 0.45)),
     Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE - 0.45)), Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE + 0.45))]
 
@@ -72,6 +76,8 @@ static func wear_of(of: Dictionary) -> float:
     for step in Game.CFG.trailers.worn:
         if float(of.get("cond", 100.0)) <= float(step[0]): now = float(step[1])
     return now
+
+func tops() -> Array: return TOPS[look.model][clampi(variant, 1, TOPS[look.model].size()) - 1]
 
 # The same trailer standing still (the garage): its tow eye at the node's middle, as on the road.
 static func parked(of: Dictionary) -> Node3D:

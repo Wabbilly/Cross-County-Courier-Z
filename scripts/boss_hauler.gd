@@ -137,7 +137,7 @@ func place(dt: float) -> void:
         driver.tg.y = p.y
         driver.tg.z = p.z
         if run.mode == "gun" and seen_from_gun():      # a window's width of him shows past the trailer: rounds along that line are his, not its
-            var gun: Vector3 = run.guns.muzzle_at(0.0)
+            var gun: Vector3 = run.guns.gun_stand()
             p = p.move_toward(gun, minf(float(C.driver.gun_near), p.distance_to(gun) * 0.6))
             driver.tg.x = p.x
             driver.tg.y = p.y
@@ -155,8 +155,8 @@ func aim_line() -> float: return chest().x - trailer_side() * float(C.driver.sid
 # From the gunner's seat: the trailer out on the gun side and the car far enough over to the other to look past its front corner.
 func seen_from_gun() -> bool:
     var c := chest()
-    var off: float = c.x - run.guns.muzzle_at(0.0).x
-    return not driver.is_empty() and bend > 0.2 and off > float(C.driver.gun_off[0]) * maxf(1.0, -c.z)
+    var gun: Vector3 = run.guns.gun_stand()
+    return not driver.is_empty() and bend > 0.2 and c.x - gun.x > float(C.driver.gun_off[0]) * maxf(1.0, gun.z - c.z)
 func driver_open() -> bool:      # from where the car is now, with the trailer out of the way
     return not driver.is_empty() and absf(bend) > 0.25 and absf(run.car_x - aim_line()) < float(C.aim.driver)
 

@@ -68,7 +68,7 @@ func _shots() -> String:
         r.aim = a
         await t._frames(2)
         var dir: Vector3 = r.guns.aim_dir()
-        var from := Vector3(r.car_x + 1.12, 1.18, -r.carriage.position.x if r.carriage else 0.0)
+        var from: Vector3 = r.guns.gun_at()
         var spot: Vector3 = from + dir * 9.0
         var z: Dictionary = t._put(r, false, "F", spot.x, spot.z)
         z.hp = 1e6
@@ -133,6 +133,8 @@ func _shots() -> String:
 # in the save, and an older or a broken save gets the first view
 const SWING := 29
 func _views() -> String:
+    var swing: Array = Game.car().gun.swing
+    var low: float = -0.12 if Game.car().gun.kind == "side" else -0.35
     for fit in [{}, {"front": 4, "win": 4, "roof": 4, "plate": 4, "gun": 3}, {"win": 3, "roof": 3, "plate": 3, "gun": 2}, {"win": 1, "roof": 1, "gun": 1}, {"win": 2, "roof": 2, "gun": 3}]:
         for slot in ["front", "win", "roof", "plate", "gun"]: Game.state.fit[slot] = int(fit.get(slot, 0))
         Game.state.settings.gun_cam = 0
@@ -146,9 +148,9 @@ func _views() -> String:
             var parts := []      # [node, triangles] of all that is drawn from here, but for glass and the flash
             for m in r.rig.find_children("*", "MeshInstance3D", true, false):
                 var id := String(m.name)
-                if m.layers & mask & ~1 and m.is_visible_in_tree() and not id.begins_with("Glass_") and not id.begins_with("Crack_") and not "Flash" in id: parts.append([m, m.mesh.generate_triangle_mesh()])
+                if m.layers & mask & ~1 and m.is_visible_in_tree() and not id.begins_with("Glass_") and not id.begins_with("Crack_") and not "Flash" in id: parts.append([m, _solid(m) if id.begins_with("Ring_") else m.mesh.generate_triangle_mesh()])
             for i in range(SWING * 3):
-                var a := Vector2(lerpf(-1.3, 1.5, float(i / 3) / (SWING - 1)), [-0.12, 0.0, 0.2][i % 3])
+                var a := Vector2(lerpf(swing[0], swing[1], float(i / 3) / (SWING - 1)), [low, 0.0, 0.2][i % 3])
                 for f in range(8):
                     r.aim = a
                     r.zs.clear()
@@ -187,6 +189,18 @@ func _views() -> String:
     Game.state.settings.gun_cam = 0
     print("TRIP gunner's views: over the shoulder and in the seat keep the target in the picture and clear of the car through the whole swing, with every tier of guards, roofs and machine guns; the choice is kept in the save")
     return ""
+
+# What of a part cannot be seen through: its glass and its wire mesh are left out.
+func _solid(m: MeshInstance3D) -> TriangleMesh:
+    var faces := PackedVector3Array()
+    for si in range(m.mesh.get_surface_count()):
+        var mat = m.get_active_material(si)
+        if mat is BaseMaterial3D and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
+        var arrays: Array = m.mesh.surface_get_arrays(si)
+        for v in arrays[Mesh.ARRAY_INDEX]: faces.append(arrays[Mesh.ARRAY_VERTEX][v])
+    var out := TriangleMesh.new()
+    out.create_from_faces(faces)
+    return out
 
 # ----- the race, flat out all the way: holding your lane loses it, the slipstream and a clean pass win it, from bumper to banner (without the wheel
 # pushed forward: trip_test_push.gd)

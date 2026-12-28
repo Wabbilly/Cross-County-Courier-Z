@@ -312,21 +312,26 @@ func _guns() -> String:
     var tried := 0
     var poses := [[0.5, 0.0, 0.0], [0.35, -0.1, 0.3], [0.0, -PI / 2.0, 0.3], [-0.72, -2.9, 0.3]]
     for i in range(7): poses.append([clampf(sin(PI / 2.0 - PI * i / 6.0) * 0.75, -1.0, 0.35), -PI * i / 6.0, 0.0])
+    var ring: RunRing = run.guns.ring
+    if ring:      # all the way round: as far down as it gets there, level where it can be, and up
+        poses.clear()
+        for i in range(36): for up in [ring.low_at(TAU * i / 36.0), maxf(0.0, ring.low_at(TAU * i / 36.0)), float(rig.car.gun.tilt[1])]: poses.append([0.0, -TAU * i / 36.0, up])
     for armor in range(5):
         _dress(rig, {"win": armor, "plate": armor, "roof": armor, "front": armor, "gun": 0})
         var car := []
         for m in rig.find_children("*", "MeshInstance3D", true, false):
             var path := String(rig.get_path_to(m))
-            if m.is_visible_in_tree() and (m.layers & CarRig.ON_CAR) and not ["Gun_", "Crew_", "Flash", "FX_", "Seat_", "Gunner_", "Driver_", "Wheel", "Crack"].any(func(w): return w in path): car.append([m, m.mesh.generate_triangle_mesh()])
+            if m.is_visible_in_tree() and (m.layers & CarRig.ON_CAR) and (String(m.name).begins_with("Ring") or not ["Gun_", "Crew_", "Flash", "FX_", "Seat_", "Gunner_", "Driver_", "Wheel", "Crack"].any(func(w): return w in path)): car.append([m, m.mesh.generate_triangle_mesh()])
         for g in range(4):
             Game.state.fit.gun = g
             rig.apply()
             for pose in poses:
-                rig.part("Gun_Carriage").position.x = pose[0]
-                run.win.position.y = run.win_y - (0.0 if pose == poses[0] else float(rig.car.crew.window_drop))      # (the window comes down before the gun swings out)
+                if not ring:
+                    rig.part("Gun_Carriage").position.x = pose[0]
+                    run.win.position.y = run.win_y - (0.0 if pose == poses[0] else float(rig.car.crew.window_drop))      # (the window comes down before the gun swings out)
                 rig.part("Gun_Yaw").rotation.y = pose[1]
                 rig.part("Gun_Pitch").rotation.z = pose[2]
-                rig.part("Gun_Pitch").position.y = maxf(0.0, rig.crew.grips_over(pose[2]))
+                rig.part("Gun_Pitch").position.y = maxf(0.0, rig.crew.grips_over(pose[2])) if not ring else rig.crew.pitch_y0
                 tried += 1
                 for id in ["Gun_T%d" % (g + 1), "Gun_T%d_Cover" % (g + 1)]:
                     var n: MeshInstance3D = rig.part(id)
@@ -337,7 +342,7 @@ func _guns() -> String:
                         for i in range(faces.size()):
                             var hit: Dictionary = c[1].intersect_segment(x * faces[i], x * faces[i + 1 if i % 3 < 2 else i - 2])
                             if hit.is_empty(): continue
-                            if c[0].name == "Body" and absf((rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).z - rig.car.crew.door.rail.y) < 0.037: continue
+                            if not ring and c[0].name == "Body" and absf((rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).z - rig.car.crew.door.rail.y) < 0.037: continue
                             var told := "machine gun %d is in the car's %s at %s (armor %d, rail %.2f, swing %.0f, tilt %.2f)" % [g + 1, c[0].name, (rig.body.global_transform.affine_inverse() * c[0].global_transform * hit.position).snapped(Vector3.ONE * 0.001), armor, pose[0], rad_to_deg(pose[1]), pose[2]]
                             if not OS.get_cmdline_user_args().has("--all"): return told
                             print("GUNS ", told)
@@ -376,7 +381,7 @@ func _swap() -> String:
             if m.layers & ~1 and m.is_visible_in_tree() and not "Flash" in m.name and not String(m.name).begins_with("Crack_") and not String(m.name).begins_with("FX_") and m.mesh: solid.append([m, m.mesh.generate_triangle_mesh()])
         for c in range(Game.cams().size()):
             for g in range(RunGunView.cams().size()):
-                for a in ([Vector2(0.0, -0.03), Vector2(1.4, -0.03), Vector2(-1.2, -0.03)] if fit.is_empty() else [Vector2(0.3, -0.03)]):
+                for a in ([Vector2(0.0, -0.03), Vector2(1.4, -0.03), Vector2(-1.2, -0.03)] + ([Vector2(3.0, -0.03), Vector2(-2.4, -0.2)] if run.guns.ring else []) if fit.is_empty() else [Vector2(0.3, -0.03)]):
                     run.cam_view = c
                     run.gun_view = g
                     run.gunview.mix = float(g)

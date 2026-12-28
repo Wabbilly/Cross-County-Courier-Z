@@ -3,7 +3,7 @@ extends RefCounted
 #   -- --trip-test --only=pickup      or one of them:  --only=pickup_drive      The whole test in it: --drive=pickup
 
 const CAR := "pickup"
-const CHECKS := ["drive"]
+const CHECKS := ["drive", "ring", "hands", "alone", "tow"]
 var t: Node
 
 func _init(test: Node) -> void: t = test
@@ -19,6 +19,8 @@ func run(one := "") -> String:
         MyCars.take(CAR)
         var error: String = await call("_" + check)
         var car: String = Game.state.car
+        t.main.go("garage")      # (nothing of the pickup is on screen any more when the other car comes back)
+        await t._frames(3)
         Game.state = before
         if error != "": return "pickup, %s: %s" % [check, error]
         if car != CAR: return "pickup, %s: it ended in another car" % check
@@ -54,4 +56,232 @@ func _drive() -> String:
     var why: String = load("res://scripts/trip_test_cars.gd").new(t)._differs(was, Game.state)
     if why != "": return "the save after the trip came back changed: " + why
     print("TRIP pickup, drive: 80 health, %d rounds, %d miles on a tank; a crate, a prisoner or a guard on the front seat; a job with it, %s, saved and loaded" % [int(full[1]), int(full[2]), how])
+    return ""
+
+# ---------- where the gun points: all the way round, no lower than the truck lets it, and as near as the design says (claude/pickup-concept.md, "Size and reach")
+func _ring() -> String:
+    var run: Node = await t._stage()
+    var ring: RunRing = run.guns.ring
+    if ring == null: return "it has no gun on a ring"
+    var S: Dictionary = Game.car().size
+    var chest := func(x: float, z: float) -> Vector3: return Vector3(run.car_x + z, 1.0, -x)
+    for q in [["5.5 m past the front bumper", 5.5, 0.0, 1.0], ["1.6 m from the driver's door", 1.6, -1.0, 0.0], ["1.6 m from the passenger's door", 1.6, 1.0, 0.0], ["1.4 m past the tailgate", 1.4, 0.0, -1.0]]:
+        var door := (float(S.sides[0]) + float(S.sides[1])) * -0.5
+        for far in [0.0, -1.0]:      # there it reaches, a metre nearer it does not
+            var at: Vector3 = chest.call(float(q[3]) * (float(S.long) + float(q[1]) + far) if q[3] != 0.0 else door, float(q[2]) * (float(S.wide) + float(q[1]) + far))
+            if ring.reaches(at) != (far == 0.0): return "a target at chest height %s%s is %s reach" % [q[0], "" if far == 0.0 else ", a metre nearer", "out of" if far == 0.0 else "within"]
+    # the line of the barrel, as low as it goes, from its muzzle on: through nothing of the truck, in every ring and with everything on it
+    var tried := 0
+    for tier in range(5):
+        for slot in ["roof", "win", "plate", "front", "gun", "engine", "tank"]: Game.state.fit[slot] = mini(tier, Game.CFG.slots[slot].parts.size() - 1)
+        run.rig.apply()
+        await t._frames(2)
+        var body: Transform3D = run.rig.body.global_transform
+        var solid := []
+        for m in run.rig.find_children("*", "MeshInstance3D", true, false):
+            var id := String(m.name)
+            if m.is_visible_in_tree() and (m.layers & CarRig.ON_CAR) and not "Gun_Yaw" in String(run.rig.get_path_to(m)) and not ["Flash", "FX_", "Crack", "Glass"].any(func(w): return id.begins_with(w)): solid.append([m, m.mesh.generate_triangle_mesh()])
+        for i in range(120):
+            var h := TAU * i / 120.0
+            var up := ring.low_at(h)
+            var from := ring.pivot(h) - Vector3(0.0, ring.high - float(Game.car().gun.high), 0.0)
+            var along := Vector3(cos(h) * cos(up), sin(up), sin(h) * cos(up))
+            tried += 1
+            for p in solid:
+                var inv: Transform3D = p[0].global_transform.affine_inverse() * body
+                if not p[1].intersect_segment(inv * (from + along * 0.3), inv * (from + along * 9.0)).is_empty(): return "pointing %d degrees round and as low as it goes there (%.1f), it shoots through %s (tier %d)" % [int(rad_to_deg(h)), rad_to_deg(up), p[0].name, tier]
+    print("TRIP pickup, ring: it reaches 5.5 m past the front bumper, 1.6 m from either door and 1.4 m past the tailgate, no nearer; %d lines all the way round go through nothing of the truck" % tried)
+    return ""
+
+# ---------- in your hands: every way round it hits what the mark is on, it turns no faster than it can, it lifts itself over the cab and comes down again behind it
+func _hands() -> String:
+    var run: Node = await t._stage()
+    var ring: RunRing = run.guns.ring
+    var G: Dictionary = Game.car().gun
+    run._swap_seat()
+    await t._frames(40)
+    if run.mode != "gun" or not run.shots.sight.visible: return "no aiming mark in the bed"
+    for view in range(2):
+        for i in range(24):
+            var h := TAU * i / 24.0
+            var z: Dictionary = t._put(run, false, "F", run.car_x + sin(h) * 10.0, -float(G.ring.x) - cos(h) * 10.0)
+            var from := [z.x - run.car_x, z.z]
+            z.hp = 1e6
+            z.sp = 0.0
+            z.k = 0.0      # (he keeps up with the truck)
+            run.cool = 0.0
+            run.heat = 0.0
+            Game.state.ammo = 600.0
+            for f in range(9):
+                z.x = run.car_x + from[0]
+                z.z = from[1]
+                z.st = "walk"
+                run.aim = run.guns.aim_at(Vector3(z.x, 1.0, z.z))
+                run.aim_down = f > 2
+                await t._frames(1)
+            run.aim_down = false
+            var on: Vector2 = run.shots.sight.at
+            var seen: Vector2 = run.cam.unproject_position(Vector3(run.car_x + from[0], 1.0, from[1]))
+            if float(z.hp) >= 1e6: return "%d degrees round it shoots past what the mark is on" % int(rad_to_deg(h))
+            if on.distance_to(seen) > 40.0: return "%d degrees round the mark is %.0f points beside what it hits" % [int(rad_to_deg(h)), on.distance_to(seen)]
+            run._kill(z, false)
+            run.zs.clear()
+        run.next_view()
+        await t._frames(20)
+    # a finger that never stops: 3 radians a second and no more, and a flick does not go on for long
+    run.aim = Vector2(PI / 2.0, 0.0)
+    await t._frames(2)
+    var turned := 0.0
+    for i in range(30):
+        var was: float = run.aim.x
+        run.aim_by(Vector2(90.0, 0.0))
+        await t._frames(1)
+        turned += absf(angle_difference(was, run.aim.x))
+    if absf(turned - float(G.turns[1])) > 0.12: return "under a finger that never stops it turns %.2f radians in a second, not %.1f" % [turned, G.turns[1]]
+    turned = 0.0
+    for i in range(30):
+        var was: float = run.aim.x
+        await t._frames(1)
+        turned += absf(angle_difference(was, run.aim.x))
+    if turned > 0.4: return "let go, it still turns %.2f radians" % turned
+    # down as far as it goes beside the truck, then round over the cab and out on the other side
+    run.aim = Vector2(0.0, -0.45)
+    await t._frames(5)
+    var side: float = ring.tilt
+    run.aim.x = PI / 2.0
+    await t._frames(1)
+    var over: float = ring.tilt
+    if side > -0.44 or over < ring.low_at(0.0) - 0.001: return "beside the truck it points %.2f down, over the cab %.2f, and there it cannot go below %.2f" % [side, over, ring.low_at(0.0)]
+    run.aim_by(Vector2(0.0, 60.0))      # pulled further down up there it stays where it is,
+    run.aim.x = PI
+    await t._frames(30)
+    if ring.tilt > -0.44: return "past the cab it does not come down again (%.2f)" % ring.tilt
+    run.aim = Vector2(PI / 2.0, ring.low_at(0.0))
+    await t._frames(30)
+    run.aim_by(Vector2(0.0, 60.0))      # and somebody who only ever aimed ahead does not find it at his feet when he turns
+    run.aim.x = 0.0
+    await t._frames(30)
+    if ring.tilt < ring.low_at(0.0) - 0.001: return "pulled down over the cab and then turned, it drops to %.2f" % ring.tilt
+    # up again from there it moves at once
+    run.aim = Vector2(PI / 2.0, -0.4)
+    await t._frames(5)
+    over = ring.tilt
+    run.aim_by(Vector2(0.0, -10.0))
+    if ring.tilt < over + 0.02: return "over the cab it takes a pull upward for nothing"
+    # the belts empty: his handgun, all the way round
+    for i in range(8):
+        var h := TAU * i / 8.0
+        var z: Dictionary = t._put(run, false, "F", run.car_x + sin(h) * 7.0, -float(G.ring.x) - cos(h) * 7.0)
+        var from := [z.x - run.car_x, z.z]
+        z.hp = 1e6
+        z.k = 0.0      # (he keeps up with the truck)
+        Game.state.ammo = 0.0
+        for f in range(40):
+            z.x = run.car_x + from[0]
+            z.z = from[1]
+            z.st = "walk"
+            run.aim = run.guns.aim_at(Vector3(z.x, 1.2, z.z))
+            run.aim_down = f > 14
+            await t._frames(1)
+        run.aim_down = false
+        if float(z.hp) >= 1e6: return "with the belts empty his handgun hits nothing %d degrees round" % int(rad_to_deg(h))
+        if not run.rig.part("Gunner_Handgun").visible: return "with the belts empty he shows no handgun"
+        run._kill(z, false)
+        run.zs.clear()
+    Game.state.ammo = 600.0
+    print("TRIP pickup, hands: in both views it hits what the mark is on in 24 directions, turns %.0f radians a second under a finger, rides over the cab and comes down behind it; out of rounds his handgun goes all the way round too" % float(G.turns[1]))
+    return ""
+
+# ---------- by himself: he turns to whoever is near on any side, at his own speed; FIRE from the wheel brings him to the front, unless the headlight guns have that
+func _alone() -> String:
+    var run: Node = await t._stage()
+    var ring: RunRing = run.guns.ring
+    var G: Dictionary = Game.car().gun
+    run.cool = 0.0
+    var slow := 0.0
+    var top := 0.0
+    for i in range(8):
+        var h := PI + TAU * i / 8.0
+        run.zs.clear()
+        for f in range(70):      # nothing to do: he goes back to watching the road
+            ring.idle = 0.5
+            ring.look = 0.0
+            ring._turn_to(0.0, 1.0 / 30.0)
+            await t._frames(1)
+        var z: Dictionary = t._put(run, false, "F", run.car_x + sin(h) * 10.5, -float(G.ring.x) - cos(h) * 10.5)
+        var at := [z.x - run.car_x, z.z]
+        z.hp = 1e6
+        run.heat = 0.0
+        Game.state.ammo = 600.0
+        var hit := -1
+        for f in range(60):
+            z.x = run.car_x + at[0]
+            z.z = at[1]
+            z.st = "walk"
+            var was: float = ring.swing
+            await t._frames(1)
+            top = maxf(top, absf(angle_difference(was, ring.swing)) * 30.0)
+            if float(z.hp) < 1e6:
+                hit = f
+                break
+        if hit < 0: return "somebody %d degrees round is nobody's business" % (int(rad_to_deg(h)) % 360)
+        slow = maxf(slow, hit / 30.0)
+        run._kill(z, false)
+    if top > float(G.turns[0]) + 0.01 or top < float(G.turns[0]) - 1.0: return "by himself he turns %.1f radians a second, not %.1f" % [top, G.turns[0]]
+    if slow > 1.4: return "it took him %.1f s to turn round and hit" % slow
+    # FIRE from the wheel
+    for tier in [0, 2]:
+        Game.fit_part("headgun", 0)
+        if tier > 0:
+            for k in range(1, tier + 1): Game.buy_part("headgun", k)
+            Game.fit_part("headgun", tier)
+        run = await t._stage()
+        ring = run.guns.ring
+        run.cool = 0.0
+        var side: Dictionary = t._put(run, false, "F", run.car_x + 9.0, 1.4)
+        var front: Dictionary = t._put(run, false, "F", run.car_x, -24.0)
+        for z in [side, front]: z.hp = 1e6
+        for f in range(90):
+            side.x = run.car_x + 9.0
+            side.z = 1.4
+            front.x = run.car_x
+            front.z = -24.0
+            for z in [side, front]: z.st = "walk"
+            run.fire_held = true
+            run.heat = 0.0
+            await t._frames(1)
+        run.fire_held = false
+        var ahead: bool = absf(angle_difference(ring.swing, 0.0)) < 0.2
+        if float(front.hp) >= 1e6: return "FIRE from the wheel does not hit what is ahead (headlight guns %d)" % tier
+        if ahead != (tier == 0) or (float(side.hp) < 1e6) != (tier > 0): return "FIRE from the wheel %s headlight guns: the gunner points %d degrees round, and the one beside him %s hit" % ["without" if tier == 0 else "with", int(rad_to_deg(ring.swing)), "is" if float(side.hp) < 1e6 else "is not"]
+    print("TRIP pickup, alone: somebody on any side is hit %.1f s after he shows at the latest, he turns %.1f radians a second; FIRE from the wheel brings him to the front, with headlight guns he keeps to the sides" % [slow, top])
+    return ""
+
+# ---------- towing: the gun has to shoot over it, so a trailer hides as much as the design says, and what hangs on to its side is still hit from above where the load is low enough
+func _tow() -> String:
+    var told := []
+    for q in [["Flatbed", "Lumber", 29.0], ["Box", "Canned food", 53.0]]:
+        await t._stage()
+        Game.state.cargo = [{"id": 901, "name": q[1], "slot": "trailer", "trailer": q[0], "person": "", "special": "", "long": false, "fragile": false, "from": Game.state.at, "dest": "ABQ", "miles": 300.0, "pay": 100.0, "due": 99.0, "cond": 100.0}]
+        Game.pending_run = Game.route(Game.state.at, "ABQ" if Game.state.at != "ABQ" else "FLG")
+        t.main.go("run")
+        await t._frames(3)
+        var run: Node = t.main.current
+        run.calm = true
+        run.zs.clear()
+        var ring: RunRing = run.guns.ring
+        if run.trailer == null or absf(run.trailer.position.z - float(Game.car().size.ball)) > 0.01: return "the trailer does not hang on its tow ball"
+        var hidden := 0
+        for i in range(360):
+            var h := deg_to_rad(i * 0.5 + 90.0)
+            if not ring.reaches(Vector3(run.car_x + sin(h) * 12.0, 1.0, -float(Game.car().gun.ring.x) - cos(h) * 12.0)): hidden += 1
+        told.append(hidden * 0.5)
+        if absf(hidden * 0.5 - float(q[2])) > 6.0: return "a %s hides %.0f degrees behind the truck at 12 m, and it should be about %.0f" % [q[0], hidden * 0.5, q[2]]
+        # the lane changes and the trailer swings, but it stays hitched
+        for i in range(60):
+            run.car_tx = 5.0 if (i / 15) % 2 == 0 else -1.0
+            await t._frames(1)
+            if absf(run.trailer.position.x - run.car_x - run.trailer.ball * sin(run.rig.rotation.y)) > 0.02: return "the trailer comes off its ball in a lane change"
+    Game.state.cargo = []
+    print("TRIP pickup, tow: at 12 m a loaded flatbed hides %.0f degrees behind the truck, a box %.0f; both stay on the ball" % told)
     return ""

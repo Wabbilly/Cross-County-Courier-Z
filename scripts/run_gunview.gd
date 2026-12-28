@@ -6,6 +6,7 @@ extends RefCounted
 # Each is an entry in the car's file (scripts/cars, "gunner"), with everything else that is measured on the car. This says where the camera is (spot), how his body sits for it (CrewRig.lean), and which parts of the car
 # are drawn from there (CarRig.SEEN). Car space: x forward, y up, z toward the gun side, metres. s and c are the gun's aim: s = 1 along the
 # car to the front, c = 1 straight out.
+# On a ring in the bed (RunRing) he turns with his gun, so there both places are measured from the middle of the ring, along the barrel, across it and up.
 
 var run: Node
 var S: Dictionary               # the car's "gunner": his views, the cloth over him, the camera's way to him
@@ -107,6 +108,12 @@ func next() -> void:
 
 # Where a view's camera is and which way it looks: [place in car space, look direction in the world].
 func _eye(c: Dictionary) -> Array:
+    if run.guns.ring:
+        var h: float = run.guns.ring.swing
+        var ahead := Vector3(cos(h), 0.0, sin(h))
+        var from: Vector3 = run.rig.car.gun.ring
+        var over: Vector2 = CrewRig.over(c.over, run.guns.ring.drawn())
+        return [from + ahead * (float(c.at[0]) + over.x) + Vector3(0.0, float(c.at[1]) + over.y, 0.0) + ahead.cross(Vector3.UP) * float(c.at[2]), run.guns.ring.gaze() + Vector3(0, float(c.look), 0)]
     var s := sin(run.aim.x)
     var o := cos(run.aim.x)
     var along := absf(s)
@@ -154,6 +161,7 @@ func way(from: Vector3, to: Vector3, view: float, cabin: bool) -> Vector3:
     var car: Transform3D = run.rig.body.global_transform
     var a := car.affine_inverse() * from
     var b := car.affine_inverse() * to
+    if run.guns.ring: return car * _from_above(a, b, view, cabin)
     var seat := smoothstep(0.0, 1.0, mix)      # 1 = to his eyes, 0 = to over his shoulder
     var along := smoothstep(0.45, 0.9, absf(sin(run.aim.x)))      # 1 = the gun points along the car
     var p: Vector3
@@ -171,6 +179,28 @@ func way(from: Vector3, to: Vector3, view: float, cabin: bool) -> Vector3:
     if p.y < float(W.top): p.y = lerpf(p.y, minf(p.y, float(W.sill)), near_frame * minf(1.0, (1.0 - view) * 50.0))
     return car * p
 
+# To a gunner in the open: up over the car and down to him, because nothing stands over him in any tier. Out of the driver's seat it goes by his own window first.
+func _from_above(a: Vector3, b: Vector3, view: float, cabin: bool) -> Vector3:
+    var top := b + Vector3(0.0, float(S.way.over), 0.0)
+    if cabin:
+        var out := _at(S.way.via[0])
+        var cut := float(S.way.turn[0])
+        if view < cut: return a.lerp(out, view / cut)
+        a = out
+        view = (view - cut) / (1.0 - cut)
+    var up := a.lerp(top, 0.5)
+    up.y = maxf(up.y, top.y)
+    if cabin: up = Vector3(a.x, top.y, a.z)
+    return a.bezier_interpolate(up, top, b, view)
+
+# He can be looking anywhere when you take over, so the view turns there the short way round.
+func face(cam: Camera3D, chase_look: Vector3, dir: Vector3, view: float) -> void:
+    var a := cam.global_position.direction_to(chase_look)
+    var yaw := atan2(a.x, -a.z)
+    yaw += angle_difference(yaw, atan2(dir.x, -dir.z)) * view
+    var up := lerpf(atan2(a.y, Vector2(a.x, a.z).length()), atan2(dir.y, Vector2(dir.x, dir.z).length()), view)
+    cam.look_at(cam.global_position + Vector3(sin(yaw) * cos(up), sin(up), -cos(yaw) * cos(up)))
+
 static func _at(v: Array) -> Vector3: return Vector3(v[0], v[1], v[2])
 
 # Which set of parts the camera draws ("" while it is still outside on its way from the driver's seat), and how the gunner sits for it.
@@ -181,8 +211,9 @@ func tick(view: float, cabin := false) -> String:
     if view > 0.0:
         var a: Dictionary = cams()[0].lean
         var b: Dictionary = cams()[1].lean
-        for key in a: crew.lean[key] = lerpf(float(a[key]), float(b[key]), smoothstep(0.0, 1.0, mix))
+        for key in a: crew.lean[key] = lerpf(float(a[key]), float(b[key]), smoothstep(0.0, 1.0, mix))      # (none on a ring: there he sits still and the ring turns)
     crew.pistol_k = dry if view > 0.5 else 0.0
+    crew.climbing = cabin and run.guns.ring != null and view > 0.0 and view < 0.9
     crew.lean_aim = run.aim
     crew.lean_x = gx
     if liner and view > 0.0 and mix > 0.0 and roof_state != Game.zone_state("roof"):
@@ -225,7 +256,7 @@ static func arms_in_door(rig: CarRig) -> Array:
     # the rail and the front pillar are thinner than an arm, so those are measured the other way round: from the middle of the arm
     var door: Dictionary = rig.car.crew.door
     for arm in rig.crew.GN.arms:
-        for bar in [["rail", Vector3(door.rail_ends[0], door.rail.x, door.rail.y), Vector3(door.rail_ends[1], door.rail.x, door.rail.y), 0.035], ["pillar", door.pillar[0], door.pillar[1], 0.04]]:
+        for bar in [] if door.is_empty() else [["rail", Vector3(door.rail_ends[0], door.rail.x, door.rail.y), Vector3(door.rail_ends[1], door.rail.x, door.rail.y), 0.035], ["pillar", door.pillar[0], door.pillar[1], 0.04]]:
             for half in [[arm.el.lerp(arm.sh, 0.75), arm.el, "upper"], [arm.el, arm.el.lerp(arm.wrist, 0.75), "fore"]]:
                 var near := Geometry3D.get_closest_points_between_segments(half[0], half[1], bar[1], bar[2])
                 var gap: float = near[0].distance_to(near[1])

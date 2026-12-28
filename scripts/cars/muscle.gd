@@ -113,7 +113,7 @@ const CAR := {
     # brass = where it throws its cases out (how far out, how high, behind its mount)
     # grips = the two behind the pitch pivot (the gun side's, the other is its mirror image); pivot = how high that pivot is and how far out from the middle of the car; sink = how far the grips may come below their place when it aims down;
     # tip = its muzzle ahead of the pitch pivot; hot = where its barrel glows: middle, and how much thicker than the glow was made (a 0.64 m tube, 0.02 thin); flash = the flash's middle, ahead of the muzzle
-    "gun": {"kind": "side", "swing": [-1.3, 1.5], "back": 1.35, "cross": 18.0, "from": [1.12, 1.18], "rest": -0.6, "rail": [0.75, -0.35, 1.0, 0.0], "ends": [-0.95, 0.6], "brass": [0.95, 1.12, 0.1],
+    "gun": {"kind": "side", "tilt": [-0.25, 0.3], "swing": [-1.3, 1.5], "back": 1.35, "cross": 18.0, "from": [1.12, 1.18], "rest": -0.6, "rail": [0.75, -0.35, 1.0, 0.0], "ends": [-0.95, 0.6], "brass": [0.95, 1.12, 0.1],
         "grips": [-0.305, 0.005, 0.042], "pivot": [1.1, 1.04], "sink": -0.02,
         "tip": [0.0, 0.8, 0.88, 1.06, 0.96], "hot": [[0.0, 0.0], [0.54, 0.85], [0.54, 1.0], [0.64, 1.25], [0.6, 1.15]], "flash": 0.12},
     # The guns beside the headlights. run = how far the barrels slide, as exported (shut) to out; tip = each tier's muzzle ahead of the gun's own pivot; twin = half the gap between T4's two barrels;

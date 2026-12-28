@@ -607,7 +607,7 @@ func _draw_bottom() -> void:
     elif driving > 0.5:
         _draw_wheel(_c_wheel() + Vector2(0, 12.0 * wheel_lean), wheel_turn)
     else:      # his real hands are on the real grips, so here too only the faint mark of where the thumb goes
-        _draw_drag_mark(_c_grips() + Vector2(-run.aim.x * 10.0, 26.0 - run.aim.y * 30.0), false)
+        _draw_drag_mark(_c_grips() + Vector2(-(sin(run.aim.x) if run.guns.ring else run.aim.x) * 10.0, 26.0 - run.aim.y * 30.0), false)
     draw_set_transform(Vector2.ZERO)
 
 func _gun_handgun() -> bool:      # out of belt ammo on the gun: FIRE works the handgun, so it stays lit

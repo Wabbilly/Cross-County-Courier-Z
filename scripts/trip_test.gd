@@ -682,10 +682,7 @@ func _check_people() -> String:
             run._swap_seat()
             await _frames(45)
             var man: RaiderPerson = r.people[0]
-            var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x)
-            var to: Vector3 = (run.bend.point(man.spot()) - from).normalized()
-            run.aim = Vector2(atan2(-to.z, to.x), asin(to.y))
-            from.z = -run.carriage.position.x
+            run.aim = run.guns.aim_at(run.bend.point(man.spot()))
             var body: float = r.tg.hp
             run._damage(r.tg, 10.0)
             if man.hp >= man.hp_max: return "a round aimed at the bed gunner missed him"
@@ -1168,8 +1165,8 @@ func _check_crew() -> String:
         await _frames(1)
     var pistol: Node3D = rig.part("Gunner_Handgun")
     out = crew.body.global_transform.affine_inverse() * pistol.global_position
-    if aimed2 < 0 or not pistol.visible or out.z < 0.85:
-        return "the gunner's handgun never came out of his window on aim"
+    if aimed2 < 0 or not pistol.visible or (out.y < float(rig.car.gun.high) if rig.car.gun.kind == "ring" else out.z < 0.85):
+        return "the gunner's handgun never came up on aim, or out of his window"
     print("TRIP crew: closed hands on the wheel and on the grips, bare then gloved, sunglasses on when fitted; driver's handgun on aim after %d frames, gunner's after %d" % [aimed, aimed2])
     return ""
 
@@ -1375,6 +1372,7 @@ func _check_hud() -> String:
     var ax: float = run.aim.x
     h.press("grips", true)
     h.drag({"w": "grips", "p0": h._c_grips(), "p": h._c_grips()}, Vector2(30, 0))
+    await _frames(1)      # (a ring turns no faster than it can)
     if run.aim.x == ax or run.aim_down:
         return "dragging the grips should aim without firing"
     h.press("grips", false)
@@ -1603,8 +1601,7 @@ func _check_shape() -> String:
         z.z = -26.0
         z.x = run.car_x + 7.0
         var seen := b.point(Vector3(z.x, 1.0, z.z))
-        var from := Vector3(run.car_x + 1.12, 1.18, -run.carriage.position.x)
-        run.aim = Vector2(atan2(-(seen.z - from.z), seen.x - from.x), asin((seen - from).normalized().y))
+        run.aim = run.guns.aim_at(seen)
         await _frames(1)
     run.aim_down = false
     if float(z.hp) > 1e9 - Game.gun_damage() * 8.0:

@@ -319,8 +319,7 @@ func steer_by(dx: float) -> void:
 func aim_by(rel: Vector2) -> void:
     if mode == "gun":
         rel *= guns.aim_scale()
-        aim.x = clampf(aim.x - rel.x * float(R.aim_drag[0]), float(rig.car.gun.swing[0]), float(rig.car.gun.swing[1]))
-        aim.y = clampf(aim.y - rel.y * float(R.aim_drag[1]), -0.25, 0.3)
+        guns.drag(rel * Vector2(float(R.aim_drag[0]), float(R.aim_drag[1])))
 
 # The eye button: the next camera. Driving steps through the chase cameras; on the gun it swaps between
 # over his shoulder and his own eyes.
@@ -337,6 +336,7 @@ func _swap_seat() -> void:
     if over != "": return
     Sfx.play("click")
     mode = "gun" if mode == "drive" else "drive"
+    if guns.ring: guns.ring.change_hands()
     rig.crew.swap()
     hud_ctl.release_all()
     car_tx = car_x
@@ -924,7 +924,8 @@ func _camera(k: float) -> void:
     if view >= leaves: cam.cull_mask = CarRig.SEEN[seen]
     elif cabin: cam.cull_mask = CarRig.SEEN["cross" if view > 0.0 else "cabin"]
     cam.position = gunview.way(chase_pos, eye[0], view, cabin)
-    cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
+    if guns.ring and view > 0.0: gunview.face(cam, chase_look, eye[1], view)
+    else: cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
     cam.fov = lerpf(cams.fov(), float(eye[2]), view)
     cam.near = float(gunview.now().near) if view >= 0.98 else (float(cv.near) if view < 0.002 else float(rig.car.gunner.way.near))      # each view as far out as it allows, so that far things do not flicker (CFG.run.cams). In the seat the roof is right over your eyes, and so is the window frame on the way there
     if lean != 0.0: cam.rotate_object_local(Vector3.BACK, -lean)

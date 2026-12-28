@@ -533,10 +533,10 @@ func _swing(dt: float, v: float) -> void:
     if act_n == 0:      # getting into place
         if act_data.is_empty():
             var side := 1.0 if hauler.x > run.car_x else -1.0
-            if run.mode == "gun": side = 1.0      # (where you can shoot at him)
+            if run.mode == "gun" and run.guns.one_side: side = 1.0      # (where you can shoot at him)
             if absf(run.car_x + side * float(S.line)) > keep + 0.8: side = -side
             act_data.side = side
-            say("HAULER · %s" % ("GUN SIDE" if side > 0.0 else "DRIVER SIDE"), 1.8)
+            say("HAULER · %s" % run.guns.side_name(side), 1.8)
         var to: float = clampf(run.car_x + float(act_data.side) * float(S.line), -keep, keep)
         hauler.steer_to(to, float(C.drive.lateral) * 1.9, dt)
         var clear: bool = absf(hauler.x - run.car_x) > 3.1
