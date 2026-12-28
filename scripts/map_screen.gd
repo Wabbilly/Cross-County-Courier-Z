@@ -661,7 +661,7 @@ func _fit(glide: bool) -> void:
     if sel != "": pts.append(_town_pos(sel))
     else:
         for id in drops: pts.append(_town_pos(id))
-        for j in Game.state.board:      # every drop on the board this car can make
+        for j in Spots.board():      # every drop on the board this car can make
             if Game.job_reach(j).ok: pts.append(_town_pos(j.dest))
     if pts.size() == 1:
         for id in range_now.near: pts.append(_town_pos(id))
@@ -721,7 +721,7 @@ func _guide() -> void:
 
 func _sheet_for() -> void:
     if sel == "":
-        _title(UI.count(Game.state.board.size(), "job") + " here" if drops.is_empty() else "Pick a drop", "")
+        _title(UI.count(Spots.board().size(), "job") + " here" if drops.is_empty() else "Pick a drop", "")
         _go(AutoPick.to_jobs(), "", func(): get_parent().go("garage", {"tab": "jobs"}))
         return
     if drops.size() > 1 or (not drops.is_empty() and not drops.has(sel)):      # every drop, one tap away

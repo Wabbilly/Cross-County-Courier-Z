@@ -73,7 +73,7 @@ static func with_loads(jobs: Array, what: Callable):
     return out
 
 # A spot that is free and a drop this car can make: the same two checks as loading by hand.
-static func can_take(j: Dictionary) -> bool: return Game.slot_job(j.slot) == null and Game.job_reach(j).ok
+static func can_take(j: Dictionary) -> bool: return Spots.room(j) and Game.job_reach(j).ok
 
 # How a job can be finished on this car, in a few words: [text, problem]. A load already on board is only out of range when
 # no chain of depots gets there at all; the long way round is still a way.
@@ -121,9 +121,14 @@ static func tour(jobs: Array, known := {}) -> Dictionary:
 # where it is going no later, and sets the way; with nothing on board the farthest of the new drops does. Every one is in range and on time.
 # only = a rule a load has to pass to be looked at (scripts/auto_pick.gd).
 static func best_fill(only := Callable()) -> Array:
-    var free := {}
-    for j in Game.state.board:
-        if Game.slot_job(j.slot) == null and (not only.is_valid() or only.call(j)): free[j.slot] = free.get(j.slot, [null]) + [j]
+    var free := {}      # spot -> what could go in it, and nothing
+    for j in Spots.board():
+        if Spots.room(j) and (not only.is_valid() or only.call(j)): free[Spots.of(j)] = free.get(Spots.of(j), [null]) + [j]
+    var ways := [[]]      # every way to fill them, the last spot changing first
+    for id in Spots.ids():
+        var more := []
+        for way in ways: for j in free.get(id, [null]): more.append(way + [j])
+        ways = more
     var known := {}      # (legs looked up once)
     var reach := {}
     var on: Array = Game.state.cargo
@@ -132,28 +137,28 @@ static func best_fill(only := Callable()) -> Array:
     var best := []
     var most := 0.0
     var fewest := INF
-    for a in free.get("trailer", [null]):
-        for b in free.get("trunk", [null]):
-            for c in free.get("seat", [null]):
-                var set_ := [a, b, c].filter(func(j): return j != null)
-                var pay := 0.0
-                for j in set_: pay += float(j.pay)
-                if set_.is_empty() or pay < most: continue
-                if not set_.all(func(j):      # the range rule, with that trailer on
-                    var key := "%d %d" % [int(j.id), int(a.id) if a != null and j != a else 0]
-                    if not reach.has(key): reach[key] = with_loads([a] if a != null and j != a else [], func(): return Game.job_reach(j).ok)
-                    return reach[key]): continue
-                var t := tour(on + set_, known)
-                if t.is_empty() or (pay == most and float(t.miles) >= fewest): continue
-                if not set_.all(func(j): return Game.days_late(j, t.days[j.dest]) <= 0.0): continue
-                if not on.all(func(j): return Game.late_share(j, t.days[j.dest]) >= Game.late_share(j, was.days[j.dest]) - 0.001): continue
-                var way := float(was.get("miles", 0.0))
-                if on.is_empty():
-                    for j in set_: way = maxf(way, float(tour([j], known).get("miles", 0.0)))
-                if float(t.miles) > way * float(Game.CFG.jobs.same_way): continue
-                best = set_
-                most = pay
-                fewest = t.miles
+    for one in ways:
+        var set_: Array = one.filter(func(j): return j != null)
+        var tow = null
+        for j in set_: if j.slot == "trailer": tow = j
+        var pay := 0.0
+        for j in set_: pay += float(j.pay)
+        if set_.is_empty() or pay < most: continue
+        if not set_.all(func(j):      # the range rule, with that trailer on
+            var key := "%d %d" % [int(j.id), int(tow.id) if tow != null and j != tow else 0]
+            if not reach.has(key): reach[key] = with_loads([tow] if tow != null and j != tow else [], func(): return Game.job_reach(j).ok)
+            return reach[key]): continue
+        var t := tour(on + set_, known)
+        if t.is_empty() or (pay == most and float(t.miles) >= fewest): continue
+        if not set_.all(func(j): return Game.days_late(j, t.days[j.dest]) <= 0.0): continue
+        if not on.all(func(j): return Game.late_share(j, t.days[j.dest]) >= Game.late_share(j, was.days[j.dest]) - 0.001): continue
+        var way := float(was.get("miles", 0.0))
+        if on.is_empty():
+            for j in set_: way = maxf(way, float(tour([j], known).get("miles", 0.0)))
+        if float(t.miles) > way * float(Game.CFG.jobs.same_way): continue
+        best = set_
+        most = pay
+        fewest = t.miles
     return best
 
 static func take(jobs: Array) -> void:      # the trailer first: it is what the others' range is counted with

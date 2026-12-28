@@ -132,8 +132,7 @@ func _ready() -> void:
     if carriage: carriage_x = carriage.position.x
     win = rig.part("Window_R_Long")
     if win: win_y = win.position.y
-    var seat_job = Game.slot_job("seat")
-    armed_seat = seat_job != null and seat_job.person == "armed"
+    armed_seat = Game.state.cargo.any(func(j): return j.person == "armed")
     if Game.slot_job("trailer") != null:
         trailer = RunTrailer.new()
         add_child(trailer)

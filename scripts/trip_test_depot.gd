@@ -219,7 +219,7 @@ func _tickets() -> String:
             m.legend.visible = true
             if m.sel != j.dest: return "the ticket in %s opens %s" % [j.dest, m.sel]
             if m.jobs.at_town.size() > 1:
-                if not t._press("%s, %s" % [j.name, String(Game.SLOT_NAME[j.slot]).to_lower()]): return "the %s is not in the drawer" % j.name
+                if not t._press("%s, %s" % [j.name, Spots.title(j.slot).to_lower()]): return "the %s is not in the drawer" % j.name
                 await t._frames(3)
             var can: bool = Game.slot_job(j.slot) == null and Game.job_reach(j).ok
             var same: bool = m.jobs.focus.name == j.name and m.jobs.focus.slot == j.slot      # (two alike: either will do)

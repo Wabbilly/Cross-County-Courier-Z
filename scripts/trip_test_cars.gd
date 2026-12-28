@@ -89,6 +89,9 @@ func _parts_of(rig: CarRig) -> String:
         if how.has("behind") and rig.part(how.behind) == null: return "there is no %s behind %s" % [how.behind, id]
     if not car.lids.has(car.engine.lid): return "what covers the engine (%s) does not open" % car.engine.lid
     for spot in car.spots:
+        if not UI.SLOT.has(spot.id): return "spot %s has no colour and no icon of its own (UI.SLOT, UI.icon)" % spot.id
+        if car.spots.filter(func(s): return s.id == spot.id).size() > 1: return "two spots are called %s" % spot.id
+        if (spot.id == "trailer") != spot.takes.has("trailer") or spot.takes.is_empty(): return "spot %s takes %s: what is towed goes on the \"trailer\" and nothing else does" % [spot.id, spot.takes]
         for n in spot.get("parts", []): if rig.part(n) == null: return "spot %s has no part %s" % [spot.id, n]
         for kind in spot.get("shows", {}): for n in spot.shows[kind]: if not spot.parts.has(n): return "spot %s shows %s, but does not list it" % [spot.id, n]
         if spot.has("opens") and not car.lids.has(spot.opens): return "spot %s opens %s, which does not open" % [spot.id, spot.opens]

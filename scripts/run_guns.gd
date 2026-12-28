@@ -334,11 +334,11 @@ func _driver_gun() -> void:      # driver's handgun, small ones on the left only
         Sfx.play("pistol", 0.08)
         if randf() < float(C.handgun_hit) + Game.aim_bonus(): run._damage(tgt, float(C.handgun_damage))
 
-func _back_seat_gun() -> void:      # an armed passenger shoots out the rear driver-side window
+func _back_seat_gun() -> void:      # an armed passenger shoots out of his own window, on the side he sits on
     if not run.armed_seat:
         return
     var b: Dictionary = Game.CFG.back_seat_gun
-    var tgt = run._nearest(-1.0, float(b.range), run.car_x, true, false)
+    var tgt = run._nearest(run.rig.crew.armed_side(), float(b.range), run.car_x, true, false)
     if tgt != null and run.rig.crew.armed_gun(run.bend.point(_mid(tgt))) and back_t <= 0.0:
         back_t = 1.0 / float(b.rate)
         run.rig.crew.shot("armed")

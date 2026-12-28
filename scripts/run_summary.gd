@@ -291,7 +291,7 @@ func _next() -> void:
     var on: bool = String(Game.state.trip) != "" or not Game.state.cargo.is_empty()
     var to: String = String(Game.state.trip) if String(Game.state.trip) != "" else (String(Game.drops()[0].town) if on else "")
     var skip := UI.button("Drive on" if on else "Next run", false, 19)
-    skip.accessibility_name = "Drive on to %s" % Game.towns[to].name if on else "Next run: %s" % UI.count(Game.state.board.size(), "job")
+    skip.accessibility_name = "Drive on to %s" % Game.towns[to].name if on else "Next run: %s" % UI.count(Spots.board().size(), "job")
     skip.pressed.connect(go.call("map", {}) if on else go.call("garage", {"tab": "jobs"}))
     below.add_child(UI.grow(skip))
     _boost_button()

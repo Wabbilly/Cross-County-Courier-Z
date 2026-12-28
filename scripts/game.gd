@@ -3,8 +3,6 @@ extends Node
 
 const SAVE_PATH := "user://save.json"
 const SCENERY_LAYERS := {"far": ["none", "mesas", "peaks", "range", "ridges", "hills", "plains", "woods", "conifers", "skyline", "coast", "swamp", "farms", "works"], "clouds": ["scattered", "streaks", "overcast", "evening"]}      # the order of the strips in assets/scenery/far.webp and clouds.webp
-const SLOTS := ["trailer", "trunk", "seat"]
-const SLOT_NAME := {"trailer": "Trailer", "trunk": "Trunk", "seat": "Back seat"}
 
 # ---- every tuning number in one place
 var CFG := {
@@ -841,7 +839,7 @@ func gun_range() -> float: return float(part("sight").range)
 func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
 func belt() -> float: return float(part("belt").capacity)
 func aim_bonus() -> float: return float(part("shades").aim)
-func slot_job(slot: String):
+func slot_job(slot: String):      # the load in a cargo spot (scripts/spots.gd), or null
     for j in state.cargo:
         if j.slot == slot:
             return j
@@ -1655,7 +1653,7 @@ func along(to: String, gate: String, jobs: Array) -> Dictionary:
         return now if ok else {})
 
 func jobs_along(to: String, gate := "") -> Array:      # what this board has for a drive to a depot, best paid first
-    var out: Array = state.board.filter(func(j): return slot_job(j.slot) == null and job_reach(j).ok and not along(to, gate, [j]).is_empty())
+    var out: Array = state.board.filter(func(j): return Spots.room(j) and job_reach(j).ok and not along(to, gate, [j]).is_empty())
     out.sort_custom(func(a, b): return float(a.pay) > float(b.pay))
     return out
 
@@ -1763,7 +1761,7 @@ func extra_def(kind: String, id: String) -> Dictionary:      # {} when there is 
 
 func region_goods() -> Dictionary:      # everything a region can be given to sell, for the Dev Tool's Map tab (--dump-parts)
     var jobs := []
-    for id in CFG.special_jobs: jobs.append({"id": id, "name": CFG.special_jobs[id].name, "does": "job for the " + SLOT_NAME[CFG.special_jobs[id].slot].to_lower()})
+    for id in CFG.special_jobs: jobs.append({"id": id, "name": CFG.special_jobs[id].name, "does": "job for the " + Spots.title(CFG.special_jobs[id].slot).to_lower()})
     return {"part": CFG.extras.keys().map(func(id): return {"id": id, "name": CFG.extras[id].name, "cost": CFG.extras[id].cost, "does": CFG.extras[id].says}),
         "paint": CFG.paints.filter(func(q): return q.has("cost")).map(func(q): return {"id": q.name, "name": q.name, "cost": q.cost, "color": q.color}),
         "livery": CFG.liveries.filter(func(q): return q.how == "sold").map(func(q): return {"id": q.id, "name": q.name, "cost": q.cost, "color": q.stripe}), "job": jobs}
@@ -1829,7 +1827,8 @@ func job_pay(slot: String, from: String, to: String, miles: float) -> float:
 # One job from this depot. want: "long" = a long haul into a farther region, "special" = what only this region ships, "" = anything.
 func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
     var special: String = regions.sells(from, "job") if want == "special" else ""
-    var slots: Array = ["trailer", "trunk", "trunk", "seat", "seat"]
+    if special != "" and Spots.of(CFG.special_jobs[special]) == "": special = ""      # (nothing this car could carry)
+    var slots: Array = ["trailer", "trunk", "trunk", "seat", "seat"].filter(func(s): return not Spots.goods(s).is_empty())
     slots.shuffle()
     if special != "": slots = [CFG.special_jobs[special].slot]
     var slot := ""
@@ -1847,7 +1846,7 @@ func make_job(from: String, dist: Dictionary, want := "") -> Dictionary:
     if want == "long":
         var far := options.filter(func(id): return dist[id] >= float(CFG.jobs.long_min))
         if not far.is_empty(): options = far
-    var c: Dictionary = CFG.special_jobs[special] if special != "" else CARGO[slot].pick_random()
+    var c: Dictionary = CFG.special_jobs[special] if special != "" else Spots.goods(slot).pick_random()
     var dest: String = options.pick_random()
     var j := new_job(from, dest, dist[dest], slot, c, randf_range(0.85, 1.2) * (float(CFG.jobs.special_pay) if special != "" else 1.0))
     j.special = special
@@ -1879,8 +1878,8 @@ func refresh_board() -> void:
         if j.id != lead.id and not outward(state.at, j.dest): best = maxf(best, float(j.pay))
     lead.pay = maxf(float(lead.pay), ceilf(best * float(CFG.jobs.lead) / 5.0) * 5.0)
 
-func board_for(slot: String) -> Array:
-    return state.board.filter(func(j): return j.slot == slot)
+func board_for(spot: String) -> Array:      # the jobs here that would ride in this spot of the car
+    return state.board.filter(func(j): return Spots.of(j) == spot)
 
 func chain_miles(chain: Array) -> float:
     var total := 0.0
@@ -1929,9 +1928,10 @@ func refit_strands(slot: String, i: int) -> String:
 func take_job(id: int) -> bool:
     for j in state.board:
         if int(j.id) == id:
-            if slot_job(j.slot) != null or not job_reach(j).ok:
+            if not Spots.room(j) or not job_reach(j).ok:
                 return false
             state.board.erase(j)
+            j.slot = Spots.of(j)
             state.cargo.append(j)
             save_game()
             return true
@@ -2255,6 +2255,7 @@ func _repaired(data: Dictionary) -> Dictionary:
         if not j.has("long"): j.long = false
         if not j.has("miles"): j.miles = 0.0
     state = data                                    # the sums below read the fitted parts from the save
+    Spots.settle()
     Savings.tidy()
     data.health = clampf(float(data.get("health", max_health())), 1.0, max_health())
     data.gas = clampf(float(data.get("gas", tank_gal())), 0.0, tank_gal())
@@ -2264,7 +2265,7 @@ func _repaired(data: Dictionary) -> Dictionary:
 func _job_ok(j) -> bool:      # a saved job this build and this map can still carry
     if typeof(j) != TYPE_DICTIONARY or not j.has_all(["id", "name", "slot", "dest", "pay", "due", "cond"]):
         return false
-    return SLOTS.has(j.slot) and towns.has(j.dest) and bool(towns[j.dest].depot)
+    return Spots.known(j.slot) and towns.has(j.dest) and bool(towns[j.dest].depot)
 
 # Milestone 2 saves had three upgrade tracks (armor, engine, gun belt). Turn them into owned parts so nothing bought is lost.
 func _from_v2(d: Dictionary) -> Dictionary:

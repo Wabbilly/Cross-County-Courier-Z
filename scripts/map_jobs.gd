@@ -15,7 +15,7 @@ var focus := {}                  # the one of them being looked at
 func _init(m: Control) -> void: map = m
 
 static func open_jobs(town: String) -> Array:      # the ones you can take first, then by pay
-    var got: Array = Game.state.board.filter(func(j): return j.dest == town)
+    var got: Array = Spots.board().filter(func(j): return j.dest == town)
     got.sort_custom(func(a, b):
         var x := Depot.can_take(a)
         return x if x != Depot.can_take(b) else float(a.pay) > float(b.pay))
@@ -28,7 +28,7 @@ func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
     tickets = []
     var zoom: float = map.zoom
     var by := {}
-    for j in Game.state.board + Game.state.cargo:
+    for j in Spots.board() + Game.state.cargo:
         var on: bool = Game.state.cargo.has(j)
         var key := "%s %s" % [j.dest, on]
         if j.dest == map.sel: continue      # the drawer is about that one
@@ -40,7 +40,7 @@ func place(taken: Array, lines: Array, open: Rect2, off: Vector2) -> void:
         t.text = UI.money(Early.owed(t.jobs[0])) + (" +%d" % (t.jobs.size() - 1) if t.jobs.size() > 1 else "")
         var slots := []
         for j in t.jobs:
-            if not slots.has(j.slot): slots.append(j.slot)
+            if not slots.has(Spots.of(j)): slots.append(Spots.of(j))
         t.slots = slots
         t.size = Vector2(slots.size() * 19.0 + UI.text_width(t.text, 17, "heavy") + (25.0 if t.on else 10.0), H)
     var order: Array = by.values()
@@ -130,16 +130,16 @@ func sheet() -> void:      # the jobs side by side, and taking the lit one
     else: sheet_.add_child(strip)
 
 func accept_button() -> void:
-    map._go("Accept, %s" % UI.money(focus.pay), "%s, %s" % [String(Game.SLOT_NAME[focus.slot]).to_lower(), Depot.reach_line(focus, false)[0]], func():
+    map._go("Accept, %s" % UI.money(focus.pay), "%s, %s" % [Spots.title(Spots.of(focus)).to_lower(), Depot.reach_line(focus, false)[0]], func():
         if Game.take_job(int(focus.id)): Sfx.play("load", 0.04)
         map.reload(String(focus.dest)))
 
 static func why_not(j: Dictionary) -> String:      # why it cannot be taken, or ""
-    if Game.slot_job(j.slot) != null: return "%s full" % String(Game.SLOT_NAME[j.slot]).to_lower()
+    if not Spots.room(j): return "%s full" % Spots.title(Spots.of(j)).to_lower()
     return "" if Game.job_reach(j).ok else "too far"
 
 func _plate(j: Dictionary, w: float, lit: bool) -> Button:      # spot, load, day, pay
-    var b := UI.skin_button("plate", "%s, %s, %s, %s" % [j.name, Game.SLOT_NAME[j.slot].to_lower(), UI.money(j.pay), "by " + UI.day(float(j.due)) if why_not(j) == "" else why_not(j)])
+    var b := UI.skin_button("plate", "%s, %s, %s, %s" % [j.name, Spots.title(Spots.of(j)).to_lower(), UI.money(j.pay), "by " + UI.day(float(j.due)) if why_not(j) == "" else why_not(j)])
     b.mouse_filter = Control.MOUSE_FILTER_PASS
     b.size = Vector2(w, 60)
     b.custom_minimum_size = b.size
@@ -147,13 +147,13 @@ func _plate(j: Dictionary, w: float, lit: bool) -> Button:      # spot, load, da
     var gone := no != ""
     for st in ["normal", "hover", "pressed"]: b.get_theme_stylebox(st).edge = Vector4(18, 18, 18, 18)
     b.draw.connect(func():
-        b.draw_rect(Rect2(3, 3, 32, 54), Color(UI.SLOT[j.slot], 0.45 if gone else 1.0))
-        UI.icon(b, j.slot, Vector2(9, 20), 20, UI.INK)
+        b.draw_rect(Rect2(3, 3, 32, 54), Color(UI.SLOT[Spots.of(j)], 0.45 if gone else 1.0))
+        UI.icon(b, Spots.of(j), Vector2(9, 20), 20, UI.INK)
         var ink := Color(UI.DARK, 0.5) if gone else UI.DARK
         var pay := UI.money(j.pay)
         var pw := UI.text_width(pay, 22, "heavy")
         var room := w - 35.0 - 18.0
-        var tag := "fragile" if j.fragile else ("passenger" if j.person == "helpless" else ("shoots left" if j.person == "armed" else ""))
+        var tag := "fragile" if j.fragile else ("passenger" if j.person == "helpless" else ("shoots " + Spots.shoots() if j.person == "armed" else ""))
         var name_ := String(j.name)
         b.draw_string(UI.font("bold"), Vector2(43, 25), name_, HORIZONTAL_ALIGNMENT_LEFT, room - pw - 8.0 if w > 250.0 else room, UI.fit_size(name_, room - pw - 8.0 if w > 250.0 else room, 20, 13, "bold"), ink)
         var by := "by " + UI.day(float(j.due)) + (", " + tag if tag != "" and w > 250.0 else "")

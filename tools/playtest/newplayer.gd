@@ -42,7 +42,7 @@ func _choose() -> Array:      # loads the car the way this player does; returns 
             var lead: Dictionary = Early.pick()      # (none = an older rule, or enough upgrades: the best paid load of the first spot)
             if not lead.is_empty(): Game.take_job(int(lead.id))
             elif Game.state.cargo.is_empty():
-                for slot in ["trailer", "trunk", "seat"]:      # (garage.gd, ORDER and _board_in_order)
+                for slot in Spots.ids():      # (garage.gd, _filling and _board_in_order)
                     var ok: Array = Game.board_for(slot).filter(func(j): return Game.job_reach(j).ok)
                     if ok.is_empty(): continue
                     ok.sort_custom(func(a, b): return float(a.pay) > float(b.pay))

@@ -47,6 +47,7 @@ func _same(run) -> void:
     if not arg.has("same"): return
     for one in [run.feel, run.crowd, run.cams.cabin, run.wreck, run.raiders, run.shots, run.rockets, run.blast, run.boss.mines]:
         if one != null and one.get("rng") is RandomNumberGenerator: one.rng.seed = 5
+    run.hazards.dice.seed = 5      # (who waits behind a wreck stands where these say)
 
 func _prepare(sd: int) -> void:
     seed(sd)

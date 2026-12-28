@@ -261,7 +261,7 @@ func at_31d_auto_off() -> void:
 func at_31e_auto_spot() -> void:      # an empty spot opened by hand
     _auto()
     await _garage("jobs")
-    for slot in main.current.ORDER:
+    for slot in Spots.ids():
         if Game.slot_job(slot) == null and not Game.board_for(slot).is_empty(): return main.current._pick(slot)
 
 func at_32_auto_service() -> void:      # something was picked: Service leads there

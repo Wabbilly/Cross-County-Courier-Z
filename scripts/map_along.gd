@@ -119,7 +119,7 @@ func _cost() -> String:
 
 func _row(j: Dictionary) -> Button:
     var on := added.has(j)
-    var place := String(Game.SLOT_NAME[j.slot]).to_lower()
+    var place := Spots.title(Spots.of(j)).to_lower()
     var extra := "fragile" if j.fragile else ("passenger" if j.person == "helpless" else ("shoots too" if j.person == "armed" else ""))
     var b := UI.skin_button("on" if on else "spot", "%s %s to %s, %s" % ["Leave" if on else "Add", j.name, Game.towns[j.dest].name, UI.money(j.pay)])
     b.custom_minimum_size = Vector2(0, 60)
@@ -143,7 +143,7 @@ func _row(j: Dictionary) -> Button:
     b.pressed.connect(func():
         if added.has(j): added.erase(j)
         else:
-            added = added.filter(func(a): return a.slot != j.slot)      # one load to a spot
+            added = added.filter(func(a): return Spots.of(a) != Spots.of(j))      # one load to a spot
             added.append(j)
             if Game.along(to, gate, added).is_empty(): added = [j]      # together they would change the way: this one alone
             Sfx.play("load", 0.04)

@@ -241,7 +241,7 @@ func _turn() -> String:
     var g = t.main.current
     var jobs: Array = g.spots.filter(func(s): return s[4] == "jobs")
     var behind := 0
-    for open in g.ORDER:
+    for open in Spots.ids():
         g.open_tab("jobs")
         g._pick(open)
         await t._frames(3)

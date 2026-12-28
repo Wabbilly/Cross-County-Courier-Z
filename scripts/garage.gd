@@ -199,8 +199,8 @@ func _guide_wait() -> void:
 # What this page has to explain, once.
 func _hints() -> Array:
     var out := []
-    match sel if sel != "" else tab:
-        "jobs", "trailer", "trunk", "seat":
+    match "jobs" if Spots.ids().has(sel) else (sel if sel != "" else tab):
+        "jobs":
             if AutoPick.on() and sel == "": out.append("auto")
             if float(Game.state.stats.miles) <= 0.0 and Game.state.cargo.is_empty(): out.append("job")
             if Game.state.cargo.any(func(j): return float(j.cond) < float(Game.CFG.cargo.full_pay)): out.append("damaged")
@@ -410,16 +410,14 @@ func _put_in(slot: String) -> void:
         _look_at_tab())
 
 # ---------- Jobs
-const ORDER := ["trailer", "trunk", "seat"]
-
 # The spot being filled: the open one, or on the tab's own sheet the first empty one with a job you can take (only until something is loaded).
 func _filling() -> String:
-    if sel in ORDER:
+    if sel in Spots.ids():
         return sel
     if not Game.state.cargo.is_empty():
         return ""
-    if not Early.pick().is_empty(): return String(Early.pick().slot)      # early on: the best paid one that is done in one drive
-    for slot in ORDER:
+    if not Early.pick().is_empty(): return Spots.of(Early.pick())      # early on: the best paid one that is done in one drive
+    for slot in Spots.ids():
         if Game.board_for(slot).any(func(j): return Game.job_reach(j).ok):
             return slot
     return ""
@@ -454,7 +452,7 @@ func _loaded_sheet() -> void:
     var drops: Array = Game.drops()
     AutoPick.saw()
     _button_row("%s on board" % UI.money(total), _auto_button())
-    for slot in ORDER:
+    for slot in Spots.ids():
         sheet.add_child(_slot_plate(slot))
     var plan: Dictionary = Game.plan_drive(drops[0].town)
     _go("Open the map", "%s, %s miles" % [Game.towns[plan.run.to].name, UI.miles(plan.run.miles)] if plan.kind != "far" else String(Game.towns[drops[0].town].name), func(): get_parent().go("map"))
@@ -462,7 +460,7 @@ func _loaded_sheet() -> void:
 func _slot_plate(slot: String) -> Button:
     var j = Game.slot_job(slot)
     var n: int = Game.board_for(slot).size()
-    var b := UI.skin_button("plate", "%s: %s" % [Game.SLOT_NAME[slot], String(j.name) + " to " + String(Game.towns[j.dest].name) if j != null else ("empty, " + UI.count(n, "job") if n > 0 else "empty, nothing here")])
+    var b := UI.skin_button("plate", "%s: %s" % [Spots.title(slot), String(j.name) + " to " + String(Game.towns[j.dest].name) if j != null else ("empty, " + UI.count(n, "job") if n > 0 else "empty, nothing here")])
     b.custom_minimum_size = Vector2(0, 66)
     b.pressed.connect(_pick.bind(slot))
     var row := UI.hbox(12)
@@ -474,7 +472,7 @@ func _slot_plate(slot: String) -> Button:
     row.add_child(UI.middle(hole))
     var v := UI.vbox(-2)
     v.alignment = BoxContainer.ALIGNMENT_CENTER
-    var where: String = Game.SLOT_NAME[slot] if j == null else "%s by %s" % [Game.towns[j.dest].name, UI.day(float(j.due))]
+    var where: String = Spots.title(slot) if j == null else "%s by %s" % [Game.towns[j.dest].name, UI.day(float(j.due))]
     v.add_child(UI.stamped(UI.line(String(j.name) if j != null else where, 23, UI.DARK, "heavy")))
     if j != null: v.add_child(UI.stamped(UI.line(where, 18, UI.DARK, "bold")))
     row.add_child(UI.grow(v))
@@ -505,12 +503,12 @@ func _slot_sheet(slot: String) -> void:
     if Game.slot_job(slot) != null:
         _load_sheet(slot)
     elif Game.board_for(slot).is_empty():
-        _button_row("%s: no jobs" % Game.SLOT_NAME[slot])
+        _button_row("%s: no jobs" % Spots.title(slot))
         var other := ""
-        for s in ORDER:
+        for s in Spots.ids():
             if other == "" and Game.slot_job(s) == null and not Game.board_for(s).is_empty(): other = s
         if other != "":
-            _go("See the %s" % Game.SLOT_NAME[other].to_lower(), UI.count(Game.board_for(other).size(), "job") + " here", _pick.bind(other))
+            _go("See the %s" % Spots.title(other).to_lower(), UI.count(Game.board_for(other).size(), "job") + " here", _pick.bind(other))
         else:
             _go("Open the map", "", func(): get_parent().go("map"))
     else:
@@ -542,7 +540,7 @@ func _board_in_order(slot: String) -> Array:
 func _tags_sheet(slot: String) -> void:
     var board := _board_in_order(slot)
     var i := clampi(int(choice.get(slot, 0)), 0, board.size() - 1)
-    _button_row("%s, %s" % [Game.SLOT_NAME[slot], UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _auto_button())
+    _button_row("%s, %s" % [Spots.title(slot), UI.count(board.size(), "job")] + (" ›" if board.size() > 3 else ""), _auto_button())
     var w := floorf((minf(frame.size.x, UI.WIDE) - 32.0 - 16.0) / 3.0)
     var strip := UI.space(board.size() * (w + 8.0) - 8.0, 246)
     for k in range(board.size()):
@@ -605,9 +603,9 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
         if on:
             b.draw_colored_polygon(Transform2D(0, Vector2(1.035, 1.022), 0, Vector2(-w * 0.0175, -2.6)) * shape, UI.ACC)
         b.draw_texture_rect(pic, Rect2(0, 0, w, 236), false, Color(0.62, 0.62, 0.62) if far else (Color("ffdfa0") if String(j.get("special", "")) != "" else Color.WHITE))      # what only this region ships hangs on a brass tag
-        b.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.165, 1), Vector2(w * 0.835, 1), Vector2(w - 1, 25), Vector2(w - 1, 31), Vector2(1, 31), Vector2(1, 25)]), Color(UI.SLOT[j.slot], 0.45 if far else 0.9))      # the paint of its spot on the car
+        b.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.165, 1), Vector2(w * 0.835, 1), Vector2(w - 1, 25), Vector2(w - 1, 31), Vector2(1, 31), Vector2(1, 25)]), Color(UI.SLOT[Spots.of(j)], 0.45 if far else 0.9))      # the paint of its spot on the car
         b.draw_circle(Vector2(w / 2.0, 17), 9.0, Color(0, 0, 0, 0.45), true, -1.0, true)
-        UI.icon(b, j.slot, Vector2(w / 2.0 - 6.5, 10.5), 13, UI.INK))
+        UI.icon(b, Spots.of(j), Vector2(w / 2.0 - 6.5, 10.5), 13, UI.INK))
     var put := func(text: String, y: float, fs: int, face: String):
         var l := UI.stamped(UI.line(text, UI.fit_size(text, w - 10.0, fs, 13, face), UI.DARK, face, HORIZONTAL_ALIGNMENT_CENTER))
         l.position = Vector2(3, y)
@@ -638,7 +636,7 @@ func _job_tag(j: Dictionary, w: float, k: int, on: bool) -> Button:
     elif r.after != "": _chip(b, "after the trailer", "amber", 205, w, 5)
     elif j.fragile: _chip(b, "fragile", "red", 205, w, 8)
     elif j.person == "helpless": _chip(b, "passenger", "dark", 205, w, 8)
-    elif j.person == "armed": _chip(b, "shoots left", "dark", 205, w, 8)
+    elif j.person == "armed": _chip(b, "shoots " + Spots.shoots(), "dark", 205, w, 8)
     elif _along(j) != "": _chip(b, "on your way", "green", 205, w, 8)
     return b
 
@@ -654,7 +652,7 @@ func _chip(on: Control, text: String, color: String, y: float, w: float, side_ga
 func _load_sheet(slot: String) -> void:
     var j: Dictionary = Game.slot_job(slot)
     var here: bool = j.get("from", "") == Game.state.at
-    _back_row("In the %s" % Game.SLOT_NAME[slot].to_lower() if slot != "trailer" else "On the trailer")
+    _back_row("In the %s" % Spots.title(slot).to_lower() if slot != "trailer" else "On the trailer")
     var p := UI.skinned("plate")
     var v := UI.vbox(2)
     p.add_child(v)
@@ -1180,7 +1178,7 @@ func _service() -> void:
         if Guide.now() == "after":      # a new player's first upgrade comes next, if there is one he can pay for
             if Guide.offer(cash).is_empty(): _guide_wait()
             else: return _go_on("Upgrade the car", "engine or gun")
-        var can: bool = ORDER.any(func(s): return Game.slot_job(s) == null and Game.board_for(s).any(func(j): return Game.job_reach(j).ok))
+        var can: bool = Spots.ids().any(func(s): return Game.slot_job(s) == null and Game.board_for(s).any(func(j): return Game.job_reach(j).ok))
         if AutoPick.unseen(): _go(AutoPick.to_jobs(), why if why != "" else "picked for you", open_tab.bind("jobs"))
         elif can and (not AutoPick.on() or Game.state.cargo.is_empty()): _go("Pick jobs", why, open_tab.bind("jobs"))
         else: _go("Open the map", why, func(): get_parent().go("map"))

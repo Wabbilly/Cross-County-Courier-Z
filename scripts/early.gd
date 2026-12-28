@@ -21,12 +21,14 @@ static func add_short(dist: Dictionary) -> void:
     if near.is_empty(): return
     var have: Array = Game.state.board.filter(func(j): return j.slot != "trailer" and near.has(j.dest))
     var used: Array = have.map(func(j): return "%s %s" % [j.slot, j.dest])
+    var small: Array = ["trunk", "seat"].filter(func(s): return not Spots.goods(s).is_empty())
+    if small.is_empty(): return
     for i in range(int(C().short.jobs[tier - 1]) - have.size()):
-        var slot: String = ["trunk", "seat"][(i + have.size()) % 2]
+        var slot: String = small[(i + have.size()) % small.size()]
         var fresh: Array = near.filter(func(id): return not used.has("%s %s" % [slot, id]))      # not the same drop twice for one spot, if there is another
         var dest: String = (fresh if not fresh.is_empty() else near).pick_random()
         used.append("%s %s" % [slot, dest])
-        var what: Dictionary = Game.CARGO[slot].pick_random()
+        var what: Dictionary = Spots.goods(slot).pick_random()
         Game.state.board.append(Game.new_job(at, dest, float(dist[dest]), slot, what, luck()))
 
 static func luck() -> float: return float(C().short.pay) * randf_range(float(C().short.swing[0]), float(C().short.swing[1]))      # what a short job pays against a normal one
@@ -41,7 +43,7 @@ static func leads() -> bool:      # still early: so many upgrades are not owned 
 static func pick() -> Dictionary:
     if not leads() or not Game.state.cargo.is_empty(): return {}
     var best := {}
-    for j in Game.state.board:
+    for j in Spots.board():
         if easy(j) and Game.job_reach(j).ok and float(j.pay) > float(best.get("pay", 0.0)): best = j
     return best
 

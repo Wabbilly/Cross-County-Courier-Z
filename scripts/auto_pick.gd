@@ -36,7 +36,7 @@ static func picks() -> Array:
     if not easy.is_empty() or not Game.state.cargo.is_empty(): return easy
     var best := {}      # nothing easy on this board: the one with the fewest fuel stops, then the best paid, and no trailer
     var stops := 0
-    for j in Game.state.board:
+    for j in Spots.board():
         var r: Dictionary = Game.job_reach(j)
         if j.slot == "trailer" or not r.ok: continue
         var n: int = r.stops.size()
