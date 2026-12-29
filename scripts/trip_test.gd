@@ -290,9 +290,7 @@ func _drive(force_events: bool) -> Dictionary:
         run.roadblock.at_miles = float(run.exits.parts[0].to) * 0.6
         for kind in run.pickups.timers:
             run.pickups.timers[kind] = 1.0
-        Game.state.ammo = float(Game.state.ammo) - 150.0      # room for an ammo pack, dropped right in the car's path
-        run.pickups._spawn("ammo")
-        run.pickups.items[-1].node.position = Vector3(run.car_x, 0.0, -45.0)
+        Game.state.ammo = float(Game.state.ammo) - 150.0      # room for an ammo pack
     var guard := 0
     while not run.hud.has("done"):
         _bot(run, 1.0 / 30.0)
@@ -302,6 +300,9 @@ func _drive(force_events: bool) -> Dictionary:
             else: run.race.decline()
         if run.roadblock.active():
             seen.roadblock = true
+        if force_events and run.ramp_drive.doing == "" and float(run.taken.gas) + float(run.taken.ammo) == 0.0 and not run.pickups.items.any(func(it): return it.node.position.z > -70.0):      # dropped right in the car's path until it has taken one (it comes down a ramp first: until Dec 29 the only one lay up there, and one trip in thirty or so ended without)
+            run.pickups._spawn("ammo")
+            run.pickups.items[-1].node.position = Vector3(run.car_x, 0.0, -45.0)
         await get_tree().process_frame
         guard += 1
         if guard > 30 * 600:
