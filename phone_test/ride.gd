@@ -370,6 +370,9 @@ func _plan(s: Dictionary) -> void:
         Game.gates_changed()
         Game.pending_run = Game.route(ends[0], ends[1])
         if Game.pending_run.is_empty(): push_error("the test ride has no road for %s" % s.road)
+        if s.has("tows"):
+            Game.state.cargo = [{"id": 900, "name": String(s.tows).get_slice(":", 1), "slot": "trailer", "trailer": String(s.tows).get_slice(":", 0), "person": "", "special": "", "long": false,
+                    "fragile": false, "from": ends[0], "dest": ends[1], "miles": 300.0, "pay": 100.0, "due": 99.0, "cond": 100.0}]
 
 # The depot that is about so many miles away, without a stop on the way there.
 func _as_far(miles: float, not_in: String) -> String:

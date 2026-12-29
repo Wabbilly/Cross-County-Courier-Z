@@ -39,6 +39,7 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 #         horde (one pack of zombies across the road after another, and rockets into them, note N57), boss
 #   kit: this launcher, warhead and rack on the car, whatever else it has
 #   car: not in the first car but in this one
+#   tows: a trailer of this kind with this on it, "Box:Water barrels" (the most triangles of all of them)
 #   press: from the map, by its button: what a player waits for when he presses Challenge (the boss of this region), and for an ordinary road that is about as long (P6, batch B14)
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
@@ -48,6 +49,7 @@ const SCENES := [
     {"id": "woods", "name": "Empty road, woods", "road": "BNA:TYS@90", "secs": 10.0},
     {"id": "plains", "name": "Empty road, plains", "road": "DEN:SLN@300", "secs": 10.0},
     {"id": "rain", "name": "Rain, Northwest", "road": "PDX:SEA@90", "air": {"rain": 1.0}, "secs": 10.0},
+    {"id": "pines", "name": "Pine Barrens", "road": "NYC:ACY@84", "secs": 8.0},
     {"id": "city", "name": "City", "road": "CHI:TOL@5", "secs": 10.0},
     {"id": "cam_close", "name": "City, Close camera", "same": true, "view": 1, "secs": 6.0},
     {"id": "cam_high", "name": "City, High camera", "same": true, "view": 2, "secs": 6.0},
@@ -56,6 +58,7 @@ const SCENES := [
     {"id": "cam_gunner", "name": "City, gunner's seat", "same": true, "view": -1, "secs": 6.0},
     {"id": "full", "name": "Full road", "road": "HOU:MSY@55", "play": "full", "secs": 14.0},
     {"id": "full_driver", "name": "Full road, Driver camera", "same": true, "play": "full", "view": 4, "secs": 8.0},
+    {"id": "full_tow", "name": "Full road, with a trailer", "road": "HOU:MSY@55", "tows": "Box:Water barrels", "play": "full", "secs": 8.0},
     {"id": "full_gun", "name": "Full road, on the convertible's gun", "car": "convertible", "road": "HOU:MSY@55", "play": "full", "view": -1, "secs": 8.0},
     {"id": "pack", "name": "Pack of five bikes", "road": "ATL:CAE@110", "play": "pack", "secs": 14.0},
     {"id": "horde", "name": "Zombie packs, twin rockets", "road": "HOU:MSY@55", "play": "horde", "secs": 14.0},

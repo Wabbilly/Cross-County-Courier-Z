@@ -65,6 +65,9 @@ func run() -> String:
     for i in range(8000):
         await t.get_tree().process_frame
         if FileAccess.get_file_as_string(Game.SAVE_PATH) != saved and i % 20 == 0: return "the test ride wrote over the player's save"
+        if ride.taking and is_instance_valid(ride.run):
+            if ride.scene.has("tows") and not ride.run.trailer: return "the test ride has no trailer in %s" % ride.scene.name
+            if not ride.results.is_empty() and ride.results[-1].id == "part_paint_high" and (ride.run.takeover.is_valid() or ride.run.rig.finish != Game.state.finish): return "the test ride does not put the car and its camera back after it has measured the paint"
         if not cut and ride.scene.get("id", "") == "woods" and is_instance_valid(ride.run) and ride.taking:      # a call comes in: that scene is played again
             cut = true
             phone._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
