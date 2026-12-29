@@ -77,6 +77,7 @@ func _load() -> void:
     add_child(drive)
     if is_instance_valid(intro): Store.in_run = true      # (building the road let go of it; the intro is still up, see scripts/main.gd)
     for i in range(int(Game.CFG.warm.frames) + 3): await get_tree().process_frame
+    while DrawAhead.hurries() and is_inside_tree(): await get_tree().process_frame      # the logo stands still a little longer (CFG.warm.draw.logo): what a run shows first is drawn meanwhile
     if not is_inside_tree(): return
     ready_ms = Time.get_ticks_msec()
     if intro:      # the studio's logo fades straight into the car on the road, without the painted sunburst (Billy, Dec 26)

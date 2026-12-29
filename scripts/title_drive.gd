@@ -44,12 +44,19 @@ func _ready() -> void:
     crowd.rng.seed = int(T.dead)      # the two reaching for it are plainly dead: green, both arms on
     crowd.mat.set_shader_parameter("looks", crowd._roll_looks())
     _dust()
-    var l := DirectionalLight3D.new()      # light on its face: the sun is behind it
+    # light on its face: the sun is behind it. A lamp so far off that its light comes from one side, and not a second sun: with two of those the graphics chip needs another
+    # version of every shader, and none of what the title had it make ready was any use to a run (P5, Dec 28). With CFG.warm.draw.on = false it is a sun, as until then.
+    var from := Vector3(T.lamp.from[0], T.lamp.from[1], T.lamp.from[2])
+    var l: Light3D = OmniLight3D.new() if Game.CFG.warm.draw.on else DirectionalLight3D.new()
     l.light_cull_mask = CarRig.ON_CAR
     l.light_color = Color(String(T.lamp.color))
     l.light_energy = float(T.lamp.energy)
     add_child(l)
-    l.look_at_from_position(Vector3(T.lamp.from[0], T.lamp.from[1], T.lamp.from[2]), Vector3.ZERO)
+    if l is OmniLight3D:
+        l.omni_range = 9000.0
+        l.omni_attenuation = 0.0      # as strong at any distance
+        l.position = from.normalized() * 900.0
+    else: l.look_at_from_position(from, Vector3.ZERO)
     for x in on.heads:      # the headlights, on
         for k in [[0.36, Color(1.0, 0.93, 0.75, 0.7)], [1.3, Color(1.0, 0.72, 0.38, 0.13)]]:      # the lamp, and its glare
             var g := MeshInstance3D.new()

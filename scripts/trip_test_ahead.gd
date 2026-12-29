@@ -1,0 +1,329 @@
+extends RefCounted
+# The trip test's check that nothing in a first run is new to the graphics chip (P5, batch B14, scripts/draw_ahead.gd). Without a screen nothing is drawn here, so this goes through the
+# list: what stands in a run and comes into it, whatever happens, has to have been on it. What the chip itself says is counted by tools/playtest/first_run/first_run.sh.
+#   -- --trip-test --only=smooth_ahead
+
+const ROADS := [["PHX", "TUS"], ["HOU", "MSY"], ["GJT", "DEN"]]      # three kinds of country
+const PATIENCE := 4000            # frames until everything has to be through
+
+var t: Node
+var main: Node
+var d: DrawAhead
+var known := {}                   # the meshes and pictures out of files that were drawn
+var news := {}                    # what turned up in a run and was not
+var fresh: Array = []
+
+func _init(test: Node) -> void: t = test
+
+func run() -> String:
+    main = t.main
+    # as if the game had just been opened: nothing is ready
+    var was := [RunWarm.kept, RunWarm.kinds, RunWarm.letters, RunWarm.models, RunWarm.cars, RunWarm.driven, DrawAhead.seen, DrawAhead.told, DrawGarage.kept]
+    var why: String = await _all()
+    main.go("garage")
+    if t.get_tree().node_added.is_connected(_new_one): t.get_tree().node_added.disconnect(_new_one)
+    if is_instance_valid(d): d.free()
+    DrawAhead.diary = null
+    Game.CFG.warm.draw.on = true
+    RunWarm.kept = was[0]
+    RunWarm.kinds = was[1]
+    RunWarm.letters = was[2]
+    RunWarm.models = was[3]
+    RunWarm.cars = was[4]
+    RunWarm.driven = was[5]
+    DrawAhead.seen = was[6]
+    DrawAhead.told = was[7]
+    DrawGarage.kept = was[8]
+    await t._frames(2)
+    return why
+
+func _open(on: bool) -> void:
+    if is_instance_valid(d): d.free()
+    RunWarm.kept = {}
+    RunWarm.kinds = {}
+    RunWarm.letters = {}
+    RunWarm.models = []
+    RunWarm.cars = {}
+    RunWarm.driven = false
+    DrawAhead.seen = {}
+    DrawAhead.told = {"things": 0, "pictures": 0, "ms": 0}
+    DrawAhead.diary = []
+    DrawGarage.kept = {}
+    Game.CFG.warm.draw.on = on
+    d = DrawAhead.new()
+    main.add_child(d)
+    main.go("title")
+    for i in range(300):
+        await t._frames(1)
+        if main.current is TitleScreen and main.current.ready_ms > 0: return
+
+func _all() -> String:
+    await _open(false)      # switched off: the title's drive gets one of each kind ready itself, as until Dec 28
+    if d.told.things > 0 or not d.first.is_empty(): return "switched off (CFG.warm.draw.on), it draws all the same"
+    if RunWarm.kept.size() < 60: return "switched off, only %d kinds of surface are ready after the title" % RunWarm.kept.size()
+    await _open(true)
+    var drive: Node = main.current.drive
+    if drive == null: return "the title has no drive"
+    if RunWarm.kept.size() > 0 and d.told.things == 0: return "the title's drive gets surfaces ready in its own light"
+    var suns := drive.find_children("*", "DirectionalLight3D", true, false)
+    if suns.size() != 1: return "the title's drive has %d lights like the sun: with a second one every shader is another one than a run's" % suns.size()
+    if d.first.size() < 40 or d.rest.size() < 200: return "only %d kinds of surface and %d other things of the title's drive are on the list" % [d.first.size(), d.rest.size()]
+    # the car you drive is on it, and no other
+    var others: Array = Cars.ready().filter(func(id): return id != Game.car().id)
+    var mine := _meshes_of(CarRig.model_of(Game.car()))
+    var listed := {}
+    for e in DrawAhead.diary: listed[e[0]] = true
+    for m in mine: if not listed.has(m): return "a part of the %s is not on the list: %s" % [Game.car().name, mine[m]]
+    for other in others: for m in _meshes_of(CarRig.model_of(Cars.of(other))): if listed.has(m): return "the %s is got ready as well, and nobody drives it" % Cars.of(other).name
+    # never under a finger
+    await t._frames(3)
+    var before: int = d.told.things
+    for i in range(40):
+        d._input(InputEventScreenDrag.new())
+        await t._frames(1)
+    if int(d.told.things) > before: return "it goes on with a finger on the screen"
+    # then the garage, which opens next, one part of it in a picture
+    var g: DrawGarage = d.garage
+    if g == null: return "the garage is not drawn beforehand"
+    for i in range(PATIENCE):
+        if g.done: break
+        await t._frames(1)
+        if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture, with the title on the screen"
+    if not g.done: return "the garage is not through after %d pictures" % PATIENCE
+    main.go("garage")
+    await t._frames(4)
+    if is_instance_valid(g): return "the garage's stage stays when the garage is open"
+    var strange := _strange(main.current)
+    if not strange.is_empty(): return "the garage opens with %d kinds of surface that were never drawn in its light, so a phone stops for each: %s" % [strange.size(), ", ".join(strange.slice(0, 5))]
+    # then a little at a time, and to the end
+    var n := 0
+    var most := 0
+    var kinds := d.first.size()
+    while n < PATIENCE and not (d.first.is_empty() and d.rest.is_empty() and d.soon.is_empty() and d.more.is_empty() and d.simple.is_empty() and d.on_stage.is_empty()):
+        await t._frames(1)
+        n += 1
+        if d.first.size() < kinds - 1: return "%d new kinds of surface in one picture, with a menu on the screen" % (kinds - d.first.size())
+        if (kinds > d.first.size() or d.way > 0) and d.on_stage.any(func(o): return o is GeometryInstance3D and o.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON): return "a new kind of surface and its shadow in one picture, with a menu on the screen"
+        kinds = d.first.size()
+        most = maxi(most, d.on_stage.size())
+        if n == 60: main.go("map")      # on to the next screen, as a player would
+    if n >= PATIENCE: return "it is not through after %d pictures (%d kinds, %d things, %d to read)" % [n, d.first.size(), d.rest.size() + d.simple.size(), d.soon.size() + d.more.size()]
+    if most > int(Game.CFG.warm.draw.most) + int(Game.CFG.warm.draw.simple): return "%d things on the stage in one picture" % most
+    await t._frames(3)
+    if d.stage != null: return "the stage stays when everything is through"
+    for e in DrawAhead.diary: _learn(e)
+    # and now whatever a run can bring
+    var why := ""
+    for r in ROADS:
+        why = await _drive(r)
+        if why != "": return why
+    why = await _boss()
+    if why != "": return why
+    var told := "%d kinds of surface and %d meshes and pictures out of files were drawn before the first run, in %d pictures of at most %d things, none under a finger" % [RunWarm.kept.size(), known.size(), n, most]
+    # another car: its parts come too, once it is the one you drive. Then the same road once more with it
+    for i in range(others.size()):
+        why = await _changed(others[i], ROADS[i % ROADS.size()])
+        if why != "": return why
+    why = await _hurried()
+    if why != "": return why
+    print("TRIP smooth: %s; whatever happened on %d roads and in a boss fight was on the list, and in %s too" % [told, ROADS.size(), " and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower()))])
+    return ""
+
+func _changed(other: String, road: Array) -> String:
+    var name: String = String(Cars.of(other).name).to_lower()
+    main.go("garage")
+    await t._frames(5)
+    var things: int = d.told.things
+    MyCars.add(other)
+    MyCars.take(other)
+    main.go("garage")
+    for i in range(40):      # (with a finger on the screen all the while)
+        d._input(InputEventScreenDrag.new())
+        await t._frames(1)
+    if d.more.size() != 1 or d.car != other: return "after changing to the %s with a finger on the screen there are %d things to do instead of one" % [name, d.more.size()]
+    for i in range(PATIENCE):
+        await t._frames(1)
+        if d.more.is_empty() and d.first.is_empty() and d.rest.is_empty() and d.simple.is_empty(): break
+    var listed := {}
+    for e in DrawAhead.diary:
+        listed[e[0]] = true
+        _learn(e)
+    for m in _meshes_of(CarRig.model_of(Cars.of(other))): if not listed.has(m): return "after changing cars the %s is not got ready" % name
+    if int(d.told.things) == things: return "after changing to the %s nothing is drawn" % name
+    return await _drive(road, other)
+
+# A player who taps through before it is through, right after installing: what is still missing is drawn while his first run loads, as much as he waited for anyway until Dec 28.
+func _hurried() -> String:
+    await _open(true)
+    for i in range(PATIENCE): if d.first.size() > 8: await t._frames(1)
+    var before := d.first.size()
+    if before == 0 or d.soon.is_empty(): return "there is nothing left to do after the title, so a player in a hurry cannot be checked"
+    _player("PHX")
+    Game.pending_run = Game.route("PHX", "TUS")
+    main.go("run")
+    var under := 0
+    while under < 200 and main.current.find_children("*", "RunWarm", false, false).size() > 0:
+        await t._frames(1)
+        under += 1
+    if not d.soon.is_empty() or not d.first.is_empty(): return "a player in a hurry sets out with %d kinds of surface that are not ready (CFG.warm.draw.at_run)" % d.first.size()
+    if under < 4 or under > 100: return "his first run is covered for %d pictures" % under
+    DrawAhead.seen = {}      # (so that they are looked at once more)
+    for k in EnemyRig.rig_data(): if EnemyRig.rig_data()[k] is Dictionary and EnemyRig.rig_data()[k].has("file"): d._raider(k)
+    if not d.first.is_empty(): return "for a player in a hurry the raiders bring %d kinds of surface that are not ready" % d.first.size()
+    return ""
+
+# What stands in the garage as it opens and is of no kind that DrawGarage has drawn.
+func _strange(n: Node) -> Array:
+    if n is Node3D and not n.visible: return []
+    var out := []
+    if n is MeshInstance3D and n.mesh:
+        for i in range(n.mesh.get_surface_count()):
+            var own: Material = n.get_surface_override_material(i)
+            var kind := RunWarm.kind_of(n.material_override if n.material_override else (own if own else n.mesh.surface_get_material(i)), n.mesh, i, 0, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+            if kind != "" and not DrawGarage.kept.has(kind + (" bent" if n.skin else "")): out.append(String(n.name))
+    for c in n.get_children(): out += _strange(c)
+    return out
+
+func _meshes_of(scene: PackedScene) -> Dictionary:
+    var n := scene.instantiate()
+    var out := {}
+    for m in n.find_children("*", "MeshInstance3D", true, false): if m.mesh and not String(m.name).ends_with("Mirror_Glass"): out[m.mesh] = String(m.name)      # (a run puts panes of its own into the mirrors)
+    n.free()
+    return out
+
+func _learn(e: Array) -> void:
+    known[e[0]] = true
+    for i in range(e[0].get_surface_count()): for p in _pictures(e[1] if e[1] else (e[2][i] if i < e[2].size() and e[2][i] else e[0].surface_get_material(i))): known[p] = true
+
+static func _pictures(m: Material) -> Array:
+    var out := []
+    if m is ShaderMaterial and m.shader:
+        for u in m.shader.get_shader_uniform_list():
+            var v = m.get_shader_parameter(u.name)
+            if v is Texture2D and v.resource_path != "": out.append(v)
+    elif m is BaseMaterial3D:
+        for i in range(BaseMaterial3D.TEXTURE_MAX): if m.get_texture(i) and m.get_texture(i).resource_path != "": out.append(m.get_texture(i))
+    return out
+
+func _new_one(n: Node) -> void: if n is GeometryInstance3D: fresh.append(n)
+
+# Out of a file: was that mesh or picture on the list? Made in the run: was something of its kind, with its corners packed the same way?
+func _look(n: Node) -> void:
+    var m: Mesh = n.mesh if n is MeshInstance3D or n is CPUParticles3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null)
+    if m == null: return
+    var who := "%s, %s" % [n.name, n.get_parent().name if n.get_parent() else ""]
+    if m.resource_path != "" and not known.has(m): news["%s (%s)" % [m.resource_path.get_file(), who]] = true
+    for i in range(m.get_surface_count()):
+        var own: Material = n.get_surface_override_material(i) if n is MeshInstance3D else null
+        var mat: Material = n.material_override if n.material_override else (own if own else m.surface_get_material(i))
+        for p in _pictures(mat): if not known.has(p): news["%s (%s)" % [p.resource_path.get_file(), who]] = true
+        var kind := RunWarm.kind_of(mat, m, i, 0 if n is MeshInstance3D else (7 if n is CPUParticles3D else 1 + int(n.multimesh.use_colors) * 2 + int(n.multimesh.use_custom_data) * 4), n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+        if kind != "" and not RunWarm.knows(kind): news["%s (%s)" % [_words(mat, m, i), who]] = true
+
+func _words(mat: Material, m: Mesh, surface: int) -> String:
+    var what: String = mat.shader.resource_path.get_file() if mat is ShaderMaterial and mat.shader.resource_path != "" else ("a shader with %s" % ", ".join(mat.shader.get_shader_uniform_list().slice(0, 4).map(func(u): return String(u.name))) if mat is ShaderMaterial else "%s %s" % [mat.get_class(), mat.resource_name])
+    return "a new kind of surface: %s on a %s" % [what, m.get_class() if not m is ArrayMesh else "mesh packed as %x" % m.surface_get_format(surface)]
+
+func _all_in(n: Node) -> void:
+    if n is GeometryInstance3D: _look(n)
+    for c in n.get_children(): _all_in(c)
+
+func _set_out(plan: Dictionary) -> Node:
+    if not t.get_tree().node_added.is_connected(_new_one): t.get_tree().node_added.connect(_new_one)
+    Game.pending_run = plan
+    main.go("run")
+    var run: Node = main.current
+    await t._frames(6)
+    _all_in(run)
+    run.race.at_miles = -1.0
+    run.roadblock.at_miles = -1.0
+    run.packs.at_miles = -1.0
+    run.raiders.plan.clear()
+    run.speed = Game.top_speed()
+    return run
+
+# So many frames, looking at everything that comes. False: the run is over.
+func _watch(run: Node, frames: int) -> bool:
+    for i in range(frames):
+        await t._frames(1)
+        if run.over != "": return false
+        Game.state.health = Game.max_health()
+        Game.state.gas = Game.tank_gal()
+        for n in fresh: if is_instance_valid(n): _look(n)
+        fresh.clear()
+    return true
+
+func _bad(run: Node, where: String) -> String:
+    var late := RunWarm.missing(run)
+    if not late.is_empty(): return "kinds of surface that turned up in the middle of a run, %s: %s" % [where, str(late.slice(0, 4))]
+    if not news.is_empty(): return "new to the graphics chip in the middle of a run, %s, so a phone would stop for it (scripts/draw_ahead.gd): %s" % [where, "\n   ".join(news.keys())]
+    return ""
+
+func _player(at: String, car := "") -> void:
+    Game.new_game(at)
+    if car != "":
+        MyCars.add(car)
+        MyCars.take(car)
+    t._open_gates()
+    Game.state.stats.miles = 3000.0
+    Game.state.cash = 1e6
+    for slot in Game.slots(): Game.buy_part(slot, 1)
+
+# One road, with everything that can happen on it: every raider whole and wrecked, a roadblock, what lies in the road, a pack and rockets, a race, pickups, damage, the depot at its end.
+func _drive(ends: Array, car := "") -> String:
+    var where := "%s to %s" % ends + ("" if car == "" else " in the %s" % String(Cars.of(car).name).to_lower())
+    _player(ends[0], car)
+    var run: Node = await _set_out(Game.route(ends[0], ends[1]))
+    var things: int = d.told.things
+    var steps := ["bike", "wreck", "bike_smg", "wreck", "technical", "wreck", "flatbed", "wreck", "rammer", "wreck", "lies", "lies", "lies", "roadblock", "pack", "rocket", "tear", "pickups", "race", "driver", "end"]
+    var lying := 0
+    for k in steps:
+        match k:
+            "bike", "bike_smg": run.raiders.spawn_pack(2, {"kinds": [k, k]})
+            "technical", "flatbed", "rammer": run.raiders.spawn(k)
+            "wreck": for r in run.raiders.cars.duplicate(): if not r.gone: run.raiders.on_kill(r.tg)
+            "lies":
+                var kinds: Array = Game.CFG.hazards.kinds.keys()
+                for i in range(5):
+                    run.hazards.put({"d": 0.0, "big": true, "kind": kinds[lying % kinds.size()], "seed": lying, "look": run.scenery.look_now()}, -60.0 - 30.0 * i)
+                    lying += 1
+            "roadblock": run.roadblock.at_miles = run.prog
+            "pack": run.packs.form(90.0)
+            "rocket": run.rockets.fire()
+            "tear":
+                for i in range(3):
+                    Game.state.health = Game.max_health()
+                    run._hurt(40.0, "ram_big", 0.0)
+                for much in [0.5, 1.0]:      # and every panel dented, then torn off or ripped, every pane cracked, then gone
+                    for z in Game.car().zones: Game.state.dmg[z] = much
+                    for pane in Game.car().panes: Game.state.glass[pane] = much
+                    run.rig.show_damage(run)
+                    _all_in(run.rig)      # (a dent is another mesh on the same node)
+            "pickups": for p in run.pickups.timers: run.pickups.timers[p] = 0.0
+            "race": run.race.at_miles = run.prog
+            "driver": run.cam_view = 4
+            "end":
+                run.prog = float(run.ramps.list.filter(func(r): return r.kind == "off" and r.depot)[-1].from) / run.ramps.mpm - 4.0
+                for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
+        if not await _watch(run, 26): return "the run %s was over at \"%s\" (%s), before everything had come" % [where, k, run.over]
+    if int(d.told.things) != things: return "it draws while a run is on"
+    return _bad(run, where)
+
+# And the fight at a gate: every attack of his, his mines, what is left of him.
+func _boss() -> String:
+    _player("FLG")
+    var run: Node = await _set_out(BossBot.stage("heartland"))
+    var b: RunBoss = run.boss
+    BossBot.skip_to_fight(run, 40.0)
+    for i in range(20):
+        if b.state == "fight": break
+        if not await _watch(run, 20): return "the run to the boss was over (%s)" % run.over
+    if b.state != "fight": return "the boss does not come (%s)" % b.state
+    for k in ["zombies", "bikes", "gunmen", "swing", "mines", "last", "crash"]:
+        match k:
+            "mines": b.mine_next = 0.0
+            "last": b._expose()
+            "crash": b.driver_dead()
+            _: b._start(k)
+        if not await _watch(run, 80): return "the boss fight was over at \"%s\" (%s)" % [k, run.over]
+    return _bad(run, "in the boss fight")

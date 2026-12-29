@@ -7,6 +7,8 @@ extends Node
 # draws all of them for a few frames as specks in front of the camera behind a cover, and then keeps one of each material for good: Godot throws
 # a shader away when its last material goes, and would compile it again at the next puff of smoke.
 # Numbers: CFG.warm. On later runs only kinds not seen before are drawn.
+# Since Dec 28 the title's drive draws nothing here any more: scripts/draw_ahead.gd has it all drawn on a stage of its own, in a run's own light. This one still sees to what is missing
+# when a run starts.
 
 static var kept := {}           # kind of surface -> its material, for the whole session
 static var kinds := {}          # the kinds of material among them
@@ -14,12 +16,15 @@ static var switches: Array = []      # the on and off settings of a standard mat
 static var letters := {}        # kind of words in the road -> the letters painted so far
 static var models: Array = []   # the raiders' files stay loaded
 static var cars := {}           # the cars whose doors' dents are worked out
+static var driven := false      # a run was driven in this session
 static var told := {"kinds": 0, "ms": 0}      # tests and the phone test's log
 
 var run: Node
 var stage: Node3D
 var cover: CanvasLayer
 var left := 0
+var since := 0                # when it was through with this run's own things, ms
+var dash := false              # the dash is drawn under the cover too: on the on-ramp nobody sees it at first (scripts/run_ramp_drive.gd)
 var listing: Array = []        # tests: only write down what is missing, draw nothing
 var dry := false
 var names := {}                 # material -> its kind, while looking
@@ -61,13 +66,26 @@ func _ready() -> void:
     stage = Node3D.new()
     add_child(stage)
     _later()
-    _look(run)
-    if models.is_empty():      # (the first run) the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
+    var fresh := models.is_empty()      # (the first run)
+    if fresh:      # the phone's buzzer also takes a moment to wake, so not at the first hit: milliseconds and strength, too little to feel
         Buzz.go(int(Game.CFG.warm.buzz[0]), float(Game.CFG.warm.buzz[1]))
-        _others()
+        for path in paths(): models.append(load(path))      # (as a rule already read: scripts/read_ahead.gd)
     if run.get("rig") and not cars.has(run.rig.car.id):      # (the first run in this car)
         cars[run.rig.car.id] = true
         run.rig.ready_doors()      # (the "car-touchups" chat, note N48: the doors' dents)
+    if not DrawAhead.takes(self, run, fresh):
+        var ahead: bool = not driven and DrawAhead.at_work and bool(Game.CFG.warm.draw.on)      # (the first one that is driven, and it was all looked up while the title was up)
+        if not ahead: _look(run)
+        if fresh:
+            var away := others()
+            for m in models: if m is PackedScene: away.add_child(m.instantiate())
+            _look(away)
+            away.free()
+        if ahead:      # what was made for this run alone, the dash, and the driver's mirror once
+            dash = true
+            for n in DrawAhead.own(run): stage.add_child(n)
+            if run.cams.cabin.eye_in: run.cams.cabin.eye_in.render_target_update_mode = SubViewport.UPDATE_ONCE
+        driven = true
     told.kinds = kept.size()
     told.ms = Time.get_ticks_msec() - t0
     if stage.get_child_count() == 0: return queue_free()
@@ -83,7 +101,17 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
     if run.cam: stage.global_transform = run.cam.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, 0, -4.0))
     left -= 1
-    if left <= 0: queue_free()
+    if left <= 0 and not (dash and _more()): return queue_free()
+    if dash: run.hud_ctl.modulate.a = 1.0      # (whoever hides it does so again in every frame)
+
+# He was faster than scripts/draw_ahead.gd: a few more of its things in every picture, for a moment longer behind the cover (CFG.warm.draw.at_run).
+func _more() -> bool:
+    if since == 0: since = Time.get_ticks_msec()
+    if Time.get_ticks_msec() - since > float(Game.CFG.warm.draw.at_run[0]) * 1000.0: return false
+    for n in stage.get_children(): n.queue_free()
+    var few := DrawAhead.next_few(int(Game.CFG.warm.draw.at_run[1]))
+    for n in few: stage.add_child(n)
+    return not few.is_empty()
 
 # What a run makes for itself the first time something happens. Made now instead, on every run, so it is there when it is needed.
 # The blood on the windscreen (P2, Dec 22): only made when something was run over while the Driver camera was on and the glass was whole, so a test
@@ -105,12 +133,9 @@ static func paths() -> Array:
         if typeof(EnemyRig.rig_data()[kind]) == TYPE_DICTIONARY and EnemyRig.rig_data()[kind].has("file"): out.append("res://assets/enemies/%s" % String(EnemyRig.rig_data()[kind].file))
     return (out + Game.CFG.warm.files).filter(func(p): return ResourceLoader.exists(p))
 
-# What is not in the run yet: raiders, the rival, and the effects that are made when something happens.
-func _others() -> void:
+# What is not in the run yet: the effects and other things that are made when something happens. Whoever asks frees it.
+func others() -> Node3D:
     var away := Node3D.new()      # (never in the tree: nothing on it starts to live)
-    for path in paths(): models.append(load(path))      # (as a rule already read: scripts/read_ahead.gd)
-    for m in models:
-        if m is PackedScene: away.add_child(m.instantiate())
     Fx.smoke(away, Vector3.ZERO)
     Fx.fire(away, Vector3.ZERO)
     Fx.scrape(away)
@@ -129,17 +154,20 @@ func _others() -> void:
     var flare: StandardMaterial3D = lit.duplicate()      # a gun's light on the road
     flare.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
     var leaves: String = RunScenery.models().keys().filter(func(id): return bool(RunScenery.models()[id].get("leaf", false)))[0]
-    for pair in [[RunBend.strip(1.0, 8.0), RunBend.paint(Color(1, 0, 0, 0.5), true, true)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED, false, true)],
-            [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunScenery.mesh("towers"), RunScenery.material(false, false, 0.0, 45.0, 0, 0.0, 0.0, false, true)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)], [shape, RunBlocks.lamp_material()],
+    var post := SurfaceTool.new()      # one of the posts whose lamps show the way off
+    post.begin(Mesh.PRIMITIVE_TRIANGLES)
+    RunBlocks._bar(post, Vector3.ZERO, Vector3.UP, 0.1, Color.WHITE)
+    for pair in [[RunBend.strip(1.0, 8.0), RunBend.paint(Color(1, 0, 0, 0.5), true, true), true], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED, false, true)],
+            [shape, RunBend.paint(Color.RED)], [shape, RunBend.paint(Color.RED, false, true)], [post.commit(), RunBlocks.lamp_material()],      # the depot at the end, and the lamps before it
+            [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunScenery.mesh("towers"), RunScenery.material(false, false, 0.0, 45.0, 0, 0.0, 0.0, false, true)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)],
             [shape, CarWear.scuff()], [shape, CarWear.dirty(run.rig.mats[CarRig.PAINT_MATS.filter(func(id): return run.rig.mats.has(id))[0]])],      # the scrapes and the dirt on the car on the screen after a run (note N46)
             [shape, RunSigns.thin()], [shape, RunExits.glow()], [shape, RunShapes.material()], [QuadMesh.new(), lit], [PlaneMesh.new(), flare], [bare.commit(), lit]]:
         var n := MeshInstance3D.new()
         n.mesh = pair[0]
         n.material_override = pair[1]
-        n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        if pair.size() < 3: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         away.add_child(n)
-    _look(away)
-    away.free()
+    return away
 
 func _look(n: Node) -> void:
     if n is RunWarm: return
@@ -159,7 +187,7 @@ func _surfaces(n: Node) -> void:
     elif n is Label3D: _letters(n)
 
 # Two materials with the same switches share one shader, whatever their colours and pictures.
-func _kind(m: Material) -> String:
+static func _kind(m: Material) -> String:
     if m is ShaderMaterial: return str(m.shader.get_rid().get_id()) if m.shader else ""
     if not m is BaseMaterial3D: return ""
     if switches.is_empty():
@@ -169,20 +197,33 @@ func _kind(m: Material) -> String:
     for q in switches: bits.append(int(m.get(q)))
     return m.get_class() + str(bits)
 
-# Words that stand in the road: their own kind of surface, and a picture of every letter in that size.
-func _letters(l: Label3D) -> void:
+# For scripts/draw_ahead.gd: the kind of one surface of a mesh with this material on it ("" = none), one or many of it at once; whether it was drawn; and that it is now.
+static func kind_of(m: Material, mesh: Mesh, surface: int, many: int, casts: bool) -> String:
+    var kind := _kind(m) if m else ""
+    return "" if kind == "" else "%s %d %d %s" % [kind, mesh.surface_get_format(surface) if mesh is ArrayMesh else -1, many, casts]
+static func knows(key: String) -> bool: return kept.has(key) or (key.ends_with("false") and kept.has(key.trim_suffix("false") + "true"))      # (what casts a shadow has been drawn both ways)
+static func keep(key: String, m: Material) -> void:
+    if m: kept[key] = m
+    kinds[key.rsplit(" ", true, 3)[0] if m else key] = true
+
+# Words that stand in the road: their own kind of surface, and a picture of every letter in that size. Returns the kind if something in them is new, "" if not.
+static func letters_of(l: Label3D, note: bool) -> String:
     var kind := "Label3D %d %d %d %d %s" % [l.font_size, l.outline_size, l.billboard, l.alpha_cut, l.font.resource_path if l.font else ""]
     var have: Dictionary = letters.get(kind, {})
     var new := false
     for c in l.text:
         if have.has(c) or c == " ": continue
         new = true
-        if not dry: have[c] = true
-    if not new: return
+        if note: have[c] = true
+    if new and note: letters[kind] = have
+    return kind if new else ""
+
+func _letters(l: Label3D) -> void:
+    var kind := letters_of(l, not dry)
+    if kind == "": return
     if dry:
         listing.append(["%s: %s" % [kind, l.text], str(run.get_path_to(l)) if l.is_inside_tree() else String(l.name)])
         return
-    letters[kind] = have
     kinds[kind] = true
     var speck: Label3D = l.duplicate()
     speck.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
@@ -196,7 +237,7 @@ func _add(m: Material, mesh: Mesh, surface: int, from: GeometryInstance3D, many:
     var form: int = mesh.surface_get_format(surface) if mesh is ArrayMesh else -1
     var casts := from.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     var key := "%s %d %d %s" % [names[id], form, many, casts]
-    if kept.has(key) or (not casts and kept.has(key.trim_suffix("false") + "true")): return      # (what casts a shadow has been drawn both ways)
+    if knows(key): return
     if dry:      # (a known material on a new vertex layout is cheap; a new kind of material is what stops the picture)
         if not kinds.has(names[id]): listing.append([names[id], str(run.get_path_to(from)) if from.is_inside_tree() else String(from.name)])
         return
