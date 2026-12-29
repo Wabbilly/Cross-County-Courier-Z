@@ -176,6 +176,7 @@ func _rails() -> String:
         var long := 1.0 if bikes else 2.5
         var met := 0
         var wide := 0.0
+        var tight := 0.0      # seconds that two bikes rode inside each other, because one of them could not go aside
         for i in range(900):
             run.car_x = q[1] * 5.55
             run.car_tx = run.car_x
@@ -186,6 +187,8 @@ func _rails() -> String:
                 e.tg.hp = 1000.0
             await t._frames(1)
             if run.raiders.cars.is_empty(): return "the raider %s is gone after %d pictures, so nothing was checked" % [q[0], i]
+            if bikes:
+                for a in run.raiders.cars: for b in run.raiders.cars: if a.number < b.number and maxf(absf(a.x - b.x) / 0.7, absf(a.z - b.z) / 1.9) < 1.0: tight += 1.0 / 30.0
             for e in run.raiders.cars:
                 if absf(e.z) > 12.0 or e.x * q[1] < 5.55: continue
                 var m: float = float(run.prog) * run.scenery.metres_per_mile - e.z
@@ -194,9 +197,10 @@ func _rails() -> String:
                 var box := PackedVector2Array([Vector2(e.x - half, m - long), Vector2(e.x + half, m - long), Vector2(e.x + half, m + long), Vector2(e.x - half, m + long)])
                 for thing in run.scenery.strung + run.scenery.parked:
                     if absf(thing[2].y - m) > float(thing[3]) + 4.0: continue
-                    for bit in Geometry2D.intersect_polygons(thing[1], box):      # in square metres (a rail through the middle of a bike: 0.6. Bikes push each other aside, a hand's breadth is all right)
-                        if RunScenery._size(bit) > 0.3: return "a raider %s drives through what stands %.1f m from the middle of the road (mile %.1f, the car is in the outer lane on the %s)" % [q[0], absf(thing[2].x), run.prog, "right" if q[1] > 0.0 else "left"]
+                    for bit in Geometry2D.intersect_polygons(thing[1], box):      # in square metres (a rail through the middle of a bike: 0.6)
+                        if RunScenery._size(bit) > 0.1: return "a raider %s drives through what stands %.1f m from the middle of the road (mile %.1f, the car is in the outer lane on the %s)" % [q[0], absf(thing[2].x), run.prog, "right" if q[1] > 0.0 else "left"]
         if met < 150: return "only %d of 900 pictures had something close beside the road for the raider %s" % [met, q[0]]
+        if tight > 2.5: return "beside what stands there bikes ride inside each other for %.1f of 30 seconds" % tight
         if not bikes and wide < 3.7: return "the raider %s never rides further off than %.1f m, also where nothing stands" % [q[0], wide]
         said.append("%s %d" % [q[0], met])
     print("TRIP smooth: beside the outer lane raiders move in for what stands there and drive through nothing (pictures with something close by: %s)" % ", ".join(said))

@@ -9,6 +9,7 @@ const HELP_URL := "https://wabbilly.github.io/support.html"
 
 var note := ""                # what a restore came to
 var reset_armed := false      # Start over needs a second tap
+var armed_at := 0.0           # (OneTap.now)
 var fold: Fold                # the list, when it is up
 static var pretend_phone := false      # for the trip test
 
@@ -53,12 +54,14 @@ func fill(into: VBoxContainer, again: Callable, restarted: Callable, room: Calla
     if reset_armed: UI._letters(wipe, UI.BAD, 19, "bold")
     wipe.pressed.connect(func():
         if reset_armed:
+            if OneTap.now - armed_at < float(Game.CFG.one_tap.erase): return      # what it says now has to be read first
             reset_armed = false
             Game.new_game(Game.start_town, true, true)      # the switches and a remove-ads purchase are kept
             note = ""
             restarted.call()
         else:
             reset_armed = true
+            armed_at = OneTap.now
             again.call())
     sheet.add_child(wipe)
     var stamp := FileAccess.get_file_as_string("res://build.txt").strip_edges()

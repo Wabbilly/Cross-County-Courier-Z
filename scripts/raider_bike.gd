@@ -149,7 +149,8 @@ func _evade(dt: float, v: float) -> bool:
     if dodge_t > 0.0:
         dodge_t -= dt
         vx = move_toward(vx, signf(dx) * float(D.speed), 70.0 * dt)
-        if absf(x + vx * dt) > run.ROAD_HALF + 2.4: vx = 0.0
+        var to: float = x + vx * dt
+        if absf(to) > run.ROAD_HALF + 2.4 or absf(to) > absf(x) and absf(squeezed(to)) < absf(to): vx = 0.0      # (with a rail at his side he cannot get out of the way)
         x += vx * dt
         own = maxf(own - float(D.brake) * dt, v - 14.0)
         z += (v - own) * dt

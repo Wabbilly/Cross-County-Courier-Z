@@ -100,7 +100,7 @@ func _who() -> String:
     t.main.current._pick("settings")
     await t._frames(2)
     t._press("Start over")
-    await t._frames(2)
+    await t._frames(32)
     t._press("Tap again")
     await t._frames(4)
     if Guide.now() != "first" or t.main.screen != "garage" or _cards().size() != 1: return "Start over does not show it again"
