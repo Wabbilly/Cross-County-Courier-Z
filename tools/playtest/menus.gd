@@ -394,11 +394,11 @@ func at_46_save_load_crowded() -> void:
     _loads(3)
     await _end("wreck", ["Wrecked a raider bike: +$40", "Won the street race: +$80", "Wrecked a rammer: +$160", "Blew a hole in a roadblock"], 280.0, false)
 
-func at_46b_many_raiders() -> void:      # (what raiders paid goes in one line when the board gets too tall)
+func at_46b_many_raiders() -> void:      # nine raiders, as in one of the test runs, and a full car: what they paid goes in one line when the board gets too tall
     _hurt()
-    _loads(2)
-    await _end("arrive", ["Wrecked a raider bike: +$40", "Shot a raider pillion: +$20", "Wrecked a raider bike: +$40", "Wrecked a raider technical: +$115", "Shot the driver of a raider bike: +$40",
-        "Wrecked a raider bike: +$40", "Shot a raider pillion: +$20", "Wrecked a raider bike: +$40", "Won the street race: +$80"], 435.0, false)
+    _loads(3)
+    await _end("arrive", ["Wrecked a raider bike: +$40", "Wrecked a raider bike: +$45", "Shot a raider pillion: +$25", "Wrecked a raider bike: +$40", "Wrecked a raider bike: +$40", "Wrecked a raider bike: +$40",
+        "Shot a raider pillion: +$20", "Wrecked a raider bike: +$40", "Wrecked a raider bike: +$45"], 335.0, false)
 
 func at_46c_everything() -> void:      # as full as it can get
     _hurt()
