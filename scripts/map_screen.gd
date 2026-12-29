@@ -829,6 +829,7 @@ func _loads_sheet(late: bool) -> void:
         h.add_child(UI.grow(UI.line("%s, due %s" % [a.job.name, UI.day(float(a.job.due)).to_lower().get_slice(",", 0)], 18, UI.INK, "body")))
         var ok: bool = float(a.late) <= 0.0
         var says := UI.day(float(a.day)).to_lower().get_slice(",", 0) + ("" if ok else ", %d%% off" % int(round((1.0 - float(a.share)) * 100.0)))
+        if not is_finite(float(a.day)): says = "road closed"      # (no open road leads from there to its drop: a boss lets you out, not in)
         var w := UI.line(says, 18, UI.GOOD if ok else UI.BAD, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
         w.custom_minimum_size.x = UI.text_width(says, 18, "bold") + 4.0
         h.add_child(w)

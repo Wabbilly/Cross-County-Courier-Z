@@ -196,6 +196,19 @@ func _free_travel() -> String:
     Game.state.cargo[1].cond = 60.0
     sum = Game.finish_run("arrive", {"driven": float(Game.pending_run.miles)})
     if sum.delivered.size() != 1 or Game.state.cargo.size() != 1 or Game.state.trip != "AMA": return "the rest of the trip was forgotten"
+    # a place from which no open road leads to a load's drop: the map says so, not a day (a boss lets a car out of his region, but not in)
+    var known: Array = Game.state.gates
+    Game.state.merge({"at": "MSY", "trip": "", "gates": [], "cargo": [t._test_job(t._spots()[0], "BNA")]}, true)
+    Game._depot_dist = {}
+    t.main.go("map")
+    await t._frames(3)
+    t.main.current._select("ABQ", false)
+    await t._frames(4)
+    words = _words(t.main.current)
+    var shut: bool = not is_finite(Game.after_detour(Game.plan_drive("ABQ"))[0].day)
+    Game.state.gates = known
+    Game._depot_dist = {}
+    if not shut or not words.contains("road closed") or words.contains("day -"): return "a load whose drop lies behind a closed road from there: %s" % words
     # with a trailer on, the towing range counts
     Game.state.at = "FLG"
     Game.state.trip = ""
