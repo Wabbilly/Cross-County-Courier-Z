@@ -4,7 +4,7 @@ extends RefCounted
 # what the messages and hints of a run show, the switches in Settings, and the pin of a part you are saving for.
 
 static func has(id: String) -> bool:
-    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket", "car", "speed", "ram"]
+    return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "note", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket", "car", "speed", "ram"]
 
 static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0
@@ -101,6 +101,12 @@ static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color)
             fill.call([[0.8, 5.4], [3.8, 5.4], [8.2, 1.6], [8.2, 14.4], [3.8, 10.6], [0.8, 10.6]], color)
             c.draw_arc(p.call(8.6, 8), 3.0 * k, -0.9, 0.9, 10, color, 1.5 * k, true)
             c.draw_arc(p.call(8.6, 8), 6.2 * k, -0.9, 0.9, 14, color, 1.5 * k, true)
+        "note":      # music
+            c.draw_circle(p.call(4.4, 12.6), 2.5 * k, color, true, -1.0, true)
+            c.draw_circle(p.call(11.8, 11.2), 2.5 * k, color, true, -1.0, true)
+            line.call([[6.2, 12.4], [6.2, 3.0]], 1.5)
+            line.call([[13.6, 11.0], [13.6, 1.6]], 1.5)
+            fill.call([[5.5, 2.4], [14.3, 0.8], [14.3, 4.2], [5.5, 5.8]], color)
         "phone":      # it buzzes
             c.draw_rect(Rect2(p.call(4.8, 1.0), Vector2(6.4, 14.0) * k), color, false, 1.6 * k)
             c.draw_rect(Rect2(p.call(7.0, 11.8), Vector2(2.0, 1.2) * k), color)

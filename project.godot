@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.6", "GL Compatibility")
 
 Game="*res://scripts/game.gd"
 Sfx="*res://scripts/sfx.gd"
+Music="*res://scripts/music.gd"
 Store="*res://scripts/store.gd"
 
 [display]

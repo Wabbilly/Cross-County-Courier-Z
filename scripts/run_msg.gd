@@ -11,7 +11,7 @@ extends Control
 const TONE := {"danger": Color("f0b41c"), "warn": Color("f0b41c"), "good": Color("7fd08a"), "info": Color("efe5cb")}
 # The first entry whose word is in the message wins: [word, sign, tone].
 const LOOK := [
-    ["VIEW: ", "eye", "info"], ["HOLDS ", "gate", "danger"], ["LAST EXIT", "exit", "warn"], ["IS OPEN", "gate", "good"], ["+$", "coin", "good"], ["-$", "coin", "info"], ["PAINT", "star", "good"], ["DEPOT", "exit", "good"],
+    ["VIEW: ", "eye", "info"], ["RADIO: ", "note", "info"], ["RADIO OFF", "note", "info"], ["HOLDS ", "gate", "danger"], ["LAST EXIT", "exit", "warn"], ["IS OPEN", "gate", "good"], ["+$", "coin", "good"], ["-$", "coin", "info"], ["PAINT", "star", "good"], ["DEPOT", "exit", "good"],
     ["OUT OF GAS", "pump", "danger"], ["LOW FUEL", "pump", "danger"], ["LOW GAS", "pump", "danger"], ["TOO LITTLE GAS", "pump", "danger"], ["TANK FULL", "pump", "good"], ["GAS +", "pump", "good"],
     ["PACK AHEAD", "warn", "danger"], ["ROCKET +", "rocket", "good"], ["NO ROCKETS", "rocket", "info"], ["OUT OF AMMO", "shell", "danger"], ["AMMO +", "shell", "good"], ["NITROUS", "bolt", "info"], ["TOW TRUCK", "tow", "info"], ["TURNING BACK", "exit", "info"],
     ["NO MORE", "check", "good"], ["GONE", "check", "good"], ["TIRE FIXED", "check", "good"], ["FELL OFF", "check", "good"], ["HE MISSED", "check", "good"], ["BLOWN OPEN", "check", "good"], ["ARMOR IS COMING OFF", "check", "good"],
@@ -45,7 +45,7 @@ func setup(r: Node) -> void:
 # secs: how long it is worth saying. A danger that goes on (said again every frame with a short time) stays as long as it is said.
 func say(says: String, secs: float) -> void:
     if says == "": return clear()
-    for part in says.split("\n", false): _add(part.trim_prefix("VIEW: "), secs, look(part))
+    for part in says.split("\n", false): _add(part.trim_prefix("VIEW: ").trim_prefix("RADIO: "), secs, look(part))
 
 func _add(says: String, secs: float, it: Dictionary) -> void:
     var goes_on: bool = secs <= float(C.goes_on)
@@ -101,6 +101,7 @@ func _make_room() -> void:
 func clear() -> void: lines.clear()
 
 static func urgent(m: Dictionary) -> bool: return m.tone in ["danger", "warn"]
+static func _signed(m: Dictionary) -> bool: return urgent(m) or m.icon == "note"      # shown with its sign: every danger, and what the radio plays
 
 # The sign and the tone of a message: {icon, tone}.
 static func look(says: String) -> Dictionary:
@@ -183,11 +184,11 @@ func area() -> Rect2:
 func _says(m: Dictionary) -> String: return m.text if int(m.n) < 2 else "%s  x%d" % [m.text, m.n]
 func _px(m: Dictionary) -> int:
     var px := roundi(lerpf(float(C.size[1]), float(C.size[0]), m.big))
-    return UI.fit_size(_says(m), wide - (float(px) + 6.0 if urgent(m) else 0.0), px, int(C.size[2]), "heavy")
+    return UI.fit_size(_says(m), wide - (float(px) + 6.0 if _signed(m) else 0.0), px, int(C.size[2]), "heavy")
 
 func _spot(m: Dictionary) -> Rect2:
     var px := _px(m)
-    var w := UI.text_width(_says(m), px, "heavy") + (px + 6.0 if urgent(m) else 0.0)
+    var w := UI.text_width(_says(m), px, "heavy") + (px + 6.0 if _signed(m) else 0.0)
     var row := float(C.row)
     return Rect2(mid - w / 2.0, foot - row * (float(m.up) + 1.0), w, row)
 
@@ -201,7 +202,7 @@ func _draw() -> void:
         var base := Vector2(r.position.x, r.end.y - 5.0)
         var ink := Color(TONE[m.tone], a)
         var edge := Color(0.02, 0.02, 0.02, 0.85 * a * a)
-        if urgent(m):
+        if _signed(m):
             var at := base + Vector2(0, -px * 0.86)
             UI.icon(self, m.icon, at + Vector2(1.2, 1.4), px, Color(0, 0, 0, 0.75 * a))
             UI.icon(self, m.icon, at, px, ink)

@@ -5,7 +5,7 @@ extends Node
 #       res://tools/playtest/hud.tscn -- --out=/tmp/hud [--only=busy,race] [--views=0,4,gun,seat] [--notch=55,30] [--list]
 # --views: which cameras to look through: 0 to 4 as in Game.cams(), "gun" over the gunner's shoulder, "seat" his own eyes. Only the scenes in MANY take more than the first.
 
-const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint", "rocket_ready", "rocket_pack", "rocket_busy", "rocket_push", "rocket_pull"]      # looked at from every camera asked for
+const MANY := ["busy", "quiet", "push", "pull", "bikes", "boss", "hint", "rocket_ready", "rocket_pack", "rocket_busy", "rocket_push", "rocket_pull", "radio"]      # looked at from every camera asked for
 
 var main: Node
 var run
@@ -97,6 +97,12 @@ func _run(to := "ABQ", at := 0.3, loads := [], hints := false) -> void:
     await _frames(50)
 
 func at_quiet() -> void: await _run()
+
+func at_radio() -> void:      # the car's radio is on, just tapped
+    await _run()
+    Music.station = 1
+    run.hud_ctl.tap("radio")
+    await _frames(10)
 
 func at_push() -> void:      # the wheel all the way forward, and (at_pull) all the way back
     await _run()

@@ -7,7 +7,7 @@ const DATA := {
     "danger_more": 1.0,       # a danger this much longer than it asks for
     "goes_on": 0.45,          # one that is said again every frame ("SWERVE" while something hangs on) goes this long after it was last said; a shorter time than this means just that
     "quick": 1.1,             # shorter than this is a count (3, 2, 1): it keeps its own time and the next number takes its place
-    "only_one": ["eye"],      # signs of which only the newest line stands: changing cameras
+    "only_one": ["eye", "note"],      # signs of which only the newest line stands: changing cameras, changing stations
     "fade": 0.35, "come": 0.1, "slide": 0.07,      # going, coming, and moving up a row
     "size": [19, 16, 13],     # letters of the newest, of the older ones, and the smallest a long one may get
     "dim": 0.72,              # how strong the older ones are

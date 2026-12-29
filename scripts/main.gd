@@ -90,6 +90,7 @@ func go(to: String, open := {}) -> void:
             current.intro = intro if is_instance_valid(intro) else null
         _: current = load("res://scripts/garage.gd").new()
     add_child(current)
+    Music.at(to, current)      # it finds out for itself what to play there (scripts/music.gd)
 
 func _shot(path: String) -> void:
     var frames := 40

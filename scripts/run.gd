@@ -376,6 +376,7 @@ func _unhandled_input(ev: InputEvent) -> void:      # the other keys: Space fire
         if ev.keycode == KEY_SHIFT or ev.keycode == KEY_B: _boost()
         if ev.keycode == KEY_R: rockets.fire()
         if ev.keycode == KEY_V: hud_ctl.tap("eye")
+        if ev.keycode == KEY_M and hud_ctl.radio.there(): hud_ctl.tap("radio")
         if ev.keycode == KEY_P or ev.keycode == KEY_ESCAPE: hud_ctl.tap("pause")
 
 func _danger() -> void:      # the country decides how many zombies come and how tough they are, on top of the car (Game.zombie_threat)

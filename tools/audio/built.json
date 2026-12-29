@@ -2439,6 +2439,62 @@
   "loop": false,
   "made": "2026-12-18"
  },
+ "radio_off.ogg": {
+  "name": "radio_off",
+  "take": 1,
+  "from": [
+   "414763",
+   "454259"
+  ],
+  "s": 0.16,
+  "lufs": -14.6,
+  "peak": -2.7,
+  "bytes": 5609,
+  "loop": false,
+  "made": "2026-12-28"
+ },
+ "radio_tune_1.ogg": {
+  "name": "radio_tune",
+  "take": 1,
+  "from": [
+   "454259",
+   "552160"
+  ],
+  "s": 0.86,
+  "lufs": -14.3,
+  "peak": -3.3,
+  "bytes": 11548,
+  "loop": false,
+  "made": "2026-12-28"
+ },
+ "radio_tune_2.ogg": {
+  "name": "radio_tune",
+  "take": 2,
+  "from": [
+   "454259",
+   "552160"
+  ],
+  "s": 0.86,
+  "lufs": -14.2,
+  "peak": -5.0,
+  "bytes": 11008,
+  "loop": false,
+  "made": "2026-12-28"
+ },
+ "radio_tune_3.ogg": {
+  "name": "radio_tune",
+  "take": 3,
+  "from": [
+   "454259",
+   "552160"
+  ],
+  "s": 0.86,
+  "lufs": -14.4,
+  "peak": -2.7,
+  "bytes": 10999,
+  "loop": false,
+  "made": "2026-12-28"
+ },
  "raider_mg_1.ogg": {
   "name": "raider_mg",
   "take": 1,

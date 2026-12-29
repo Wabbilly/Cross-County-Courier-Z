@@ -4,7 +4,7 @@ extends Control
 #   Top:    a speedometer with the gas gauge in its lower gap, a green highway sign (where to, miles left),
 #           a trip line, and a black bar with the car's side view (damage by zone), an ammo can and a trailer lamp.
 #           The thin red line under the bar is the car's health.
-#   Bottom: seat swap, NOS, the rocket and FIRE in the left corner, the camera button bottom right, and a see-through
+#   Bottom: seat swap, NOS, the rocket and FIRE in the left corner, the camera button bottom right with the radio's above it, and a see-through
 #           steering wheel (driver) or spade grips (gunner) to drag. The wheel steers sideways, goes faster pushed forward and brakes pulled back.
 # It is laid out for a 390 wide screen and reads everything live from the run (scripts/run.gd) and Game.
 # Touches are tracked one finger at a time, so one thumb can hold FIRE while the other steers.
@@ -46,6 +46,7 @@ var boxes := {}
 var splats := []                     # blood on the lens of the bumper camera: {at, r, pts, t}
 var hits := {}                       # "left" / "right" / "front" / "rear" -> seconds its red edge glow has left
 var rocket := RunHudRocket.new(self) # the rocket's button
+var radio := RunHudRadio.new(self)   # the car radio's
 
 func setup(r) -> void:
     run = r
@@ -116,6 +117,7 @@ func widget_at(p: Vector2) -> String:
     if p.distance_to(_c_fire()) < 38 + 10: return "fire"
     if p.distance_to(_c_swap()) < 26 + 8: return "swap"
     if p.distance_to(_c_eye()) < 25 + 8: return "eye"
+    if radio.hit(p): return "radio"
     if not _gun() and p.distance_to(_c_nos()) < 27 + 8: return "nos"
     var slot: Control = run.hud.get("event_slot")
     if slot and slot.get_child_count() > 0 and slot.get_global_rect().has_point(p):      # a road event's own buttons
@@ -165,6 +167,8 @@ func press(w: String, on: bool, inside := true) -> void:
             if not on and inside: run._swap_seat()
         "eye":
             if not on and inside: run.next_view()
+        "radio":
+            if not on and inside: radio.tap()
         "pause":
             if not on and inside: run._pause()
         "skip":
@@ -604,6 +608,7 @@ func _draw_bottom() -> void:
     # camera
     var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
     _eye_icon(ec)
+    radio.draw()      # (scripts/run_hud_radio.gd)
     # wheel or grips
     if inside and driving > 0.5:
         _draw_drag_mark(_c_wheel() + Vector2(clampf(wheel_turn, -1.0, 1.0) * 26.0, 26.0 + 12.0 * wheel_lean))

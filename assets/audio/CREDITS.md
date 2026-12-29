@@ -1,11 +1,13 @@
 # Sound credits
 
-190 files, 89 sounds, made from 106 recordings on Freesound. Every licence was read on the sound's own page. Nothing is generated.
+194 files, 91 sounds, made from 108 recordings on Freesound. Every licence was read on the sound's own page. Nothing is generated.
 
 Credit the game must show: none. Every recording in the game is CC0 (public domain).
 
 What was changed, for all of them: mixed to mono, cut, filtered, levelled to one loudness, often pitched or layered with others, loops closed. The exact steps of each file are in `tools/audio/recipes.py`.
 The sources are the 192 kbps Ogg previews Freesound offers without signing in.
+
+The music is not in here. It is our own: `assets/music/README.md`.
 
 ## Files
 
@@ -165,6 +167,10 @@ The sources are the 192 kbps Ogg previews Freesound offers without signing in.
 | pistol_3.ogg | [346904](https://freesound.org/s/346904/) | 2026-12-18 |
 | pistol_4.ogg | [346904](https://freesound.org/s/346904/) | 2026-12-18 |
 | pistol_5.ogg | [346904](https://freesound.org/s/346904/) | 2026-12-18 |
+| radio_off.ogg | [414763](https://freesound.org/s/414763/), [454259](https://freesound.org/s/454259/) | 2026-12-28 |
+| radio_tune_1.ogg | [454259](https://freesound.org/s/454259/), [552160](https://freesound.org/s/552160/) | 2026-12-28 |
+| radio_tune_2.ogg | [454259](https://freesound.org/s/454259/), [552160](https://freesound.org/s/552160/) | 2026-12-28 |
+| radio_tune_3.ogg | [454259](https://freesound.org/s/454259/), [552160](https://freesound.org/s/552160/) | 2026-12-28 |
 | raider_mg_1.ogg | [67583](https://freesound.org/s/67583/) | 2026-12-18 |
 | raider_mg_2.ogg | [67583](https://freesound.org/s/67583/) | 2026-12-18 |
 | raider_mg_3.ogg | [67583](https://freesound.org/s/67583/) | 2026-12-18 |
@@ -312,3 +318,5 @@ The sources are the 192 kbps Ogg previews Freesound offers without signing in.
 | [431841](https://freesound.org/people/Audy_Leonard/sounds/431841/) | Car Horn | Audy_Leonard | CC0 |
 | [432638](https://freesound.org/people/DigPro120/sounds/432638/) | Starting and revving a 74 Corvette.mp3 | DigPro120 | CC0 |
 | [433866](https://freesound.org/people/jodybruchon/sounds/433866/) | Cars - truck idling and revving.wav | jodybruchon | CC0 |
+| [454259](https://freesound.org/people/kyles/sounds/454259/) | tv channel change static blips (scanner CB radio tuning static blips +static sharp +scanner CB radio blips on+off good2).flac | kyles | CC0 |
+| [552160](https://freesound.org/people/quantumriver/sounds/552160/) | Radio tuning-static-interference | quantumriver | CC0 |

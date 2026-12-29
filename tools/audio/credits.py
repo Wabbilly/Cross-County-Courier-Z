@@ -13,7 +13,7 @@ def line(i): return f"\"{S[i]['title']}\" by {S[i]['author']} (freesound.org/s/{
 o = ['# Sound credits', '', f"{len(game)} files, {len(R.SOUNDS)} sounds, made from {len(used)} recordings on Freesound. Every licence was read on the sound's own page. Nothing is generated.", '',
      'Credit the game must show: ' + ('none. Every recording in the game is CC0 (public domain).' if not by else '; '.join(line(i) for i in by)), '',
      'What was changed, for all of them: mixed to mono, cut, filtered, levelled to one loudness, often pitched or layered with others, loops closed. The exact steps of each file are in `tools/audio/recipes.py`.',
-     'The sources are the 192 kbps Ogg previews Freesound offers without signing in.', '', '## Files', '', '| File | Made from | Built |', '|---|---|---|']
+     'The sources are the 192 kbps Ogg previews Freesound offers without signing in.', '', 'The music is not in here. It is our own: `assets/music/README.md`.', '', '## Files', '', '| File | Made from | Built |', '|---|---|---|']
 for f in sorted(game): o.append(f"| {f} | {', '.join(f'[{i}](https://freesound.org/s/{i}/)' for i in sorted(game[f]['from'], key=int))} | {game[f]['made']} |")
 o += ['', '## Recordings', '', '| Freesound | Title | Author | Licence |', '|---|---|---|---|']
 esc = lambda t: t.replace('|', '/')

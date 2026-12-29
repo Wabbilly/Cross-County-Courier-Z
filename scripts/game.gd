@@ -608,6 +608,8 @@ var CFG := {
     "hints": HintsCfg.DATA.duplicate(true),
     "guide": GuideCfg.DATA.duplicate(true),      # a new player's guided start (note N51)
     "messages": MessagesCfg.DATA.duplicate(true),
+    # the music and the car's radio (note N64): every number is in scripts/music_cfg.gd
+    "music": MusicCfg.DATA.duplicate(true),
     # the title screen (scripts/title.gd, scripts/title_drive.gd). miles: how long a road out of town it looks for; start: how far down it; hour: how low the sun, how warm, toward what color;
     # lamp: a light on its face; hero: the car, degrees turned from facing you, nose up, leaning, metres off the road, how it bobs (metres, pace), how fast its wheels spin, the gun's swing; slow: how fast the road creeps by, m/s, and for how many metres
     # before it starts again; chasers: the dead, those in front only as arms from below [aside, behind the camera's side of it, move, 1 = a big one, turned, up]; fetch: what the garage needs, loaded behind the title.
@@ -736,6 +738,8 @@ var SOUND := {
     # your guns
     "mg_t1": -4.5, "mg_t2": -6.5, "mg_t3": -5.5, "mg_t4": -6.0, "headgun_t1": -9.0, "headgun_t2": -9.0, "headgun_t3": -9.0, "headgun_t4": -9.5,
     "headgun_deploy": -10.0, "gun_deploy": -10.0, "pistol": -7.0, "casing": -24.0, "empty": -8.0, "rocket_launch": -3.5, "rocket_load": -11.0,
+    # the radio (its songs are not in here: scripts/music.gd)
+    "radio_tune": -13.0, "radio_off": -12.0,
     # what gets hit
     "ricochet": -11.0, "bullet_metal": -12.0, "bullet_glass": -10.0, "glass_crack": -7.0, "glass_shatter": -5.0, "hit": -6.0, "big_hit": -4.0,
     "crash": -3.0, "ram_metal": -5.0, "panel_tear": -5.0, "body_thud": -11.0, "grab": -9.0,
@@ -760,9 +764,9 @@ var SOUND_MIX := {
         "engine_t1_off", "engine_t2_off", "engine_t3_off", "engine_t4_off", "blower", "boost_burn", "wind", "skid", "gravel",
         "bike_engine", "truck_engine", "rammer_engine", "boss_engine", "bike_scrape", "amb_desert", "amb_rain", "amb_swamp", "amb_city"],
     "once": 0.45,                      # a loop played as a one-shot sounds this long, seconds
-    "menu": ["click", "buy", "fit", "load", "error", "cash", "beep", "win", "lose"],      # never muffled by the cabin and never stopped by the pause menu
+    "menu": ["click", "radio_tune", "radio_off", "buy", "fit", "load", "error", "cash", "beep", "win", "lose"],      # never muffled by the cabin and never stopped by the pause menu
     # 1 to 9, higher wins a voice. Everything not named is 4.
-    "priority": {"rammer_roar": 9, "boss_horn": 9, "horn": 9, "bike_rev": 8, "beep": 9, "mine_blast": 8, "rocket_launch": 8, "crash": 8, "error": 8, "win": 8, "lose": 8, "click": 7,
+    "priority": {"rammer_roar": 9, "boss_horn": 9, "horn": 9, "bike_rev": 8, "beep": 9, "mine_blast": 8, "rocket_launch": 8, "crash": 8, "error": 8, "win": 8, "lose": 8, "click": 7, "radio_tune": 8, "radio_off": 8,
         "mg_t1": 7, "mg_t2": 7, "mg_t3": 7, "mg_t4": 7, "headgun_t1": 7, "headgun_t2": 7, "headgun_t3": 7, "headgun_t4": 7, "pistol": 6, "empty": 7, "boost": 7,
         "glass_shatter": 7, "glass_crack": 6, "panel_tear": 7, "ram_metal": 7, "tire_pop": 8, "bottle_burst": 7, "bat_hit": 7, "big_hit": 7, "hit": 6, "bike_crash": 7,
         "casing": 1, "bullet_metal": 2, "ricochet": 3, "groan": 2, "big_groan": 4, "body_thud": 2,
@@ -2267,7 +2271,7 @@ func _blank_state(start: String) -> Dictionary:
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
-        "settings": {"sound": true, "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true, "auto_pick": true}}
+        "settings": {"sound": true, "music": true, "radio": "", "shake": true, "vibrate": true, "hit_size": 1.0, "gun_cam": 0, "hints": true, "auto_pick": true}}
     for i in range(CFG.paints.size()):
         if CFG.paints[i].region == "starter":
             s.paints.append(i)
@@ -2350,6 +2354,7 @@ func _repaired(data: Dictionary) -> Dictionary:
         if not data.has(key) or typeof(data[key]) != typeof(fresh[key]):
             if not (typeof(fresh[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(data.get(key)) in [TYPE_INT, TYPE_FLOAT]):
                 data[key] = fresh[key]
+    if not data.settings.has("music"): data.settings.music = bool(data.settings.get("sound", true))      # (from before there was music: who plays without sound gets none)
     for group in ["stats", "settings"]:
         for key in fresh[group]:
             if not data[group].has(key):

@@ -98,6 +98,7 @@ func _go() -> void:
             elif name == "store_live": error = await load("res://scripts/trip_test_store.gd").new(self).run()
             elif name.begins_with("push_"): error = await _check_push(name.trim_prefix("push_"))
             elif name.begins_with("smooth_"): error = await _check_smooth(name.trim_prefix("smooth_"))
+            elif name.begins_with("music_"): error = await _check_music(name.trim_prefix("music_"))
             elif name.begins_with("early_"): error = await _check_early(name.trim_prefix("early_"))
             elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
@@ -173,6 +174,7 @@ func _go() -> void:
     if error == "": error = await _check_far()
     if error == "": error = await _check_ground()
     if error == "": error = await _check_smooth()
+    if error == "": error = await _check_music()
     if error == "": error = await _check_intro()
     if error == "": error = await _check_terms()
     if error == "": error = await _check_losing()
@@ -2544,6 +2546,7 @@ func _check_auto(one := "") -> String: return await load("res://scripts/trip_tes
 func _check_guide(one := "") -> String: return await load("res://scripts/trip_test_guide.gd").new(self).run(one)      # the guided start (note N51)
 func _check_taps() -> String: return await load("res://scripts/trip_test_taps.gd").new(self).run()      # real fingers on the menus
 func _check_smooth(one := "") -> String: return await load("res://scripts/trip_test_smooth.gd").new(self).run(one)      # no raider too early, no black disc, a first run that is ready
+func _check_music(one := "") -> String: return await load("res://scripts/trip_test_music.gd").new(self).run(one)      # what plays where, the change on the bar line, the radio and its button
 func _check_early(one := "") -> String:      # the first hours: short jobs, the load that is picked, part pay on the way
     return await load("res://scripts/trip_test_early.gd").new(self).run(one)
 

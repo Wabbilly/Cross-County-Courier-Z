@@ -1,6 +1,6 @@
 class_name SettingsSheet
 extends RefCounted
-# The Settings: sound, camera shake, vibration (a phone's only), hints, the size of the hit marker, starting over, and with the store switched on
+# The Settings: sound, music, camera shake, vibration (a phone's only), hints, the size of the hit marker, starting over, and with the store switched on
 # remove ads, Restore Purchases and privacy choices. The two web pages are always there. The garage shows them in its drawer, the title screen in one of its own.
 
 # Apple wants both inside the app (App Review guidelines 5.1.1(i) and 1.5). The pages are written by build.py in the repo Wabbilly/wabbilly.github.io.
@@ -24,9 +24,14 @@ func fill(into: VBoxContainer, again: Callable, restarted: Callable, room: Calla
         Game.save_game()
         if key == "vibrate" and Game.state.settings.vibrate: Buzz.go(60, 0.6)      # so you feel what you switched on
         again.call()
-    sheet.add_child(UI.switch("sound", "Sound", Sfx.on(), func():
+    var ears := UI.hbox(8)
+    ears.add_child(UI.grow(UI.switch("sound", "Sound", Sfx.on(), func():
         Sfx.set_on(not Sfx.on())
-        again.call()))
+        again.call())))
+    ears.add_child(UI.grow(UI.switch("note", "Music", Music.on(), func():
+        Music.set_on(not Music.on())
+        again.call())))
+    sheet.add_child(ears)
     var feel := UI.hbox(8)
     feel.add_child(UI.grow(UI.switch("swerve", "Camera shake" if not phone() else "Shake", bool(Game.state.settings.shake), flip.call("shake"))))
     if phone(): feel.add_child(UI.grow(UI.switch("phone", "Vibration", bool(Game.state.settings.vibrate), flip.call("vibrate"))))

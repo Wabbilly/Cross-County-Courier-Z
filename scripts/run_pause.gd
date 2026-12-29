@@ -1,6 +1,6 @@
 class_name RunPause
 extends CanvasLayer
-# The pause menu of a run: back to the road, what is on board, the sound, and calling the run off. run.gd adds it and calls open(); run._resume() takes it away.
+# The pause menu of a run: back to the road, what is on board, sound and music, and calling the run off. run.gd adds it and calls open(); run._resume() takes it away.
 
 func open(run: Node3D) -> void:
     Sfx.play("click")
@@ -72,12 +72,17 @@ func _load(j: Dictionary) -> Control:
 
 func _sound(on: Control) -> void:
     for c in on.get_children(): c.queue_free()
+    var row := UI.hbox(8)
     var b := UI.switch("sound", "Sound", Sfx.on(), func():
         Sfx.set_on(not Sfx.on())
-        _sound(on))
+        _sound(on), false)
+    row.add_child(UI.grow(b))
+    row.add_child(UI.grow(UI.switch("note", "Music", Music.on(), func():
+        Music.set_on(not Music.on())
+        _sound(on), false)))
     on.custom_minimum_size.y = b.custom_minimum_size.y
-    b.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    on.add_child(b)
+    row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    on.add_child(row)
 
 # Calling the run off (decided Dec 19): the fee is on the button, and it takes a second tap. In a boss fight it is turning back, which is free.
 func _quit(run: Node3D, v: VBoxContainer) -> void:
