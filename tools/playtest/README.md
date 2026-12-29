@@ -58,6 +58,20 @@ plays the test app's whole ride that way too. Look at the sheet yourself as well
 Why: from Dec 18 to 26 no iPhone drew the ground beside the road, and nothing on a computer could show it (note N50). The trip test refuses the picture formats that caused it (`--only=ground`).
 And until Dec 26 a phone drew the car's shadow with teeth like a saw, because Godot gives phones half the shadow picture and no soft edges: `--only=ground` compares those settings too.
 
+**Looking for faults nobody thought of (B14).** `hunt.tscn` plays careers like `newplayer.tscn` (the same switches) and looks at everything in every picture: numbers that cannot be, a car that goes backwards,
+two loads in one spot, boards without a job, runs that stay in memory, errors. `--who=rough --career=30 --home=SEA --parts=24 --gates=open`, `--bad=broke|wreck|dry` spoils every third start. `monkey.tscn` presses whatever
+there is, at random, on the real game: every button of every page, fingers anywhere, the app sent away and fetched back, with a driver in between (`--from=new|old|broke|wreck|rich|mid|late --steps=600 --seed=1`, `--say=1` prints
+every step). It also looks for pages without a way out, words that are none and a save that comes back different. Both print a line `FOUND` with where it was, and run without a screen. `tour.tscn` needs one: a stop with
+trouble in every region of the country and a picture from every camera, to be looked at by eye (`--out= --stops=2 --only=texas --seed=1`).
+
+**New to the graphics chip: `first_run/first_run.sh <godot>`.** What does a first run show that was never drawn before? That is what makes a phone stop: 20 to 130 ms for a shader it has not met.
+It opens the game under the phone's limits as a player does, goes through the title, the garage and the map, and plays a run: `--play=once` (every button, hit, effect and raider once, the default),
+`drive` (from the on-ramp to the depot), `new` (a new player's guided run), `--trip=HOU:MSY`, `--menus=0.4` for a player who taps through. `first_draws.c` sits between Godot and the driver and
+writes down everything a draw call uses for the first time. The table says what came where, `--list` names it, and with `--most=0` it fails if anything came after the road was on the screen.
+What is missing belongs in `scripts/draw_ahead.gd` or `others()` in `scripts/run_warm.gd`. `--cfg=warm.draw.on:false` shows how it was until Dec 28 (38 shaders on the road).
+The trip test looks for the same without a screen (`--only=smooth_ahead`), so this is for finding out what exactly, and for what is drawn flat (the dash, the menus).
+Needs gcc and xvfb-run; ten minutes for "once", because a computer without a graphics chip takes a quarter of a second for one shader.
+
 Exits: `exits.tscn` takes pictures of one exit from set distances and cameras with the draw calls and triangles there (`--exits=FLG:ABQ@Winslow`, a depot's
 code, or `heartland@turn` for the last exit before a boss; `--at=290,60,0 --views=chase,bumper,driver --air=rain:1`). `--kinds=all` shows every blockade there in turn.
 With `--headless -- --list` it prints what stands at every closed exit of the country.
