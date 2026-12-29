@@ -52,6 +52,7 @@ func _until(what: String, secs: float) -> float:      # how long it takes until 
     return -1.0
 
 func _road() -> Node:      # a run on which nothing happens, with its music going
+    Game.state.at = "FLG"      # (no depot on the way: before one it goes quiet, and from Phoenix the third fight could fall into that)
     var r: Node = await t._stage()
     Music.rest.drive = 0.0
     return r
