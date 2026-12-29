@@ -43,6 +43,7 @@ void vertex() {
         }
         there = out_ * smoothstep(0.8, 3.5, length(p - cam)) * (1.0 - smoothstep(20.0, 32.0, length(p - cam)));
     } else if (kind < 1.5) {
+        side = normalize(vec3(cam.z - p.z, 0.0, p.x - cam.x) + vec3(0.001, 0.0, 0.0));      // it faces you: seen from the gun it lay lengthwise, and a bank or a wreck cut it off along a straight line
         p += side * c.x * (5.0 + 4.0 * COLOR.g) + up * c.y * (0.5 + 0.7 * COLOR.b);
         there = out_ * smoothstep(5.0, 12.0, length(p - cam)) * (1.0 - smoothstep(50.0, 68.0, length(p - cam)));
     } else {

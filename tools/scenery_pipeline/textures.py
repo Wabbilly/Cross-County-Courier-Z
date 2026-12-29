@@ -446,29 +446,8 @@ def leaf():
     for k in range(2): y = k * s // 2; cv2.line(a, (0, y), (s, y + s // 2), 1.0, 30, cv2.LINE_AA); cv2.line(a, (s, y), (0, y + s // 2), 1.0, 30, cv2.LINE_AA)
     for y in (0, s // 2, s): cv2.line(a, (0, y), (s, y), 1.0, 34, cv2.LINE_AA)
     a = cv2.resize(a, (N, N), interpolation=cv2.INTER_AREA); L["lattice"] = np.dstack([np.full((N, N, 3), .5, np.float32) * (.7 + .6 * noise(N, 8, 4, 6)[..., None]), np.clip(a, 0, 1)])
-    # whole edges of a wood, for far away: they tile sideways
-    def wood(draw):
-        c = Canvas(2048 // 2)
-        draw(c); return c.done()
-    class Made(Sprite):      # a cut-out made above, used as a sprite
-        def __init__(self, i, anchor): self.c, self.a = i[:, :, :3].astype(np.float32), i[:, :, 3].astype(np.float32); self.h = self.w = N; self.p = (anchor[0] * N, anchor[1] * N)
-    def around(c, sp, x, y, *a):
-        for o in (-1, 0, 1):
-            if -.3 < x + o < 1.3: c.put(sp, x + o, y, *a)
-    def grove(c):
-        b = [Made(L["broad"], (.5, .5)), Made(L["fine"], (.5, .5))]
-        for q in range(4):
-            for i in range(9):
-                x = (i + U(-.3, .3)) / 9; top = .13 + .12 * q + U(0, .13); r = U(.07, .1)
-                for k in range(16): a = U(0, math.tau); z = math.sqrt(U(0, 1)); around(c, b[k % 2], x + math.sin(a) * z * r, top + r - math.cos(a) * z * r + (U(0, .5) if k % 3 == 0 else 0), U(0, 6), U(.2, .3), (.42 + .2 * q) * (.85 + .45 * max(0, math.cos(a) * z)))
-        h = c.s // 2; m = c.a[h:, :, None]; c.c[h:] = c.c[h:] * m + np.array([.12, .13, .12], np.float32) * (1 - m); c.a[h:] = 1
-    L["grove"] = wood(grove)
-    def pines(c):
-        f = Made(L["fir"], (.5, 1.0))
-        for q in range(4):
-            for i in range(12): x = (i + U(-.4, .4)) / 12; around(c, f, x, 1.02 + .02 * q, U(-.03, .03), U(.85, 1.02) * (1.95 - .34 * q), .42 + .2 * q)
-        h = int(.62 * c.s); m = c.a[h:, :, None]; c.c[h:] = c.c[h:] * m + np.array([.12, .13, .12], np.float32) * (1 - m); c.a[h:] = 1
-    L["pinewall"] = wood(pines)
+    import walls      # a wood seen from far off: a group of whole trees
+    L["grove"], L["pinewall"] = walls.grove(L), walls.pinewall(L)
     c = Canvas()
     for i in range(240):
         a = U(0, math.tau); r = U(.2, .46); b = a + U(.5, 2.0); c.line([(.5 + math.sin(a) * r, .5 - math.cos(a) * r), (.5 + math.sin((a + b) / 2) * r * 1.05, .5 - math.cos((a + b) / 2) * r * 1.05), (.5 + math.sin(b) * r, .5 - math.cos(b) * r)], 5, 3, (.56, .44, .28))

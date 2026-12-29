@@ -154,16 +154,16 @@ def rowcards(m, layer, w, h, rows, L=16, cw=2.6, col="ffffff", dark=.5):
 def corn(m): rowcards(m, "corn", 0, 2.5, (0, 1.1, 2.4, 4.2, 6.6), dark=.45)
 @model(rays=8, deep=.3, leaf=True)
 def wheat_field(m): rowcards(m, "wheat", 0, 1.05, (0, 1.0, 2.2, 3.8, 6.0, 9.0), cw=3.2, dark=.6)
-def wall(m, layer, h, seed, peak):      # the edge of a wood, 60 m of it: cut-outs of uneven height that narrow to the top, most looking back down the road, a few to the side for the gunner
+def wall(m, layer, h, seed):      # the edge of a wood, 60 m of it: cut-outs of uneven height, each a group of whole trees (walls.py), every other one the other way round, most at a slant so that they show from the road ahead and from the gunner's seat, a few straight to the side for him
     r = random.Random(seed)
-    def one(x, z, dx, dz, hh):
-        c = V(x, -1.5, z); R = V(dx, 0, dz); U = V(0, hh, 0); p = [c - R / 2, c + R / 2, c + R * peak / 2 + U, c - R * peak / 2 + U]; m.quad(p, layer, ["a0a0a0", "a0a0a0", "ffffff", "ffffff"], [(0, 1), (1, 1), (1, 0), (0, 0)], [unit(V(-.4, .75, .4))] * 4)
-    for k in range(10): s = 1 if k % 2 else -1; one((k * 7 % 4) * 4.6 + r.uniform(-1, 1), -27 + 6 * k, r.uniform(8, 11), s * r.uniform(2, 4), h * (r.uniform(.62, .8) if k % 3 == 0 else r.uniform(.85, 1.2)))
-    for k in range(6): one(5 + (k % 2) * 6, -25 + 10 * k, r.uniform(-2, 2), r.uniform(10, 12), h * (.7 if k % 3 == 1 else r.uniform(.85, 1.15)))
+    def one(x, z, dx, dz, hh, k):
+        c = V(x, -1.5, z); R = V(dx, 0, dz); U = V(0, hh, 0); u = k % 2; m.quad([c - R / 2, c + R / 2, c + R / 2 + U, c - R / 2 + U], layer, ["a0a0a0", "a0a0a0", "ffffff", "ffffff"], [(u, 1), (1 - u, 1), (1 - u, 0), (u, 0)], [unit(V(-.4, .75, .4))] * 4)
+    for k in range(10): s = 1 if k % 2 else -1; one((k * 7 % 4) * 4.6 + r.uniform(-1, 1), -27 + 6 * k, r.uniform(7.5, 10), s * r.uniform(5, 7), h * (r.uniform(.62, .8) if k % 3 == 0 else r.uniform(.85, 1.2)), k // 2)
+    for k in range(6): one(5 + (k % 2) * 6, -25 + 10 * k, r.uniform(-2, 2), r.uniform(10, 12), h * (.7 if k % 3 == 1 else r.uniform(.85, 1.15)), k // 2)
 @model(rays=8, deep=.2, leaf=True)
-def grove(m): wall(m, "grove", 14, 3, .72)
+def grove(m): wall(m, "grove", 14, 3)
 @model(rays=8, deep=.2, leaf=True)
-def pinewall(m): wall(m, "pinewall", 17, 5, .4)
+def pinewall(m): wall(m, "pinewall", 17, 5)
 
 # ---------------------------------------------------------------- farm and plain
 @model(rays=48)

@@ -204,8 +204,10 @@ def billboard_old(m):      # a low wooden one, one end sagging
 
 # ---------------------------------------------------------------- wrecks
 def wheel(m, x, y, z, r=.34, w=.24, flat=False):      # its face looks to -x or +x by the sign of x
-    s = -1 if x < 0 else 1; a = x - s * w; t = m.tinted; m.tinted = 0; sq = .72 if flat else 1
-    m.rod((a, y * sq, z), (x, y * sq, z), r, r, 9, "plain", "2a2826"); q = r * 1.0; put(m, "-x" if s < 0 else "+x", (x, y * sq - q, z), 2 * q, 2 * q, WHEEL, out=.012); m.tinted = t
+    s = -1 if x < 0 else 1; t = m.tinted; m.tinted = 0; y *= .72 if flat else 1; n = 9; sh, c, q, cw, ch = WHEEL
+    m.rod((x - s * w, y, z), (x, y, z), r, r, n, "plain", "2a2826"); f = lambda k: ((x + s * .012, y + math.sin(k * TAU / n) * r, z - s * math.cos(k * TAU / n) * r), ((c + cw / 2 + cw * .48 * math.cos(k * TAU / n)) / 4, (q + ch / 2 - ch * .48 * math.sin(k * TAU / n)) / 4))
+    for k in range(n): (p0, u0), (p1, u1) = f(k), f(k + 1); m.tri([(x + s * .012, y, z), p0, p1], [((c + cw / 2) / 4, (q + ch / 2) / 4), u0, u1], sh, "808080")      # round: on the picture's square it was a black box in the arch, a few metres from the gunner
+    m.tinted = t
 def car(m, kind, r):
     w = 1.78; y0 = .3; m.tinted = 1; P = "ffffff"
     L, hood, deck, belt, roof = {"sedan": (4.9, .92, .95, .98, 1.42), "wagon": (4.9, .92, 1.0, 1.0, 1.48), "pickup": (5.3, 1.06, 1.12, 1.12, 1.78), "van": (4.9, 1.15, 1.2, 1.15, 2.05)}[kind]; h = L / 2; ax = h * .62
@@ -213,7 +215,9 @@ def car(m, kind, r):
     m.slab(a, w, "carpaint", P, "x", edge="f2f2f2")
     m.tinted = 0
     for s in (-1, 1):
-        for z in (-ax, ax): wheel(m, s * w / 2, .34, z, flat=r.random() < .5)
+        for z in (-ax, ax):
+            wheel(m, s * w / 2, .34, z, flat=r.random() < .5); q = s * (w / 2 - .32)
+            m.quad([(q, y0 - .05, z - s * -.46), (q, y0 - .05, z + s * -.46), (q, y0 + .47, z + s * -.46), (q, y0 + .47, z - s * -.46)], "plain", "1a1816")      # the dark inside of the arch: without it you look through the car from one side to the other
     put(m, "-z", (0, y0 + .14, -h), w * .96, .36, NOSE); [put(m, "+z", (s * (w / 2 - .26), deck - .42, h), .42, .2, TAIL) for s in (-1, 1)]
     m.box((0, y0 + .02, -h - .06), (w * 1.02, .16, .12), "rustpaint", "a8a49a"); m.box((0, y0 + .02, h + .06), (w * 1.02, .16, .12), "rustpaint", "a8a49a")
     def cab(z0, z1, zr0, zr1, y, top, sides=True):      # glass house: bottom from z0 to z1, roof from zr0 to zr1
