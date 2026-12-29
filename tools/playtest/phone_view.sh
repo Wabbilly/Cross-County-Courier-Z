@@ -7,6 +7,7 @@
 #   - missing ground: it is measured, by drawing each moment with the land and without it
 #   - a black shape made by smoke or dust, measured the same way
 #   - a picture that is not the computer's, and a road whose surface runs in jerks
+#   - a map whose glow goes to the graphics chip in thousands of pieces (it took a fifth of a second to open)
 # --ride plays the test app's whole ride under the phone's limits as well and fails on the same messages (about ten minutes more).
 # Needs xvfb-run and python3 with Pillow and numpy. What it cannot show: the phone's speed, and faults of Apple's own driver. For those: the test app (docs/ios-release.md).
 GODOT="${1:?path to godot}"; shift
