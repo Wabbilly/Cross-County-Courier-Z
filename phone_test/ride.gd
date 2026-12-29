@@ -4,10 +4,14 @@ extends Node
 # nothing is saved in between (Game.hold_saves).
 # kind "ride": every scene, then what costs what. "long": ten minutes of driving, a line a minute, for heat and battery. "fast": a few scenes in an app that was
 # started with 120 pictures a second allowed (scripts/frame_rate.gd). "ground": a few places as they were drawn before the ground reached the phone, and now (N50).
+# "first": the first minutes after opening the app, the way a player goes through them (first.gd).
 # After every scene it takes a picture and measures how much of it is ground (pictures.gd).
+# What the ride itself has to do for a scene (a car, a trip, the jump to a mile) is kept apart from what the game does and a player waits for (P6, batch B14).
 
 const CFG := preload("res://phone_test/phone_cfg.gd")
 const Pictures := preload("res://phone_test/pictures.gd")
+const Once := preload("res://phone_test/once.gd")
+const First := preload("res://phone_test/first.gd")
 
 var phone: Node                # phone_test.gd
 var main: Node
@@ -34,7 +38,7 @@ var touch_t := 0.0
 var look_t := 0.0
 var looking: Array = []        # nodes still to be looked at
 var late := {}                 # kinds of surface the game had not got ready -> where
-var touched := 0               # how far through TOUCH
+var touched := 0               # how far through everything once
 var spikes: Array = []         # the longest of this scene
 var spikes_n := 0              # and how many frames over 25 ms there were
 var samples := {"draws": [], "tris": [], "game": [], "draw": []}
@@ -46,6 +50,12 @@ var when := ""                 # for the names of its files
 var bare: ImageTexture         # the old way: a picture of the land with nothing in it
 var stripped := {}             # ... and which materials have been given it
 var said := 0                  # complaints before this scene
+var times := {}                # this scene's loading in ms: build = the game makes it, wait = until a player sees it, after = the longest frame right after that, own = the ride's own work
+var press_to := ""             # the town that the map drives to
+var slow := {}                 # tests: id of a scene -> the ride's own work for it takes so many ms longer
+var plan := {}                 # the first launch check: which start of the app this is (first.gd)
+var title_ms := 0              # when its title was there
+var summed := ""               # ... and all of them side by side, after the last
 
 func _ready() -> void:
     main = phone.main
@@ -65,8 +75,8 @@ func heading() -> String: return "TEST RIDE %s" % what
 
 func cut_off(gone: bool) -> void:
     away = gone
-    broken = true
-    if not gone and is_instance_valid(run) and run.paused_layer: run._resume()
+    if gone: broken = true      # (an iPhone also says "in front" when the app has just opened)
+    elif is_instance_valid(run) and run.paused_layer: run._resume()
 
 # ---------- one frame
 func _frame(ms: float) -> void:
@@ -126,6 +136,7 @@ func _go() -> void:
     DisplayServer.screen_set_keep_on(true)
     if kind == "long": await _long()
     elif kind == "ground": await _ground()
+    elif kind == "first": await _first()
     else: await _scenes()
     _put_back()
     if not free_level: _level(was_level)
@@ -133,6 +144,7 @@ func _go() -> void:
     DisplayServer.screen_set_keep_on(on)
     if not is_inside_tree(): return
     _write()
+    if kind == "first" and await _next_start(): return
     if OS.get_cmdline_user_args().has("--ride-quit"): return get_tree().quit()
     _show()
 
@@ -190,39 +202,74 @@ func _scene(s: Dictionary) -> void:
     said = phone.complaints.count()
     if OS.get_cmdline_user_args().has("--ride-say"): printerr("PHONE scene ", s.id)
     taking = false
-    settle_worst = 0.0
+    times = {"build": 0.0, "wait": 0.0, "after": 0.0, "own": 0.0}
+    var new: bool = not s.get("same", false)
+    var settles: bool = not s.get("at_once", false)      # (the first launch check: there every frame counts from the first picture on)
+    if slow.has(s.id): await get_tree().create_timer(0.0).timeout      # (at the end of a frame, where the ride goes on after it has taken a picture)
+    # its own work first: its car and its trip. For the boss it tries the way to him from every depot, which the game never does
     var t0 := Time.get_ticks_usec()
-    if not s.get("same", false):
+    if new and not s.get("mine", false):
         _put_down()
         if s.has("screen"): _car("FLG")
         else: _plan(s)
-    var plan_ms := (Time.get_ticks_usec() - t0) / 1000.0      # the ride's own work: its car and its trip. For the boss it tries the way to him from every depot, which the game never does
-    phone.loading = true
-    await get_tree().process_frame      # (what comes now is what a player waits for)
-    phone.loading = true
-    if stopped or not is_inside_tree(): return
-    settle_worst = 0.0
+    times.own = _since(t0)
+    if s.has("press") and not await _at_the_map(): return
+    if not await _past(): return
+    # then what the game does: from a finger on the button until the new screen is there to be seen
     t0 = Time.get_ticks_usec()
     if s.has("screen"): main.go(s.screen)
-    elif not s.get("same", false): _road(s)
+    elif s.has("press"): _press()
+    elif new: _road(s)
+    times.build = _since(t0)
+    if new:
+        if not await _up(): return
+        times.wait = _since(t0)
+        if not await _past(1): return
+        if settles:
+            if not await _wait(CFG.START * minf(1.0, fast * 2.0)): return
+            times.after = settle_worst
+    # and its own work again: to the right mile, the right camera, what else belongs to the scene
+    t0 = Time.get_ticks_usec()
+    if new and (s.has("road") or s.has("boss")): _there(s)
     if s.has("kit"): _kit(s.kit)
     if is_instance_valid(run): _view(int(s.get("view", 0)))
-    var load_ms := (Time.get_ticks_usec() - t0) / 1000.0
-    phone.loading = true
-    if not await _wait(CFG.SETTLE * minf(1.0, fast * 2.0)): return
+    times.own += _since(t0)
+    if settles and (not await _past() or not await _wait(CFG.SETTLE * minf(1.0, fast * 2.0))): return
     _begin()
-    var whole := await _wait(float(s.secs) * fast)
+    var whole := await _wait(float(s.secs) * fast * float(s.get("share", 1.0)))
     taking = false
     if not whole: return
-    results.append(_sum(s.id, s.name, load_ms, plan_ms))
+    results.append(_sum(s.id, s.name))
     await _picture(s.id)
+
+static func _since(t0: int) -> float: return (Time.get_ticks_usec() - t0) / 1000.0
+
+# What was just done was the ride's own work, or belongs to the wait that is counted already. How long that frame took is only told at the beginning of the next one, after the ride has
+# gone on: so this lets it go by. (Until Dec 28 the longest frame of the loading held the ride's own work, 0.4 to 0.6 seconds before a boss.)
+func _past(frames := 2) -> bool:
+    for i in range(frames):
+        phone.loading = true
+        await get_tree().process_frame
+        if stopped or broken or not is_inside_tree(): return false
+    phone.loading = true
+    settle_worst = 0.0
+    return true
+
+# Until the first picture of the new screen is on the display and nothing covers it any more (scripts/run_warm.gd).
+func _up() -> bool:
+    for i in range(CFG.COVERED):
+        phone.loading = true
+        await get_tree().process_frame
+        if stopped or broken or not is_inside_tree(): return false
+        if not is_instance_valid(run) or not run.get_children().any(func(c): return c is RunWarm): break
+    return true
 
 # What is on the screen now, without the readout, and how much of it is ground.
 func _picture(id: String) -> void:
     var r: Dictionary = results[-1]
     r.ground = -1.0
     r.said = phone.complaints.count() - said
-    if not Pictures.can() or kind == "fast": return
+    if not Pictures.can() or kind in ["fast", "first"]: return
     phone.layer.visible = false
     phone.loading = true
     var paused := get_tree().paused
@@ -304,9 +351,14 @@ func _put_down() -> void:
 # Its car and its trip, in a frame of its own.
 func _plan(s: Dictionary) -> void:
     phone.loading = true
+    if slow.has(s.id): OS.delay_msec(int(slow[s.id]))
     if s.has("boss"):
         _car("FLG")
         Game.pending_run = BossBot.stage(s.boss)
+    elif s.has("press"):
+        _car("FLG")
+        var way := BossBot.stage(s.region)      # (the car stands at the depot nearest to him now, every other gate is open)
+        press_to = way.to if s.press == "boss" else _as_far(float(way.miles), s.region)
     else:
         var ends: PackedStringArray = String(s.road).get_slice("@", 0).split(":")
         _car(ends[0])
@@ -316,24 +368,54 @@ func _plan(s: Dictionary) -> void:
         Game.pending_run = Game.route(ends[0], ends[1])
         if Game.pending_run.is_empty(): push_error("the test ride has no road for %s" % s.road)
 
+# The depot that is about so many miles away, without a stop on the way there.
+func _as_far(miles: float, not_in: String) -> String:
+    var best := ""
+    for id in Game.towns:
+        if not Game.towns[id].depot or id == Game.state.at or Game.regions.of_town(id).id == not_in or Game.held_by(id) != "": continue
+        if best != "" and absf(Game.depot_miles(Game.state.at, id) - miles) >= absf(Game.depot_miles(Game.state.at, best) - miles): continue
+        var way := Game.plan_drive(id)
+        if way.kind != "far" and way.run.fuel.is_empty(): best = id
+    return best
+
+# The map is open and the way is picked, as a player leaves it before he presses the button.
+func _at_the_map() -> bool:
+    main.go("map")
+    if not await _wait(CFG.START): return false
+    main.current._select(press_to, false)
+    return await _wait(CFG.START)
+
+func _press() -> void:      # what its button does (map_screen.gd, _drive), without the card about a car in rough shape
+    main.current._leave(false)
+    run = main.current
+    _quiet()
+
 func _road(s: Dictionary) -> void:
     if s.has("old"): seed(11)      # (the same things beside the road both times)
     stripped = {}
     main.go("run")
     run = main.current
+    _quiet()
+
+func _quiet() -> void:      # nothing comes but what the scene brings
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0
     run.packs.at_miles = -1.0
     run.raiders.plan.clear()
     run.hazards.clear()
     for k in run.pickups.timers: run.pickups.timers[k] = 1e9
-    run.calm = not s.get("play", "empty") in ["full", "boss"]
+    run.calm = true
     run.speed = Game.top_speed()
     bot = null
+
+# On the road that the scene is about, at its mile, with whatever comes there.
+func _there(s: Dictionary) -> void:
+    if slow.has(s.id): OS.delay_msec(int(slow[s.id]))
+    run.calm = not s.get("play", "empty") in ["full", "boss"]
     if s.has("boss"):
         bot = BossBot.new(run)
         BossBot.skip_to_fight(run, 150.0)
-    else:
+    elif not s.get("at_once", false):
         run.prog = float(String(s.road).get_slice("@", 1))
         for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
     if s.has("air"):
@@ -378,47 +460,18 @@ func _hands(dt: float) -> void:
         if run.rockets.hot() and float(run.rockets.aimed.z) > -52.0: run.rockets.fire()
     if run.mode == "drive": run._ai_drive()      # (the AI driver's own eyes: he keeps to a clear lane)
 
-# Every button, hit and effect once, spread over the scene. Each step is done when its share of the scene has passed.
-const TOUCH := ["fire", "rocket", "boost", "view1", "view2", "view3", "view4", "splat", "view0", "gun", "aim", "drive", "grab", "ram", "gunfire", "tear", "smoke", "noammo", "roadblock", "pickups", "race"]
+# Every button, hit and effect once (once.gd), spread over the scene. Each step is done when its share of the scene has passed.
 func _touch(dt: float) -> void:
     if not taking: touch_t = 0.0
     else: touch_t += dt
-    if scene.get("smoking", false): Game.state.health = Game.max_health() * 0.2
-    if scene.get("dry", false): Game.state.ammo = 0.0
-    if run.mode == "drive": run._ai_drive()
-    var due := int(touch_t / (float(scene.secs) * fast) * (TOUCH.size() + 1))
-    while taking and touched < mini(due, TOUCH.size()):
-        var k: String = TOUCH[touched]
+    Once.keep(run, scene)
+    var due := int(touch_t / (float(scene.secs) * fast) * (Once.ALL.size() + 1))
+    while taking and touched < mini(due, Once.ALL.size()):
+        var k: String = Once.ALL[touched]
         touched += 1
         phone.note("# first %s at %.1f s" % [k, Time.get_ticks_usec() / 1e6])
         phone.watch.step("first %s" % k)
-        match k:
-            "fire": run.fire_held = true
-            "rocket": run.rockets.fire()
-            "boost": run._boost()
-            "gun", "drive": run._swap_seat()
-            "aim": run.aim_down = true
-            "grab":
-                run.aim_down = false
-                for i in range(3):
-                    run._spawn(i == 2, "L" if i % 2 == 0 else "R")
-                    run.zs[-1].x = run.car_x + (-1.6 if i % 2 == 0 else 1.6)
-                    run.zs[-1].z = -3.0
-            "ram":
-                run._spawn(false, "F", 0.0, 0.0)
-                run.zs[-1].x = run.car_x
-                run.zs[-1].z = -12.0
-            "splat": run.cams.ran_down(true)      # something bursts on the bumper in front of the driver
-            "gunfire": for side in [-1.0, 1.0]: run._hurt(25.0, "gunfire", side)
-            "tear": for i in range(3): run._hurt(40.0, "ram_big", 0.0)
-            "smoke": scene.smoking = true
-            "noammo": scene.dry = true
-            "roadblock": run.roadblock.at_miles = run.prog
-            "pickups": for p in run.pickups.timers: run.pickups.timers[p] = 0.0
-            "race":
-                run.race.at_miles = run.prog
-                run.race.stake = 60.0
-            _: run.cam_view = int(k.right(1))
+        Once.now(run, k, scene)
 
 # ---------- what costs what
 func _parts() -> void:
@@ -428,6 +481,8 @@ func _parts() -> void:
         _put_down()
         _plan(CFG.PARTS_ROAD)
         _road(CFG.PARTS_ROAD)
+        _there(CFG.PARTS_ROAD)
+        times = {}
         phone.loading = true
         scene = CFG.PARTS_ROAD
         _view(0)
@@ -443,7 +498,7 @@ func _parts() -> void:
                 taking = false
             undo.call()
             if whole:
-                results.append(_sum("part_" + p.id, p.name, 0.0))
+                results.append(_sum("part_" + p.id, p.name))
                 results[-1].ground = -1.0
                 results[-1].said = 0
         if whole or stopped: return
@@ -495,6 +550,8 @@ func _long() -> void:
         _put_down()
         _plan(scene)
         _road(scene)
+        _there(scene)
+        times = {}
         _view(0)
         if await _wait(CFG.SETTLE * minf(1.0, fast * 2.0)):
             _begin()
@@ -502,11 +559,55 @@ func _long() -> void:
             var whole := await _wait(minf(left, CFG.LONG_SECS * fast))
             taking = false
             if whole:
-                results.append(_sum("long_%02d" % i, "Minute %.1f, %s" % [(t0 - started) / 60000.0, "full road" if i % 2 == 1 else "empty road"], 0.0))
+                results.append(_sum("long_%02d" % i, "Minute %.1f, %s" % [(t0 - started) / 60000.0, "full road" if i % 2 == 1 else "empty road"]))
                 await _picture("long_%02d" % i)
             left -= CFG.LONG_SECS * fast
         while away: await get_tree().process_frame
         i += 1
+
+# ---------- the first minutes after opening the app (first.gd). It opens by itself; from the title on the ride presses what a player in a hurry presses.
+func _first() -> void:
+    what = "%d of %d" % [plan.done.size() + 1, plan.done.size() + plan.todo.size()]
+    for part in [["intro", "Intro", func(): return is_instance_valid(main.intro) and not main.intro.is_still], ["logo", "Logo, the title is built", func(): return main.current.ready_ms == 0]]:
+        scene = {"id": part[0]}
+        times = {}
+        _begin()
+        while main.screen == "title" and part[2].call():
+            phone.loading = true
+            await get_tree().process_frame
+            if stopped or broken or not is_inside_tree(): return
+        taking = false
+        if not frames.is_empty(): results.append(_sum(part[0], part[1]))
+    title_ms = main.current.ready_ms if main.screen == "title" else 0
+    var list := [{"id": "title", "name": "Title", "same": true}, {"id": "garage", "name": "Garage", "screen": "garage"}, {"id": "map", "name": "Map", "screen": "map"}].map(func(s): return s.merged({"mine": true, "at_once": true, "secs": CFG.FIRST_MENU}))
+    for s in CFG.SCENES.filter(func(q): return CFG.FIRST.has(q.id)):
+        var full: Dictionary = _whole(s) if s.get("same", false) else s.duplicate()
+        if s.id == CFG.FIRST[0]: full.at_once = true
+        else: full.share = CFG.FIRST_SHARE
+        list.append(full)
+    for s in list:
+        if not only.is_empty() and not only.has(s.id): continue
+        await _scene(s)
+        if stopped or broken or not is_inside_tree(): return
+
+# This start is written down. Is there another one? Then the app closes itself, and a finger opens it again.
+func _next_start() -> bool:
+    var whole: bool = not (stopped or broken)
+    var note := {}
+    if whole:
+        note = {"power": phone.power(), "build": phone.build, "scenes": [], "title": title_ms, "garage": 0.0, "run": 0.0}
+        for r in results:
+            note.scenes.append({"id": r.id, "name": r.name, "worst": r.ms_worst, "over": r.over})
+            if r.id == "garage": note.garage = r.wait_ms
+            if r.id == CFG.FIRST[0]: note.run = r.wait_ms
+    phone.note("# first launch check: %s" % First.next(plan, note))
+    if plan.todo.is_empty():
+        summed = First.table(plan.done)
+        var f := FileAccess.open("%s/first-all-%s.txt" % [CFG.DIR, when], FileAccess.WRITE)
+        if f: f.store_string("%s%s" % [_top("first launch check"), summed])
+        return false
+    phone.farewell("%s\n\n" % ["Good." if whole else "Something came in between. That start is played again."], plan, fast)
+    return true
 
 # ---------- numbers
 static func _mid(a: Array, share := 0.5) -> float:
@@ -518,7 +619,7 @@ static func _mid(a: Array, share := 0.5) -> float:
 static func _mean(a: Array) -> float:
     return 0.0 if a.is_empty() else float(a.reduce(func(x, y): return x + y, 0.0)) / a.size()
 
-func _sum(id: String, title: String, load_ms: float, plan_ms := 0.0) -> Dictionary:
+func _sum(id: String, title: String) -> Dictionary:
     var f := Array(frames)
     var total: float = f.reduce(func(x, y): return x + y, 0.0)
     var late := f.filter(func(x): return x > 1000.0 / goal + CFG.SLACK_MS).size()
@@ -526,12 +627,18 @@ func _sum(id: String, title: String, load_ms: float, plan_ms := 0.0) -> Dictiona
     return {"id": id, "name": title, "frames": f.size(), "fps": 1000.0 * f.size() / maxf(1.0, total), "ms": total / maxi(1, f.size()), "ms_mid": _mid(f), "ms_95": _mid(f, 0.95), "ms_99": _mid(f, 0.99), "ms_worst": _mid(f, 1.0),
         "late": 100.0 * late / maxi(1, f.size()), "under_45": 100.0 * low / maxi(1, f.size()), "game": _mean(samples.game), "game_95": _mid(samples.game, 0.95), "draw": _mean(samples.draw), "draw_95": _mid(samples.draw, 0.95),
         "draws": int(_mid(samples.draws)), "draws_most": int(_mid(samples.draws, 1.0)), "tris": int(_mid(samples.tris)), "tris_most": int(_mid(samples.tris, 1.0)),
-        "video_mb": phone.video_mb(), "memory_mb": phone.memory_mb(), "load_ms": load_ms, "plan_ms": plan_ms, "start_worst": settle_worst, "spikes": spikes.duplicate(), "spikes_n": spikes_n}
+        "video_mb": phone.video_mb(), "memory_mb": phone.memory_mb(), "load_ms": times.get("build", 0.0), "wait_ms": times.get("wait", 0.0), "after_ms": times.get("after", 0.0), "own_ms": times.get("own", 0.0),
+        "over": f.filter(func(x): return x > CFG.FIRST_MS).size(), "spikes": spikes.duplicate(), "spikes_n": spikes_n}
 
 # The table, as text to read or paste.
-func table() -> String:
-    var out := "Cross Country Courier: Z, %s, build %s\n" % [{"long": "ten minute drive", "fast": "120 check", "ground": "ground check"}.get(kind, "test ride"), phone.build]
+func _top(what_: String) -> String:
+    var out := "Cross Country Courier: Z, %s, build %s\n" % [what_, phone.build]
     for line in phone.phone_lines(): out += line + "\n"
+    return out
+
+func table() -> String:
+    var out := _top({"long": "ten minute drive", "fast": "120 check", "ground": "ground check", "first": "first launch check"}.get(kind, "test ride"))
+    if kind == "first": out += "start %d of %d: %s, %s\n" % [plan.done.size() + 1, plan.done.size() + plan.todo.size(), "emptied before" if plan.todo[0].fresh else "opened again", First.WAYS[plan.todo[0].way]]
     out += "picture level %d (%d%% of the screen's pixels each way)\n" % [Quality.level, roundi(100.0 * float(Game.CFG.quality.levels[Quality.level].scale))]
     out += "took %d s%s\n\n" % [(Time.get_ticks_msec() - started) / 1000, ", stopped early" if stopped else ""]
     out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed %d a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture (with the wait for the screen, if there is one), ground = share of the picture that is ground, said = errors and warnings in that scene\n" % int(goal)
@@ -541,11 +648,14 @@ func table() -> String:
     for r in results:
         if r.get("ground", -1.0) >= 0.0 and r.ground < CFG.NO_GROUND and not r.id.ends_with("_old") and not r.id.ends_with("_driver"): out += "NO GROUND in %s: the land is not drawn\n" % r.name
     out += "\n" + phone.complaints.told()
-    out += "\nloading (ms the game takes to build the scene, the longest frame while it settled, and what the test ride itself needed before that. Until build 2026-12-20.075448 the first number held the last one too)\n"
+    out += "\nloading, in ms: build = the game makes the screen, wait = from the button until you see it, after = the longest frame in the half second after that. own = the ride's own work (its car, its trip, the jump to a mile), which no player waits for and which is in none of the others.\n"
+    out += "(Until build 2026-12-28.222545 there was no wait, and the longest frame held the ride's own work.)\n%-28s %6s %6s %6s %6s\n" % ["", "build", "wait", "after", "own"]
     for r in results:
-        if r.load_ms > 1.0: out += "%-28s %6.0f %6.0f %6.0f\n" % [r.name, r.load_ms, r.start_worst, r.plan_ms]
+        if r.wait_ms > 1.0: out += "%-28s %6.0f %6.0f %6.0f %6.0f\n" % [r.name, r.load_ms, r.wait_ms, r.after_ms, r.own_ms]
     out += "\npictures and meshes %d MB at most\n" % int(_mid(results.map(func(r): return r.video_mb), 1.0))
     out += "got ready while loading: %d kinds of surface in %d ms; not got ready: %d\n" % [RunWarm.told.kinds, RunWarm.told.ms, late.size()]
+    var d := DrawAhead.at_work      # (scripts/draw_ahead.gd: only when the app opened with the title)
+    if d: out += "drawn ahead: %s\n" % ("%d things in %d pictures, which came %d ms later for it in all; %d still to do" % [DrawAhead.told.things, DrawAhead.told.pictures, int(DrawAhead.told.ms), d.first.size() + d.rest.size() + d.soon.size() + d.more.size() + d.simple.size()] if d.C.on else "switched off")
     for k in late: out += "  %s\n" % late[k]
     for r in results:
         for q in r.spikes: out += "long frame in %s: %.0f ms, %s: %s\n" % [r.name, q[0], q[1], q[2]]
@@ -553,7 +663,7 @@ func table() -> String:
     return out
 
 func _write() -> void:
-    var path := "%s/%s-%s" % [CFG.DIR, {"long": "long", "fast": "fast", "ground": "ground"}.get(kind, "ride"), when]
+    var path := "%s/%s-%s" % [CFG.DIR, {"long": "long", "fast": "fast", "ground": "ground", "first": "first"}.get(kind, "ride"), when]
     var f := FileAccess.open(path + ".txt", FileAccess.WRITE)
     if f: f.store_string(table())
     f = FileAccess.open(path + ".json", FileAccess.WRITE)
@@ -577,7 +687,7 @@ func _show() -> void:
     col.offset_top += e.x
     col.offset_bottom -= e.y
     var head := Label.new()
-    head.text = ("%s done" if not stopped else "%s stopped") % {"fast": "120 check", "ground": "Ground check", "long": "Ten minutes"}.get(kind, "Test ride")
+    head.text = ("%s done" if not stopped else "%s stopped") % {"fast": "120 check", "ground": "Ground check", "long": "Ten minutes", "first": "First launch check"}.get(kind, "Test ride")
     head.add_theme_font_size_override("font_size", 24)
     col.add_child(head)
     var said := Label.new()
@@ -594,8 +704,19 @@ func _show() -> void:
     grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     grid.add_theme_constant_override("h_separation", 12)
     roll.add_child(grid)
-    for t in ["Scene", "fps", "worst ms", "late"]: _cell(grid, t, Color(0.6, 0.65, 0.7))
-    for r in results:
+    if summed != "":      # every start of the first launch check side by side
+        grid.columns = plan.done.size() + 1
+        _cell(grid, "Longest frame, ms", Color(0.6, 0.65, 0.7))
+        for d in plan.done: _cell(grid, "%s%s" % ["fresh, " if d.fresh else "", d.way], Color(0.6, 0.65, 0.7))
+        for row in First.rows(plan.done):
+            _cell(grid, row[0], Color.WHITE)
+            for q in row[1]: _cell(grid, "%d" % roundi(q.worst) if q else "", Color(0.7, 1.0, 0.65) if q and q.worst <= CFG.FIRST_MS else Color(1.0, 0.85, 0.4))
+        for k in First.WAITS:
+            _cell(grid, k[1], Color(0.6, 0.65, 0.7))
+            for d in plan.done: _cell(grid, str(roundi(d[k[0]])), Color(0.6, 0.65, 0.7))
+    else:
+        for t in ["Scene", "fps", "worst ms", "late"]: _cell(grid, t, Color(0.6, 0.65, 0.7))
+    for r in results if summed == "" else []:
         var fine: bool = r.under_45 < 1.0 and r.late < 5.0
         var color := Color(0.7, 1.0, 0.65) if fine else (Color(1.0, 0.85, 0.4) if r.fps >= CFG.FLOOR_FPS else Color(1.0, 0.5, 0.4))
         _cell(grid, r.name, Color.WHITE)
@@ -606,12 +727,14 @@ func _show() -> void:
     col.add_child(row)
     var copy: Button = phone.button("Copy", func(): pass)
     copy.pressed.connect(func():
-        DisplayServer.clipboard_set(table())
+        DisplayServer.clipboard_set(table() if summed == "" else _top("first launch check") + summed)
         copy.text = "Copied")
     var close: Button = phone.button("Close", func():
         phone.ride_over()
         queue_free())
-    for b in [copy, close]:
+    var here := [copy, close]
+    if kind == "first": here.insert(1, phone.button("3 times fresh", func(): phone.first_launch(CFG.FIRST_PROOF)))      # what the finished build has to pass
+    for b in here:
         b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(b)
 

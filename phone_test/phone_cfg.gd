@@ -26,7 +26,9 @@ const SLACK_MS := 1.5             # a frame may be this much late before it coun
 
 const LOOK_NODES := 60            # nodes a frame while it looks for surfaces that were not got ready
 
-const SETTLE := 2.0               # seconds at the start of a scene that count as loading, not as driving
+const COVERED := 60               # frames a new run may be covered at most (scripts/run_warm.gd: three)
+const START := 0.5                # seconds after a new screen is there in which the longest frame still counts as loading
+const SETTLE := 2.0               # and then seconds that do not count: the ride has moved the car to its mile and put on the road what belongs to the scene
 const CAR := 0.5                  # share of every upgrade the test car has, so armor, engine and guns are on it
 const MAX_REDO := 2               # a scene cut off by a call or a message is played again at most this often
 
@@ -36,6 +38,7 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 #   play: touch (every button, hit and effect once: what a phone has to get ready the first time shows up here as long frames), empty, full (zombies all round and a technical), pack (five bikes),
 #         horde (one pack of zombies across the road after another, and rockets into them, note N57), boss
 #   kit: this launcher, warhead and rack on the car, whatever else it has
+#   press: from the map, by its button: what a player waits for when he presses Challenge (the boss of this region), and for an ordinary road that is about as long (P6, batch B14)
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
     {"id": "map", "name": "Map", "screen": "map", "secs": 6.0},
@@ -58,6 +61,8 @@ const SCENES := [
     {"id": "horde_driver", "name": "The same, Driver camera", "same": true, "play": "horde", "kit": [4, 3, 3], "view": 4, "secs": 10.0},
     {"id": "boss", "name": "Boss fight", "boss": "heartland", "play": "boss", "secs": 24.0},
     {"id": "boss_driver", "name": "Boss fight, Driver camera", "boss": "heartland", "play": "boss", "view": 4, "secs": 16.0},
+    {"id": "press_road", "name": "Drive, from the map", "press": "road", "region": "heartland", "secs": 4.0},
+    {"id": "press_boss", "name": "Challenge, from the map", "press": "boss", "region": "heartland", "secs": 4.0},
     {"id": "desert_again", "name": "Desert again, phone warm", "road": "PHX:TUS@70", "secs": 10.0},
 ]
 
@@ -97,6 +102,16 @@ const FAST := ["map", "desert", "city", "full", "full_driver", "boss", "parts"]
 const FAST_PARTS := ["as_is", "scale_50", "no_picture"]
 const FAST_SHARE := 0.6           # of every scene's length
 const FAST_FPS := 120.0
+
+# The first launch check (first.gd): the app is opened so many times, and each time plays the first minutes by itself, about a minute and a half. These are what it plays after the
+# title, garage and map: "everything once" in full, the others shorter. FIRST_PROOF: what the finished build has to pass, nothing over FIRST_MS that comes from something seen for the first time.
+const FIRST_STARTS := [{"fresh": true, "way": "old"}, {"fresh": false, "way": "old"}, {"fresh": true, "way": "now"}, {"fresh": false, "way": "now"}]
+const FIRST_PROOF := [{"fresh": true, "way": "now"}, {"fresh": true, "way": "now"}, {"fresh": true, "way": "now"}]
+const FIRST_MENU := 3.0           # seconds a quick player looks at the title, the garage and the map
+const FIRST := ["touch", "desert", "full", "full_driver", "pack", "horde", "boss"]
+const FIRST_SHARE := 0.6
+const FIRST_MS := 34.0
+const FIRST_SAYS := 3.0           # seconds the words stand there before it closes itself
 
 # The long drive, for heat and battery: these roads in turn until the time is up.
 const LONG_MINUTES := 10.0

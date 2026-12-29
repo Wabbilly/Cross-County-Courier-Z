@@ -25,11 +25,17 @@ For trying the game on one phone and measuring it. Free: a normal Apple ID is en
   leaves out one thing at a time (shadows, dash, scenery ...) to see what costs what, about six minutes in all. "10 min"
   drives for ten minutes and writes a line for every 45 seconds, for heat and battery. The player's game is not touched.
 - Since Dec 22 the log and the table also hold every frame over 25 ms, with what happened in it (`phone_test/watch.gd`: buttons, sounds, buzzes, what was
-  built or read) and who took the time: scripts, drawing, or waiting. The loading times are the game's own; what the ride needs to set a scene up stands beside them.
+  built or read) and who took the time: scripts, drawing, or waiting.
+- Loading times since Dec 28: `build` (the game makes the screen), `wait` (from the button until you see it), `after` (the longest frame in the half second after that), and `own`, what the ride itself
+  needs for the scene (its car, its trip, the jump to a mile), which is in none of the others. "Drive, from the map" and "Challenge, from the map" press the real button, for a road of the same length.
 - "120 check": press it, close the app for good and open it again. It plays a few scenes with 120 pictures a second allowed, about a minute and a half, writes
   `fast-<when>.txt`, and the start after that is a normal one again.
 - "Ground check" (Dec 26, note N50): five places, each driven twice, first as every phone build drew them until Dec 26, with no ground, then as it is now. A picture and the
   frame times of each, about a minute and a half, `ground-<when>.txt`. Press it once normally and once in Low Power Mode.
+- "First launch" (Dec 28, `phone_test/first.gd`): what a player meets in the first minutes after installing. It closes the app, you open it again and leave it alone until it closes, four times, about a
+  minute and a half each. Before the first and the third start it empties what Godot and the graphics driver keep of this app (their caches in the test app only, nothing of the game), so that is like a
+  fresh install; the first two starts play the game as it was until Dec 28. After the last one a table shows all four side by side (`first-all-<when>.txt`). "3 times fresh" on that page plays the
+  finished way three times. Press it once normally and once in Low Power Mode. Not known yet: whether emptying those folders really is the same as installing again.
 - Every scene of a ride leaves a picture (`Phone logs/Pictures/pic-<when>-<number>-<scene>.jpg`, half the screen's size) and the table says how much of it is ground, measured by drawing the
   moment with the land and without it. "NO GROUND" means the land is not drawn.
 - Everything the engine or a script complains about is counted (`phone_test/complaints.gd`): in the ride's table per scene and by kind, on the readout, in `errors-<when>.txt`, and the first time in the

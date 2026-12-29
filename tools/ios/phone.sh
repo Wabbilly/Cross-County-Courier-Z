@@ -162,11 +162,11 @@ fetch() {      # what the app wrote: frame-rate logs, test rides, what the engin
         *) cp -p "$f" "$LOGS/" && n=$((n + 1)) ;;
       esac
     done <<EOF
-$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'fast-*' -o -name 'ground-*' -o -name 'errors-*' -o -name 'log-*' -o -name 'pic-*' \))
+$(find "$PHONE/fetched" -type f \( -name 'ride-*' -o -name 'long-*' -o -name 'fast-*' -o -name 'ground-*' -o -name 'first-*' -o -name 'errors-*' -o -name 'log-*' -o -name 'pic-*' \))
 EOF
     say "Fetched $n files and $p pictures from the phone into Phone logs."
     [ $n -gt 0 ] || say "There is nothing on the phone yet. Open Courier Z Test and press Test ride first."
-    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt "$LOGS"/fast-*.txt "$LOGS"/ground-*.txt 2>/dev/null | head -1)"
+    newest="$(ls -t "$LOGS"/ride-*.txt "$LOGS"/long-*.txt "$LOGS"/fast-*.txt "$LOGS"/ground-*.txt "$LOGS"/first-*.txt 2>/dev/null | head -1)"
     [ -n "$newest" ] && { say "Newest result: $(basename "$newest")"; }
   else
     cat "$PHONE/fetch.log"

@@ -4,6 +4,8 @@ extends RefCounted
 
 var t: Node      # trip_test.gd
 
+const OWN_WORK := 700      # ms the test ride's own work for two scenes is made to take longer
+
 func _init(test: Node) -> void: t = test
 
 func run() -> String:
@@ -48,6 +50,7 @@ func run() -> String:
     phone.start_ride("ride")
     var ride: Node = phone.ride
     ride.fast = 0.12
+    ride.slow = {"city": OWN_WORK, "boss": OWN_WORK}
     var want := {}
     for s in ride.CFG.SCENES: want[s.id] = true
     for p in ride.CFG.PARTS: want["part_" + p.id] = true
@@ -68,6 +71,12 @@ func run() -> String:
         want.erase(r.id)
         if int(r.frames) == 0: return "the test ride counted no frames in %s" % r.name
     if not want.is_empty(): return "the test ride left out %s" % str(want.keys())
+    for r in ride.results:      # what the ride itself has to do for a scene is nothing a player waits for (P6, batch B14)
+        if r.wait_ms > 0.0 and (r.wait_ms < r.load_ms or r.after_ms <= 0.0): return "%s was there after %d ms, but took %d to build" % [r.name, int(r.wait_ms), int(r.load_ms)]
+        if not ride.slow.has(r.id): continue
+        if r.own_ms < OWN_WORK * 2.0: return "the test ride's own work for %s is not counted (%d ms)" % [r.name, int(r.own_ms)]
+        for k in ["load_ms", "wait_ms", "after_ms"]: if r[k] > OWN_WORK: return "the test ride's own work is in the loading times of %s (%s is %d ms)" % [r.name, k, int(r[k])]
+    if not ride.results.any(func(r): return r.id == "press_boss" and r.wait_ms > 0.0): return "nobody pressed Challenge on the map"
     if not ride.table().contains("Boss fight"): return "the test ride's table is missing a scene"
     if not ride.table().contains("complained") or not ride.table().contains("Low Power Mode"): return "the test ride's table does not say what the engine complained about, or whether Low Power Mode was on"
     var c: Logger = phone.complaints
@@ -85,8 +94,59 @@ func run() -> String:
     phone.queue_free()
     await t._frames(3)
     if main.has_node("PhoneTest"): return "the readout stays after it is taken off"
+    why = await _first_launch()
+    if why != "": return why
+    if JSON.stringify(Game.state) != state or FileAccess.get_file_as_string(Game.SAVE_PATH) != saved: return "the first launch check touched the player's game"
     print("TRIP phone: not in the normal game or its export; in the test app %d scenes play by themselves, one cut off by a call is played again, and the player's save is untouched; %d kinds of surface got ready while loading, none turned up later" % [n, RunWarm.kinds.size()])
     return ""
+
+# The first launch check (phone_test/first.gd): what the phone keeps of the app is emptied, and nothing else; the app closes itself after every start and goes on where it was, one that
+# was cut off is played again, and at the end all of them stand side by side.
+func _first_launch() -> String:
+    var main: Node = t.main
+    var First: GDScript = load("res://phone_test/first.gd")
+    if First.folders() != ["user://shader_cache"]: return "the first launch check empties more than Godot's own shaders on a computer: %s" % str(First.folders())
+    DirAccess.make_dir_recursive_absolute("user://first_test/deep/er")
+    for path in ["a.data", "deep/er/b.data", ".hidden"]: FileAccess.open("user://first_test/" + path, FileAccess.WRITE).store_string("x".repeat(3000))
+    var got: Dictionary = First.empty(["user://first_test"])
+    if got.files != 3 or got.kb != 8 or DirAccess.dir_exists_absolute("user://first_test/deep") or not DirAccess.dir_exists_absolute("user://first_test"): return "the caches are not emptied (%s)" % str(got)
+    var closed := [0]
+    First.stand_in = func(): closed[0] += 1
+    First.begin([{"fresh": true, "way": "old"}, {"fresh": false, "way": "now"}])
+    var on: bool = Game.CFG.warm.draw.on
+    var why := ""
+    for i in range(3):      # (the first one twice: a call comes in)
+        main.go("title")
+        var phone: Node = load("res://phone_test/phone_test.gd").new()
+        main.add_child(phone)
+        for k in range(3): if phone.ride == null: await t._frames(1)
+        if phone.ride == null or phone.ride.kind != "first": why = "start %d of the first launch check does not play by itself" % i
+        elif bool(Game.CFG.warm.draw.on) != (i == 2): why = "start %d of the first launch check is played the wrong way" % i
+        if why == "":
+            phone.ride.fast = 0.12
+            for k in range(6000):
+                await t._frames(1)
+                if i == 0 and phone.ride.scene.get("id", "") == "map":
+                    phone._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+                    await t._frames(2)
+                    phone._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+                if closed[0] > i or phone.ride.card: break
+            if closed[0] != mini(i + 1, 2): why = "start %d of the first launch check does not end (at %s)" % [i, phone.ride.scene.get("id", "?")]
+            elif i == 0 and not phone.ride.plan.done.is_empty(): why = "a start that was cut off counts"
+            elif i == 2 and (phone.ride.card == null or phone.ride.plan.done.size() != 2): why = "the first launch check does not end after its last start"
+            elif i == 2 and not (phone.ride.summed.contains("as until Dec 28") and phone.ride.summed.contains("Everything once") and phone.ride.summed.contains("Title")): why = "the table of the first launch check is missing something"
+        phone.queue_free()
+        await t._frames(3)
+        if why != "": break
+    if why == "" and FileAccess.file_exists(First.FILE): why = "the first launch check is never over"
+    if why == "":      # one that somebody closed in the middle: the start after it is an ordinary one again
+        First.begin([{"fresh": false, "way": "now"}])
+        if First.plan().is_empty() or not First.plan().is_empty() or FileAccess.file_exists(First.FILE): why = "a first launch check that was closed in the middle is not forgotten"
+    First.stand_in = Callable()
+    Game.CFG.warm.draw.on = on
+    main.go("garage")
+    await t._frames(3)
+    return why
 
 func _presets() -> String:
     var f := ConfigFile.new()

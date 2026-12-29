@@ -30,7 +30,7 @@ case "$*" in
   *"info details"*) [ -f "$S/device" ] || { echo "ERROR: timed out"; exit 1; }; while [ $# -gt 0 ]; do [ "$1" = --json-output ] && cp "$S/device" "$2"; shift; done ;;
   *"install app"*) [ ! -f "$S/noinstall" ] ;;
   *"process launch"*) [ -f "$S/trusted" ] || { echo "Unable to launch: invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user"; exit 1; } ;;
-  *"copy from"*) while [ $# -gt 0 ]; do [ "$1" = --destination ] && d="$2"; shift; done; mkdir -p "$d/Documents/perf"; echo table > "$d/Documents/perf/ride-2026-12-19_200000.txt"; echo table > "$d/Documents/perf/ground-2026-12-26_200000.txt"; echo x > "$d/Documents/perf/errors-2026-12-26_200000.txt"; mkdir -p "$d/Documents/perf/pictures"; echo x > "$d/Documents/perf/pictures/pic-2026-12-26_200000-01-rockies_old.jpg"; echo x > "$d/Documents/save.json" ;;
+  *"copy from"*) while [ $# -gt 0 ]; do [ "$1" = --destination ] && d="$2"; shift; done; mkdir -p "$d/Documents/perf"; echo table > "$d/Documents/perf/ride-2026-12-19_200000.txt"; echo table > "$d/Documents/perf/ground-2026-12-26_200000.txt"; echo table > "$d/Documents/perf/first-all-2026-12-28_200000.txt"; echo x > "$d/Documents/perf/errors-2026-12-26_200000.txt"; mkdir -p "$d/Documents/perf/pictures"; echo x > "$d/Documents/perf/pictures/pic-2026-12-26_200000-01-rockies_old.jpg"; echo x > "$d/Documents/save.json" ;;
 esac'
 answers() { printf '{"result":{"connectionProperties":{"pairingState":"paired","transportType":"wired"},"deviceProperties":{"name":"x","osVersionNumber":"27.1","developerModeStatus":"%s"},"hardwareProperties":{"deviceType":"iPhone","marketingName":"iPhone 17 Pro","udid":"0000-ABC"}}}' "$1" > "$S/device"; }      # what the phone itself says
 phones() { printf '{"result":{"devices":[{"hardwareProperties":{"deviceType":"iPad","udid":"PAD"}},{"identifier":"X","connectionProperties":{"pairingState":"%s"%s},"deviceProperties":{"name":"Billy|s iPhone","osVersionNumber":"27.1","developerModeStatus":"%s"},"hardwareProperties":{"deviceType":"iPhone","marketingName":"iPhone 17 Pro","udid":"0000-ABC"}}]}}' "$1" "$2" "$3" > "$S/devices"; }
@@ -54,7 +54,7 @@ answers enabled; go "developer mode on, the list is old" "developer mode enabled
 go "iOS part missing in Xcode" "let Xcode download its iPhone part" 2
 rm "$S/noplatform"; go "first time on the phone" "trust your own app" 0 '\nq\n'
 [ -f "$B/Phone logs/ride-2026-12-19_200000.txt" ] && echo "ok    the result was fetched" || { bad=1; echo "WRONG the result was not fetched"; }
-[ -f "$B/Phone logs/ground-2026-12-26_200000.txt" ] && [ -f "$B/Phone logs/errors-2026-12-26_200000.txt" ] && [ -f "$B/Phone logs/Pictures/pic-2026-12-26_200000-01-rockies_old.jpg" ] && [ ! -e "$B/Phone logs/save.json" ] && echo "ok    the pictures and the engine's messages were fetched" || { bad=1; echo "WRONG the pictures or the engine's messages were not fetched"; }
+[ -f "$B/Phone logs/ground-2026-12-26_200000.txt" ] && [ -f "$B/Phone logs/first-all-2026-12-28_200000.txt" ] && [ -f "$B/Phone logs/errors-2026-12-26_200000.txt" ] && [ -f "$B/Phone logs/Pictures/pic-2026-12-26_200000-01-rockies_old.jpg" ] && [ ! -e "$B/Phone logs/save.json" ] && echo "ok    the pictures and the engine's messages were fetched" || { bad=1; echo "WRONG the pictures or the engine's messages were not fetched"; }
 touch "$S/trusted"; go "same build again" "already has this build" 0 '\nq\n'
 go "put it on again" "The app is on the phone" 0 'n\nq\n'
 O="$B/Game/phone/project/build/ios-test"

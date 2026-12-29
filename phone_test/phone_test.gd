@@ -4,9 +4,12 @@ extends Node
 #   - the readout: frames a second now and the worst lately, frame time, what the renderer draws, memory, the build. A tap hides it, a tap on FPS brings it back
 #   - a log, one line a second, and every frame over 25 ms by itself with what happened in it (watch.gd): user://perf/log-<when>.csv
 #   - the test ride (ride.gd), started with a button:  its results go to user://perf/ride-<when>.txt and .json
+#   - the first launch check (first.gd): opens the app a few times, with and without what the phone keeps of it, and compares the first minutes
 # On a computer, to try it:  godot --path . -- --phone-test        the ride straight away (or the ground check: --ride-ground):  -- --phone-test --ride [--ride-secs=0.2 --ride-quit --ride-only=full,boss]
+# The first launch check there: once with  -- --phone-test --first  and then so often as it says with  -- --phone-test --screen=title --intro
 
 const CFG := preload("res://phone_test/phone_cfg.gd")
+const First := preload("res://phone_test/first.gd")
 
 var main: Node                 # scripts/main.gd: the screens
 var watch := preload("res://phone_test/watch.gd").new()
@@ -36,6 +39,8 @@ var dot: Button
 var buttons: HBoxContainer
 var check: Button
 var before_after: Button
+var launch: Button
+var first := {}                # what this start of the app is for in the first launch check, or {}
 
 func _ready() -> void:
     name = "PhoneTest"
@@ -48,6 +53,10 @@ func _ready() -> void:
     _tidy()
     log_file = FileAccess.open("%s/log-%s.csv" % [CFG.DIR, stamp], FileAccess.WRITE)
     note("# build %s" % build)
+    first = First.plan()
+    if not first.is_empty():
+        Game.CFG.warm.draw.on = first.todo[0].way == "now"      # (the title comes after this: scripts/main.gd)
+        note("# first launch check, start %d of %d: %s, %s" % [first.done.size() + 1, first.done.size() + first.todo.size(), "emptied before" if first.todo[0].fresh else "opened again", First.WAYS[first.todo[0].way]])
     OS.add_logger(complaints)
     for line in phone_lines(): note("# " + line)
     var again: bool = FrameRate.high_now() and FrameRate.high_next()      # the 120 check was asked for last time
@@ -65,6 +74,8 @@ func _ready() -> void:
     RenderingServer.frame_post_draw.connect(_drawn)
     _build()
     if again: start_ride.call_deferred("fast")
+    elif not first.is_empty(): start_ride.call_deferred("first")
+    if OS.get_cmdline_user_args().has("--first"): first_launch.call_deferred()
     if OS.get_cmdline_user_args().has("--ride"): start_ride.call_deferred("ride")
     if OS.get_cmdline_user_args().has("--ride-ground"): start_ride.call_deferred("ground")
 
@@ -223,6 +234,8 @@ func _build() -> void:
     col.add_child(check)
     before_after = button("Ground check", func(): start_ride("ground"))
     col.add_child(before_after)
+    launch = button("First launch", first_launch)
+    col.add_child(launch)
     panel.gui_input.connect(func(ev: InputEvent):
         if ev is InputEventMouseButton and ev.pressed: hide_it(true))
     dot = button("FPS", func(): hide_it(false))
@@ -260,11 +273,11 @@ func start_ride(kind: String) -> void:
     if ride: return
     hide_it(false)
     buttons.visible = false
-    check.visible = false
-    before_after.visible = false
+    for b in [check, before_after, launch]: b.visible = false
     ride = load("res://phone_test/ride.gd").new()
     ride.phone = self
     ride.kind = kind
+    if kind == "first": ride.plan = first
     add_child(ride)
 
 # The phone looks at the frame rate only when the app starts, so the check needs a fresh start.
@@ -272,9 +285,34 @@ func _fast() -> void:
     FrameRate.ask(true)
     check.text = "Now close the app for good\n(swipe it away) and open it\nagain: the check starts by itself"
 
+# The first launch check: the first start is prepared, and the app closes itself.
+func first_launch(starts := CFG.FIRST_STARTS) -> void:
+    note("# first launch check begins: %s" % First.begin(starts))
+    farewell("", {"todo": starts, "done": []})
+
+# What to do next, and then the app is gone. plan: the starts of the first launch check that are left, and those that are done.
+func farewell(words: String, plan: Dictionary, fast := 1.0) -> void:
+    var over := CanvasLayer.new()
+    over.layer = 130
+    var back := ColorRect.new()
+    back.color = Color(0.05, 0.06, 0.07)
+    back.set_anchors_preset(Control.PRESET_FULL_RECT)
+    over.add_child(back)
+    var l := Label.new()
+    l.text = "%sThis closes by itself now.\n\nThen open the app again and leave it alone\nuntil it closes: start %d of %d." % [words, plan.done.size() + 1, plan.done.size() + plan.todo.size()]
+    l.set_anchors_preset(Control.PRESET_FULL_RECT)
+    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    l.add_theme_font_size_override("font_size", 20)
+    back.add_child(l)
+    add_child(over)
+    await get_tree().create_timer(CFG.FIRST_SAYS * minf(1.0, fast * 2.0)).timeout
+    if log_file: log_file.flush()
+    First.close(get_tree())
+
 func ride_over() -> void:
-    check.visible = true
-    before_after.visible = true
+    for b in [check, before_after, launch]: b.visible = true
     ride = null
     take = Callable()
     buttons.visible = true
