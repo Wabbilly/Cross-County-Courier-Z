@@ -3,7 +3,7 @@ extends RefCounted
 # The whole country at once: godot --headless --path . res://tools/playtest/far.tscn -- --measure   (about four minutes)
 
 const ROADS := [["CVF", "GJT"], ["GJT", "DEN"], ["GAL", "ABQ"], ["BNA", "TYS"], ["CHI", "TOL"], ["PDX", "SEA"]]      # mesas, passes, red rock, wooded hills, towers, forest
-const LAID := [["CLT", "CRW", 11], ["CLT", "CRW", 35], ["FLG", "GAL", 21], ["OKC", "LIT", 0]]      # and these as they are laid out on that run of a save: until Dec 28 walls of trees hung over the foot of a steep cut there, and a cliff over a slope
+const LAID := [["CLT", "CRW", 11], ["CLT", "CRW", 35], ["FLG", "GAL", 21], ["OKC", "LIT", 0], ["BNA", "LOU", 0]]      # and these as they are laid out on that run of a save: until Dec 28 walls of trees hung over the foot of a steep cut there, and a cliff over a slope, and until Dec 29 trees grew through a bridge
 const FLOATS := 0.5            # metres of daylight that may show under a corner of something big (the whole country, two layouts: 0.4 at most) ...
 const DRAPED := 0.5            # ... and under a wall of trees, between two of its corners
 const SOLID := ["dead_car", "semi", "rig_over", "car_pile", "bus", "tank", "chopper", "tractor_old", "rocks", "boulders", "lava", "litter"]      # what lies about beside the road
@@ -80,6 +80,7 @@ func standing() -> String:
                 for w in pool.melt:
                     if float(w[0]) > d + float(S.swap[0]) and absf(pool.thin.until[w[1]] - float(w[0])) > 0.1: return "a %s changes over with nothing to change from (%s)" % [shape, where]
             var why := _beside(sc.note.filter(func(n): return n[0] in SOLID and -n[2].origin.z < d + 230.0), sc.metres_per_mile)
+            if why == "": why = _trees(sc.note, sc.spots.filter(func(q): return q.across), sc.metres_per_mile)
             if why != "": return "%s (%s)" % [why, where]
             sc.note = sc.note.filter(func(n): return -n[2].origin.z > d)
             d += 180.0
@@ -91,26 +92,42 @@ func standing() -> String:
     return ""
 
 # What lies about beside the road stays off it (what is on it can be hit, this cannot), and no wrecked car stands in another one. By the models' own corners.
-var _hulls := {}
 var beside := [0, INF]      # so many looked at, the closest to the middle of the road
 func _beside(what: Array, mpm: float) -> String:
     var cars := []
     for n in what:
-        if not _hulls.has(n[0]):
-            var low := PackedVector2Array()
-            for v in RunScenery.mesh(n[0]).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if v.y < 4.5: low.append(Vector2(v.x, v.z))
-            _hulls[n[0]] = Geometry2D.convex_hull(low)
-        var out := PackedVector2Array()
-        for q in _hulls[n[0]]:
-            var w: Vector3 = n[2] * Vector3(q.x, 0.0, q.y)
-            out.append(Vector2(w.x, w.z))
-            var from := w.x * signf(n[2].origin.x)
-            if from < RunScenery.ROAD_HALF + 0.05: return "a %s beside the road reaches onto it, to %.1f m from its middle, at mile %.1f" % [n[0], from, -w.z / mpm]
+        var out := _round(n)
+        for w in out:
+            var from: float = w.x * signf(n[2].origin.x)
+            if from < RunScenery.ROAD_HALF + 0.05: return "a %s beside the road reaches onto it, to %.1f m from its middle, at mile %.1f" % [n[0], from, -w.y / mpm]
             beside[1] = minf(beside[1], from)
         beside[0] += 1
         if n[0] != "dead_car": continue
         for c in cars: if absf(c[0].y - out[0].y) < 14.0 and not Geometry2D.intersect_polygons(c, out).is_empty(): return "two wrecked cars stand in one another at mile %.1f" % [-out[0].y / mpm]
         cars.append(out)
+    return ""
+
+var _hulls := {}
+func _round(n: Array) -> PackedVector2Array:      # what a piece takes up on the ground, by its model's own corners: (across, along)
+    if not _hulls.has(n[0]):
+        var low := PackedVector2Array()
+        for v in RunScenery.mesh(n[0]).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if v.y < 4.5: low.append(Vector2(v.x, v.z))
+        _hulls[n[0]] = Geometry2D.convex_hull(low)
+    var out := PackedVector2Array()
+    for q in _hulls[n[0]]:
+        var w: Vector3 = n[2] * Vector3(q.x, 0.0, q.y)
+        out.append(Vector2(w.x, w.z))
+    return out
+
+# No tree grows in a house, or through a road that crosses. (Not those in rows: an orchard, palms along a street.)
+func _trees(all: Array, over: Array, mpm: float) -> String:
+    var houses := all.filter(func(n): return n[0] == "houses" or n[0] == "rowhouses").map(_round)
+    for n in all:
+        var m: Dictionary = RunScenery.models()[n[0]]
+        if not bool(m.leaf) or S.drape.has(n[0]) or S.level_rows.has(n[0]) or float(m.hi[1]) * n[2].basis.y.length() < 4.0: continue
+        var at := Vector2(n[2].origin.x, n[2].origin.z)
+        for h in houses: if absf(h[0].y - at.y) < 45.0 and Geometry2D.is_point_in_polygon(at, h): return "a %s grows in a house at mile %.1f, %.0f m from the road" % [n[0], -at.y / mpm, at.x]
+        for q in over: if String(q.shape) == "overpass" and absf(float(q.d) + at.y) < 5.5 and absf(at.x) < 40.0: return "a %s grows through the road that crosses at mile %.1f" % [n[0], -at.y / mpm]
     return ""
 
 # The land ends inside the haze, the sky has the haze's colour there, and the painted country stands on the end of the land and turns with the road.

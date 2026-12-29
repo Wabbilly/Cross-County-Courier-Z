@@ -491,6 +491,9 @@ func _in_big(here: PackedVector2Array, d: float) -> bool:      # does it reach i
     for q in spots: if not q.out.is_empty() and absf(float(q.d) - d) < float(q.long) + 30.0 and not Geometry2D.intersect_polygons(q.out, here).is_empty(): return true
     return false
 
+func _under(x: float, d: float) -> bool:      # is this place under a road that crosses, or what else goes over ours
+    return spots.any(func(q): return bool(q.across) and absf(float(q.d) - d) < minf(float(q.long), 9.0) and absf(x) < float(q.deep) + 2.0)
+
 func _in_house(x: float, d: float) -> bool:      # is this place inside one of a row of houses
     for q in houses: if absf(float(q[0]) - d) < 20.0 and Geometry2D.is_point_in_polygon(Vector2(x, d), q[1]): return true
     return false
@@ -735,6 +738,7 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     if keep != x:
         x = keep
         if run.ramps.takes(d, x): return
+    if pools[p.shape].box[1].y * size > 4.0 and _under(x, d): return      # (a tree would grow through the deck)
     if S.apart.has(p.shape) and ([-10.0, -5.0, 5.0, 10.0].any(func(m): return land.bridge(d + m)) or not _apart(p.shape, stand, x, d)): return      # (a bridge's deck begins a little before it does)
     var pool: Dictionary = pools[p.shape]
     var y := _seat(pool, stand, x, d)
@@ -743,6 +747,7 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     var arts: Array = look.boards if look.has("boards") and p.has("art") else p.get("art", [0])      # each region has billboards of its own
     var art := int(arts[rng.randi() % arts.size()])
     _put(p.shape, Transform3D(stand, Vector3(x, y - float(p.get("sink", 0.0)) * size, -d)), _tint(p.tint), 1 + rng.randi() % int(pool.variants), art, d, not bool(p.get("no_shade", false)))
+    if p.shape == "houses": houses.append([d, _outline(p.shape, stand, x, d)])
 
 # The height something is put at: that of the ground in its middle, but never so high that the lowest ground under it is out of reach of its foot.
 func _seat(pool: Dictionary, stand: Basis, x: float, d: float) -> float:
@@ -790,7 +795,7 @@ func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
         if run.ramps.takes(d - half, x, 1.0) or run.ramps.takes(d, x, 1.0) or run.ramps.takes(d + half, x, 1.0): continue
         var wide: float = pools[p.shape].foot.x
         if x > 0.0 and wide > float(S.seat[0]) and range(-4, 5).any(func(k): return run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[0].x, 3.0) or run.ramps.takes(d + half * k / 4.0, x + pools[p.shape].box[1].x, 3.0)): continue
-        if bool(pools[p.shape].drape) and land.over.any(func(o): return absf(d - float(o.at)) < half + RunLand.BANK + 2.0): continue      # not over the bank of a road that crosses
+        if (bool(pools[p.shape].drape) or p.shape in ["houses", "rowhouses"]) and land.over.any(func(o): return absf(d - float(o.at)) < half + RunLand.BANK + 2.0): continue      # not over the bank of a road that crosses
         if land.bridge(d) or land.bridge(d - half) or land.bridge(d + half) or land.wet(x, d): continue
         if not _clear(x, d, 1.0): continue
         if S.level_rows.has(p.shape) and absf(land.height(x, d) - RunLand.LEVEL) > 1.4: continue
