@@ -97,10 +97,9 @@ static func late() -> String:
             for size in f.get_size_cache_list(i): if size != at: return "letters of \"%s\" were made in another size: %s" % [id, size]
             for n in f.get_glyph_list(i, at):
                 if f.get_glyph_texture_idx(i, at, n) > 0: return "a letter had to be made for \"%s\" while the game ran: %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
-    var l := RunPickups.word("X")      # only the words over the pickups are in Godot's own lettering. (And every label goes through it for a moment when it is put on a page, 16 large, but is never drawn so)
-    for size in (ThemeDB.fallback_font as FontFile).get_size_cache_list(0):
-        if not size in [Vector2i(l.font_size, 0), Vector2i(l.font_size, l.outline_size), Vector2i(ThemeDB.fallback_font_size, 0)] and (ThemeDB.fallback_font as FontFile).get_glyph_list(0, size).size() > 0: return "something is written in Godot's own lettering, %d large, and has to make every letter of it. UI.font() has ready ones" % size.x
-    l.free()
+    for r in ThemeDB.fallback_font.get_rids():      # (the words over the pickups are in Godot's own lettering too, but those are no part of a page)
+        for i in TextServerManager.get_primary_interface().font_get_size_cache_info(r):
+            if i.has("viewport_oversampling") and int(i.glyphs) > 0: return "something is written in Godot's own lettering, which had to make %d letters for it. UI.font() has ready ones" % int(i.glyphs)
     return ""
 
 # How many sizes and letters every one of them holds now.
