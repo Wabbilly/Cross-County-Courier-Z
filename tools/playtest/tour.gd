@@ -1,7 +1,7 @@
 extends "res://tools/playtest/hunt.gd"
 # A drive through every region of the country with something going on, and a picture from every camera on each stop, to be looked at by eye:
 #   xvfb-run -a -s "-screen 0 800x1000x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/tour.tscn -- --out=/tmp/tour
-# Writes <out>/<region>_<stop>_<camera>.jpg. --seed=1 other roads, places and trouble. --only=texas,florida. --stops=2 per region. --drive=pickup. Nothing is drawn in between, so it is quick.
+# Writes <out>/<region>_<stop>_<camera>.jpg. --seed=1 other roads, places and trouble. --only=texas,florida. --stops=2 per region. --cams=driver,seat. --drive=pickup. Nothing is drawn in between, so it is quick.
 # With an iPhone's limits: tools/playtest/phone_view.sh says how its pictures are taken, the same settings do for this. The watch of hunt.gd looks on.
 
 const TROUBLE := ["bike", "bike_smg", "technical", "flatbed", "rammer", "pack", "wreck", "race", "zombies", "rockets", "tow", "hurt"]
@@ -45,7 +45,7 @@ func _stop(region: String, stop: int, what: String) -> void:
     if what in ["rockets", "zombies"]: for q in ["rocket", "warhead", "rack"]: for k in [1, 2, 3]: Game.buy_part(q, k)
     Game.state.merge({"cash": 500.0, "health": Game.max_health(), "gas": Game.tank_gal(), "ammo": Game.ammo_max(), "rockets": Game.rack()}, true)
     Game.state.stats.miles = 5000.0
-    var kinds: Array = Game.CFG.trailers.keys() if Game.CFG.has("trailers") else ["Box"]
+    var kinds: Array = Game.CFG.trailers.keys().filter(func(k): return Game.CFG.trailers[k] is Dictionary)
     if what == "tow": Game.state.cargo = [{"id": 3, "name": "Load", "slot": "trailer", "trailer": kinds[roll.randi() % kinds.size()], "person": "", "fragile": false, "from": ends[0], "dest": ends[1], "miles": 400.0, "pay": 300.0, "due": 99.0, "cond": 60.0 + 40.0 * roll.randf()}]
     if what == "hurt":
         for z in Game.car().zones: Game.state.dmg[z] = roll.randf()
@@ -85,11 +85,12 @@ func _stop(region: String, stop: int, what: String) -> void:
     print("TOUR %s %d: %s to %s, mile %d of %d, %s, look %s, %s, %.0f%% of all parts" % [region, stop, ends[0], ends[1], int(run.prog), int(run.miles), what, run.scenery.look_now(), run.over if run.over != "" else "driving", share * 100.0])
     for c in CAMS:
         if run.over != "": break
+        if arg.has("cams") and not Array(String(arg.cams).split(",")).has(c): continue
         var i := CAMS.find(c)
         if i < 5: run.cam_view = i
         else:
-            Game.state.settings.gun_cam = i - 5
             if run.mode == "drive": run._swap_seat()
+            while run.gun_view != i - 5: run.gunview.next()      # as the eye button does it
         for k in range(22 if i < 5 else 40):      # the camera gets there
             if run.over != "": break
             _bot(run)

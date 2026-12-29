@@ -38,6 +38,7 @@ const MAX_REDO := 2               # a scene cut off by a call or a message is pl
 #   play: touch (every button, hit and effect once: what a phone has to get ready the first time shows up here as long frames), empty, full (zombies all round and a technical), pack (five bikes),
 #         horde (one pack of zombies across the road after another, and rockets into them, note N57), boss
 #   kit: this launcher, warhead and rack on the car, whatever else it has
+#   car: not in the first car but in this one
 #   press: from the map, by its button: what a player waits for when he presses Challenge (the boss of this region), and for an ordinary road that is about as long (P6, batch B14)
 const SCENES := [
     {"id": "garage", "name": "Garage", "screen": "garage", "secs": 6.0},
@@ -55,6 +56,7 @@ const SCENES := [
     {"id": "cam_gunner", "name": "City, gunner's seat", "same": true, "view": -1, "secs": 6.0},
     {"id": "full", "name": "Full road", "road": "HOU:MSY@55", "play": "full", "secs": 14.0},
     {"id": "full_driver", "name": "Full road, Driver camera", "same": true, "play": "full", "view": 4, "secs": 8.0},
+    {"id": "full_gun", "name": "Full road, on the convertible's gun", "car": "convertible", "road": "HOU:MSY@55", "play": "full", "view": -1, "secs": 8.0},
     {"id": "pack", "name": "Pack of five bikes", "road": "ATL:CAE@110", "play": "pack", "secs": 14.0},
     {"id": "horde", "name": "Zombie packs, twin rockets", "road": "HOU:MSY@55", "play": "horde", "secs": 14.0},
     {"id": "horde_max", "name": "Largest packs, largest rockets", "same": true, "play": "horde", "kit": [4, 3, 3], "secs": 14.0},

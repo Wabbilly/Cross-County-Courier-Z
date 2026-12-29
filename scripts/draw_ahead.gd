@@ -211,7 +211,9 @@ func _raider(kind: String) -> void:
     r.free()
 
 func _file(path: String) -> void:
-    var n: Node = (load(path) as PackedScene).instantiate()
+    var what := load(path)      # (a picture is there as soon as it is read)
+    if not what is PackedScene: return
+    var n: Node = what.instantiate()
     _gather(n)
     n.free()
 

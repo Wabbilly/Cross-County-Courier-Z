@@ -319,9 +319,12 @@ func _begin() -> void:
     taking = true
 
 # A car with half of everything, at this town.
-func _car(town: String) -> void:
+func _car(town: String, which := "") -> void:
     seed(7)
     Game.new_game(town)
+    if which != "":
+        MyCars.add(which)
+        MyCars.take(which)
     Game.state.cash = 1e7
     for slot in Game.slots():
         for k in range(1, int(round((Game.CFG.slots[slot].parts.size() - 1) * CFG.CAR)) + 1): Game.buy_part(slot, k)
@@ -361,7 +364,7 @@ func _plan(s: Dictionary) -> void:
         press_to = way.to if s.press == "boss" else _as_far(float(way.miles), s.region)
     else:
         var ends: PackedStringArray = String(s.road).get_slice("@", 0).split(":")
-        _car(ends[0])
+        _car(ends[0], s.get("car", ""))
         Game.state.at = ends[0]
         Game.state.gates = Game.regions.guarded()      # (every road open. Until Dec 26 the bosses shut two of them on this new car, and the ride went to Albuquerque instead of New Orleans and Salina)
         Game.gates_changed()
