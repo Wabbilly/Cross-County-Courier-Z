@@ -18,13 +18,13 @@ What plays where, how loud, and how one goes over into the next: `scripts/music_
 
 ## The car's radio (`radio/`, one channel, 22 kHz)
 
-Whole songs, as they sound through a small speaker in a dash: 180 Hz to 5 kHz, a little overdriven, with the inside of a car round them.
+All 19 songs of the soundtrack but Moneyball, which belongs to the bosses. Whole songs, as they sound through a small speaker in a dash: 180 Hz to 5 kHz, a little overdriven, with the inside of a car round them.
 
 | Station | Songs |
 |---|---|
-| rock | doubleheader.ogg, rallycapz.ogg, glass_stadium.ogg |
-| disco | seventh_heaven.ogg, mrktcp.ogg, 80s_in_the_8th.ogg |
-| hip-hop | brass_knuckles.ogg, nior_post.ogg, closer.ogg |
+| rock | doubleheader.ogg, dust_devil.ogg, rallycapz.ogg, glass_stadium.ogg |
+| disco and funk | seventh_heaven.ogg, theme.ogg, mrktcp.ogg, 80s_in_the_8th.ogg |
+| hip-hop | brass_knuckles.ogg, nior_post.ogg, closer.ogg, october.ogg |
 | synth | night_shift.ogg, synth_of_dreams.ogg, bannanas.ogg |
 | soul | outro.ogg, away.ogg, rain_delay.ogg |
 

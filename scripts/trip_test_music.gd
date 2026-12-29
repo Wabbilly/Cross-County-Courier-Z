@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of the music and the car's radio (note N64, scripts/music.gd, scripts/run_hud_radio.gd).
-#   -- --trip-test --only=music      or one of them:  --only=music_files  _places  _fight  _rest  _radio  _boss  _button  _switch  _held  _dice  _real
+#   -- --trip-test --only=music      or one of them:  --only=music_files  _places  _fight  _rest  _radio  _again  _boss  _button  _switch  _held  _dice  _real
 # The pieces go by the frames' time here instead of the sound card's (Music.made_up), so that a minute of music is over in a second; _real plays one for real.
 
 const FRAME := 1.0 / 30.0
@@ -13,15 +13,18 @@ func _init(test: Node) -> void: t = test
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
     var was := [Music.made_up, Music.wall]
-    for check in ["files", "places", "fight", "rest", "radio", "boss", "button", "switch", "held", "dice", "real"]:
+    for check in ["files", "places", "fight", "rest", "radio", "again", "boss", "button", "switch", "held", "dice", "real"]:
         if one != "" and one != check: continue
         Music.made_up = check != "real"
         Music.stop()
         Music.kept = {"drive": 0.0, "garage": 0.0}
         Music.station = -1
+        Music.shift = {}
+        Music.heard = ""
         var error: String = await call("_" + check)
         Music.made_up = was[0]
         Music.wall = was[1]
+        Music.shift = {}
         Music.away = false
         Music.stop()
         t.get_tree().paused = false
@@ -58,12 +61,14 @@ func _files() -> String:
     for id in C.pieces: todo[Music.path_of(id)] = float(C.pieces[id].secs)
     var names := {}
     for s in C.radio.stations:
-        if s.songs.size() != 3: return "station %s has %d songs" % [s.id, s.songs.size()]
+        if s.songs.size() < 3 or s.songs.size() > 4: return "station %s has %d songs" % [s.id, s.songs.size()]
         for song in s.songs:
             todo[Music.song_path(song[0])] = float(song[2])
-            if names.has(song[1]): return "%s is on two stations" % song[1]
-            names[song[1]] = true
-    if names.size() != 15: return "%d songs on the radio" % names.size()
+            if names.has(song[0]): return "%s is on two stations" % song[1]
+            names[song[0]] = true
+    # the whole soundtrack, 19 songs, but for the boss's (Billy, Dec 29): so what the title, the garage and the road have is on it as well
+    if names.size() != 18 or names.has("moneyball"): return "%d songs on the radio%s" % [names.size(), ", the boss's too" if names.has("moneyball") else ""]
+    for id in C.pieces: if id != "boss" and not names.has(String(C.pieces[id].get("song", ""))): return "the song of the %s is not on the radio" % id
     for path in todo:
         if not ResourceLoader.exists(path): return "there is no %s" % path
         var s: AudioStreamOggVorbis = load(path)
@@ -218,7 +223,7 @@ func _radio() -> String:
         heard.append(song[0][1])
         await t._frames(20)
         if Music.decks.size() != 1: return "%s with the radio on" % str(Music.decks.keys())
-    # wherever one tunes in there is enough left of the song, and a station goes on while nobody listens. All fifteen come round
+    # wherever one tunes in there is enough left of the song, and a station goes on while nobody listens. All of them come round
     var seen := {}
     for i in range(n):
         var round_ := 0.0
@@ -234,16 +239,16 @@ func _radio() -> String:
             if float(song[1]) > 0.0: inside += 1
             was = [song[0][1], float(song[1])]
         if inside < 160: return "station %d nearly always starts a song at its beginning" % i
-    if seen.size() != 15: return "only %d songs are ever on" % seen.size()
-    # a song ends: the next one of the same station, from its beginning, until all three were on
+    if seen.size() != 18: return "only %d songs are ever on" % seen.size()
+    # a song ends: the next one of the same station, from its beginning, until all of them were on
     var ours: Array = C.radio.stations[Music.station].songs.map(func(s): return s[0])
     var played := [Music.on_air]
-    for i in range(3):
+    for i in range(ours.size()):
         Music.decks.radio.t = Music.decks.radio.secs - 0.2
         await t._frames(12)
         if await _until("radio", 2.0) < 0.0 or Music.decks.radio.t > 0.5: return "nothing comes after %s" % played.back()
         played.append(Music.on_air)
-    if played[3] != played[0] or not ours.all(func(s): return played.has(s)): return "one after the other the station plays %s" % ", ".join(played)
+    if played.back() != played[0] or not ours.all(func(s): return played.has(s)): return "one after the other the station plays %s" % ", ".join(played)
     # a fight does not cut in
     r.raiders.force("bike")
     for i in range(120):
@@ -259,7 +264,64 @@ func _radio() -> String:
     r.hud_ctl.tap("radio")
     if Music.station != -1 or r.hud.msg.text != "RADIO OFF": return "the sixth tap does not switch it off (\"%s\")" % r.hud.msg.text
     if await _until("drive", 6.0) < 0.0: return "nothing plays after the radio is off"
-    print("TRIP music radio: %s, then off; 15 songs come round, a fight does not cut in, the next run starts with it" % ", ".join(heard))
+    print("TRIP music radio: %s, then off; %d songs come round, a fight does not cut in, the next run starts with it" % [", ".join(heard), seen.size()])
+    return ""
+
+# ----- a station does not come in with the song the game itself is playing: the tap would seem to do nothing
+func _clock_for(i: int, file: String, into: float) -> float:      # what the clock has to say for a station to be this far into this song
+    var at := into
+    for s in C.radio.stations[i].songs:
+        if s[0] == file: break
+        at += float(s[2]) + float(C.radio.gap)
+    return at - i * 47.0 - float(Music.shift.get(i, 0.0))
+
+func _station_of(file: String) -> int:
+    for i in range(Music.stations()): if C.radio.stations[i].songs.any(func(s): return s[0] == file): return i
+    return -1
+
+func _again() -> String:
+    var now := [0.0]
+    Music.wall = func(): return now[0]
+    var i := _station_of("dust_devil")
+    var list: Array = C.radio.stations[i].songs.map(func(s): return s[0])
+    var next: String = list[(list.find("dust_devil") + 1) % list.size()]
+    for how in ["driving", "a fight", "its last seconds before"]:      # (the last: the song before it is nearly over, so the station would come in with Dust Devil)
+        Music.shift = {}
+        Music.station = -1
+        var r: Node = await _road()
+        if await _until("drive", 6.0) < 0.0: return "no driving music"
+        await t._frames(30)
+        if how == "a fight":
+            r.raiders.force("bike")
+            if await _until("fight", 8.0) < 0.0: return "no music for a fight"
+            await t._frames(40)
+        now[0] = _clock_for(i, "dust_devil", 60.0 if how != "its last seconds before" else -8.0)
+        if Music.on_now(i)[0][0] != "dust_devil": return "the check is wrong about what is on when"
+        r.hud.msg.clear()
+        Music.station = i - 1      # (the next tap is this station)
+        r.hud_ctl.tap("radio")
+        if r.hud.msg.text != String(Music.on_now(i)[0][1]) or r.hud.msg.text == "DUST DEVIL": return "%s: Dust Devil is on, and the radio comes in with %s" % [how, r.hud.msg.text]
+        if await _until("radio", 2.0) < 0.0 or Music.on_air != next or Music.decks.radio.t > 0.5: return "%s: after the song it leaves out it plays %s from %.1f" % [how, Music.on_air, Music.decks.radio.t if Music.decks.has("radio") else -1.0]
+        now[0] += 50.0
+        if Music.on_now(i)[0][0] != next or absf(float(Music.on_now(i)[1]) - 50.0) > 0.5: return "a station that has left out a song does not go on from there"
+    # once the radio has played something else, Dust Devil may come: nothing is left out for good
+    for k in range(Music.stations() - i): Music.next_station()
+    if Music.station != -1: return "that should have switched it off"
+    now[0] = _clock_for(i, "dust_devil", 60.0)
+    Music.station = i - 1
+    Music.next_station()
+    if await _until("radio", 2.0) < 0.0 or Music.on_air != "dust_devil": return "Dust Devil never comes on the radio (%s)" % Music.on_air
+    # the garage's song at the start of a run with the radio on
+    i = _station_of("october")
+    Music.station = i
+    t.main.go("garage")
+    if await _until("garage", 4.0) < 0.0: return "the garage has \"%s\"" % _on()
+    await t._frames(60)
+    now[0] = _clock_for(i, "october", 60.0)
+    if Music.on_now(i)[0][0] != "october": return "the check is wrong about what is on when"
+    await _road()
+    if await _until("radio", 3.0) < 0.0 or Music.on_air == "october": return "out of the garage, and the radio goes on with the garage's song"
+    print("TRIP music again: a station never comes in with the song that is on already, and none is left out for good")
     return ""
 
 # ----- a boss is the only one who does: silence, then his piece, so that its beat comes in with the fight

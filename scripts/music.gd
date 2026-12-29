@@ -4,7 +4,8 @@ extends Node
 #   the road    Dust Devil without its voices. It comes and goes: a rest after every time through, and the next run goes on where the last one stopped.
 #   a fight     (raiders, a pack, a roadblock, a street race) the same song hard, changed over on the bar line, and back when it has been quiet for a moment.
 #   a boss      Moneyball, from the moment he shows up. It is the only thing that cuts in on the radio.
-#   the radio   the button above the camera's: five stations of three songs. A station plays instead of the driving and the fight music until it is switched off.
+#   the radio   the button above the camera's: five stations of three or four songs, all there are but the boss's. A station plays instead of the driving and the fight music
+#               until it is switched off.
 # Quieter under a warning; silent under an ad, in the pause menu of a run, and while the app is not in front.
 # main.gd says which screen is up (at()); everything about a run is only read. Numbers: CFG.music (scripts/music_cfg.gd). A piece without a file is silence, never an
 # error, and it has dice of its own, so it never changes how a run plays out.
@@ -24,6 +25,8 @@ var hot := 0.0                 # above 0: a fight is on, or was a moment ago
 var up := 0.0                  # seconds this screen has been up (a run: since the car is on the road)
 var tuning := 0.0              # seconds until the radio's song may come in
 var on_air := ""               # the radio's song
+var heard := ""                # the song the game itself has just played (Dust Devil on the road, October in the garage), until the radio has played one
+var shift := {}                # station -> seconds: how far its own clock is from the real one, since it left out a song (_something_else)
 var away := false              # the app is not in front
 var held := false              # everything stands still
 var ducked := 0.0
@@ -83,6 +86,7 @@ func next_station() -> String:      # what a tap on its button does. Returns the
     station += 1
     if station < 0: Sfx.play("radio_off")
     else: Sfx.play("radio_tune")
+    _something_else(station)
     on_air = ""
     tuning = float(C.radio.first)
     if decks.has("radio"): decks.radio.go(0.0, float(C.radio.out))
@@ -97,13 +101,22 @@ func on_now(i: int) -> Array:
     var gap := float(C.radio.gap)
     var round_ := 0.0
     for s in list: round_ += float(s[2]) + gap
-    var t := fposmod(_clock() + i * 47.0, round_)
+    var t := fposmod(_clock() + i * 47.0 + float(shift.get(i, 0.0)), round_)
     for k in range(list.size()):
         var long := float(list[k][2])
         if t < long - float(C.radio.least): return [list[k], t]
         if t < long + gap: return [list[(k + 1) % list.size()], 0.0]
         t -= long + gap
     return [list[0], 0.0]
+
+# A station does not come in with the song that is on already, or a tap would seem to do nothing. It is at the start of its next one then, and goes on from there.
+func _something_else(i: int) -> void:
+    if i < 0 or heard == "" or String(on_now(i)[0][0]) != heard: return
+    var to := 0.0
+    for s in C.radio.stations[i].songs:
+        to += float(s[2]) + float(C.radio.gap)
+        if String(s[0]) == heard: break
+    shift[i] = to - float(C.radio.first) - _clock() - i * 47.0      # (the dial turns first)
 
 func _after(file: String) -> Array:      # the song after this one on the same station
     for s in C.radio.stations:
@@ -184,6 +197,7 @@ func _run_decks(dt: float) -> void:
             if d.t >= d.secs:
                 if d.loop >= 0.0: d.t = d.loop + fmod(d.t - d.secs, d.secs - d.loop)
                 else: d.done = true
+        if C.pieces.has(id) and d.goal > 0.0 and d.gain > 0.3: heard = String(C.pieces[id].get("song", ""))
         if d.done or (d.gain <= 0.0 and d.goal <= 0.0): _drop(id)
 
 # ---------- what is on
@@ -199,7 +213,9 @@ func at(screen: String, node: Node) -> void:      # main.gd has put up another s
         for id in decks: decks[id].go(0.0, float(C.pieces[id].out) if C.pieces.has(id) else 0.5)
         lead = ""
         rest = {"drive": 0.0, "garage": 0.0}
-        if station >= 0: fetch(song_path(on_now(station)[0][0]))
+        if station >= 0:
+            _something_else(station)
+            fetch(song_path(on_now(station)[0][0]))
 
 func _process(dt: float) -> void:
     if where == "" or not on():
@@ -311,6 +327,7 @@ func _radio() -> void:
     _forget_songs(song_path(now[0][0]))
     _start("radio", song_path(now[0][0]), float(now[0][2]), float(now[1])).go(1.0, float(C.radio.in))
     on_air = String(now[0][0])
+    heard = ""
 
 # The game's own music on the road: driving, a fight, and the way from one to the other.
 func _own(dt: float) -> void:
