@@ -5,7 +5,8 @@ extends RefCounted
 # frame, after the zombies have moved. Targets are the entries of run.zs (raiders are in there too, marked "veh").
 # Where things are is on the straight road of the rules; what is drawn goes through run.bend.point().
 # Numbers: the parts in CFG.slots, CFG.headgun, the gun lines in CFG.run, and how the main gun is mounted in the car's file ("gun").
-# Its "kind" says who plays it: "side" is the one in the window, below; "ring" turns all the way round (scripts/run_ring.gd). one_side says what everybody else has to know.
+# Its "kind" says who plays it: "side" is the one in the window, below; "ring" turns all the way round (scripts/run_ring.gd), and so does "partner", a man who stands in the car with a rifle (scripts/run_partner.gd).
+# one_side says what everybody else has to know.
 
 const HIT_WIDE := 0.55          # from the gunner's seat a round hits this far beside a target's edge
 const METAL := {"veh": true}    # what a round struck that only sparks (scripts/run_shots.gd, landed)
@@ -14,6 +15,7 @@ var run: Node
 var G: Dictionary               # the main gun in the car's file
 var one_side := true            # it covers the gun side of the car only: what comes for the gunner comes to that side
 var ring: RunRing = null        # a gun that turns all the way round
+var partner: RunPartner = null  # or a man on his feet with a rifle, who does too
 var R: Dictionary = Game.CFG.run
 var gun_t := 0.0                # seconds until the main gun (or the gunner's handgun) can fire again
 var hand_t := 0.5
@@ -34,6 +36,9 @@ func setup(r: Node) -> void:
     if G.kind == "ring":
         ring = RunRing.new()
         ring.setup(self)
+    elif G.kind == "partner":
+        partner = RunPartner.new()
+        partner.setup(self)
 
 # The side to come from for whoever wants to meet the gunner: his, or either one if his gun turns all the way round.
 func best_side() -> float: return 1.0 if one_side or randf() < 0.5 else -1.0
@@ -41,7 +46,7 @@ func side_name(side: float) -> String: return "DRIVER SIDE" if side < 0.0 else (
 func covers(x: float) -> bool: return x > run.car_x or not one_side      # does the gunner see to what stands there?
 
 # Where the main gun's rounds leave the car on the straight road of the rules, with the gun this far along the road.
-func muzzle_at(z: float) -> Vector3: return Vector3(run.car_x + float(G.from[0]), float(G.from[1]), z)
+func muzzle_at(z: float) -> Vector3: return partner.aim_from() if partner else Vector3(run.car_x + float(G.from[0]), float(G.from[1]), z)
 
 # Where the main gun is now, on the straight road of the rules.
 func gun_at() -> Vector3: return ring.from() if ring else muzzle_at(-run.carriage.position.x if run.carriage else 0.0)
@@ -49,6 +54,7 @@ func gun_at() -> Vector3: return ring.from() if ring else muzzle_at(-run.carriag
 # Where your rounds start from the gunner's seat, on the straight road of the rules: the gun, or the handgun once the belt is empty.
 func aim_from() -> Vector3:
     if ring: return ring.from()
+    if partner: return partner.aim_from()
     var along: float = run.gunview.gx if float(Game.state.ammo) <= 0.0 or run.carriage == null else run.carriage.position.x
     return muzzle_at(-along)
 
@@ -60,31 +66,40 @@ func aim_dir() -> Vector3:
     if ring: return ring.dir()
     return Vector3(cos(run.aim.x) * cos(run.aim.y), sin(run.aim.y), -sin(run.aim.x) * cos(run.aim.y))
 
+# Who the gunner would turn to by himself within that reach (for whoever plays him in the tests and films).
+func pick(reach: float):
+    if ring: return ring.pick(reach)
+    return partner.pick(reach) if partner else run._nearest(1.0, reach, run.car_x + 1.1, false, true)
+
 # What run.aim has to be to hit something, given where the player sees it: as far as this gun turns.
 func aim_at(at: Vector3) -> Vector2:
     if ring:
         var way := ring.way_to(at)
         return Vector2(wrapf(PI / 2.0 - float(way[0]), -PI, PI), clampf(float(way[1]), float(G.tilt[0]), float(G.tilt[1])))
+    if partner: return partner.aim_to(at)
     var to := at - aim_from()
     return Vector2(clampf(atan2(-to.z, maxf(0.02, to.x)), float(G.swing[0]), float(G.swing[1])), clampf(atan2(to.y, Vector2(to.x, to.z).length()), float(G.tilt[0]), float(G.tilt[1])))
 
 # The aim one step nearer to another one, the short way round. Both steps in radians.
 func aim_toward(want: Vector2, x: float, y: float) -> void:
-    run.aim.x = wrapf(run.aim.x + clampf(angle_difference(run.aim.x, want.x), -x, x), -PI, PI) if ring else clampf(move_toward(run.aim.x, want.x, x), float(G.swing[0]), float(G.swing[1]))
+    run.aim.x = wrapf(run.aim.x + clampf(angle_difference(run.aim.x, want.x), -x, x), -PI, PI) if not one_side else clampf(move_toward(run.aim.x, want.x, x), float(G.swing[0]), float(G.swing[1]))
     run.aim.y = clampf(move_toward(run.aim.y, want.y, y), float(G.tilt[0]), float(G.tilt[1]))
 
 # How far off the aim is, in radians, and the whole aim one step nearer (whoever plays the gunner in the tests).
-func aim_off(want: Vector2) -> float: return Vector2(angle_difference(run.aim.x, want.x) if ring else want.x - run.aim.x, want.y - run.aim.y).length()
+func aim_off(want: Vector2) -> float: return Vector2(angle_difference(run.aim.x, want.x) if not one_side else want.x - run.aim.x, want.y - run.aim.y).length()
 func aim_step(want: Vector2, step: float) -> void:
-    if ring: want.x = run.aim.x + angle_difference(run.aim.x, want.x)
+    if not one_side: want.x = run.aim.x + angle_difference(run.aim.x, want.x)
     run.aim = run.aim.move_toward(want, step)
 
 # The middle of where the main gun can be, on the straight road of the rules: what the boss's cover is measured from.
-func gun_stand() -> Vector3: return Vector3(run.car_x, ring.high, -float(G.ring.x)) if ring else muzzle_at(0.0)
+func gun_stand() -> Vector3:
+    if ring: return Vector3(run.car_x, ring.high, -float(G.ring.x))
+    return partner.stands() if partner else muzzle_at(0.0)
 
 # Your finger on the view or on the grips, in radians: + = to the right, + = down.
 func drag(rel: Vector2) -> void:
     if ring: ring.by_hand(rel)
+    elif partner: partner.by_hand(rel)
     else: run.aim = Vector2(clampf(run.aim.x - rel.x, float(G.swing[0]), float(G.swing[1])), clampf(run.aim.y - rel.y, float(G.tilt[0]), float(G.tilt[1])))
 
 # ---------- a hand with the aim: a thumb on glass is not a mouse. The gun swings slower over a target, and while you fire it goes along with
@@ -132,7 +147,7 @@ func mg_shot() -> void:
     run.heat += 1.0
     gun_t = 1.0 / float(Game.CFG.gun_rate)
     run.rig.crew.mg_shot(float(Game.part("gun").kick))
-    run.shots.fired(aim_dir() if run.mode == "gun" else Vector3.RIGHT)
+    run.shots.fired(aim_dir() if run.mode == "gun" else (partner.dir() if partner else Vector3.RIGHT))
     if run.mode == "gun": run.feel.shake(float(Game.CFG.feel.knock.mg) * float(Game.part("gun").kick))
     Sfx.play("mg", 0.03)
     Sfx.soon(0.35, "casing", 0.12, 0.12)
@@ -160,9 +175,11 @@ func _main_gun(dt: float, firing: bool) -> void:
     match String(G.kind):
         "side": _window_gun(dt, firing)
         "ring": ring.tick(dt, firing)
+        "partner": partner.tick(dt, firing)
     if float(Game.state.ammo) <= 0.0 and firing and run.mode == "drive":
         Sfx.play("empty", 0.05, 0.35)
         run._say("OUT OF AMMO", 1.2)
+    if partner: return      # (nothing gets hot there: what is gone out of his magazine is gone until he puts in another one)
     if run.cool > 0.0:
         run.cool -= dt
         if run.cool <= 0.0: run.heat = 0.0

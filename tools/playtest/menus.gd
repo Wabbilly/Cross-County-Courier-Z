@@ -216,6 +216,37 @@ func at_25_livery_locked() -> void:
     await _garage("custom")
     main.current.open_paint("livery", "Nightrider")
 
+# The convertible's own pages and pictures
+func _third() -> void:
+    MyCars.add("convertible")
+    MyCars.take("convertible")
+
+func _its_page(group: String, slot: String) -> void:
+    _third()
+    main.go("garage", {"tab": "custom"})
+    await _frames(4)
+    main.current.sub[group] = slot
+    main.current._pick(group)
+
+func at_94_wing() -> void: await _its_page("wheels", "wing")
+func at_94b_cage() -> void: await _its_page("armor", "roof")
+func at_94c_windows() -> void: await _its_page("armor", "win")
+func at_94d_rifles() -> void: await _its_page("gun", "gun")
+func at_94e_magazines() -> void: await _its_page("gun", "belt")
+
+func at_60_title_popups() -> void:
+    _third()
+    Game.set_nose(1)
+    await at_60_title()
+
+func at_25_headlights() -> void:      # (a page only a car with two noses has)
+    _third()
+    await _garage("custom", "paint")
+    main.current.paint_page = "nose"
+    main.current.choice["nose"] = 1
+    main.current._look_at_tab()
+    main.current.refresh()
+
 func at_26_exclusives_owned() -> void:
     Game.state.at = "DFW"
     Game.state.extras = ["skull", "flaps", "airhorn", "spare", "toolbox"]

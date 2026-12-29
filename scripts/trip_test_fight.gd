@@ -117,7 +117,7 @@ func _shots() -> String:
         if r.cool > 0.0: break
     r.aim_down = false
     if r.cool <= 0.0: return "the gun never overheats (heat %.0f, %.0f rounds gone)" % [r.heat, ammo0 - float(Game.state.ammo)]
-    if not glowed: return "the barrel never glowed"
+    if not glowed and Game.car().gun.kind != "partner": return "the barrel never glowed"      # (his rifle does not get hot, its magazine gets empty)
     if r.shots.puffs.is_empty(): return "rounds into the road throw up no dust"
     if r.shots.puffs.size() > int(Game.CFG.shots.puffs) or r.shots.shells.size() > int(Game.CFG.shots.brass.count): return "more brass or puffs than the pool holds"
     await t._frames(5)
@@ -151,7 +151,8 @@ func _views() -> String:
                 if m.layers & mask & ~1 and m.is_visible_in_tree() and not id.begins_with("Glass_") and not id.begins_with("Crack_") and not "Flash" in id: parts.append([m, _solid(m) if id.begins_with("Ring_") else m.mesh.generate_triangle_mesh()])
             for i in range(SWING * 3):
                 var a := Vector2(lerpf(swing[0], swing[1], float(i / 3) / (SWING - 1)), [low, 0.0, 0.2][i % 3])
-                for f in range(8):
+                for f in range(30):
+                    if f >= 8 and (r.guns.partner == null or absf(r.guns.partner.him.h.x - float(r.guns.partner.him._w.h)) < 0.02): break      # (a man on his feet may have to get up first)
                     r.aim = a
                     r.zs.clear()
                     await t._frames(1)

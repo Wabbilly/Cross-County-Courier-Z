@@ -211,6 +211,7 @@ func _road() -> String:
     var stage := {
         "grab": func(run):
             run._spawn(false, "L")
+            run.zs[-1].hp = 1e6      # (or his partner has shot him before anything can be said)
             run._grab(run.zs[-1], Game.CFG.small, -1.0),
         "gas": func(run): Game.state.gas = Game.tank_gal() * 0.1,
         "ammo": func(run): Game.state.ammo = 60.0,

@@ -74,7 +74,7 @@ static func widen(trip: Dictionary) -> Dictionary:
     for s in out.track.towns:
         if float(s.at) <= at and Game.towns[s.town].depot: depot = float(s.at)
     g.fight = maxf(at * mpm + float(R.lead), depot * mpm + float(R.lead_depot))
-    var long: float = float(g.fight) - at * mpm + float(Game.CFG.boss.patience[clampi(int(Game.regions.by_id[g.region].tier), 1, 4) - 1]) * float(Game.CFG.world_speed) * float(R.fastest) * Game.flat_out() + float(R.after)
+    var long: float = float(g.fight) - at * mpm + float(Game.CFG.boss.patience[clampi(int(Game.regions.by_id[g.region].tier), 1, 4) - 1]) * float(Game.CFG.world_speed) * float(R.fastest) * maxf(1.0, float(Game.car().share.speed)) * Game.flat_out() + float(R.after)
     stretch(out, at, long / mpm)
     g.pad0 = at
     g.pad1 = at + long / mpm

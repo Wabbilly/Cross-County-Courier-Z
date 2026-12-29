@@ -8,6 +8,7 @@ extends CrewRig
 const NOT_HERE := ["Gun_Pitch", "Gun_Yaw", "Seat_Gunner_Track", "Window_Crank_FL"]
 
 var him := PartnerRig.new()
+var his: Node3D                  # his figure: hidden while he is not in the car
 var sways := 0.0                 # a hard turn throws him about, -1 to 1 (+ = to his own side), while he has nothing to shoot at
 var busy := false                # he is shooting, or you are: then a turn does not make him let go of the rifle
 var brace_on := false            # something big is about to hit: he gets down and holds on
@@ -26,6 +27,7 @@ func setup(car: CarRig, find: Callable) -> bool:
         stand_in["Boost_Button"].position = car.car.crew.driver.get("boost", Vector3(0.12, 0.8, -0.1))
     if not super(car, func(id): return stand_in[id] if stand_in.has(id) else find.call(id)): return false
     ok = him.setup(G, String(rig.car.id), find)
+    his = find.call("Crew_Gunner")
     GN = _nobody()
     crew = [DR]
     return ok
@@ -38,10 +40,16 @@ func _nobody() -> Dictionary:
         rig.add_child(p[k])
     return p
 
-# What is on the car says how low he can aim (CarRig.apply)
-func wears(look: Dictionary, torn: Array) -> void:
-    him.wears({"gun": clampi(int(look.get("gun", 1)), 1, 4) - 1, "cage": int(look.get("roof", 0)), "win": int(look.get("win", 0)), "wing": 0 if torn.has("lid") else int(look.get("wing", 0)),
-        "engine": 1 if torn.has("hood") else int(look.get("engine", 1)), "tow": int(look.get("tow", 0)), "stance": int(look.get("stance", 1))})
+# What is on the car says how low he can aim: what is fitted, what is torn off, and what it tows (0 nothing, 1 a flatbed, 2 something taller).
+var towing := 0
+var _seen := []
+func wears() -> void:
+    var now := [rig.look, Game.zone_torn("lid"), Game.zone_torn("hood"), towing]
+    if not _seen.is_empty() and is_same(_seen[0], now[0]) and _seen[1] == now[1] and _seen[2] == now[2] and _seen[3] == now[3]: return
+    _seen = now
+    var look: Dictionary = rig.look
+    him.wears({"gun": clampi(int(look.get("gun", 1)), 1, 4) - 1, "cage": int(look.get("roof", 0)), "win": int(look.get("win", 0)), "wing": 0 if now[1] else int(look.get("wing", 0)),
+        "engine": 1 if now[2] else int(look.get("engine", 1)), "tow": towing, "stance": int(look.get("stance", 1))})
 
 # ---------- his partner
 func mg_shot(kick := 1.0) -> void:
@@ -53,6 +61,8 @@ func mg_shot(kick := 1.0) -> void:
         flash_mg.rotation.x = randf() * TAU
 
 func _gunner(dt: float) -> void:
+    wears()
+    if not his.visible: return him.park()
     him.gloves = has_gloves
     him.shades = has_shades
     him.sway = clampf(sways, -1.0, 1.0)
@@ -67,6 +77,7 @@ func hit(side: float, front: bool, amount: float) -> void:
     super(side, front, amount)
     if hit_v <= 0.0: him.jolt(hit_sz, hit_m)
 
+func gunner_gun(_at: Vector3) -> bool: return him.pistol_ready()      # (he turns to whoever it is by himself, scripts/run_partner.gd)
 func mg_tip() -> Vector3: return body.global_transform * him.muzzle().origin
 func head_at() -> Vector3: return to_body * (him._head.global_transform * Vector3(0.0, 0.1, 0.0)) if ok else Vector3.ZERO
 

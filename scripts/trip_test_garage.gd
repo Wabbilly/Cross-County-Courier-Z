@@ -65,7 +65,9 @@ func _agrees(rig: CarRig) -> String:
         if not up and n.visible and absf(n.rotation.z - ajar) > 0.002: return "the %s stands %.3f open" % [z, n.rotation.z]
     var bay := rig.part(rig.car.engine.bay)
     if bay.visible != (rig.car.engine.seen.any(func(z): return Game.zone_torn(z)) or rig.is_open(rig.car.engine.lid)): return "the engine bay is %s" % ("drawn" if bay.visible else "missing")
-    for id in rig.car.parts.under: if rig.part(id).visible != rig.car.parts.under[id].any(func(z): return Game.zone_torn(z)): return "%s is %s" % [id, "drawn" if rig.part(id).visible else "missing"]
+    for id in rig.car.parts.under:
+        var fitted: bool = int(rig.look.get(rig.car.parts.get("with", {}).get(id, ""), 1)) > 0 and not rig._other_nose(id)      # (what holds the headlight guns is only there with them)
+        if rig.part(id).visible != (fitted and rig.car.parts.under[id].any(func(z): return Game.zone_torn(z))): return "%s is %s" % [id, "drawn" if rig.part(id).visible else "missing"]
     for id in rig.car.parts.over: if rig.part(id).visible == rig.car.parts.over[id].any(func(z): return Game.zone_torn(z)): return "%s is %s" % [id, "drawn" if rig.part(id).visible else "missing"]
     for k in rig.car.panes:
         for pane in rig.car.panes[k].parts:
@@ -148,7 +150,7 @@ func _shown() -> String:
     t.main.add_child(plain)
     Game.wreck_damage()
     plain.apply()
-    var bad: bool = plain.mats.paint.detail_enabled or _scraped(plain._zone_skin("dFL"))
+    var bad: bool = CarRig.PAINT_MATS.any(func(m): return plain.mats.has(m) and plain.mats[m].detail_enabled) or _scraped(plain._zone_skin("dFL"))
     plain.queue_free()
     if bad: return "a car that is not seen from close by got the close-up look"
     print("TRIP garage damage: %d states of 13 panels, 4 panes, holes, dirt and smoke as Game has them on every tab, after a wreck, half a repair and a full one" % seen.size())
@@ -191,7 +193,7 @@ func _parts() -> String:
     home._pick("armor")
     home.choice["front"] = 2
     home.refresh()
-    if not rig.part("Front_T2").visible: return "a front end tried on where the bumper is gone cannot be seen"
+    if not ["Front_T2", "Front_T2_Pop"].any(func(n): return rig.part(n) != null and rig.part(n).visible): return "a front end tried on where the bumper is gone cannot be seen"
     if rig.part("Hood").visible: return "trying a front end put the hood back"
     home.trying = false
     home.refresh()

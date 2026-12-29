@@ -52,6 +52,7 @@ func setup(r: Node) -> void:
     high.sort_custom(func(a, b): return a.z < b.z)
     var along: Vector3 = (low[1] - low[0]).normalized()
     var up: Vector3 = ((high[0] + high[1]) * 0.5 - (low[0] + low[1]) * 0.5).normalized()
+    up = (up - along * up.dot(along)).normalized()      # (a curved windshield's four corners lie a little askew)
     glass = rig.stands(n) * Transform3D(Basis(along, up, along.cross(up)), low[0])
     if glass.basis.z.x < 0.0: glass.basis.z = -glass.basis.z
     for id in ["Wiper_L", "Wiper_R"]:

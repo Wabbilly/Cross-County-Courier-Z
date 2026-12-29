@@ -203,14 +203,14 @@ func _tickets() -> String:
                 if on_map.has(int(j.id)): return "a job has two tickets"
                 if j.dest != q.town or q.on != Game.state.cargo.has(j): return "the ticket for the %s is wrong" % j.name
                 on_map[int(j.id)] = true
-        for j in Game.state.board + Game.state.cargo:
+        for j in Spots.board() + Game.state.cargo:      # (not the ones that only another car of yours has a place for)
             if not on_map.has(int(j.id)): return "the %s to %s has no ticket in %s" % [j.name, j.dest, Game.state.at]
             seen += 1
         for q in m.jobs.tickets:
             for p in m.jobs.tickets:
                 if p != q and p.town == q.town and p.on == q.on: return "two tickets for one town"
         # each of them: a tap on its ticket, its job, and Accept exactly when the Jobs tab would load it
-        for j in Game.state.board.duplicate():
+        for j in Spots.board():
             if not Game.state.board.has(j): continue
             m._select("", false)
             await t._frames(3)

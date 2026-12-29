@@ -91,10 +91,12 @@ func _any(wide: float) -> Vector3: return Vector3(rng.randf_range(-wide, wide), 
 func fired(dir: Vector3) -> void:
     sight.kick()
     var out: Array = run.rig.car.gun.brass
-    var ring: RunRing = run.guns.ring      # (a gun that turns all the way round throws them out to its own right, wherever that is)
     var thrown := Vector3(rng.randf_range(0.6, 1.4), rng.randf_range(1.2, 2.0), rng.randf_range(0.5, 2.5))
-    if ring: thrown = dir.cross(Vector3.UP).normalized() * thrown.x + Vector3(0.0, thrown.y, thrown.z * 0.5)
-    var s := {"p": run.rig.crew.pitch.global_transform * Vector3(float(out[0]), float(out[1]), float(out[2])) if ring else run.rig.transform * Vector3(float(out[0]), float(out[1]), -run.carriage.position.x + float(out[2])), "turn": Basis.IDENTITY,
+    if not run.guns.one_side: thrown = dir.cross(Vector3.UP).normalized() * thrown.x + Vector3(0.0, thrown.y, thrown.z * 0.5)      # (a gun that turns all the way round throws them out to its own right, wherever that is)
+    var from: Vector3 = run.rig.transform * Vector3(float(out[0]), float(out[1]), (-run.carriage.position.x if run.carriage else 0.0) + float(out[2]))
+    if run.guns.ring: from = run.rig.crew.pitch.global_transform * Vector3(float(out[0]), float(out[1]), float(out[2]))
+    elif run.guns.partner: from = run.guns.partner.brass()
+    var s := {"p": from, "turn": Basis.IDENTITY,
         "v": thrown - dir * 0.6,
         "spin": Vector3(rng.randf_range(-20, 20), rng.randf_range(-20, 20), rng.randf_range(-20, 20)), "life": 1.2}
     if shells.size() < int(C.brass.count): shells.append(s)

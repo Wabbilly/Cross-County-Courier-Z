@@ -73,6 +73,9 @@ need `--store=mock`. 90 to 104 are the shop: the tile, the page Cars, buying, a 
 Buying and changing cars: `scripts/stand_ins.gd` lends the pickup and the convertible as long as their own files are not ready (the first car's model with their price, shares and cargo spots). `-- --stand-ins --drive=pickup`
 puts any tool here in one. `godot --path . -- --try-shop` starts the game itself with a save of its own beside yours: 44 upgrades, $60,000, three loads on board. Checks: `--only=shop`, or one of its parts, `--only=shop_wait`.
 
+The convertible's gunner: `tools/car_pipeline/convertible/ride.tscn` films him in a real run from beside the car while things happen (`--do=left`, `reload`, `turn`, `board` and more, command at the top of `ride.gd`), and any other car too
+(`--drive=<id>`). `--eyes` takes the game's own picture instead, `--gun --track --fire` aims at whoever is there and shoots. `--only=convertible_light` weighs the car with the heaviest of everything on it.
+
 The gunner's seat: `gunner_views.tscn` takes the same frozen moment from both of his views (over the shoulder, in the seat) at four angles of the gun, with any parts, damage,
 extras or livery (`--fit= --glass= --dents= --extras= --livery= --dry --fire --up=`), and prints the draw calls. `--probe` lists the parts a view never shows (for `far_side` and `gun_hides` in the car's file, `scripts/cars`:
 run it again after moving a camera in its `gunner.views`), `--arms` measures whether any of his arms is in the door, the rail, the pillar or his head at every aim, `--pick=x,y` names the part at a spot of the picture. In `film.tscn`, `--gun --track` plays the gunner (swings on to

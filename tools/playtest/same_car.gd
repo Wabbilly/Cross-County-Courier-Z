@@ -155,6 +155,7 @@ func _road(at := 60.0) -> Node:
     main.go("run")
     var run: Node = main.current
     for one in [run.feel, run.crowd, run.cams.cabin, run.wreck, run.raiders, run.shots, run.rockets, run.blast]: one.rng.seed = 7      # (the dice for looks are thrown anew for every run)
+    if run.guns.get("ring"): run.guns.ring.dice.seed = 7      # (and so is where a gunner who can turn all the way round looks when nobody is near)
     run.calm = true
     run.race.at_miles = -1.0
     run.roadblock.at_miles = -1.0

@@ -30,7 +30,10 @@ static func short(slot: String, i: int) -> String:
     return names[i] if i < names.size() else String(Game.CFG.slots[slot].parts[i].name).get_slice(" · ", 1)
 
 # The cut-out picture of a part, or null for the ones with no model (they hang as a tag with their number on it).
+static func nothing(slot: String, i: int) -> bool: return i == 0 and Game.car().get("nothing", []).has(slot)      # (no cage, no wing: there is no such thing to show)
+
 static func picture(slot: String, i: int) -> Texture2D:
+    if nothing(slot, i): return null
     for from in [String(Game.car().pictures), "res://assets/ui/parts/"]:      # (the car's own first: a part may look different on it)
         var path := "%s%s_%d.webp" % [from, slot, i]
         if ResourceLoader.exists(path): return load(path)
@@ -38,12 +41,13 @@ static func picture(slot: String, i: int) -> Texture2D:
 
 # The one number that says what this part is, for its tag: [number, unit].
 static func number(slot: String, i: int) -> Array:
+    if nothing(slot, i): return ["-", ""]
     var p: Dictionary = Game.CFG.slots[slot].parts[i]
     match slot:
         "gun": return [str(int(p.damage)), "damage"]
         "ammo": return ["×%s" % String.num(float(p.mult), 2).trim_suffix("0").trim_suffix("."), "damage"]
         "sight": return ["%d%%" % int(round(float(p.hit) * 100.0)), "hits"]
-        "belt": return [str(int(float(p.capacity) * float(Game.car().share.belt))), "rounds"]
+        "belt": return [str(int(Game.belt_of(i))), "rounds"]
         "boost": return ["-", "speed"] if float(p.power) <= 0.0 else ["+%d%%" % int(round(float(p.power) * 100.0)), "speed"]
         "rack": return [str(_shots(p)), "shots"]
         "trans": return ["%d%%" % int(round(float(p.accel) / float(Game.CFG.slots.trans.parts[0].accel) * 100.0)), "pickup"]
@@ -73,7 +77,7 @@ static func _car(slot: String) -> Array:
         "roof": return [["Car health", str(int(Game.max_health()))], ["Miles on a tank", str(int(Game.full_range()))]]
         "gun", "ammo": return [["Damage a round", str(int(round(Game.gun_damage())))]]
         "sight": return [["Rounds that hit", pct(Game.gun_hit())], ["Reach", "%d m" % int(Game.gun_range())]]
-        "belt": return [["Rounds before it cools", str(int(Game.belt()))]]
+        "belt": return [["Rounds in a magazine" if Game.car().gun.has("rounds") else "Rounds before it cools", str(int(Game.belt()))]]
         "headgun": return [["Damage a second", "none" if float(p.damage) <= 0.0 else str(int(round(float(p.damage) * float(p.rate) * float(Game.part("ammo").mult))))], ["Ammo a second", "-" if float(p.damage) <= 0.0 else String.num(float(p.rate) * float(p.rounds), 1)]]
         "rocket": return [["Blast across", "none" if float(p.damage) <= 0.0 else "%d m" % roundi(Game.blast_width())], ["Damage", "none" if float(p.damage) <= 0.0 else str(roundi(Game.rocket_damage() * int(p.tubes)))]]
         "warhead":

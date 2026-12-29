@@ -266,6 +266,7 @@ func _show_car() -> void:
     elif sel == "paint" and trying:
         if paint_page == "color":
             look.paint = String(Game.paint_def(_picked_paint()).color)
+        elif paint_page == "nose": look.nose = GaragePaint.picked(self, "nose")
         else:
             look.livery = Game.livery_look(_picked_livery())[0]
             look.stripe = Game.livery_look(_picked_livery())[1]
@@ -280,15 +281,18 @@ func _show_car() -> void:
     if not back.is_empty(): rig.bolt_on(back)
     rig.rocket_out = sel == "rockets"
     rig.nose_out = sel == "gun" and _open_slot("gun") == "headgun"      # run out so they can be seen
+    for id in ["Headlamp_L", "Headlamp_R"]: rig.open_part(id, sel == "paint" and paint_page == "nose" and int(look.get("nose", 0)) == 1)      # (headlights that pop up)
+    var aboard: Array = rig.car.garage.get("aboard", {}).get(_open_slot("gun") if sel == "gun" else sel, [])      # (who is in it all the same, on this page)
     for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]:      # parked: the crew stands beside the car
         var c := rig.part(id)
-        if c: c.visible = crew_aboard
+        if c: c.visible = crew_aboard or aboard.any(func(who): return id.begins_with(who))
     var tow = Game.slot_job("trailer")
     var towing: bool = tab == "jobs" and sel != "settings" and tow != null
     room.set_trailer(String(tow.trailer) if towing else "", String(tow.name) if towing else "")
     var view := tab
     if sel == "crew": view = "crew"
     elif sel == "armor" and _open_slot("armor") in ["plate", "win"]: view = "clear"      # seen from the side where they would stand
+    elif not aboard.is_empty(): view = "clear"
     room.place(view, look)
 
 # Parts are tried on the car as it stands, damage and all (note N46). Only a panel that has been torn off and carries the part being tried is there again for as
@@ -303,7 +307,8 @@ func _under_new_part() -> Array:
             var slot := _open_slot(sel)
             if _picked(slot) != Game.fitted(slot): out = under.call(slot)
         "paint":
-            if paint_page != "color" and _picked_livery() != String(Game.state.livery): out = under.call("livery")
+            if paint_page == "nose": out = under.call("nose") if GaragePaint.picked(self, "nose") != int(Game.state.nose) else []
+            elif paint_page != "color" and _picked_livery() != String(Game.state.livery): out = under.call("livery")
         "extras":
             var e := _picked_extra()
             if not e.is_empty() and not _extra_on("part", e[1]): out = [CarExtras.zone_of(rig.car, e[1])]
@@ -405,7 +410,7 @@ func _look_at_tab() -> void:
     elif guided != "":
         _view(guided if views.has(guided) else ("engine" if guided in ["boost", "trans"] else "gun"))
     elif open == "paint":
-        _view("paint")
+        _view("nose" if paint_page == "nose" and views.has("nose") else "paint")
     elif open == "extras":
         var e := _picked_extra()
         _view("paint" if e.is_empty() else String(rig.car.extras.get(e[1], {}).get("view", "tail")))

@@ -30,3 +30,18 @@ def hidden(T, two):
             k = int(min(400, area[i] / 0.0001)); r1 = np.sqrt(rng.random(k)); r2 = rng.random(k)
             if not shut(np.full(k, i), (1 - r1)[:, None] * T[i, 0] + (r1 * (1 - r2))[:, None] * T[i, 1] + (r1 * r2)[:, None] * T[i, 2]).all(): seen[i] = True
     return ~seen
+
+def take_out(surfaces, mats):
+    """The same for a part of a model: its surfaces (material, places, normals, picture coordinates or None, triangles, colours or None) without what is hidden, and how many triangles that were. Glass hides nothing."""
+    solid = [k for k, q in enumerate(surfaces) if mats[q[0]].get("alphaMode") != "BLEND"]
+    if not solid: return surfaces, 0
+    T = np.concatenate([surfaces[k][1][surfaces[k][4].reshape(-1, 3)] for k in solid]).astype(np.float64)
+    two = np.concatenate([np.full(len(surfaces[k][4]) // 3, bool(mats[surfaces[k][0]].get("doubleSided", False))) for k in solid])
+    gone = hidden(T, two); off = 0; left = []
+    for k, q in enumerate(surfaces):
+        if k not in solid: left.append(q); continue
+        n = len(q[4]) // 3; idx = q[4].reshape(-1, 3)[~gone[off:off + n]].reshape(-1); off += n
+        if len(idx) == 0: continue
+        used, inv = np.unique(idx, return_inverse=True)
+        left.append((q[0], q[1][used], q[2][used], q[3][used] if q[3] is not None else None, inv.reshape(-1).astype(np.uint32), q[5][used] if q[5] is not None else None))
+    return left, int(gone.sum())

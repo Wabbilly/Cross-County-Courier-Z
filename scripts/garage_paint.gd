@@ -4,17 +4,21 @@ extends RefCounted
 # find or to earn, then the ones only one region sells. A tap shows it on the car, the yellow button puts it on.
 # How a can, a livery or a bolt-on part looks on a tile is here too, for the region's own page and for the map's depot card.
 
-const ACROSS := {"color": 5, "livery": 4}
-const TALL := {"color": 88.0, "livery": 86.0}
+const ACROSS := {"color": 5, "livery": 4, "nose": 4}
+const TALL := {"color": 88.0, "livery": 86.0, "nose": 86.0}
+const LAMPS := ["Fixed", "Pop-up"]      # a car that comes with two noses (parts.noses in its file) has a third page for them: free, there and back as often as you like
 const HEAD := 25.0        # a group's heading
 const SHOWN := 312.0      # how much of the list shows at once
 
-# Everything on a page: [[heading, [thing, ...]], ...]. thing: {what "paint" | "livery", key, id, name, st, note}
+# Everything on a page: [[heading, [thing, ...]], ...]. thing: {what "paint" | "livery" | "nose", key, id, name, st, note}
 #   st "on" the car | "yours" | "find" (cans, or a thing to do) | "buy" | "short" | "elsewhere" (another region sells it)
 static func groups(page: String) -> Array:
     var yours := []
     var find := []
     var sold := []
+    if page == "nose":
+        for i in range(LAMPS.size()): _sort({"what": "nose", "key": i, "id": LAMPS[i], "name": LAMPS[i], "def": {"name": LAMPS[i]}, "mine": true, "on": i == int(Game.state.nose)}, yours, find, sold)
+        return [["Headlights", yours]]
     if page == "color":
         for i in range(0 if Game.car().paint.is_empty() else -1, Game.CFG.paints.size()):      # (-1 = the colour this car came in)
             if i >= 0 and Game.CFG.paints[i].name == Game.car().paint.get("name", ""): continue      # (that one again)
@@ -41,15 +45,19 @@ static func _sort(it: Dictionary, yours: Array, find: Array, sold: Array) -> voi
         it.st = "find"
         find.append(it)
 
-static func picked(g: Node, page: String):      # the one shown on the car: a paint's number or a livery's id
+static func picked(g: Node, page: String):      # the one shown on the car: a paint's number, a livery's id, or which headlights
+    if page == "nose": return int(g.choice.get("nose", Game.state.nose))
     return int(g.choice.get("paint", Game.state.paint)) if page == "color" else String(g.choice.get("livery", Game.state.livery))
 
 static func fill(g: Node) -> void:
+    var noses: bool = Game.car().parts.has("noses")
+    if g.paint_page == "nose" and not noses: g.paint_page = "color"
     var page: String = g.paint_page
-    g._chips([["color", "Colors"], ["livery", "Liveries"]], page, func(id: String):
+    g._chips([["color", "Colors"], ["livery", "Liveries"]] + ([["nose", "Headlights"]] if noses else []), page, func(id: String):
         g.paint_page = id
         g.paint_at = 0
         g.trying = true
+        g._look_at_tab()
         g.refresh())
     var at = picked(g, page)
     var all := groups(page)
@@ -64,9 +72,10 @@ static func fill(g: Node) -> void:
         if buy:
             if Game.buy_extra(cur.what, cur.id): Sfx.play("buy")
         elif cur.what == "paint": Game.set_paint(int(cur.key))
+        elif cur.what == "nose": Game.set_nose(int(cur.key))
         else: Game.set_livery(cur.id)
         g.refresh())
-    var verb := "Paint it %s" % String(cur.def.name).to_lower() if cur.what == "paint" else ("Take it off" if cur.id == "" else "Put it on")
+    var verb := "Paint it %s" % String(cur.def.name).to_lower() if cur.what == "paint" else ("Put them on" if cur.what == "nose" else ("Take it off" if cur.id == "" else "Put it on"))
     match String(cur.st):
         "on": g._go("Back to the car", "", g._pick.bind(""))
         "yours": put.call(verb, "free", false)
@@ -102,6 +111,7 @@ static func _list(g: Node, all: Array, page: String, at) -> Control:
                 g.trying = true
                 g.refresh(), func(b: Button, r: Rect2):
                     if it.what == "paint": can(b, r, Color(String(it.def.color)), it.st == "find")
+                    elif it.what == "nose": lamps(b, r, it.key == 1)
                     else: livery(b, r, it.id, it.st != "find")
                     if shut:
                         var c := r.position + Vector2(r.size.x / 2.0 + (19.0 if it.what == "paint" else 30.0), r.size.y - 7.0)
@@ -178,6 +188,27 @@ static func can(b: CanvasItem, r: Rect2, color: Color, locked: bool) -> void:   
     b.draw_rect(Rect2(at + Vector2(w * 0.34, 0), Vector2(w * 0.08, h)), Color(1, 1, 1, 0.16))
     b.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(w + 3, 4)), Color("a9ada9") if not locked else Color("4a4641"))
     b.draw_rect(Rect2(at + Vector2(-1, h - 2), Vector2(w + 2, 3)), Color("6c706d") if not locked else Color("33302c"))
+
+static func lamps(b: CanvasItem, r: Rect2, up: bool) -> void:      # a low, wide nose from the front: its lamps under clear covers, or raised out of the hood
+    var m := Vector2(r.get_center().x, r.end.y - 9.0)
+    var base := Color(String(Game.paint().color))
+    var hull := func(o: Vector2) -> PackedVector2Array: return PackedVector2Array([Vector2(-40, 0), Vector2(-42, -9), Vector2(-37, -16), Vector2(-24, -20), Vector2(24, -20), Vector2(37, -16), Vector2(42, -9), Vector2(40, 0)].map(func(q): return m + o + q))
+    b.draw_colored_polygon(hull.call(Vector2(3, 4)), Color(0, 0, 0, 0.35))
+    for s in [-1.0, 1.0]:
+        b.draw_rect(Rect2(m + Vector2(s * 31.0 - 6.5, -2.0), Vector2(13, 8)), Color("15171a"))      # tires
+        if up:
+            var at := Rect2(m + Vector2(s * 27.0 - 8.5, -29.0), Vector2(17, 13))
+            b.draw_rect(at.grow(1.5), Color("15171a"))
+            b.draw_rect(Rect2(at.position, Vector2(17, 3)), base.lightened(0.12))
+            b.draw_rect(Rect2(at.position + Vector2(1.5, 4.0), Vector2(14, 8)), Color("fff3c9"))
+    b.draw_colored_polygon(hull.call(Vector2.ZERO), base)
+    b.draw_line(m + Vector2(-25, -18.5), m + Vector2(25, -18.5), base.lightened(0.25), 2.0)
+    b.draw_rect(Rect2(m + Vector2(-17, -8), Vector2(34, 5)), Color("15171a"))      # the mouth
+    if not up:
+        for s in [-1.0, 1.0]:
+            var lamp := PackedVector2Array([Vector2(20, -12), Vector2(24, -16.5), Vector2(36, -14), Vector2(39, -9)].map(func(q): return m + Vector2(q.x * s, q.y)))
+            b.draw_colored_polygon(lamp, Color("fff3c9"))
+            b.draw_polyline(lamp + PackedVector2Array([lamp[0]]), Color("15171a"), 1.5, true)
 
 static func livery(b: CanvasItem, r: Rect2, id: String, mine: bool) -> void:
     var h := Rect2(r.position + Vector2(r.size.x / 2.0 - 32, 3), Vector2(64, r.size.y - 6))      # a hood panel

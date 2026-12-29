@@ -4,8 +4,7 @@ extends RefCounted
 
 const CAR := "pickup"
 const CHECKS := ["drive", "ring", "hands", "alone", "tow", "kit", "light", "harm", "views", "ends"]
-const PIECES := 210            # what a phone may have to draw of it at once, whatever is on it and however it looks (what the first car costs): surfaces,
-const TRIANGLES := 55000       # and triangles, before the engine leaves any out for the distance
+const Weight := preload("res://scripts/trip_test_weight.gd")
 const HIDDEN := 6.0      # metres of road past the front bumper the car may hide from the Close camera, at any tier
 var t: Node
 
@@ -358,48 +357,7 @@ func _kit() -> String:
     return ""
 
 # ---------- light enough for a phone: the heaviest part in every slot, whoever sits beside the driver, and any panel gone
-func _light() -> String:
-    var run: Node = await t._stage()      # (in a run, with both of them on board)
-    var rig: CarRig = run.rig
-    var known := {}
-    var weigh := func() -> Array:      # [pieces, triangles] of all that is seen of it from outside
-        rig.apply(Game.look())
-        var out := [0, 0]
-        for m in rig.find_children("*", "MeshInstance3D", true, false):
-            if m.mesh == null or not m.is_visible_in_tree() or String(m.name).begins_with("Cabin_"): continue
-            if not known.has(m.mesh): known[m.mesh] = m.mesh.get_faces().size() / 3
-            out[0] += m.mesh.get_surface_count()
-            out[1] += known[m.mesh]
-        return out
-    var bare: Array = weigh.call()
-    var heavy := {}
-    for slot in Game.slots():
-        var most := -1
-        for i in range(Game.CFG.slots[slot].parts.size()):
-            Game.state.fit[slot] = i
-            Game.state.health = Game.max_health()      # (or the bullet holes of a worn car are weighed along with a heavy part)
-            var w: int = weigh.call()[1]
-            if w > most:
-                most = w
-                heavy[slot] = i
-        Game.state.fit[slot] = 0
-    Game.state.fit.merge(heavy, true)
-    Game.state.health = Game.max_health() * 0.1      # every bullet hole there is, and cracks in all the glass
-    for k in rig.car.panes: Game.state.glass[k] = 0.7
-    var worst := [0, 0, ""]
-    for load in ["", "item", "helpless", "armed"]:
-        Game.state.cargo = [] if load == "" else [{"id": 5, "name": "Load", "slot": "seat", "trailer": "", "person": "" if load == "item" else load, "special": "", "long": false, "fragile": false, "from": "FLG", "dest": "ABQ", "miles": 330.0, "pay": 500.0, "due": 9, "cond": 100.0}]
-        for gone in [[], ["hood"], ["hood", "lid"], ["fenL"], ["fenL", "fenR"], ["hood", "fenL", "fenR"], rig.car.zones.keys()]:
-            Game.state.dmg = {}
-            for z in gone: Game.state.dmg[z] = 1.0
-            var w: Array = weigh.call()
-            worst = [maxi(worst[0], w[0]), maxi(worst[1], w[1]), worst[2] if w[1] <= worst[1] else "%s in the front seat, %s gone" % ["nobody" if load == "" else load, "nothing" if gone.is_empty() else ", ".join(gone)]]
-    Game.state.dmg = {}
-    Game.state.glass = {}
-    Game.state.cargo = []
-    if worst[0] > PIECES or worst[1] > TRIANGLES: return "it takes %d pieces and %d triangles at once (%s, %s), the limit is %d and %d" % [worst[0], worst[1], str(heavy), worst[2], PIECES, TRIANGLES]
-    print("TRIP pickup, light: %d pieces and %d triangles bare, at most %d and %d with the heaviest of everything (%s)" % [bare[0], bare[1], worst[0], worst[1], worst[2]])
-    return ""
+func _light() -> String: return Weight.check((await t._stage()).rig, CAR)      # (in a run, with both of them on board)
 
 # ---------- its damage: every hit lands on a panel it has, what is bolted on tears off and shows what is behind it, what is welded stays on, nothing behind a panel sticks out through its dents, a repair
 # puts everything back as it was

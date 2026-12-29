@@ -40,10 +40,10 @@ const UP := 0.04        # and the gun and who is behind it this much higher and 
 static func other(calm := false) -> Dictionary:
     var up := 0.0 if calm else UP
     var car: Dictionary = Cars.of(Cars.FIRST).duplicate(true)
-    car.merge({"id": "test", "name": "Test car", "had": {"how": "cash", "price": 15000.0}, "share": SHARES.duplicate(), "only": ["wing"], "called": {"roof": {"name": "Gun ring", "short": "Ring", "parts": ["Bare ring", "Barbed ring", "Tube ring", "Plate ring", "Glass ring"]}}}, true)
+    car.merge({"id": "test", "name": "Test car", "had": {"how": "cash", "price": 15000.0}, "share": SHARES.duplicate(), "only": ["spoiler"], "called": {"roof": {"name": "Gun ring", "short": "Ring", "parts": ["Bare ring", "Barbed ring", "Tube ring", "Plate ring", "Glass ring"]}}}, true)
     car.merge({"ready": false, "paint": {"name": "Barn red", "color": "#7a2f2a"}, "liveries": ["Stripes"]}, true)
     car.extras.erase("horns")      # (from this far back they would stand in his view of the road)
-    car.upgrades.wheels = ["wheels", "tank", "wing"]
+    car.upgrades.wheels = ["wheels", "tank", "spoiler"]
     car.size.merge({"wide": 0.88, "long": 2.5, "ball": 2.72, "sides": [-0.9, 0.3, 0.3], "tires": [0.8, -1.4, 1.35], "trunk": [0.3, 1.3, 1.5], "fire": Vector3(-0.2, 1.05, -0.85)}, true)
     car.spots = [car.spots[0], car.spots[2].duplicate(true)]
     car.spots[1].name = "Front seat"
@@ -75,15 +75,15 @@ static func other(calm := false) -> Dictionary:
     return car
 
 static func lend(calm := false) -> void:
-    Game.CFG.slots.wing = WING.duplicate(true)
+    Game.CFG.slots.spoiler = WING.duplicate(true)
     Cars.lend(other(calm))
 static func _take_back() -> void:
     Cars.take_back("test")
-    Game.CFG.slots.erase("wing")
+    Game.CFG.slots.erase("spoiler")
 
 # ---------- a file says nothing that is not so: every part it names is in the model, every place is on the car, and nothing is left out
 const STYLES := ["had", "extras", "instead"]      # what a car may do without, or with less of than the first one
-const GUNS := ["side", "ring"]      # the kinds of gun there is code for (RunGuns._main_gun)
+const GUNS := ["side", "ring", "partner"]      # the kinds of gun there is code for (RunGuns._main_gun)
 
 func _file() -> String:
     var first: Dictionary = Cars.of(Cars.FIRST)
@@ -147,7 +147,7 @@ func _parts_of(rig: CarRig) -> String:
                 if not rig.part(skin) is MeshInstance3D: return "zone %s has no skin %s" % [z, skin]
         if bool(def.bolt_on) and not def.has("throw"): return "zone %s tears off, but nothing says where it flies" % z
         if def.get("door", false) and rig.part(String(def.skin).replace("Door_", "DoorHole_").trim_suffix("_Skin")) == null: return "door %s has no skin of the body behind it" % z
-        for what in def.get("on", []): if what != "livery" and not Game.CFG.slots.has(what): return "zone %s carries \"%s\", which is no slot" % [z, what]
+        for what in def.get("on", []): if not what in ["livery", "nose"] and not Game.CFG.slots.has(what): return "zone %s carries \"%s\", which is no slot" % [z, what]
     for z in ["bumpF", "hood", "fenL", "fenR", "lid", "bumpR", "dFL", "dRL", "dFR", "dRR", "qL", "qR", "roof"]:      # everywhere a hit can be aimed at (CFG.damage.sources)
         var to: String = z if car.zones.has(z) else String(car.get("instead", {}).get(z, ""))
         if to == "" or not car.zones.has(to): return "a hit on %s lands on nothing: the file names no other zone for it" % z
@@ -175,7 +175,7 @@ func _parts_of(rig: CarRig) -> String:
 func _places_of(rig: CarRig) -> String:
     var car: Dictionary = rig.car
     var box := AABB()
-    for id in ["Body_Shell", "Roof", "Front_Stock", "Bumper_Rear", "RingFloor"]:
+    for id in ["Body_Shell", "Roof", "Front_Stock", "Bumper_Rear", "RingFloor", "Nose_Skin", "Bumper_Rear_Skin", "Windshield"]:
         var n := rig.part(id) as MeshInstance3D
         if n: box = box.merge(rig.model.global_transform.affine_inverse() * n.global_transform * n.get_aabb())
     box = box.grow(0.25)
@@ -194,7 +194,7 @@ func _places_of(rig: CarRig) -> String:
     var S := CarSize.new(car)
     if not GUNS.has(car.gun.kind): return "nobody can play a gun of the kind \"%s\"" % car.gun.kind
     var body := AABB()
-    for id in ["Body_Shell", "Front_Stock", "Bumper_Rear"]:
+    for id in ["Body_Shell", "Front_Stock", "Bumper_Rear", "Nose_Skin", "Bumper_Rear_Skin"]:
         var n := rig.part(id) as MeshInstance3D
         if n: body = body.merge(rig.model.global_transform.affine_inverse() * n.global_transform * n.get_aabb())
     if absf(body.size.x * 0.5 - S.long) > 0.12 or absf(body.size.z * 0.5 - S.wide) > 0.12: return "its size is %.2f by %.2f, the model's %.2f by %.2f" % [S.long * 2.0, S.wide * 2.0, body.size.x, body.size.z]
@@ -239,7 +239,7 @@ func _numbers() -> String:
         Game.state.car = Cars.FIRST
         Game.state.dmg = {}
         Game.state.extras_on = []
-        for slot in Game.CFG.slots:
+        for slot in Cars.slots(Cars.of("test")):
             var top: int = Game.CFG.slots[slot].parts.size() - 1
             Game.state.owned[slot] = range(int(round(top * kit)) + 1)
             Game.state.fit[slot] = int(round(top * kit))
@@ -265,11 +265,11 @@ func _numbers() -> String:
         if absf(Game.armor_share() - float(more.armor)) > 0.001 or absf(Game.hurt_mult() - float(more.hurt)) > 0.001: return "with the same armor on, things hit it harder or softer than the first car (%.3f, %.3f)" % [Game.armor_share(), more.armor]
         if absf(Game.upgrade_share() - float(have) / all) > 0.001 or MyCars.upgrades("test") != [have, all]: return "with %d of %d upgrades its share of them is %.3f" % [have, all, Game.upgrade_share()]
     # its own slots and its own words
-    if not Game.slots().has("wing") or not Game.groups().any(func(g): return g.id == "wheels" and g.slots.has("wing")): return "the slot only it has is on none of its pages"
+    if not Game.slots().has("spoiler") or not Game.groups().any(func(g): return g.id == "wheels" and g.slots.has("spoiler")): return "the slot only it has is on none of its pages"
     if Game.slot_def("roof").name != "Gun ring" or GarageParts.short("roof", 1) != "Barbed ring" or Game.slot_def("front").name != Game.CFG.slots.front.name: return "it does not call its slots by its own names"
-    if GarageParts.changes("wing", 1).size() != 2 or float(Game.look().get("wing", -1)) != 2.0: return "a slot only it has does not show what it changes, or is not in its look"
+    if GarageParts.changes("spoiler", 1).size() != 2 or float(Game.look().get("spoiler", -1)) != 2.0: return "a slot only it has does not show what it changes, or is not in its look"
     Game.state.car = Cars.FIRST
-    if Game.slots().has("wing") or Game.groups().any(func(g): return g.slots.has("wing")): return "the first car has got a wing"
+    if Game.slots().has("spoiler") or Game.groups().any(func(g): return g.slots.has("spoiler")): return "the first car has got a wing"
     # a bolt-on it has no place for is neither sold nor fitted
     for id in Game.CFG.extras: if not Game.car().extras.has(id): return "the %s fits no car" % id
     print("TRIP cars, numbers: every share counts once, stock, half and finished; armor is judged without its share of health; a slot and words of its own")
@@ -337,9 +337,9 @@ func _saves() -> String:
     MyCars.add("test")
     if not MyCars.has("test") or MyCars.ids() != [Cars.FIRST, "test"]: return "a car that was added is not one of yours"
     var fresh: Dictionary = Game.state.parked.test
-    if absf(float(fresh.health) - float(Game.CFG.base_health) * float(SHARES.health)) > 0.01 or absf(float(fresh.ammo) - float(Game.CFG.ammo_max) * float(SHARES.ammo)) > 0.01 or not fresh.owned.has("wing"): return "a new car is not whole and full: %s" % str(fresh).left(200)
-    fresh.owned.wing = [0, 1]
-    fresh.fit.wing = 1
+    if absf(float(fresh.health) - float(Game.CFG.base_health) * float(SHARES.health)) > 0.01 or absf(float(fresh.ammo) - float(Game.CFG.ammo_max) * float(SHARES.ammo)) > 0.01 or not fresh.owned.has("spoiler"): return "a new car is not whole and full: %s" % str(fresh).left(200)
+    fresh.owned.spoiler = [0, 1]
+    fresh.fit.spoiler = 1
     fresh.health = 33.0
     fresh.dmg = {"qL": 0.7}
     was = Game.state.duplicate(true)
@@ -359,7 +359,7 @@ func _saves() -> String:
     Cars.lend(other())
     if not Game.load_game() or not Game.state.parked.has("test"): return "the car this build did not know was not kept"
     MyCars.take("test")
-    if float(Game.state.health) != 33.0 or int(Game.state.fit.wing) != 1 or float(Game.state.dmg.get("qL", 0.0)) != 0.7: return "it did not come back as it was"
+    if float(Game.state.health) != 33.0 or int(Game.state.fit.spoiler) != 1 or float(Game.state.dmg.get("qL", 0.0)) != 0.7: return "it did not come back as it was"
     # 4. a bigger reserve in a newer build: every car keeps its share of a full load
     Game.state.ammo = Game.ammo_max() * 0.5
     Game.state.parked[Cars.FIRST].ammo = float(Game.CFG.ammo_max) * 0.25
@@ -415,12 +415,12 @@ func _swap() -> String:
     if Game.fitted("gloves") == 0 or not Game.owns("gloves", 1): return "the crew left their gloves in the first car"
     if float(Game.state.cash) != cash or int(Game.state.settings.cam) != 2 or not Game.paint_owned(1): return "the cash, the settings or the paints did not come along"
     if Game.upgrade_share() > 0.1 or MyCars.most() != MyCars.upgrades(Cars.FIRST)[0] or MyCars.upgrades(Cars.FIRST)[0] < 8: return "how far each car is does not add up: this one %.2f, the best %d, the first %s" % [Game.upgrade_share(), MyCars.most(), str(MyCars.upgrades(Cars.FIRST))]
-    Game.buy_part("wing", 1)
-    if not Game.owns("wing", 1): return "the slot only this car has cannot be bought"
+    Game.buy_part("spoiler", 1)
+    if not Game.owns("spoiler", 1): return "the slot only this car has cannot be bought"
     if MyCars.take("nothing") != [] or MyCars.take("test") != [] or Game.state.car != "test": return "changing into a car that is not there did something"
     MyCars.take(Cars.FIRST)
     for k in MyCars.ITS: if str(Game.state[k]) != str(mine[k]): return "the first car did not come back as it was: %s was %s and is %s" % [k, str(mine[k]).left(100), str(Game.state[k]).left(100)]
-    if Game.state.parked.keys() != ids or int(Game.state.parked.test.fit.wing) != 1: return "the other car did not keep what was bought for it"
+    if Game.state.parked.keys() != ids or int(Game.state.parked.test.fit.spoiler) != 1: return "the other car did not keep what was bought for it"
     # 2. the loads. The trailer stays on; the one free spot takes the load that is worth most for every mile it has left
     var tow := _load(1, "trailer", "", "PHX", 900.0)
     var crate := _load(2, "trunk", "", "ABQ", 300.0)
@@ -759,12 +759,12 @@ func _trip() -> String:
     if g.pins.has("trunk") or not g.pins.has("seat") or not g.pins.has("trailer"): return "the garage hangs a placard on a spot this car does not have, or none on one it has"
     g.open_tab("custom")
     await t._frames(3)
-    g._open_part("wheels", "wing", 1)      # the slot only it has: its page, trying it on, buying it
+    g._open_part("wheels", "spoiler", 1)      # the slot only it has: its page, trying it on, buying it
     await t._frames(4)
     if t._buttons_named("Wing") == 0: return "there is no page for the slot only this car has"
     if not t._press("Buy and fit it"): return "the wing cannot be bought"
     await t._frames(3)
-    if Game.fitted("wing") != 1: return "the wing was bought, but it is not on the car"
+    if Game.fitted("spoiler") != 1: return "the wing was bought, but it is not on the car"
     g._pick("parts")
     await t._frames(3)
     if t._buttons_named("Gun ring") == 0: return "the list of parts does not call the roof by this car's name for it"
@@ -789,6 +789,6 @@ func _trip() -> String:
     if t.main.current.rig.car.id != Cars.FIRST or not t.main.current.pins.has("trunk"): return "the garage still shows the other car"
     Game.state.cargo = []
     var run: Node = await t._stage()
-    if run.rig.car.id != Cars.FIRST or run.size.wide != 1.0 or run.size.long != 2.9 or Game.slots().has("wing"): return "something of the other car stayed"
+    if run.rig.car.id != Cars.FIRST or run.size.wide != 1.0 or run.size.long != 2.9 or Game.slots().has("spoiler"): return "something of the other car stayed"
     print("TRIP cars, trip: a job in a car with two spots, bought for, %s, saved and loaded; then a change at the depot and on in the first car" % how)
     return ""

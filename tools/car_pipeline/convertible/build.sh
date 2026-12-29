@@ -6,6 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../../.." && pwd)"; out
 three="$WORK/node_modules/three"; cd "$here" || exit 1
 python3 export.py page "$three" "$WORK" || exit 1
 python3 optimize.py "$WORK/raw.glb" "$WORK/raw_meta.json" page/convertible/crew.json "$out/convertible.glb" "$out/car_rig.json" || exit 1
+python3 cockpit.py "$out/convertible.glb" "$out/car_rig.json" "$WORK/raw_meta.json" "$repo/assets/cars/muscle/road_runner_z.glb" || exit 1
 if [ "$3" = --tables ]; then python3 partner_tables.py page "$three" "$out/partner.json" "$WORK/poses.json" || exit 1; fi
 cd "$repo" || exit 1
 python3 tools/hud/make_hud_car.py convertible --cuts=-0.72,0.66 --glass= || exit 1

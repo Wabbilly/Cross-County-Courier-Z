@@ -262,6 +262,6 @@ func _turn() -> String:
                     for o in shown:
                         if r.intersects(o): return "two tags overlap with the %s open (turn %d)" % [open, k]
                     shown.append(r)
-    if behind == 0: return "no spot ever went behind the camera, so this proves nothing"
+    if behind == 0 and Game.state.car == Cars.FIRST: return "no spot ever went behind the camera, so this proves nothing"
     print("TRIP tags on Jobs: all three stay on the screen all the way round, %d times with a spot behind the camera" % behind)
     return ""

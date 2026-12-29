@@ -80,6 +80,10 @@ func _at_wheel(r: Node, lane: int) -> void:
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
 
+func _hold_fire(r: Node, on: bool) -> void:      # nobody shoots by himself: a man on his feet with a rifle gets whoever hangs on the car within half a second, and the driver does on his side
+    if r.guns.partner: r.cool = 999.0 if on else 0.0
+    r.guns.hand_t = 999.0 if on else 0.5
+
 func _stand(r: Node, x: float, z: float, big := false) -> Dictionary:      # one zombie that stands there
     r._spawn(big, "W", x, z)
     return r.zs[-1]
@@ -391,9 +395,11 @@ func _blast() -> String:
         z.x = r.car_x - 1.2
         r._grab(z, Game.CFG.small, -1.0)
         z.grip = 1e9
+        _hold_fire(r, true)
         _stand(r, r.car_x, -30.0)
         r.rockets.fire()
         await _until_off(r)
+        _hold_fire(r, false)
         if (z.st == "dead") != (head == 3): return "warhead %d and who hangs on the car: %s" % [head, z.st]
     # the road burns after thermite: who walks into it later dies as well, and it goes out
     _clear(r)

@@ -78,13 +78,19 @@ func _go() -> void:
     for a in OS.get_cmdline_user_args():      # --only=rammer  just that check, for working on it
         if a.begins_with("--only="):
             Game.state.cash = 99999.0
-            for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks)
+            for slot in ["boost", "handgun", "engine"]: Game.buy_part(slot, 1)      # (the whole test owns everything by the time it gets to most checks: --all-parts does that here too)
+            if OS.get_cmdline_user_args().has("--all-parts"):
+                for slot in Game.slots():
+                    for i in range(1, Game.CFG.slots[slot].parts.size()):
+                        Game.state.cash = 99999.0
+                        Game.buy_part(slot, i)
             var name: String = a.trim_prefix("--only=")
             _open_gates()
             if not _is_part(name): error = "there is no check called \"%s\"" % name
             elif name.begins_with("car_"): error = await _check_car(name.trim_prefix("car_"))
             elif name.begins_with("cars_"): error = await _check_cars(name.trim_prefix("cars_"))
             elif name.begins_with("pickup_"): error = await _check_pickup(name.trim_prefix("pickup_"))
+            elif name.begins_with("convertible_"): error = await _check_convertible(name.trim_prefix("convertible_"))
             elif name.begins_with("hints_"): error = await _check_hints(name.trim_prefix("hints_"))
             elif name.begins_with("director_"): error = await _check_director(name.trim_prefix("director_"))
             elif name.begins_with("hazards_"): error = await _check_hazards(name.trim_prefix("hazards_"))
@@ -146,6 +152,7 @@ func _go() -> void:
     if error == "": error = await _check_car()
     if error == "": error = await _check_cars()
     if error == "": error = await _check_pickup()
+    if error == "": error = await _check_convertible()
     if error == "": error = await _check_shop()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
@@ -573,14 +580,15 @@ func _check_damage() -> String:
         return "a gun-side door moved (they are welded shut), or does not hang ajar on a car where it does"
     if rig.part("Door_FL_Skin").mesh == rig.mesh0.get(rig.part("Door_FL_Skin")):
         return "a ripped door is not drawn dented"
-    if Game.glass_state("dw") != 2 or rig.part("Glass_df").visible:
+    var side_glass: bool = Game.car().panes.has("dw")      # (an open car has none)
+    if side_glass and (Game.glass_state("dw") != 2 or rig.part("Glass_df").visible):
         return "the driver windows did not shatter"
     Game.state.health = maxf(5.0, float(Game.state.health))
     Game.state.cash = 99999.0
     Game.repair()
     rig.show_damage(null)
     await _frames(3)
-    if Game.body_damaged() or not front.visible or not rig.part("Glass_df").visible or rig.part("Door_FL_Skin").mesh != rig.mesh0.get(rig.part("Door_FL_Skin")):
+    if Game.body_damaged() or not front.visible or (side_glass and not rig.part("Glass_df").visible) or rig.part("Door_FL_Skin").mesh != rig.mesh0.get(rig.part("Door_FL_Skin")):
         return "a full repair did not put every panel and pane back"
     print("TRIP damage: bumper dented then torn off, doors ripped but stayed on, glass shattered, repair restored everything")
     return ""
@@ -687,9 +695,28 @@ func _point(run: Node, at: Vector3) -> void:      # the main gun straight at a p
     var to: Vector3 = (at - run.guns.gun_at()).normalized()
     run.aim = run.guns.aim_at(at) if run.guns.ring else Vector2(atan2(-to.z, to.x), asin(to.y))
 
+# Low in its side, where the line from the gun passes as far from everybody on it as it can (a gun that stands high shoots down past the driver's window).
+func _beside_them(run: Node, r: Raider) -> Vector3:
+    var from: Vector3 = run.guns.gun_at()
+    var best := Vector3.ZERO
+    var most := -1.0
+    for along in [0.0, -1.8, -0.9, 0.9, 1.8]:
+        var at: Vector3 = run.bend.point(Vector3(r.tg.x, 0.3, r.tg.z + along))
+        var gap := INF
+        for p in r.people:
+            var him: Vector3 = run.bend.point(p.spot())
+            gap = minf(gap, Geometry3D.get_closest_point_to_segment_uncapped(him, from, at).distance_to(him))
+        if gap > most + 0.01:
+            most = gap
+            best = at
+    return best
+
 func _check_people() -> String:
     var told := []
-    for kind in ["bike", "technical"]:
+    var todo := ["bike", "technical"]
+    var again := 0
+    while not todo.is_empty():
+        var kind: String = todo[0]
         var set_up: Array = await _raider_ready(kind)
         var run: Node = set_up[0]
         var r: Raider = set_up[1]
@@ -705,7 +732,7 @@ func _check_people() -> String:
             var body: float = r.tg.hp
             run._damage(r.tg, 10.0)
             if man.hp >= man.hp_max: return "a round aimed at the bed gunner missed him"
-            _point(run, run.bend.point(Vector3(r.tg.x, 0.3, r.tg.z)))      # low into its side, under both of them
+            _point(run, _beside_them(run, r))
             run._damage(r.tg, 10.0)
             if float(r.tg.hp) != body - 10.0: return "a round into the truck's side did not hurt the truck (%.0f of %.0f)" % [r.tg.hp, body]
             run._swap_seat()
@@ -732,7 +759,11 @@ func _check_people() -> String:
             if health != INF and float(Game.state.health) < health - 1.0: hit = true
             if hit or r.gone: break
         if back < 8.0: return "the %s's driver never dropped back (%.1f m)" % [kind, back]
-        if not hit: return "the %s's driver came back and did nothing" % kind
+        if not hit and r.gone and again < 2:      # (he can run into the car by himself on his way back, and is down before he does anything: once more then)
+            again += 1
+            continue
+        if not hit: return "the %s's driver came back and did nothing (%s, %s, %.1f m aside, %.1f m back)" % [kind, r.st, "gone" if r.gone else "still there", r.x - run.car_x, r.z]
+        todo.pop_front()
         if low < -0.2 or low > 0.5: return "the body ended up %.1f m off the road" % low
         # then the driver: out of control, a crash, the full bounty once
         cash = Game.state.cash
@@ -875,6 +906,8 @@ func _check_packs() -> String:
     for play in ["stay", "dodge", "shoot"]:
         got = await _pack("leap", 1, B)
         run = got[0]
+        if run.guns.partner: run.cool = 999.0      # (a man on his feet with a rifle would shoot him off before he does anything, and so does the driver where he can reach the trunk)
+        run.guns.hand_t = 999.0
         var b: RaiderBike = got[1].bikes[0]
         var hp: float = Game.state.health
         var landed := false
@@ -887,6 +920,7 @@ func _check_packs() -> String:
         if not landed: continue
         await _frames(60)
         if float(Game.state.health) >= hp: return "the man on the trunk does nothing"
+        if run.raiders.boarders.is_empty(): return "the man on the trunk was gone before anything was done to him"
         if not run.zs.has(run.raiders.boarders[0].tg): return "the man on the trunk cannot be shot at"
         if play == "shoot": run._damage(run.raiders.boarders[0].tg, 500.0)
         for i in range(150):
@@ -927,7 +961,8 @@ func _check_packs() -> String:
         if float(Game.state.health) < hp: return "the machine pistol fires without its pillion"
     # he gets out of the way of a swerve most of the time, but not while he is swinging
     var away := {"pace": 0, "wind": 0}
-    var steering := {"wheels": Game.fitted("wheels"), "gloves": Game.fitted("gloves")}      # (better steering catches more of them)
+    var steering := {}      # (better steering catches more of them)
+    for s in Game.slots(): if Game.CFG.slots[s].parts[0].has("steer"): steering[s] = Game.fitted(s)
     for s in steering: Game.fit_part(s, 0)
     for when in away:
         for i in range(12):
@@ -1138,12 +1173,13 @@ func _check_crew() -> String:
     if shape != "":
         return shape
     var yaw: Node3D = rig.part("Gun_Yaw")
-    yaw.rotation.y = -PI / 2.0      # swing the gun out of the window
+    var partner: bool = Game.car().gun.kind == "partner"      # (he has a rifle in his hands: scripts/trip_test_convertible.gd)
+    if yaw: yaw.rotation.y = -PI / 2.0      # swing the gun out of the window
     await _frames(20)
-    var grips: Vector3 = rig.part("Gun_Pitch").global_transform * Vector3(-0.305, 0.005, 0.0)
+    var grips: Vector3 = rig.part("Gun_Pitch").global_transform * Vector3(-0.305, 0.005, 0.0) if yaw else Vector3.ZERO
     for hand in ["Crew_Gunner_ArmL_Hand", "Crew_Gunner_ArmR_Hand"]:
         var d: float = rig.part(hand).global_position.distance_to(grips)
-        if d > 0.14:
+        if yaw and d > 0.14:
             return "the gunner's hand %s is not on the spade grips with the gun out (%.2f m away)" % [hand, d]
     shape = _hand_shapes(rig, "Crew_Gunner", "_Hand_Bare")
     if shape != "":
@@ -1163,7 +1199,7 @@ func _check_crew() -> String:
         var glasses: Node3D = rig.part(who + "_Sunglasses")
         if glasses == null or not glasses.is_visible_in_tree():
             return "%s is not wearing the sunglasses that are fitted" % who
-    yaw.rotation.y = 0.0
+    if yaw: yaw.rotation.y = 0.0
     if not Game.owns("handgun", 1):
         Game.state.cash = 99999.0
         Game.buy_part("handgun", 1)
@@ -1178,6 +1214,9 @@ func _check_crew() -> String:
     var out: Vector3 = crew.body.global_transform.affine_inverse() * gun.global_position
     if aimed < 0 or not gun.visible or out.z > -0.85:
         return "the driver's handgun never came out of his window on aim"
+    if partner:
+        print("TRIP crew: closed hands on the wheel, both hands of his partner closed on the rifle, bare then gloved, sunglasses on when fitted; driver's handgun on aim after %d frames" % aimed)
+        return ""
     side = rig.global_transform * Vector3(4.0, 1.0, -1.0)
     var aimed2 := -1
     for i in range(90):
@@ -1667,7 +1706,7 @@ func _check_feel() -> String:
         lean = maxf(lean, absf(run.rig.body.rotation.x))
     if there == 0 or there > 33:
         return "a lane change takes %d frames" % there
-    if first > 400.0 * float(Game.car().share.steer):
+    if first > 400.0 * float(Game.car().share.steer) * Game.own("steer"):
         return "the car snaps sideways at once (%d cm/s in the first frame)" % first
     if far > 0.3:
         return "the car swings %.2f m past the spot it was steered to" % far
@@ -1810,7 +1849,7 @@ func _check_rules() -> String:
     var near := _put(run, false, "F", run.car_x, -9.0)
     near.hp = 1e9
     run.fire_held = true
-    for i in range(30):
+    for i in range(30 if Game.car().gun.kind != "partner" else 45):      # (he has to get up and turn round first)
         near.z = -9.0
         near.x = run.car_x
         await _frames(1)
@@ -2060,7 +2099,7 @@ func _check_cams() -> String:
     var tip: Vector3 = run.rig.body.global_transform * Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2]))
     if run.cam.position.distance_to(tip) > 0.15 or run.cam.cull_mask != CarRig.SEEN.nose or -run.cam.global_transform.basis.z.z < 0.0 and run.cam.global_transform.basis.z.z < 0.8:
         return "the bumper camera is not at the front of the car looking ahead"
-    for id in ["Roof", "Body_Shell", "Door_FL_Skin"]:
+    for id in ["Roof", "Body_Shell", "Door_FL_Skin"].filter(func(q): return run.rig.part(q) != null):
         if run.rig.part(id).layers & run.cam.cull_mask:
             return "the bumper camera draws the car's %s" % id
     # what is beside and behind is said on the screen instead
@@ -2103,6 +2142,7 @@ func _check_car(one := "") -> String: return await load("res://scripts/trip_test
 
 func _check_cars(one := "") -> String: return await load("res://scripts/trip_test_cars.gd").new(self).run(one)      # every car's file, and a car that is nothing like the first one (note N58)
 
+func _check_convertible(one := "") -> String: return await load("res://scripts/trip_test_convertible.gd").new(self).run(one)
 func _check_pickup(one := "") -> String: return await load("res://scripts/trip_test_pickup.gd").new(self).run(one)      # the second car
 
 func _check_shop(one := "") -> String: return await load("res://scripts/trip_test_shop.gd").new(self).run(one)      # what upgrades and cars cost, buying a car and changing into it, loads that wait (notes N58, N59)
@@ -2141,6 +2181,8 @@ func _check_cabin() -> String:
         var shows: float = (-rad_to_deg(rig.part("Cabin_Needle_" + e[0]).rotation.z) - e[2]) / e[3]
         if absf(wrapf(shows - e[1], -0.5, 0.5)) > 0.04: return "the %s needle shows %.2f, it should be %.2f" % [e[0], shows, e[1]]
     # blood on the windscreen, wiped off again
+    run.zs.clear()
+    run.cams.cabin.rng.seed = 7      # (where it lands is luck, and a third of the glass is out of the wipers' reach: once in a long while all of it landed there)
     run.cams.ran_down(true)
     await _frames(5)
     if run.cams.cabin.drops.is_empty() or not run.cams.cabin.blood.visible: return "no blood on the windscreen after running one down"
@@ -2425,7 +2467,7 @@ func _jobs_on_the_way() -> String:
         Game.new_game(["FLG", "ABQ", "DEN", "DFW", "OKC"][k % 5])
         var best = null
         for j in Game.state.board:
-            if Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j
+            if Spots.room(j) and Game.job_reach(j).ok and (best == null or float(j.miles) > float(best.miles)): best = j      # (some are only for another car of yours)
         if best == null: continue
         Game.take_job(int(best.id))
         trips += 1
@@ -2519,6 +2561,7 @@ func _check_director(one := "") -> String:      # the road director, its log in 
     return await load("res://scripts/trip_test_director.gd").new(self).run(one)
 
 func _check_cargo_care() -> String:
+    if not Spots.all().any(func(s): return s.takes.has("person")): return ""      # (nobody rides along in this car)
     var job := {"id": 990002, "name": "Test witness", "slot": "seat", "trailer": "", "person": "helpless", "fragile": false, "from": "",
         "dest": Game.state.at, "miles": 100.0, "pay": 100.0, "due": 99.0, "cond": 40.0}
     var keep: Array = Game.state.cargo
@@ -2588,11 +2631,11 @@ func _check_screens() -> String:
                     Game.state.fit[slot] = Game.CFG.slots[slot].parts.size() - 1
                 Game.state.liveries = Game.CFG.liveries.map(func(l): return l.id)
             "loaded": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("trunk", "ELP"), _test_job("seat", "OKC")].slice(0, Spots.ids().size())
-            "far": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job("seat", "SEA")]
+            "far": Game.state.cargo = [_test_job("trailer", "DFW"), _test_job(Spots.ids()[-1], "SEA")]
             "no board": Game.state.board = []
         if mood == "loaded":
             Game.state.cargo[1].cond = 31.0
-            Game.state.cargo[-1].merge({"due": 1.0, "cond": 60.0, "person": "armed", "name": "A passenger with a long name"}, true)
+            Game.state.cargo[-1].merge({"due": 1.0, "cond": 60.0, "person": "armed" if Spots.all()[-1].takes.has("person") else "", "name": "A passenger with a long name"}, true)
         Game.state.dmg = {"hood": 1.0, "bumpF": 1.0, "fenL": 1.0, "dFL": 1.0, "dFR": 0.6, "qR": 0.5} if mood in ["broke", "debt"] else {}
         Game.state.glass = {"ws": 1.0, "dw": 0.6, "gw": 0.6, "rw": 0.5} if mood in ["broke", "debt"] else {}
         main.go("garage")

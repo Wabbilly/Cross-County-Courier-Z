@@ -215,6 +215,7 @@ func _chase() -> String:
                 r.push = 1.0
                 r.car_tx = 1.85
                 await t._frames(1)
+                if e.gone and tired and float(Game.car().share.speed) > 1.0: break      # (a car faster than the first one may)
                 if e.gone: return "pushing the wheel alone outruns the %s rammer (engine %d)" % ["tired" if tired else "fresh", tier + 1]
             if tier > 0: continue
             Game.buy_part("boost", 1)

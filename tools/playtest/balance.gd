@@ -54,6 +54,7 @@ func _same(run) -> void:
     for one in [run.feel, run.crowd, run.cams.cabin, run.wreck, run.raiders, run.shots, run.rockets, run.blast, run.boss.mines]:
         if one != null and one.get("rng") is RandomNumberGenerator: one.rng.seed = 5
     run.hazards.dice.seed = 5      # (who waits behind a wreck stands where these say)
+    if run.guns.ring: run.guns.ring.dice.seed = 5      # (and a gunner who turns all the way round looks where these say when nobody is near)
 
 func _prepare(sd: int) -> void:
     seed(sd)
@@ -260,6 +261,16 @@ func _bot(run) -> void:
     if run.race.state == "offer": run.race.decline()
     if run.ramp_drive.doing == "in": run.ramp_drive.skip()
     if arg.play == "idle": return
+    if arg.play == "gunner" and run.guns.partner:      # a gun that turns all the way round: at what he would shoot at himself, as fast as a hand turns it
+        var him: RunPartner = run.guns.partner
+        var at = him.pick(Game.gun_range())
+        run.aim_down = false
+        if at != null:
+            var how: Dictionary = him.him.aim_at(him._place(at), him._tall(at))
+            var to := angle_difference(run.aim.x, PI / 2.0 - deg_to_rad(how.head))
+            run.aim += Vector2(to - him.owed, float(how.up) - him.up)
+            run.aim_down = absf(to) < 0.15      # (nobody fires while he is still swinging round)
+        return
     if arg.play == "gunner" and run.guns.ring: return _on_the_ring(run)
     if arg.play == "gunner":      # in the gunner's seat: aims at the closest thing on the gun side and fires
         var tgt = run._nearest(1.0, Game.gun_range(), run.car_x + 1.1, false, true)
@@ -287,7 +298,7 @@ func _bot(run) -> void:
     _exit(run)
     if arg.play != "noshoot":
         for z in run.zs:
-            var beside: float = absf(z.x - run.car_x) + 0.1 if run.guns.ring else absf(z.x - run.car_x - 1.1)      # (a gun on a ring shoots down the middle of its own lane)
+            var beside: float = absf(z.x - run.car_x) + 0.1 if not run.guns.one_side else absf(z.x - run.car_x - 1.1)      # (a gun that turns all the way round shoots down the middle of its own lane)
             if (z.big or arg.play == "fire") and not z.has("veh") and z.z < -4.0 and z.z > -45.0 and beside < 1.6: run.fire_held = true
     if arg.play != "nobrake" and run.zs.any(func(z): return z.big and z.st in ["walk", "wait"] and z.z < -8.0 and z.z > -40.0 and absf(z.x - run.car_x) < 1.6): run.brake = 1.0
     if arg.play != "nobrake" and run.raiders.ai_brakes(): run.brake = 1.0

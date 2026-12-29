@@ -87,11 +87,13 @@ var mode := "rest"                       # "rest" nothing to shoot at, "aim" the
 var heading := 0.0                       # where the rifle has to point now, and
 var goal := 0.0                          # where it is turning to: his eyes are there first
 var elev := 0.0                          # how far up, radians. By himself he works that out from
-var target := Vector3.INF                # what he shoots at, in the car's space
+var target := Vector3.INF                # what he shoots at, in the car's space, and
+var tall := 0.0                          # how much higher he may hit it (aim_at)
 var hard := 0.0                          # a hard turn throws him: -1 to 1. He gets down and holds on
 var sway := 0.0                          # the same while he shoots on: it only leans him
 var pistol := false                      # there is nothing left for the rifle: he shoots a handgun
 var pistol_kick := 0.0
+var under := false                       # the car is going over: he gets down as deep as he can
 var still := false                       # no looking round: the trunk is open, a picture is taken
 var gloves := false
 var shades := false
@@ -282,18 +284,25 @@ func nearest(deg: float, k: int) -> float:
     var p := low_at(deg, k)
     var m := from(k, p)
     return m.x + (m.y - 1.0) / tan(-p) if p < -0.0005 else 1e3
-# what it takes to hit a place in the car's space: which way to face, how high to hold up and low, and whether he can at all, and has to get up for it
-func aim_at(p: Vector3) -> Dictionary:
+# what it takes to hit a place in the car's space: which way to face, how high to hold up and low, whether he can at all, and whether he has to get up for it (must) or down (bow)
+# tall: how much higher than p it still counts, for somebody who hangs on the car right under him: then the rifle points as low as it goes, at his head
+func aim_at(p: Vector3, tall := 0.0) -> Dictionary:
     var dx := p.x - float(C.stand[0])
     var dz := p.z - float(C.stand[1])
     var far := maxf(0.3, Vector2(dx, dz).length())
     var to := fposmod(rad_to_deg(atan2(dz, dx) - asin(clampf((_muz[0][4] as Vector3).z / far, -1.0, 1.0))), 360.0)
     var el := [0.0, 0.0]
+    var can := [false, false]
     for k in range(2):
         for i in range(4):
             var m := from(k, el[k])
             el[k] = atan2(p.y - m.y, far - m.x)
-    return {"far": far, "head": to, "up": el[0], "low": el[1], "can": el[0] > low_at(to, 0), "must": el[1] < low_at(to, 1) + 0.004}
+        var least := low_at(to, k)
+        can[k] = el[k] > least + 0.004 * k
+        if tall > 0.0 and not can[k]:
+            var m := from(k, least)
+            can[k] = m.x < far and m.y + (far - m.x) * tan(least) < p.y + tall
+    return {"far": far, "head": to, "up": el[0], "low": el[1], "can": can[0] or (tall > 0.0 and can[1]), "must": not can[1], "bow": can[1] and not can[0]}
 
 # ---------- what he does and when
 # The rule: his angle decides. The windshield and the driver are in the way of a low rifle, so ahead and over the driver he gets up. His own door and the trunk are not, so there he stays low,
@@ -309,6 +318,7 @@ func change(secs: float, here := false) -> void:
     _left = secs
     _here = here
 func changing() -> bool: return _change >= 0.0
+func changed() -> void: _change = -1.0
 func shot(kick := 1.0) -> void:
     _kick = 0.016 * kick
     _flash = 0.045
@@ -322,6 +332,10 @@ func _think(dt: float) -> void:
     _w.pull = 0.4 * sway
     _quick = 0.15
     _up_t -= dt
+    if under:
+        _w.merge({"h": 0.0, "d": 1.0, "c": 1.0, "g": 0.0, "el": 0.0, "look": 0.0, "nod": 12.0}, true)
+        _change = -1.0
+        return
     if pistol and (mode != "rest" or _side.x > 0.5):      # he stands up for it, whichever way he shoots
         _w.merge({"h": 1.0, "d": 0.0, "c": 0.0, "g": 0.0, "el": elev}, true)
         if mode == "aim" and target != Vector3.INF: _w.el = aim_at(target).up
@@ -344,16 +358,19 @@ func _think(dt: float) -> void:
         return
     if absf(hard) > 0.05 and not still:
         _w.merge({"h": 0.0, "d": 0.0, "c": 1.0, "g": 1.0, "el": 0.0, "look": -28.0 * hard, "nod": 0.0, "pull": hard}, true)
+        _looks = false      # (and he stays down for a while)
+        _rest_t = maxf(_rest_t, 1.2)
         return
     if mode == "aim" and not still:
         _calm = CALM
         _w.merge({"d": 0.0, "c": 0.0, "g": 0.0}, true)
         _quick = 0.06
         if target != Vector3.INF:
-            var a := aim_at(target)
+            var a := aim_at(target, tall)
             var close: bool = a.far < float(C.close)
-            var up: bool = _high(a.head) or a.must or close
+            var up: bool = (_high(a.head) or a.must or close) and not (a.bow and tall > 0.0)
             if up: _up_t = 1.1 if close else 0.3
+            elif a.bow and tall > 0.0: _up_t = 0.0
             _w.h = 1.0 if up or _up_t > 0.0 else 0.0
             _w.el = lerpf(a.low, a.up, clampf(h.x, 0.0, 1.0))
         else:
@@ -416,6 +433,17 @@ func _move(dt: float) -> void:
         _left -= dt
         if ready or _change > 0.0 or _left < 1.6: _change += (1.0 - _change) * minf(1.0, dt / maxf(dt, _left + dt))      # (what getting down cost him he makes up while changing it)
         if _left <= 0.0: _change = -1.0
+
+# He is not in the car (it stands in the depot): his rifle leans against the wall behind the seats, the butt on the plate he stands on.
+func park() -> void:
+    if not ok: return
+    var lean: Array = C.park      # where the butt stands, and how far back it leans
+    var q := Quaternion(Vector3(0, 0, 1), PI / 2.0 + float(lean[1]))
+    _turn_n.rotation = Vector3.ZERO
+    _gun.transform = Transform3D(Basis(q), (lean[0] as Vector3) - Vector3(C.stand[0], C.plate, C.stand[1]) - q * Vector3(R.butt[0], R.butt[1], 0.0))
+    turn.put(float(C.frame_head))
+    _change = -1.0
+    _set_mag()
 
 func update(dt: float) -> void:
     if not ok: return
@@ -697,7 +725,7 @@ func _set_mag() -> void:
 
 # how far up the rifle has to point to hit a place in the car's space, from how high he holds it now
 func up_to(p: Vector3) -> float:
-    var a := aim_at(p)
+    var a := aim_at(p, tall)
     return maxf(lowest(turn.x), lerpf(a.low, a.up, clampf(h.x, 0.0, 1.0)))
 
 # ---------- for the rest of the game, in the car's space

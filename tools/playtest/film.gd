@@ -230,12 +230,12 @@ func _arms(i: int) -> void:
         if arm_was.has(a.s): arm_jump.append([((a.el - a.wrist) as Vector3).distance_to(arm_was[a.s]), a.s, i, run.aim])
         arm_was[a.s] = a.el - a.wrist
 
-func _turn(t: Dictionary) -> void:      # a gun on a ring, a step nearer to it
+func _turn(t: Dictionary) -> void:      # a gun that turns all the way round, a step nearer to it
     run.guns.aim_toward(run.guns.aim_at(run.bend.point(run.guns._mid(t))), 0.1, 0.05)
 
 func _track() -> void:
-    if run.guns.ring:
-        var t = run.guns.ring.pick(30.0)
+    if not run.guns.one_side:
+        var t = run.guns.pick(30.0)
         run.aim_down = t != null and run.guns.aim_off(run.guns.aim_at(run.bend.point(run.guns._mid(t)))) < 0.15
         if t != null: _turn(t)
         return
@@ -488,9 +488,9 @@ func _hands(i: int) -> void:
         "push": run.push = 1.0 if i > 30 and i < 90 else 0.0
         "shoulder": run.car_tx = 8.0 if i > 10 else 1.85
         "gunner", "bend_gunner":
-            var t = run.guns.ring.pick(40.0) if run.guns.ring else run._nearest(1.0, 40.0, run.car_x + 1.1, false, true)
+            var t = run.guns.pick(40.0)
             run.aim_down = t != null and i > 30
-            if t != null and run.guns.ring: _turn(t)
+            if t != null and not run.guns.one_side: _turn(t)
             elif t != null: run.aim.x = lerpf(run.aim.x, clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x + run.bend.at(t.z).x - run.car_x - 1.12)), -1.3, 1.5), 0.2)
         "exit_take": if not run.exits.next.is_empty() and run.exits.metre() > float(run.exits.next.from) + 50.0: run.car_tx = 12.0      # steers into the lane and stays
         "exit_stop", "exit_pass", "exit_low": if run.over == "" and run.exits.metre() < float(run.exits.depots[0].at) - 101.0: run.car_tx = 1.85
@@ -555,10 +555,10 @@ func _hands(i: int) -> void:
         "shoot", "shoot_hot", "shoot_miss", "shoot_drive":
             for z in run.zs:
                 if z.st == "walk": z.z = minf(z.z, 6.0)
-            var t = run.guns.ring.pick(30.0) if run.guns.ring else run._nearest(1.0, 30.0, run.car_x + 1.1, false, true)
+            var t = run.guns.pick(30.0)
             run.aim_down = i > 40 and (t != null or scene != "shoot")
             if scene == "shoot_hot": run.heat = maxf(run.heat, Game.belt() * 0.75) if i == 41 else run.heat
-            if t != null and run.guns.ring: _turn(t)
+            if t != null and not run.guns.one_side: _turn(t)
             elif t != null and scene in ["shoot", "shoot_hot"]: run.aim = run.aim.lerp(Vector2(clampf(atan2(-(t.z + run.carriage.position.x), maxf(0.02, t.x + run.bend.at(t.z).x - run.car_x - 1.12)), -1.3, 1.5), -0.02), 0.12)
             if scene == "shoot_miss": run.aim = Vector2(0.3 * sin(i * 0.03), -0.12)
             if scene == "shoot_drive": run.fire_held = i > 20
@@ -597,7 +597,7 @@ func _hands(i: int) -> void:
                             run.car_tx = run.LANES[lies.open[0]]
                             if run.mode != "gun": run._swap_seat()
                             var d: Vector3 = run.bend.point(lies.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
-                            if run.guns.ring: run.aim = run.guns.aim_at(run.bend.point(lies.drums.position + Vector3(0, 0.8, 0)))
+                            if not run.guns.one_side: run.aim = run.guns.aim_at(run.bend.point(lies.drums.position + Vector3(0, 0.8, 0)))
                             else: run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
                         run.fire_held = lies.drums.position.z > -44.0
                     else: run.fire_held = false
@@ -609,7 +609,7 @@ func _hands(i: int) -> void:
                 if scene == "roadblock_gun":
                     if run.mode != "gun": run._swap_seat()
                     var d: Vector3 = run.bend.point(b.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
-                    if run.guns.ring: run.aim = run.guns.aim_at(run.bend.point(b.drums.position + Vector3(0, 0.8, 0)))
+                    if not run.guns.one_side: run.aim = run.guns.aim_at(run.bend.point(b.drums.position + Vector3(0, 0.8, 0)))
                     else: run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
                 run.fire_held = b.drums != null and b.drums.position.z > -44.0
             else: run.fire_held = false

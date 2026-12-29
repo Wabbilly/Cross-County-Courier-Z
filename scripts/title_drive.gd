@@ -38,6 +38,9 @@ func _ready() -> void:
     rig.whole = Game.car().zones.keys()
     rig.apply(best())
     rig.nose_out = int(rig.look.headgun) > 0
+    if int(rig.look.get("nose", 0)) == 1 and on.has("pop"):      # headlights that pop up: they are on, so they are up, and shine from there
+        on = on.merged(on.pop, true)
+        for id in ["Headlamp_L", "Headlamp_R"]: rig.open_part(id, true)
     crowd.rng.seed = int(T.dead)      # the two reaching for it are plainly dead: green, both arms on
     crowd.mat.set_shader_parameter("looks", crowd._roll_looks())
     _dust()

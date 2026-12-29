@@ -42,7 +42,6 @@ const CAR := {
         "under": {"Under_Front": ["bumpF"], "Nose_Beaten": ["bumpF"], "Under_Rear": ["bumpR"], "Under_Tail": ["lid"], "Under_Fender_FL": ["fenL"], "Under_Fender_FR": ["fenR"]},
         "over": {"Nose_Bars": ["bumpF"], "Nose_Lamp": ["bumpF"], "Fender_Back_L": ["fenL"], "Fender_Back_R": ["fenR"]},
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "Tailgate_Skin", "Door_", "Fender_F", "Bed_Side_", "Hood_T", "Wheel_", "Front_", "RingFloor", "Ring_T"],
-        "cabin_loose": false,
         "grime": ["Plate_", "Front_", "Ring_T", "Win_T", "Bumper_Rear"],
         "nose": ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"],
         "cabin_hides": ["Crew_Driver_Upper", "Crew_Gunner", "Glass_", "Crack_ws", "Crack_rw", "Crack_dp", "Ring", "Gun_", "Bumper_Rear", "TowHitch", "Tailgate", "Bed_", "Seat_Gunner_Track", "Plate_", "Fuel_", "FrontSeat_", "BackSeat_",

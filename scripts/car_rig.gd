@@ -86,7 +86,7 @@ func _ready() -> void:
     for id in car.parts.put:
         if part(id): part(id).position = car.parts.put[id]
     if close_up: CarWear.dress(self)
-    crew = CrewRig.new()
+    crew = CrewPartner.new() if String(car.gun.kind) == "partner" else CrewRig.new()
     if not crew.setup(self, part):
         push_warning("the car model has no crew rig; the crew will not be animated")
     apply()
@@ -113,7 +113,7 @@ func _layers(n: Node, path: Array) -> void:
         if path.any(func(id): return P.cross.any(func(p): return id.begins_with(p))): n.layers |= ON_CROSS
         for id in P.gun_hides:
             if not path.any(func(q): return (String(q).begins_with("Cabin_") and not (id == "seat" and String(q) == "Cabin_Detail")) or (P.far_side + P.gun_hides[id]).any(func(p): return String(q).begins_with(p))): n.layers |= ON_SHOULDER if id == "shoulder" else ON_SEAT
-    if String(n.name).begins_with("Cabin_"): n.visible = bool(car.parts.cabin_loose) or not close_up or not LOOSE.any(func(p): return String(n.name).begins_with(p))      # (exported hidden; in the garage it is seen through the windows)
+    if String(n.name).begins_with("Cabin_"): n.visible = not close_up or not LOOSE.any(func(p): return String(n.name).begins_with(p))      # (exported hidden; in the garage it is seen through the windows, without what only shows from the driver's seat)
     for c in n.get_children():
         _layers(c, path)
 
@@ -239,6 +239,24 @@ func apply(new_look: Dictionary = {}) -> void:
     shown_dmg = {}
     show_damage(null)
 
+# What only some cars have, by lists in their file ("parts" and "under"): a nose that comes in two kinds, a part that is there as soon as anything is in a slot, and what shows behind a panel that is gone.
+func _own_parts() -> void:
+    var P: Dictionary = car.parts
+    if P.has("noses"):
+        for id in by_name:
+            if not String(id).ends_with(P.noses) and not by_name.has(String(id) + String(P.noses)): continue
+            if _other_nose(id) or not P.tiers.keys().any(func(pre): return String(id).begins_with(pre)):      # (which front end shows is settled before)
+                for n in by_name[id]: n.visible = not _other_nose(id)
+    for id in P.get("with", {}):
+        for n in all(id): n.visible = int(look.get(P["with"][id], 0)) > 0 and (n.visible or not P.under.has(id))
+
+# A part of the nose it does not wear now? X_Pop is the pop-up headlights' version of X ("noses" in the car's file).
+func _other_nose(id: String) -> bool:
+    var tail: String = car.parts.get("noses", "")
+    if tail == "": return false
+    var pop: bool = int(look.get("nose", 0)) == 1
+    return not pop if id.ends_with(tail) else pop and by_name.has(id + tail)
+
 func mg_tier() -> int: return clampi(int(look.get("gun", 1)), 1, 4)
 func mg_reach() -> float: return float(car.gun.tip[mg_tier()])
 
@@ -270,7 +288,6 @@ func _paint(c: Color) -> void:
 
 func _stance(s: int, roof_tier: int) -> void:
     var st := stand(s)      # radius, width, how much higher the body sits
-    var stock := stand(1)
     if body:
         body.position.y = st.z
     for id in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
@@ -278,6 +295,9 @@ func _stance(s: int, roof_tier: int) -> void:
         if w:
             if not base_y.has(id):
                 base_y[id] = w.position.y
+            var rear: bool = id.begins_with("Wheel_R")
+            st = stand(s, rear)
+            var stock := stand(1, rear)
             var k: float = st.x / stock.x
             w.scale = Vector3(k, k, st.y / stock.y)
             w.position.y = st.x
@@ -288,9 +308,10 @@ func _stance(s: int, roof_tier: int) -> void:
             n.position.y = float(car.parts.roof_signs.lift[clampi(roof_tier, 0, 4)])
 
 # How the car stands in this stance (CFG.stances): its wheels' radius and width, and how much higher or lower the body sits.
-func stand(s: int) -> Vector3:
+func stand(s: int, rear := false) -> Vector3:
     var row: Array = car.parts.stand[clampi(s, 0, car.parts.stand.size() - 1)]
-    return Vector3(row[0], row[1], row[2])
+    var i := 3 if rear and row.size() > 4 else 0      # (a car whose rear wheels are of another size says so in two more numbers)
+    return Vector3(row[i], row[i + 1], row[2])
 
 # The engine and its bay are hidden while the hood is shut: nothing can see them, so the phone skips drawing them.
 # The two big engines stand up through a hole in their hood (the shaker and the blower), so those stay.
@@ -313,6 +334,7 @@ func _off(zones: Array) -> bool: return zones.any(func(z): return gone(z) or lan
 func _behind_panels() -> void:
     for id in car.parts.under: for n in all(id): n.visible = _off(car.parts.under[id])
     for id in car.parts.over: for n in all(id): n.visible = not _off(car.parts.over[id])
+    _own_parts()
 
 # What opens in the garage: hinge, angle and speed are the Dev Tool's (the car's "lids").
 func open_part(id: String, open: bool) -> void:
@@ -435,14 +457,15 @@ func nose_muzzles(side: String) -> Array:
 
 # ---------- damage
 func _zone_pivots(zone: String) -> Array:
-    var pivot: String = car.zones[zone].pivot
-    if not car.parts.tiers.has(pivot):
-        return all(pivot)
-    var out := []      # the front end: the one that is fitted
-    var want: String = pivot + tier_name(int(look.get(car.parts.tiers[pivot], 0)))
-    for id in by_name:
-        if id == want or id.begins_with(want + "_"):
-            out.append_array(by_name[id])
+    var out := []
+    for pivot in [car.zones[zone].pivot] + car.zones[zone].get("with", []):      # (with = more that goes with it)
+        if not car.parts.tiers.has(pivot):
+            out.append_array(all(pivot))
+            continue
+        var want: String = pivot + tier_name(int(look.get(car.parts.tiers[pivot], 0)))      # the front end: the one that is fitted
+        for id in by_name:
+            if (id == want or id.begins_with(want + "_")) and not _other_nose(id):
+                out.append_array(by_name[id])
     return out
 
 func _zone_skin(zone: String) -> MeshInstance3D:
@@ -452,6 +475,7 @@ func _zone_skin(zone: String) -> MeshInstance3D:
     var id: String = def.skin
     if id.contains("%d"):
         id = id % int(look.get("engine", 1))
+    if _other_nose(id): id += String(car.parts.noses)
     return part(id) as MeshInstance3D
 
 func state_of(zone: String) -> int: return 0 if whole.has(zone) else Game.zone_state(zone)      # what is drawn of a zone

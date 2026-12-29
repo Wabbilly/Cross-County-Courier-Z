@@ -9,7 +9,7 @@ const CAR := {
     "ready": true,                # false while it is being built: only the tests drive it, no player gets to see it
     "had": {"how": "start"},      # how it becomes yours: "start" (everybody has it), "cash" with a "price", or "store" with the App Store's "product"
     # its colours: paint = the one it comes in, {"name", "color"} ({} = the first of CFG.paints; every paint you own goes on every car, and who has this car owns the paint of that name as well);
-    #   comes = stripes of its own that it comes with, on from the start: [{"id", "name", "colors"}] (the first one is on a new one); liveries = those of CFG.liveries its model has the stripes and signs for
+    #   comes = stripes of its own that it comes with, yours from the start: [{"id", "name", "colors"}], or "like" and "stripe" as in CFG.liveries (the first one is on a new one, unless it says "off"); liveries = those of CFG.liveries its model has the stripes and signs for
     "paint": {}, "comes": [], "liveries": ["Stripes", "Bumblebee", "Taxi", "Police", "Surfline", "Nightrider", "Midnight", "Sunburst"],
 
     # ---------- pros and cons (scripts/game.gd, "derived numbers"). Each is a share of what the first car would have with the same parts on it, so here they are all 1
@@ -47,7 +47,6 @@ const CAR := {
         # Only the big outside shapes cast shadows; small parts would cost a draw call each per shadow pass for nothing you can see.
         # ("Body", the sixteen pieces inside the shell, is left out on purpose: the shell throws the same shadow, and it cost 32 draw calls.)
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "Wheel_", "Front_", "Roof_T"],
-        "cabin_loose": true,      # in the garage the shutters, cracks and splinters of its cockpit are drawn at all times, whatever is on the car. A fault (found Dec 28, 2026), left as it is until Billy says so: false takes them away
         "grime": ["Plate_", "Front_", "Roof_T", "Win_T", "Bumper_Rear"],      # what gets dirty besides the paint: everything bolted on the outside (scripts/car_wear.gd)
         # who sees what (the layers in CarRig): from the bumper camera only these
         "nose": ["Front_", "HeadlightGun_", "Flash_HeadlightGun_"],

@@ -5,7 +5,7 @@ extends RefCounted
 # Everything else in the save is yours and not a car's: the cash, the day, the town, what is on board, the boards, the paints, liveries and exclusives you own, the gates, the hints, the settings.
 # Selling cars is in scripts/car_shop.gd, the page to change them in garage_cars.gd, and what becomes of a load that does not fit in car_change.gd and waiting.gd.
 
-const ITS := ["health", "gas", "ammo", "rockets", "owned", "fit", "stance", "paint", "livery", "extras_on", "dmg", "glass", "holed", "pin"]      # what every car has for itself
+const ITS := ["health", "gas", "ammo", "rockets", "owned", "fit", "stance", "paint", "livery", "nose", "extras_on", "dmg", "glass", "holed", "pin"]      # what every car has for itself
 const CREW := ["handgun", "gloves", "shades"]      # slots of the two who sit in it: bought and worn once, whatever they drive
 
 static func driven() -> String: return String(Game.state.car)
@@ -15,7 +15,7 @@ static func ids() -> Array: return Cars.ids().filter(has)      # the ones you ow
 # A new one: whole, full, and nothing on it but what it comes with.
 static func stock(id: String) -> Dictionary:
     var its := {"health": 0.0, "gas": 0.0, "ammo": 0.0, "rockets": 0, "owned": {}, "fit": {}, "stance": 1, "paint": 0 if Cars.of(id).paint.is_empty() else -1,
-        "livery": "" if Cars.of(id).comes.is_empty() else String(Cars.of(id).comes[0].id), "extras_on": [], "dmg": {}, "glass": {}, "holed": false, "pin": {}}
+        "livery": "" if Cars.of(id).comes.is_empty() or Cars.of(id).comes[0].get("off", false) else String(Cars.of(id).comes[0].id), "nose": 0, "extras_on": [], "dmg": {}, "glass": {}, "holed": false, "pin": {}}
     for slot in Cars.slots(Cars.of(id)):
         its.owned[slot] = [0]
         its.fit[slot] = 0

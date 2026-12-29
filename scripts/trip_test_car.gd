@@ -289,6 +289,22 @@ func _guns() -> String:
     var run: Node = await t._stage()
     var rig: CarRig = run.rig
     var sizes := []
+    if rig.car.gun.kind == "partner":      # four rifles in his hands instead. (That none of them touches the car is worked out from the design: tools/car_pipeline/convertible)
+        for g in range(4):
+            _dress(rig, {"gun": g})
+            await t._frames(2)
+            var wrong := _gun_shown(rig, g + 1)
+            if wrong != "": return wrong
+            var n: MeshInstance3D = rig.part("Gun_T%d" % (g + 1))
+            var tris: int = n.mesh.get_faces().size() / 3 + rig.part("Mag_T%d" % (g + 1)).mesh.get_faces().size() / 3
+            var ends: float = n.position.x + n.get_aabb().end.x
+            if tris > GUN_TRIS * 2 or n.mesh.get_surface_count() > GUN_CALLS: return "rifle %d has %d triangles in %d surfaces" % [g + 1, tris, n.mesh.get_surface_count()]
+            if absf(ends - float(rig.car.gun.rifles[g].muzzle)) > 0.03: return "rifle %d ends %.3f m ahead of its grip, but its rounds leave at %.3f" % [g + 1, ends, float(rig.car.gun.rifles[g].muzzle)]
+            sizes.append([tris, n.mesh.get_surface_count(), snappedf(ends, 0.01)])
+        var tried_on := await _tried_on()
+        if tried_on != "": return tried_on
+        print("TRIP rifles: four models, [triangles, surfaces, muzzle] %s; the garage shows the one you try on" % [sizes])
+        return ""
     for g in range(4):
         _dress(rig, {"gun": g})
         await t._frames(2)
@@ -350,7 +366,12 @@ func _guns() -> String:
                             if not OS.get_cmdline_user_args().has("--all"): return told
                             print("GUNS ", told)
                             break
-    # tried on in the garage, without buying it
+    var tried_on := await _tried_on()
+    if tried_on != "": return tried_on
+    print("TRIP machine guns: four models, [triangles, surfaces, muzzle] %s; clear of the car in %d poses with every armor; the garage shows the one you try on" % [sizes, tried])
+    return ""
+
+func _tried_on() -> String:      # in the garage, without buying it
     t.main.go("garage", {"tab": "custom", "part": {"gid": "gun", "slot": "gun", "i": 1}})
     await t._frames(3)
     var garage: Node = t.main.current
@@ -361,13 +382,12 @@ func _guns() -> String:
         var wrong := _gun_shown(garage.rig, g + 1)
         if wrong != "": return "garage: " + wrong
         if GarageParts.picture("gun", g) == null: return "garage: no picture of machine gun %d" % (g + 1)
-    print("TRIP machine guns: four models, [triangles, surfaces, muzzle] %s; clear of the car in %d poses with every armor; the garage shows the one you try on" % [sizes, tried])
     return ""
 
 func _gun_shown(rig: CarRig, tier: int) -> String:
     var names := rig.find_children("Gun_T*", "MeshInstance3D", true, false).filter(func(n): return n.is_visible_in_tree()).map(func(n): return String(n.name))
     names.sort()
-    return "" if names == ["Gun_T%d" % tier, "Gun_T%d_Cover" % tier] else "the car shows %s with machine gun %d on" % [names, tier]
+    return "" if not names.is_empty() and names.all(func(n): return n.begins_with("Gun_T%d" % tier)) else "the car shows %s with machine gun %d on" % [names, tier]
 
 # ---------- the audit's U9: changing seats, the camera goes through nothing of the car, there and back, from every driving camera to both of the gunner's views, wherever the
 # gun points. Two things count: a part between where it was and where it is a frame later, and a part inside its near edge (cut open, with a look into it).

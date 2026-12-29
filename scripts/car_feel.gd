@@ -180,8 +180,9 @@ func tick(dt: float, v: float, braking: float) -> void:
     # ----- the body
     var pull: float = run.bend.curve * v * v * float(F.bend)      # held in a bend it leans out of it all the way round
     var bump := (noise.get_noise_1d(clock * 9.0) * float(F.bump.road) + (noise.get_noise_1d(clock * 23.0 + 50.0) * float(F.bump.shoulder) if off else 0.0)) * fast
+    var lean: float = float(run.rig.car.get("feel", {}).get("lean", 1.0))      # (a car of its own kind may lean more or less than the first one)
     for i in range(2):      # two small steps: stiff springs stay calm at 30 frames a second
-        _spring(roll, clampf(-(side_g + pull) * float(F.roll), -float(F.roll_max), float(F.roll_max)), float(F.stiff), float(F.damp), dt / 2.0)
+        _spring(roll, clampf(-(side_g + pull) * float(F.roll), -float(F.roll_max), float(F.roll_max)) * lean, float(F.stiff), float(F.damp), dt / 2.0)
         _spring(pitch, clampf(along_g * float(F.pitch), -float(F.pitch_max), float(F.pitch_max)), float(F.stiff), float(F.damp), dt / 2.0)
         _spring(heave, bump, float(F.stiff) * 1.6, float(F.damp), dt / 2.0)
     var body: Node3D = run.rig.body

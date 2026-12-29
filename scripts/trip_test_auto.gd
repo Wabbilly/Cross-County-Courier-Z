@@ -52,7 +52,7 @@ func _rule() -> String:
         t._open_gates()
         Game.refresh_board()
         if i % 5 == 4: Game.state.board = Game.state.board.filter(func(j): return not Early.easy(j))
-        var easy: Array = Game.state.board.filter(func(j): return Early.easy(j) and Game.job_reach(j).ok)
+        var easy: Array = Game.state.board.filter(func(j): return Early.easy(j) and Boards.fits(j))      # (some are only for another car of yours)
         var before := JSON.stringify(Game.state)
         var got := AutoPick.picks()
         if JSON.stringify(Game.state) != before: return "asking what it would pick changes the car"
@@ -66,7 +66,7 @@ func _rule() -> String:
             for j in got: pay += float(j.pay)
             if pay < best: return "$%d picked, one easy load alone pays $%d" % [int(pay), int(best)]
         else:
-            var can: Array = Game.state.board.filter(func(j): return Spots.of(j) != "trailer" and Game.job_reach(j).ok)
+            var can: Array = Game.state.board.filter(func(j): return Spots.of(j) != "trailer" and Boards.fits(j))
             if can.is_empty() != got.is_empty() or got.size() > 1: return "%d picked of %d without an easy one" % [got.size(), can.size()]
             if got.is_empty(): continue
             count["none easy"] += 1

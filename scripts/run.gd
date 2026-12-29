@@ -139,6 +139,7 @@ func _ready() -> void:
         trailer.setup(self)
     guns.setup(self)
     cams.setup(self)
+    if String(rig.car.gun.kind) == "partner": gunview = RunGunViewPartner.new()
     gunview.setup(self)
     feel = CarFeel.new()
     add_child(feel)
@@ -924,7 +925,7 @@ func _camera(k: float) -> void:
     if view >= leaves: cam.cull_mask = CarRig.SEEN[seen]
     elif cabin: cam.cull_mask = CarRig.SEEN["cross" if view > 0.0 else "cabin"]
     cam.position = gunview.way(chase_pos, eye[0], view, cabin)
-    if guns.ring and view > 0.0: gunview.face(cam, chase_look, eye[1], view)
+    if not guns.one_side and view > 0.0: gunview.face(cam, chase_look, eye[1], view)
     else: cam.look_at(chase_look.lerp(eye[0] + (eye[1] as Vector3) * 20.0, view))
     cam.fov = lerpf(cams.fov(), float(eye[2]), view)
     cam.near = float(gunview.now().near) if view >= 0.98 else (float(cv.near) if view < 0.002 else float(rig.car.gunner.way.near))      # each view as far out as it allows, so that far things do not flicker (CFG.run.cams). In the seat the roof is right over your eyes, and so is the window frame on the way there

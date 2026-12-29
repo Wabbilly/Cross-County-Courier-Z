@@ -43,6 +43,7 @@ func _take(id: String, folder: String) -> void:
         view.add_child(d)
     var rig := CarRig.new()
     rig.car = Cars.of(id)
+    rig.close_up = true      # (as in the garage: without what only the driver sees through his windshield)
     var its := MyCars.stock(id)
     MyCars.as_if(id, its, func(): view.add_child(rig))
     for who in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]: if rig.part(who): rig.part(who).visible = false

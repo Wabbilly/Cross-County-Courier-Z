@@ -14,7 +14,8 @@ const NEAR := 28.0           # nobody this close: time to change a magazine that
 const LANE := 0.1            # shooting ahead for you, the rifle has to be this close to straight ahead
 
 var run: Node
-var guns: RunGuns
+var guns: RunGuns:           # (asked of the run and not kept: they would hold on to each other for ever)
+    get: return run.guns
 var crew: CrewPartner
 var him: PartnerRig
 var G: Dictionary
@@ -31,28 +32,21 @@ var quiet := 0.0             # seconds since the last round
 var changing := false
 
 func setup(g: RunGuns) -> void:
-    guns = g
     run = g.run
     crew = run.rig.crew
     him = crew.him
-    G = run.rig.car.gun
+    G = g.G
     stand = Vector2(float(G.stand[0]), float(G.stand[1]))
-    _wears()
-
-# What he has to lift the rifle over: what is fitted, what is torn off, and a trailer.
-func _wears() -> void:
-    var look: Dictionary = run.rig.look.duplicate()
-    look.tow = 0 if run.trailer == null else (1 if run.trailer.look.model == "flatbed" else 2)
-    var torn := []
-    for z in ["lid", "hood"]: if Game.zone_torn(z): torn.append(z)
-    crew.wears(look, torn)
+    crew.wears()
 
 func tick(dt: float, firing: bool) -> void:
     var dry: bool = float(Game.state.ammo) <= 0.0
     quiet += dt
-    _wears()
+    crew.towing = 0 if run.trailer == null else (1 if run.trailer.look.model == "flatbed" else 2)
+    crew.wears()
     _magazine(dt)
     him.pistol = dry and run.over == ""
+    him.under = run.over == "wreck"
     crew.busy = false
     if run.mode == "gun": _in_your_hands(dt, firing, dry)
     else: _by_himself(dt, firing, dry)
@@ -69,6 +63,9 @@ func _magazine(dt: float) -> void:
         if run.cool <= 0.0:
             run.heat = 0.0
             changing = false
+    elif changing:      # (something else ended it)
+        changing = false
+        him.changed()
     elif run.heat >= Game.belt() * 0.5 and quiet > float(G.idle_change) and tgt == null and float(Game.state.ammo) > Game.belt() - run.heat and run.over == "" and not _anybody(NEAR):
         run.cool = float(Game.CFG.gun_cooldown)      # half empty and nobody near: now, and not in the middle of it
 
@@ -85,25 +82,39 @@ func aim_from() -> Vector3:
     var at := him.sight()
     return Vector3(run.car_x + at.z, at.y + run.rig.body.position.y, -at.x)
 
+# What run.aim has to be to hit something, given where you see it. The rifle goes round with him, so where a round starts from changes with the way it points.
+func aim_to(at: Vector3) -> Vector2:
+    var how := him.aim_at(Vector3(-at.z, at.y - run.rig.body.position.y, at.x - run.car_x))
+    return Vector2(wrapf(PI / 2.0 - deg_to_rad(float(how.head)), -PI, PI), clampf(float(how.up), float(G.tilt[0]), float(G.tilt[1])))
+
+# Where he stands, and about how high his rifle is when he is up: what the boss's cover is measured from.
+func stands() -> Vector3: return Vector3(run.car_x + stand.y, float(G.high), -stand.x)
+
+func dir() -> Vector3: return Vector3(sin(heading), 0.0, -cos(heading))      # which way he points it, on the straight road of the rules
+
 func brass() -> Vector3: return run.rig.body.global_transform * him.brass().origin      # where the case flies out
 
 func muzzle() -> Vector3: return crew.muzzle("gunner") if him.pistol_out() else crew.mg_tip()
 
 # ---------- you have the rifle
+func by_hand(rel: Vector2) -> void:      # how far your finger went, in radians: + = to the right, + = down
+    run.aim = Vector2(wrapf(run.aim.x - rel.x, -PI, PI), clampf(run.aim.y - rel.y, float(G.tilt[0]), float(G.tilt[1])))
+
 func _in_your_hands(dt: float, firing: bool, dry: bool) -> void:
     if not yours:      # you take it over where he is looking
-        run.aim = Vector2(PI / 2.0 - heading, 0.0)
+        run.aim = Vector2(wrapf(PI / 2.0 - heading, -PI, PI), 0.0)
         left_at = run.aim
         owed = 0.0
         up = 0.0
         tgt = null
-    owed = clampf(owed + run.aim.x - left_at.x, -LEAD, LEAD)
+    owed = clampf(owed + angle_difference(left_at.x, run.aim.x), -LEAD, LEAD)
     var most := float(G.turns[1]) * dt
     var step := clampf(owed, -most, most)
     owed -= step
-    run.aim.x = left_at.x + step
+    run.aim.x = wrapf(left_at.x + step, -PI, PI)
     heading = wrapf(PI / 2.0 - run.aim.x, -PI, PI)
-    up = clampf(up + run.aim.y - left_at.y, float(G.tilt[0]), float(G.tilt[1]))
+    var drag: float = run.aim.y - left_at.y
+    up = clampf(up + drag, float(G.tilt[0]), float(G.tilt[1])) if drag >= 0.0 or up + drag > lift - 0.05 else maxf(float(G.tilt[0]), minf(up, lift - 0.05))      # (pushing down on what is in the way does not add up)
     # over the windshield, the driver and what is bolted on, the rifle comes up by itself, and your view with it
     var deg := rad_to_deg(heading)
     var least := him.low_at(deg, 0)
@@ -117,60 +128,24 @@ func _in_your_hands(dt: float, firing: bool, dry: bool) -> void:
     him.goal = deg
     him.elev = run.aim.y
     crew.busy = true
-    if dry: return _your_handgun(firing)
-    if (run.aim_down or firing) and guns.mg_ready():
-        run._mg_shot()
+    if dry:
+        if him.pistol_ready(): guns.handgun_by_hand(aim_from(), guns.aim_dir())
+    elif (run.aim_down or firing) and guns.mg_ready():
         quiet = 0.0
-        _round(aim_from(), guns.aim_dir())
-
-# One round along the line you look down.
-func _round(from: Vector3, dir: Vector3) -> void:
-    var hit = null
-    var best := Game.gun_range()
-    for z in run.zs:
-        var c: Vector3 = run.bend.point(guns._mid(z))      # you aim at what you see
-        var along := (c - from).dot(dir)
-        if along > 0.0 and along < best and (from + dir * along).distance_to(c) < z.r + RunGuns.HIT_WIDE:
-            best = along
-            hit = z
-    if hit == null and dir.y < -0.01: best = minf(best, from.y / -dir.y)      # into the road
-    var wall: float = run.hazards.stops(from, dir, best, true) if hit == null else best      # or into a wreck
-    var end := from + dir * wall
-    run._tracer(muzzle().move_toward(end, 0.1), end, guns.look_color(), true, guns.look_wide())
-    run.shots.landed(end, hit if wall >= best else RunGuns.METAL)
-    if hit != null: run.shots.strike(hit, Game.gun_damage(), from)
-
-func _your_handgun(firing: bool) -> void:
-    var g: Dictionary = Game.CFG.gunner_handgun
-    if not (run.aim_down or firing) or guns.gun_t > 0.0 or run.over != "" or not him.pistol_ready(): return
-    guns.gun_t = 1.0 / float(g.rate)
-    var from := aim_from()
-    var dir := guns.aim_dir()
-    var hit = null
-    var best := float(g.range)
-    for z in run.zs:
-        var c: Vector3 = run.bend.point(guns._mid(z))
-        var along := (c - from).dot(dir)
-        if along > 0.0 and along < best and (from + dir * along).distance_to(c) < z.r + 0.5:
-            best = along
-            hit = z
-    crew.shot("gunner")
-    run._tracer(muzzle(), from + dir * best, Color("fff3c4"), true)
-    Sfx.play("pistol", 0.08)
-    if hit != null: run._damage(hit, float(g.damage))
+        guns.round_by_hand(aim_from(), guns.aim_dir())
 
 # ---------- he has it
 func _by_himself(dt: float, firing: bool, dry: bool) -> void:
     if yours: heading = wrapf(PI / 2.0 - run.aim.x, -PI, PI)
     var on: bool = run.over == ""
-    # without headlight guns FIRE takes him for what is ahead. With them fitted they have the front, and he is free to look everywhere
+    # without headlight guns FIRE takes him for what is ahead. With them fitted they have the front, and he is free to look everywhere: he joins in when he finds nobody
     var front: bool = firing and not guns.has_nose() and not dry and on
     pick_t -= dt
     if front or not on or (tgt != null and (tgt.st in ["dead", "wait"] or not run.zs.has(tgt))): tgt = null
     if on and not front and (tgt == null or pick_t <= 0.0):
         pick_t = PICK
-        tgt = _pick(float(Game.CFG.gunner_handgun.range) if dry else Game.gun_range() * float(run.R.ai_gunner_reach))
-    if front: return _ahead(dt)
+        tgt = pick(float(Game.CFG.gunner_handgun.range) if dry else Game.gun_range() * float(run.R.ai_gunner_reach))
+    if front or (firing and on and not dry and tgt == null): return _ahead(dt)
     if tgt == null:
         him.mode = "rest"
         heading = deg_to_rad(round_deg(him.turn.x))
@@ -178,17 +153,11 @@ func _by_himself(dt: float, firing: bool, dry: bool) -> void:
         him.goal = him.heading
         return
     var p := _place(tgt)
+    him.tall = _tall(tgt)
     var want := _turn_to(p, dt)
     var far := Vector2(p.x - stand.x, p.z - stand.y).length()
     if absf(angle_difference(heading, want)) > 0.03 + atan2(float(tgt.r), far) or not _up_on_it(p): return
-    if dry:
-        if guns.gun_t > 0.0 or not him.pistol_ready(): return
-        guns.gun_t = 1.0 / float(Game.CFG.gunner_handgun.rate)
-        crew.shot("gunner")
-        run._tracer(crew.muzzle("gunner"), run.bend.point(guns._mid(tgt)), Color("fff3c4"), true)
-        Sfx.play("pistol", 0.08)
-        if randf() < float(Game.CFG.gunner_handgun.hit_chance) + Game.aim_bonus(): run._damage(tgt, float(Game.CFG.gunner_handgun.damage))
-        return
+    if dry: return guns.handgun_by_himself(tgt)
     if not guns.mg_ready(): return
     var from := aim_from()
     run._mg_shot()
@@ -219,7 +188,7 @@ func _up_on_it(p: Vector3) -> bool:
     return him.c.x < 0.12 and him.d.x < 0.12 and (him.pistol or absf(him.pitch - him.up_to(p)) < 0.06)
 
 # Who he shoots at: the nearest, one that hangs on the car or the trailer before the others, and rather one he does not have to turn round for. Only what the rifle can point at.
-func _pick(reach: float):
+func pick(reach: float):
     var list := []
     for z in run.zs:
         if z.st in ["wait", "dead"] or z.get("idle", false): continue
@@ -228,12 +197,15 @@ func _pick(reach: float):
         var d := Vector2(p.x - stand.x, p.z - stand.y)
         if d.length() > reach: continue
         var like: float = d.length() + PER_TURN * absf(angle_difference(heading, atan2(d.y, d.x)))
-        if z.st in ["grab", "grabT"]: like -= float(run.R.grabber_first)
+        if z.st in ["grab", "grabT"] or z.has("board"): like -= float(run.R.grabber_first)
         if z == tgt: like -= KEEP
         list.append([like, z, p])
     list.sort_custom(func(a, b): return a[0] < b[0])
-    for i in range(mini(6, list.size())): if him.aim_at(list[i][2]).can: return list[i][1]
+    for i in range(mini(6, list.size())): if him.aim_at(list[i][2], _tall(list[i][1])).can: return list[i][1]
     return null
+
+func _tall(z: Dictionary) -> float:      # who hangs on the car gets it in the head, and a raider on the trunk lies right at his feet
+    return 1.2 if z.has("board") else (0.45 if z.st in ["grab", "grabT"] else 0.0)
 
 # FIRE from the driver's seat: he turns to the front and shoots at what is in the lane.
 func _ahead(dt: float) -> void:
@@ -249,6 +221,7 @@ func _ahead(dt: float) -> void:
             best = d
             hit = z
     var p := _place(hit) if hit != null else Vector3(36.0, 0.9, 0.0)
+    him.tall = 0.0
     var want := _turn_to(p, dt)
     if absf(angle_difference(heading, want)) > LANE or not _up_on_it(p) or not guns.mg_ready(): return
     run._mg_shot()

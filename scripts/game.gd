@@ -156,6 +156,13 @@ var CFG := {
             {"name": "Stock tank", "cost": 0, "gallons": 20.0},
             {"name": "Bigger tank with racing cap", "cost": 300, "gallons": 26.0},
             {"name": "Fuel cell", "cost": 1150, "gallons": 32.0}]},
+        # only on a car that lists it ("only" in its file). bend = the share of a bend's push that is left
+        "wing": {"name": "Wing", "short": "Wing", "what": "Holds the tail down: a bend pushes you out less, and you change lanes quicker.", "parts": [
+            {"name": "No wing", "cost": 0, "steer": 1.0, "bend": 1.0},
+            {"name": "Road sign", "cost": 120, "steer": 1.04, "bend": 0.85},
+            {"name": "Brushed steel", "cost": 300, "steer": 1.08, "bend": 0.75},
+            {"name": "Riveted plate", "cost": 850, "steer": 1.12, "bend": 0.65},
+            {"name": "Twin blades", "cost": 2000, "steer": 1.16, "bend": 0.55}]},
         "handgun": {"name": "Driver's handgun", "short": "Handgun", "what": "The driver shoots small ones on his side by himself.", "parts": [
             {"name": "None", "cost": 0, "on": false}, {"name": "Handgun", "cost": 150, "on": true}]},
         "gloves": {"name": "Driving gloves", "short": "Gloves", "what": "Sharper steering and harder shakes.", "parts": [
@@ -850,7 +857,10 @@ func hit_size() -> float:
 
 func gun_range() -> float: return float(part("sight").range)
 func gun_hit() -> float: return minf(0.99, float(part("sight").hit) + float(part("shades").aim))
-func belt() -> float: return float(part("belt").capacity) * float(car().share.belt)
+func belt() -> float: return belt_of(fitted("belt"))
+func belt_of(i: int) -> float:      # rounds before a pause, with this part of the belt slot
+    var mags: Array = car().gun.get("rounds", [])      # (a rifle with magazines has round numbers of its own)
+    return float(CFG.slots.belt.parts[i].capacity) * float(car().share.belt) if mags.is_empty() else float(mags[i])
 func aim_bonus() -> float: return float(part("shades").aim)
 func slot_job(slot: String):      # the load in a cargo spot (scripts/spots.gd), or null
     for j in state.cargo:
@@ -1205,6 +1215,7 @@ func look() -> Dictionary:
 func own_look() -> Dictionary:      # the slots only this car has
     var out := {}
     for slot in car().only: out[slot] = fitted(slot)
+    if car().parts.has("noses"): out.nose = int(state.nose)      # which headlights
     return out
 
 # ---------- damage: where hits land and what shows (a proposal, see the overview)
@@ -1775,7 +1786,7 @@ func check_liveries() -> Array:
 
 # How a livery is drawn: [the stripes on the model it uses, their own colour or ""].
 func livery_look(id: String) -> Array:
-    for l in CFG.liveries:
+    for l in car().comes + CFG.liveries:
         if l.id == id and l.has("like"): return [String(l.like), String(l.stripe)]
     return [id, ""]
 
@@ -1845,6 +1856,10 @@ func set_paint(i: int) -> void:
     if paint_owned(i):
         state.paint = i
         save_game()
+
+func set_nose(i: int) -> void:
+    state.nose = i
+    save_game()
 
 func set_livery(id: String) -> void:
     if id == "" or livery_owned(id) and fits_car("livery", id):
@@ -2212,7 +2227,7 @@ func _blank_state(start: String) -> Dictionary:
         "car": Cars.FIRST, "parked": {},      # the car you drive, and the others you own (scripts/my_cars.gd)
         "shop": CarShop.fresh(), "waiting": [],      # are other cars on sale, and has he seen it (scripts/car_shop.gd); loads left at a depot (scripts/waiting.gd)
         "cargo": [], "board": [], "seq": 0, "runs": 0, "rockets": 0,
-        "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [],
+        "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [], "nose": 0,
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,

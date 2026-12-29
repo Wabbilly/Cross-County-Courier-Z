@@ -10,6 +10,7 @@ func _init(test: Node) -> void:
     depot = load("res://scripts/trip_test_depot.gd").new(test)
 
 func run(one := "") -> String:
+    if Array(OS.get_cmdline_user_args()).any(func(q): return q.begins_with("--drive=") and q != "--drive=test"): return ""      # (a new player always starts in the first car)
     var before: Dictionary = Game.state.duplicate(true)
     for check in ["who", "board", "menus", "road", "idle", "money", "skip", "closed", "ends"]:
         if one != "" and one != check: continue

@@ -176,8 +176,8 @@ func _probe() -> void:
         var panes: Array = run.rig.model.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.layers & bit and not all.has(n))
         for n in panes: n.layers &= ~bit
         var seen := {}
-        for i in range(27 if not run.guns.ring else 72):
-            run.aim = Vector2(-1.3 + 2.8 * (i / 3) / 8.0, [-0.25, 0.0, 0.3][i % 3]) if not run.guns.ring else Vector2(TAU * (i / 3) / 24.0, [-0.5, -0.2, 0.3][i % 3])
+        for i in range(27 if run.guns.one_side else 72):
+            run.aim = Vector2(-1.3 + 2.8 * (i / 3) / 8.0, [-0.25, 0.0, 0.3][i % 3]) if run.guns.one_side else Vector2(TAU * (i / 3) / 24.0, [-0.5, -0.2, 0.3][i % 3])
             var keep: Vector2 = run.aim
             for k in range(14):
                 run.aim = keep

@@ -81,7 +81,7 @@ func _load_car() -> void:
 # Every shape of the car picture must be drawable as a filled polygon. The trip test calls this.
 func car_problems() -> Array:
     var bad := []
-    for k in ["rear", "cabin", "front", "gun", "glass"]:
+    for k in ["rear", "cabin", "front", "gun", "glass"].filter(func(q): return not Game.car().hud.get("without", []).has(q)):      # (without = this car's picture has no such thing)
         if not car.has(k) or car[k].is_empty():
             bad.append("no %s shape" % k)
             continue
@@ -598,6 +598,9 @@ func _draw_bottom() -> void:
     var dead: bool = (out or (cooling and not (run.mode == "drive" and run.guns.has_nose()))) and not _gun_handgun()      # the headlight guns fire on while the main gun cools
     var fc := _button(_c_fire(), 38.0, CAP_RED, "fire", dead)
     _text(fc + Vector2(0, 10), "FIRE", 28, Color(1, 1, 1, 0.6 if dead else 1.0), 1)
+    if run.guns.partner and not out:      # a rifle with magazines: what is left in this one
+        var left: int = 0 if cooling else mini(ceili(Game.belt() - run.heat), ceili(float(Game.state.ammo)))
+        _text(fc + Vector2(0, 27), str(left), 16, Color(1, 1, 1, 0.45) if cooling else (Color("ffd0c4") if left <= Game.belt() * 0.25 else Color(1, 1, 1, 0.85)), 1)
     # camera
     var ec := _button(_c_eye(), 25.0, CAP_BLACK, "eye")
     _eye_icon(ec)
@@ -607,7 +610,7 @@ func _draw_bottom() -> void:
     elif driving > 0.5:
         _draw_wheel(_c_wheel() + Vector2(0, 12.0 * wheel_lean), wheel_turn)
     else:      # his real hands are on the real grips, so here too only the faint mark of where the thumb goes
-        _draw_drag_mark(_c_grips() + Vector2(-(sin(run.aim.x) if run.guns.ring else run.aim.x) * 10.0, 26.0 - run.aim.y * 30.0), false)
+        _draw_drag_mark(_c_grips() + Vector2(-(run.aim.x if run.guns.one_side else sin(run.aim.x)) * 10.0, 26.0 - run.aim.y * 30.0), false)
     draw_set_transform(Vector2.ZERO)
 
 func _gun_handgun() -> bool:      # out of belt ammo on the gun: FIRE works the handgun, so it stays lit

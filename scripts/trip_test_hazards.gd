@@ -52,6 +52,8 @@ func _clear(r: Node) -> void:
     r.raiders.plan.clear()
     r.hazards.clear()
     r.hazards.last = {true: -INF, false: -INF}
+    r.heat = 0.0      # (and the gun ready to fire)
+    r.cool = 0.0
     r.spawn_small = 1e9
     r.spawn_big = 1e9
     for k in r.pickups.timers: r.pickups.timers[k] = 1e9
@@ -199,14 +201,17 @@ func _crash() -> String:
     # braking softens it, and one crash is one crash however many pieces there are
     var hard := []
     for braking in [false, true]:
-        _clear(r)
-        _at_wheel(r, 0)
-        var g := h.put(_one("car", 4001), -70.0, {"row": [0], "barrel": false, "crowd": false})
-        await _past(r, g, func():
-            r.car_tx = r.LANES[0]
-            r.brake = 1.0 if braking else 0.0)
-        hard.append(Game.max_health() - float(Game.state.health))
-        r.brake = 0.0
+        var all := 0.0
+        for off in [0.0, 0.4, 0.8]:      # (three of them: how much of a wreck stands before the nose when it is met hangs on where the car is in that frame)
+            _clear(r)
+            _at_wheel(r, 0)
+            var g := h.put(_one("car", 4001), -70.0 - off, {"row": [0], "barrel": false, "crowd": false})
+            await _past(r, g, func():
+                r.car_tx = r.LANES[0]
+                r.brake = 1.0 if braking else 0.0)
+            all += (Game.max_health() - float(Game.state.health)) / 3.0
+            r.brake = 0.0
+        hard.append(all)
     if hard[1] >= hard[0] * 0.95: return "braking before a wreck saves nothing (%.1f and %.1f)" % hard
     # along the side of one, in a new car and in a finished one: it stays outside, it costs little, and it wipes off who hangs there
     var rubbed := []

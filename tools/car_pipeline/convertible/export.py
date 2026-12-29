@@ -150,6 +150,7 @@ def main():
         pg.goto('http://127.0.0.1:%d/convertible.html' % srv.server_port)
         pg.wait_for_function("window.__convertible&&window.__convertible.crew().partner&&!document.querySelector('#load')", timeout=180000)
         meta = pg.evaluate(PREP, SINK)
+        meta['glass'] = pg.evaluate("Array.from({length:25},(_,i)=>Array.from({length:9},(_,j)=>glassAt(i/12-1,j/8).toArray().map(v=>+v.toFixed(5))))")      # the windshield, for cockpit.py
         pg.add_script_tag(path=os.path.join(THREE, 'examples/js/exporters/GLTFExporter.js'))
         with pg.expect_download(timeout=600000) as dl: size = pg.evaluate(EXPORT)
         dl.value.save_as(os.path.join(OUT, 'raw.glb'))

@@ -4,7 +4,7 @@ const CAR={health:100,rounds:690,mph:67,swing:160,cargo:3,shots:[0,2,4,6,8]};
 // Both extra vehicles as a share of the first car's TOTAL, base and upgrades together, so every pro and con holds from stock to fully upgraded. TRUCK is the pickup's own list (pickup/stats.js).
 const RAG={health:.75,speed:1.15,accel:1.25,steer:1.2,shoulder:.75,ram:1.25,belt:.75,swing:360,cargo:2},TRUCK={health:.8,speed:.92,ammo:1.5,mpg:28/22,shoulder:1.2,ram:1.3,swing:360,cargo:2};
 // the one slot no other vehicle has: what each wing costs, the share of a bend's push that is left with it (the push grows with speed squared, so a fast car needs one), and how much quicker the car changes lanes
-const WING=[{cost:0,bend:1,steer:1},{cost:120,bend:.85,steer:1.04},{cost:300,bend:.75,steer:1.08},{cost:620,bend:.65,steer:1.12},{cost:1100,bend:.55,steer:1.16}],dollars=n=>'$'+n.toLocaleString('en-US');
+const WING=[{cost:0,bend:1,steer:1},{cost:120,bend:.85,steer:1.04},{cost:300,bend:.75,steer:1.08},{cost:850,bend:.65,steer:1.12},{cost:2000,bend:.55,steer:1.16}],dollars=n=>'$'+n.toLocaleString('en-US');
 let GAME=null;                                          // data/parts.json, once it is here
 // all three with the same upgrades on. The transmission has no look of its own here, so it goes with the engine
 function RACE(s){const p=(slot,i)=>GAME.slots[slot].parts[i],n=x=>Math.round(x).toLocaleString('en-US'),pc=x=>Math.round(x*100)+'%',mph=x=>n(x)+' mph',st=GAME.stances[s.stance],

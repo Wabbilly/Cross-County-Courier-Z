@@ -1,6 +1,7 @@
 # Car pipeline: Dev Tool garage to the game's car
 
 Most of this is the muscle car. A car with a page of its own in the Dev Tool (the pickup) goes another, shorter way: "A car with a page of its own" at the end.
+The convertible has an exporter of its own, for a body that is one curved surface and for a man on legs with bones: `convertible/README.md`. Start from that one for a car like it.
 Every car has a folder of its own in `assets/cars` and a file of its own in `scripts/cars`: claude/new-car-playbook.md, "How a car's file works".
 
 The car is built from code in the Dev Tool's Garage tab (`garage.html`, three.js r128). These three scripts turn

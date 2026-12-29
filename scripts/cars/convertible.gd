@@ -6,26 +6,33 @@ extends RefCounted
 
 const CAR := {
     "id": "convertible", "name": "Convertible",
-    "ready": false,
+    "ready": true,
     "had": {"how": "cash", "price": 25000.0},
-    "paint": {"name": "Taxi yellow", "color": "#efbd2c"}, "liveries": ["Stripes", "Surfline", "Midnight"],      # (the stripes that run over the nose; the first car's other ones do not fit)
+    "paint": {"name": "Taxi yellow", "color": "#efbd2c"},
+    "comes": [{"id": "Black stripes", "name": "Black stripes", "like": "Stripes", "stripe": "#17181a", "off": true}, {"id": "White stripes", "name": "White stripes", "like": "Stripes", "stripe": "#e4e1d8"},
+        {"id": "Red stripes", "name": "Red stripes", "like": "Stripes", "stripe": "#8f1d17"}],      # (a pair over the whole car, in three colours. Off on a new one)
+    "liveries": ["Surfline", "Midnight"],      # (those that are the same pair in another colour)
 
     # the fast, fragile one: claude/convertible-concept.md, "Pros and cons"
     "share": {"health": 0.75, "speed": 1.15, "accel": 1.25, "steer": 1.2, "shoulder": 0.75, "ram": 1.25, "mpg": 1.0, "tank": 1.0, "ammo": 1.0, "rockets": 1.0, "belt": 0.75},
+
+    "feel": {"lean": 1.3},      # how much further than the first car it leans when it changes lanes
 
     "upgrades": {"armor": ["front", "plate", "win", "roof"], "gun": ["gun", "ammo", "sight", "belt", "headgun"], "rockets": ["rocket", "warhead", "rack"], "engine": ["engine", "boost", "trans"],
         "wheels": ["wheels", "tank", "wing"], "crew": ["handgun", "gloves", "shades"]},
     "called": {
         "roof": {"name": "Roll cage", "short": "Cage", "parts": ["No cage", "Rusty hoop", "Tube cage", "Plated cage", "Composite bar"]},
-        "gun": {"name": "His rifle", "short": "Rifle", "parts": ["Salvaged 7.62", "Rebuilt carbine", "Heavy barrel and drum", "Belt-fed light machine gun"]},
+        "gun": {"name": "His rifle", "short": "Rifle", "parts": ["Salvaged 7.62", "Rebuilt carbine", "Heavy drum", "Belt-fed"]},
         "belt": {"name": "Magazines", "short": "Mags", "parts": ["30 rounds", "50 rounds", "70 rounds", "100 rounds"]},
         "wheels": {"name": "Wheels", "short": "Wheels", "parts": ["Worn alloys", "Five-spoke mags", "Beadlocks"]}},
-    "only": ["wing"],
+    "only": ["wing"], "nothing": ["roof", "wing"],      # (nothing = as it comes there is no such part on it)
 
     "model": "res://assets/cars/convertible/convertible.glb",
     "rig": "res://assets/cars/convertible/car_rig.json",
     "pictures": "res://assets/cars/convertible/parts/",
-    "hud": {"file": "res://assets/cars/convertible/hud_car.json", "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dFR"], "rear": ["qL", "qR", "lid", "bumpR"]}},
+    "hud": {"file": "res://assets/cars/convertible/hud_car.json", "without": ["gun", "glass"], "zones": {"front": ["bumpF", "hood", "fenL", "fenR"], "cabin": ["dFL", "dFR"], "rear": ["qL", "qR", "lid", "bumpR"]},
+        "chalk": {"rear": [[7, 21], [11, 17], [38, 16], [50, 18], [50, 37], [8, 37]], "cabin": [[50, 18], [66, 18], [68, 7], [72, 7], [89, 19], [89, 37], [50, 37]], "front": [[89, 19], [112, 22], [129, 26], [135, 31], [134, 37], [89, 37]], "wheels": [35.0, 109.0]},
+        "tile": {"body": [[-42, 4], [-42, -7], [-38, -10], [-15, -10], [-4, -9], [-2, -16], [0.5, -16], [12.5, -9], [28, -7], [38, -4], [42, 0], [41, 4]], "wheels": [-23.5, 25.5]}},
 
     # ---------- the parts of the model. Its nose is the car's own skin and stays under every front end (Nose), what sticks out of the hood is a part of its own (EngineTop_T3, EngineTop_T4)
     #   noses = it comes with two: a part whose name ends in _Pop is the pop-up headlights' version of the one without, only one of the two shows (look.nose)
@@ -41,14 +48,14 @@ const CAR := {
         "shadows": ["Body_Shell", "Nose_Skin", "Bumper_Rear_Skin", "TrunkLid_Skin", "Door_", "Fender_", "Quarter_", "Hood_T", "EngineTop_T", "Wheel_", "Front_T", "Cage_T", "Wing_T", "Windshield", "Crew_Gunner_Legs", "Crew_Gunner_Upper", "Crew_Gunner_Head", "Gun_T"],
         "grime": ["Plate_", "Front_T", "Cage_T", "Win_T", "Wing_T", "Nose_Mesh", "Bumper_Rear_Mesh"],
         "nose": ["Front_T", "HeadlightGun_", "Flash_HeadlightGun_"],
-        "cabin_hides": ["Crew_Driver_Upper", "Seat_Driver", "Bumper_Rear", "TowHitch", "Body_Shell", "Quarter_", "TrunkLid", "Trunk", "Cargo_", "Cage_", "Fuel_", "Wheel_R", "DoorHole_", "Glass_ws", "Crack_ws", "HeadlightGun_", "Flash_HeadlightGun_"],
+        "cabin_hides": ["Crew_Driver_Upper", "Seat_Driver", "Bumper_Rear", "TowHitch", "Body_Shell", "Quarter_", "TrunkLid", "Trunk", "Cargo_", "Cage_", "Fuel_", "Wheel_R", "DoorHole_", "Glass_ws", "Crack_ws", "Win_T3_ws", "HeadlightGun_", "Flash_HeadlightGun_"],
         "cross": ["Body_Shell", "Quarter_", "Cage_"],
         # he turns all the way round, so only what is under the car never gets into his picture
         "far_side": ["TowHitch", "Shifter"],
         "gun_hides": {"shoulder": [], "seat": ["Crew_Gunner_Upper", "Crew_Gunner_Legs", "Safety_"]}},
 
     "size": {"wide": 0.957, "long": 2.482, "sides": [-0.655, 0.69, 1.07], "ball": 2.745, "tires": [0.83, -1.4, 1.47], "tumble": [0.92, 0.62],
-        "hull": [[Vector3(1.86, 0.5, 4.7), Vector3(0, 0.62, 0)], [Vector3(1.5, 0.4, 0.8), Vector3(0, 1.08, -0.27)]], "trunk": [0.42, 1.1, 1.75],
+        "hull": [[Vector3(1.86, 0.5, 4.7), Vector3(0, 0.62, 0)], [Vector3(1.5, 0.4, 0.8), Vector3(0, 1.08, -0.27)]], "trunk": [0.42, 1.08, 1.94], "lid": "trunk",
         "pipes": Vector3(-2.44, 0.322, 0.23), "lamps": {"at": Vector3(-2.42, 0.772, 0.62), "size": Vector2(0.55, 0.26)}, "fire": Vector3(-1.15, 1.06, -0.45)},
 
     "spots": [
@@ -58,7 +65,7 @@ const CAR := {
     # ---------- damage: claude/convertible-concept.md, "Damage". What each part takes is the first car's number times this car's share of health
     #   with = more parts that leave with it; keep = no dents nearer than so many metres to these places (a lamp, a scoop)
     "zones": {
-        "bumpF": {"name": "Nose", "hp": 25.5, "bolt_on": true, "pivot": "Nose", "with": ["Front_"], "skin": "Nose_Skin", "sag": -0.03, "sag_at": Vector3(1.95, 0.55, -0.88), "throw": Vector3(2.2, 1.8, 0), "at": Vector3(2.35, 0.48, 0), "out": Vector3.RIGHT, "on": ["front", "livery"]},
+        "bumpF": {"name": "Nose", "hp": 25.5, "bolt_on": true, "pivot": "Nose", "with": ["Front_"], "skin": "Nose_Skin", "sag": -0.03, "sag_at": Vector3(1.95, 0.55, -0.88), "throw": Vector3(2.2, 1.8, 0), "at": Vector3(2.35, 0.48, 0), "out": Vector3.RIGHT, "on": ["front", "livery", "nose"]},
         "hood": {"name": "Hood", "hp": 22.5, "bolt_on": true, "pivot": "Hood", "skin": "Hood_T%d", "ajar": Vector3(0, 0, 0.03), "throw": Vector3(1.7, 3.2, 0), "at": Vector3(1.42, 0.84, 0), "out": Vector3.UP, "seen": Vector3(0.2, 1, 0), "on": ["engine", "livery"]},
         "fenL": {"name": "Driver fender", "hp": 19.5, "bolt_on": true, "pivot": "Fender_FL", "skin": "Fender_FL_Skin", "throw": Vector3(0, 2.6, -2.1), "at": Vector3(1.3, 0.62, -0.94), "out": Vector3.FORWARD, "on": ["plate"]},
         "fenR": {"name": "Partner's fender", "hp": 19.5, "bolt_on": true, "pivot": "Fender_FR", "skin": "Fender_FR_Skin", "throw": Vector3(0, 2.6, 2.1), "at": Vector3(1.3, 0.62, 0.94), "out": Vector3.BACK, "on": ["plate"]},
@@ -70,13 +77,14 @@ const CAR := {
         "qR": {"name": "Partner's rear side", "hp": 22.5, "bolt_on": false, "pivot": "Quarter_RR", "skin": "Quarter_RR_Skin", "at": Vector3(-1.62, 0.72, 0.98), "out": Vector3.BACK}},
     "instead": {"dRL": "qL", "dRR": "qR", "roof": "lid"},
     "panes": {"ws": {"name": "Windshield", "hp": 19.5, "parts": ["ws"], "at": Vector3(0.3, 1.1, 0), "out": Vector3(1, 0.7, 0)}},      # it has no other glass
-    "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"zone": "lid", "turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77}},
-    "engine": {"lid": "Hood", "bay": "EngineBay", "seen": ["hood", "fenL", "fenR", "bumpF"], "dark": "Hood_Dark", "smoke": Vector3(1.25, 0.92, 0.0), "fire": Vector3(1.3, 0.85, 0.0), "column": Vector3(1.2, 0.8, 0.0)},
+    "lids": {"Hood": {"zone": "hood", "turn": Vector3(0, 0, 0.95), "secs": 0.45, "shut": 0.45}, "TrunkLid": {"zone": "lid", "turn": Vector3(0, 0, -1.1), "secs": 0.77, "shut": 0.77},
+        "Headlamp_L": {"zone": "bumpF", "turn": Vector3(0, 0, 0.628), "secs": 0.55, "shut": 0.45}, "Headlamp_R": {"zone": "bumpF", "turn": Vector3(0, 0, 0.628), "secs": 0.55, "shut": 0.45}},      # (the pop-up headlights: down by day, up where the lights are on)
+    "engine": {"lid": "Hood", "bay": "EngineBay", "seen": ["hood", "fenL", "fenR", "bumpF"], "dark": "Hood_Dark", "smoke": Vector3(1.25, 0.92, 0.0), "fire": Vector3(1.3, 0.85, 0.0), "column": Vector3(1.2, 0.8, 0.0), "pitch": 1.1},
 
     # ---------- guns
     # his partner is the gun: he stands where the passenger seat was and turns all the way round, a rifle in his hands (scripts/partner_rig.gd)
     "gun": {"kind": "partner", "turns": [9.0, 4.0],      # radians a second: by himself, under your finger. If he turns out too strong, this is the first number to lower
-        "swing": [-1000000.0, 1000000.0], "tilt": [-0.75, 0.42], "cross": 18.0,      # in your hands he turns round and round, and aims this far down and up; FIRE from the driver's seat: his line crosses the middle of the lane this far ahead
+        "swing": [-PI, PI], "tilt": [-0.75, 0.42], "cross": 18.0,      # in your hands he turns round and round, and aims this far down and up; FIRE from the driver's seat: his line crosses the middle of the lane this far ahead
         "rounds": [30, 50, 70, 100], "idle_change": 1.6,      # what a magazine holds, by the magazines fitted; with a half empty one and nobody near he changes it after so many seconds without a shot
         "back": PI, "from": [0.395, 1.77], "rest": 0.57, "rail": [0.0, 0.0, 0.0, 0.0], "ends": [0.0, 0.0], "brass": [0.5, 1.7, 0.6], "grips": [0.0, 0.0, 0.0], "pivot": [1.77, 0.395], "sink": 0.0,      # (what a gun on a rail in a window has. The rest of the game may ask)
         "throw": 45.0,                       # sideways, m/s2: a turn this hard throws him all the way
@@ -84,6 +92,7 @@ const CAR := {
         "table": "res://assets/cars/convertible/partner.json",      # how low he can aim over what is on the car (tools/car_pipeline/convertible/partner_tables.py)
         "stand": [-0.57, 0.395], "plate": 0.262, "high": 1.77,      # the spot he turns on (forward, to his side), the plate under his boots, and about how high the rifle is when he is up
         "frame": [[-0.058, 1.304, 0.235], [0.86, -0.5, 0.06], [-0.5, -0.86, 0.0]], "frame_head": 12.0,      # what his left hand rests on: the top bar of the windshield; which way hand and palm lie on it; and which way he faces then
+        "park": [Vector3(-0.6, 0.27, 0.42), 0.44],      # without him: where the butt of the rifle stands, and how far back it leans, against the wall behind the seats
         "duck": 64.0, "duck_less": 0.8,      # where there is room to go down for a fresh magazine, and how far down he goes with a guard on his door
         "close": 3.4,                        # nearer than this he gets up and shoots down at it
         # his four rifles, each in its own space: forward along the barrel, up, to the right, from the back of the receiver
@@ -111,12 +120,12 @@ const CAR := {
     # ---------- cameras
     "cams": {
         "Bumper": {"at": [2.02, 0.86, 0.0], "look": -10.0, "fov": 78.0},
-        "Driver": {"at": [-0.535, 1.165, -0.385], "look": -9.0}},
-    "cabin": {"room": 0.08, "pistol": [0.12, 1.02, -0.86], "pistol_ahead": 0.95, "mirror_from": 0.9, "mirror_back": Vector3(0.0483, 0.0143, -0.0125), "wiper": {"sweep": 1.5, "reach": 0.58}, "blood": [0.03, 0.8, 0.08, 0.72]},
+        "Driver": {"at": [-0.535, 1.165, -0.385], "look": -9.0, "cabin": 0.25}},      # (cabin = how far the world outside is shut out: there is no roof)
+    "cabin": {"room": 0.08, "pistol": [0.12, 1.02, -0.86], "pistol_ahead": 0.95, "mirror_from": 0.9, "mirror_back": Vector3(0.1256, 0.0372, -0.0325), "wiper": {"sweep": 1.5, "reach": 0.68}, "blood": [0.03, 0.74, 0.06, 0.5]},
     # his two views go round with him: how far behind and over the rifle the camera is, seen from the rifle (back along the barrel, up, to his right), and how far down it looks
     "gunner": {
         "views": [
-            {"id": "shoulder", "name": "Over the shoulder", "ride": [0.62, 0.2, 0.3], "look": -0.1, "fov": 68.0, "near": 0.05, "brass": 0.8},
+            {"id": "shoulder", "name": "Over the shoulder", "ride": [0.95, 0.33, 0.38], "look": -0.1, "fov": 68.0, "near": 0.05, "brass": 0.8},
             {"id": "seat", "name": "In the seat", "ride": [0.105, 0.046, 0.0], "look": -0.1, "fov": 72.0, "near": 0.03, "brass": 0.5}],
         "liner": {},
         "way": {"round": 2.2, "level": 0.6, "down": 0.8, "over": 0.35, "via": [[-0.9, 1.7, 0.2], [-0.9, 1.7, 0.2]], "across": [-0.5, 1.45, 0.0], "turn": [0.55, 0.7], "leaves": [0.4, 0.8], "secs": 0.4, "sill": 0.0, "top": 9.0, "frame": [9.0, 0.0], "near": 0.03,
@@ -146,11 +155,12 @@ const CAR := {
             "tail": [0.42, 0.3, 5.0, Vector3(0.0, 0.72, 1.45)], "nose": [2.75, 0.24, 4.8, Vector3(0.1, 0.68, -1.4)], "flank": [0.95, 0.1, 6.0, Vector3(0.1, 0.55, 0.2)],
             "crew": [2.6, 0.1, 4.6, Vector3(0.1, 1.2, 0.3)],
             "after": [2.62, 0.157, 6.9, Vector3(0.1, 0.92, -0.3)]},
+        "aboard": {"gun": ["Crew_Gunner"], "ammo": ["Crew_Gunner"], "sight": ["Crew_Gunner"], "belt": ["Crew_Gunner"]},      # on these pages he is in the car, his rifle in his hands
         "people": {
             "jobs": [["seventies", 2.25, -1.4, 25]],
             "custom": [["seventies", -2.4, 0.5, 160]],
             "service": [["seventies", -2.4, 0.5, 160]],
             "crew": [["greaser", 2.2, -1.8, 140], ["seventies", 1.35, -2.3, 165]],
             "arrive": [["greaser", 2.35, 0.8, 150], ["seventies", -2.1, -1.0, 185]]}},
-    "title": {"eye": [-2.35, 1.25, 4.4], "at": [0.02, 1.45, 1.0], "heads": [-0.72, -0.61, 0.61, 0.72], "high": 0.62, "ahead": -2.3, "dust": [0.9, 0.15, -1.45]},
+    "title": {"eye": [-2.35, 1.25, 4.4], "at": [0.02, 1.45, 1.0], "heads": [-0.72, -0.61, 0.61, 0.72], "high": 0.62, "ahead": -2.3, "pop": {"heads": [-0.69, -0.59, 0.59, 0.69], "high": 0.69, "ahead": -2.14}, "dust": [0.9, 0.15, -1.45]},
 }

@@ -60,8 +60,9 @@ func _draw() -> void:
         draw_arc(at, r, deg_to_rad(125), deg_to_rad(125 + 110 * clampf(share, 0.0, 1.0)), 24, ring, 3.0, true)
         if run.cool > 0.0:
             var f := get_theme_default_font()
-            draw_string_outline(f, at + Vector2(-60, r + 18), "COOLING", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.7))
-            draw_string(f, at + Vector2(-60, r + 18), "COOLING", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, ring)
+            var word := "RELOADING" if run.guns.partner else "COOLING"
+            draw_string_outline(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.7))
+            draw_string(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, ring)
     if hit_t > 0.0 or kill_t > 0.0:
         var dead := kill_t > 0.0
         var k: float = kill_t / float(C.kill_secs) if dead else hit_t / float(C.hit_secs)

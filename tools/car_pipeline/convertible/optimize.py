@@ -7,12 +7,15 @@ It grew out of tools/car_pipeline/optimize_car.py (the first car) and does the s
 named one, corners are thinned out to an error in metres, colours without a picture go into the corners. New here:
   * his legs get their bones back (crew.json has the weights), as a skin with eight joints: Leg_root and the seven that partner_rig.gd bends
   * within a part, plain materials that shine nearly alike become one, and so do small bits with a dirt picture nobody can make out: fewer things to draw
+  * triangles that a part itself covers from all sides are taken out (../hidden.py), but not on the sheets that dent
   * it counts what is on the screen for each full build, against the first car's limits
 """
-import io, json, re, struct, sys, hashlib
+import io, json, os, re, struct, sys, hashlib
 import numpy as np
 import meshoptimizer as mo
 from PIL import Image
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from hidden import take_out
 
 import ctypes
 from meshoptimizer._loader import lib as _lib
@@ -30,19 +33,19 @@ RAW, META, CREW, OUT, OUT_RIG = sys.argv[1:6]
 RULES = [   # prefix (ends with _ or T) or exact node name, error in metres, triangle floor, prune loose bits smaller than the error
     ("Engine_", 0.007, 0, True), ("EngineBay", 0.007, 0, True), ("Under_", 0.005, 0, True), ("EngineTop_", 0.003, 0, True),
     ("Body_Shell", 0.0016, 700, False), ("Hood_Dark", 0.012, 0, False), ("DoorHole_", 0.010, 0, False),
-    ("Fender_FL_Skin", 0.0017, 700, False), ("Fender_FR_Skin", 0.0017, 700, False), ("Fender_FL_Skin_Pop", 0.0017, 700, False), ("Fender_FR_Skin_Pop", 0.0017, 700, False),
-    ("Door_FL_Skin", 0.0017, 560, False), ("Door_FR_Skin", 0.0017, 560, False), ("Quarter_RL_Skin", 0.0017, 700, False), ("Quarter_RR_Skin", 0.0017, 700, False),
-    ("Hood_T", 0.0018, 620, False), ("TrunkLid_Skin", 0.0016, 620, False), ("Nose_Skin", 0.0016, 900, False), ("Nose_Skin_Pop", 0.0016, 900, False), ("Bumper_Rear_Skin", 0.0017, 900, False),
-    ("Plate_T2_FenderFL", 0.0022, 0, True), ("Plate_T2_FenderFR", 0.0022, 0, True), ("Quarter_RR_Mesh", 0.0012, 0, False), ("Front_Stock", 0.0016, 0, True),      # the slots in the plate, the aerial, the driving lamps: thin things
-    ("Fender_FL_Mesh", 0.0010, 0, False), ("Fender_FR_Mesh", 0.0010, 0, False), ("Plate_Stock_DoorFL", 0.0010, 0, False), ("Plate_Stock_DoorFR", 0.0010, 0, False), ("Door_FL_Mesh", 0.0020, 0, True), ("Door_FR_Mesh", 0.0020, 0, True),
-    ("Front_", 0.0032, 0, True), ("Plate_", 0.0038, 0, True), ("Cage_", 0.0036, 0, True), ("Wing_", 0.0036, 0, True), ("Win_", 0.0024, 0, True), ("Nose_Pods", 0.0018, 0, False),
-    ("HeadlightGun_", 0.001, 0, False), ("Gun_T", 0.0014, 0, True), ("Mag_T", 0.0016, 0, True), ("Driver_Handgun", 0.001, 0, False), ("Gunner_Handgun", 0.001, 0, False),
-    ("Wheel_", 0.0030, 0, False), ("Rim0_", 0.0028, 0, False), ("Rim1_", 0.0028, 0, False), ("Rim2_", 0.0028, 0, False),
+    ("Fender_FL_Skin", 0.0026, 700, False), ("Fender_FR_Skin", 0.0026, 700, False), ("Fender_FL_Skin_Pop", 0.0026, 700, False), ("Fender_FR_Skin_Pop", 0.0026, 700, False),
+    ("Door_FL_Skin", 0.0026, 560, False), ("Door_FR_Skin", 0.0026, 560, False), ("Quarter_RL_Skin", 0.0026, 700, False), ("Quarter_RR_Skin", 0.0026, 700, False),
+    ("Hood_T", 0.0026, 620, False), ("TrunkLid_Skin", 0.0016, 620, False), ("Nose_Skin", 0.0016, 900, False), ("Nose_Skin_Pop", 0.0016, 900, False), ("Bumper_Rear_Skin", 0.0030, 900, False),
+    ("Plate_T2_FenderFL", 0.0030, 0, True), ("Plate_T2_FenderFR", 0.0030, 0, True), ("Quarter_RR_Mesh", 0.0012, 0, False), ("Front_Stock", 0.0016, 0, True),      # the slots in the plate, the aerial, the driving lamps: thin things
+    ("Fender_FL_Mesh", 0.0018, 0, False), ("Fender_FR_Mesh", 0.0018, 0, False), ("Plate_Stock_DoorFL", 0.0010, 0, False), ("Plate_Stock_DoorFR", 0.0010, 0, False), ("Door_FL_Mesh", 0.0020, 0, True), ("Door_FR_Mesh", 0.0020, 0, True),
+    ("Front_T2", 0.0042, 0, True), ("Front_", 0.0032, 0, True), ("Plate_T2_", 0.0050, 0, True), ("Plate_", 0.0038, 0, True), ("Cage_T4", 0.0045, 0, True), ("Cage_", 0.0050, 0, True), ("Wing_T2", 0.0055, 0, True), ("Wing_T3", 0.0046, 0, True), ("Wing_", 0.0036, 0, True), ("Win_", 0.0024, 0, True), ("Nose_Pods", 0.0018, 0, False),
+    ("HeadlightGun_", 0.001, 0, False), ("Gun_T", 0.0017, 0, True), ("Mag_T", 0.0016, 0, True), ("Driver_Handgun", 0.001, 0, False), ("Gunner_Handgun", 0.001, 0, False),
+    ("Wheel_", 0.0030, 0, False), ("Rim0_", 0.0036, 0, False), ("Rim1_", 0.0028, 0, False), ("Rim2_", 0.0028, 0, False),
     ("Cargo_", 0.004, 0, False), ("Fuel_", 0.0028, 0, False), ("TowHitch", 0.003, 0, False), ("TowBall", 0.002, 0, False), ("Trunk", 0.004, 0, True),
     ("Stripes_", 0.0014, 0, False), ("Holes_L1", 0.0, 0, False), ("Holes_L2", 0.0, 0, False), ("Glass_ws", 0.0020, 0, False), ("Crack_ws", 0.0020, 0, False),
-    ("Headlamps", 0.0020, 0, True), ("Headlamps_Pop", 0.0028, 0, True), ("Headlamp_", 0.0028, 0, True), ("Nose_Lights_Pop", 0.0028, 0, True), ("Bumper_Rear_Mesh", 0.0026, 0, True), ("Nose_Mesh", 0.0026, 0, True),
-    ("Steering_Wheel", 0.0018, 0, False), ("Cockpit", 0.0045, 0, True), ("Seat_Driver", 0.004, 0, False), ("Shifter", 0.0025, 0, False), ("Windshield", 0.0022, 0, False), ("Wiper_", 0.0014, 0, False),
-    ("Partner_Turn", 0.0028, 0, True), ("Safety_", 0.0024, 0, False), ("Body", 0.004, 0, True),
+    ("Headlamps", 0.0040, 0, True), ("Headlamps_Pop", 0.0028, 0, True), ("Headlamp_", 0.0028, 0, True), ("Nose_Lights_Pop", 0.0028, 0, True), ("Bumper_Rear_Mesh", 0.0042, 0, True), ("Nose_Mesh", 0.0026, 0, True),
+    ("Steering_Wheel", 0.0018, 0, False), ("Cockpit", 0.0052, 0, True), ("Seat_Driver", 0.004, 0, False), ("Shifter", 0.0025, 0, False), ("Windshield", 0.0022, 0, False), ("Wiper_", 0.0014, 0, False),
+    ("Partner_Turn", 0.0028, 0, True), ("Safety_", 0.0024, 0, False), ("Body", 0.0048, 0, True),
 ]
 ROUGH = {"weld": 0.0048}      # materials that may be thinned out more than their part: weld beads, a hundred little blobs along one seam
 DEFAULT_RULE = (0.004, 0, False)
@@ -54,7 +57,7 @@ KEEP_SEPARATE = {"paint", "paintD", "stripe", "stripeD", "glass", "crack", "hole
 # seen and go furthest, the hands are what the eye lands on and go least.
 def crew_rule(name):
     if "_Hand" in name or name.endswith("_Sunglasses"): return 0.0022
-    if name == "Crew_Gunner_Head": return 0.0034      # (most of it is his hair)
+    if name == "Crew_Gunner_Head": return 0.0038      # (most of it is his hair)
     if name.endswith("_Head"): return 0.0030
     if name.endswith("_Upper"): return 0.0042
     if name.startswith("Crew_Driver_Arm"): return 0.0016      # (right in front of the driver's eyes)
@@ -313,7 +316,7 @@ def drop_degenerate(idx):
     ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])
     return t[ok].reshape(-1)
 
-def edge_locks(P, idx, tol=0.0006):
+def edge_locks(P, idx, tol=0.0010):
     """The corners along a panel's edge that have to stay, so the gap beside it stays an even line: every edge, straightened to within tol."""
     _, inv = np.unique(np.round(P * 20000).astype(np.int64), axis=0, return_inverse=True); inv = inv.reshape(-1)
     t = inv[idx.reshape(-1, 3)]; E = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); S = np.sort(E, axis=1)
@@ -423,7 +426,8 @@ def compact(P, N, UV, idx):
             order[v] = nxt; remap[nxt] = v; nxt += 1
     return P[used][remap], N[used][remap], UV[used][remap], order[out].astype(np.uint32)
 
-report = []
+report = []; never_seen = 0
+DENTS = "_Skin(_Pop)?$|^Body_Shell$|^Hood_T|^Crew_Gunner_Legs$"      # what gets dents, or bends, may show what lies under it now
 for o in kept:
     path = path_of(o) if not getattr(o, "is_merge", False) else path_of(o.owner) + [o.name]
     err, floor, prune = rule_for(path)
@@ -485,6 +489,7 @@ for o in kept:
         for P, N, col, idx in parts:
             Ps.append(P); Ns.append(N); Cs.append(col); Is.append(idx + off); off += len(P)
         o.surfaces.append((fm, np.concatenate(Ps), np.concatenate(Ns), None, np.concatenate(Is).astype(np.uint32), np.concatenate(Cs)))
+    if err > 0 and not re.search(DENTS, o.name): o.surfaces, gone = take_out(o.surfaces, out_mats); after -= gone; never_seen += gone
     o.tris = after
     report.append((before, after, "/".join(path), err))
 
@@ -637,8 +642,9 @@ rig = {"hidden": sorted(h for h in hidden if h in names), "pieces": meta["pieces
 json.dump(rig, open(OUT_RIG, "w"), separators=(",", ":"))
 report.sort(reverse=True)
 if "--report" in sys.argv:
-    for b, a, p, e in report[:70]:
+    for b, a, p, e in report[:400]:
         print(f"{b:7d} -> {a:6d}  {p}  (err {e})")
+print(f"{never_seen} triangles that nobody can ever see were taken out")
 print(f"raw {meta['tris']:.0f} tris -> merged+welded {sum(r[0] for r in report)} -> {total} tris  (default look {vis_default})")
 print(f"surfaces (draw calls if everything showed): {sum(len(o.surfaces) for o in kept)}; shared plain materials {len(flat_ids)}")
 print(f"nodes {len(nodes)} -> {len(kept)}; materials {len(g['materials'])} -> {len(out['materials'])}; textures {len(g['images'])} -> {len(out['images'])} ({tex_bytes/1e3:.0f} KB); file {(12+8+len(js)+8+len(blob))/1e6:.2f} MB; dropped hidden unnamed {dropped_hidden}; duplicate names {dups[:12]}")
