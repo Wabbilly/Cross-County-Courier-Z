@@ -265,8 +265,11 @@ fi
 
 # ---------- 10. The results
 say ""
-say "On the phone, in Courier Z Test: Ground check plays by itself for about a minute and a half, Test ride for about six minutes. Put the phone down meanwhile."
-say "Do them once normally and once in Low Power Mode. Each says when it is done."
+say "On the phone, in Courier Z Test. Everything plays by itself, so put the phone down meanwhile:"
+say "  First launch: the app closes itself, you open it again and leave it alone. Four times, a minute and a half each."
+say "  Then 3 times fresh, on the card at the end: the same, three times more."
+say "  Test ride: about eight minutes. Ground check: a minute and a half."
+say "All of it once normally and once in Low Power Mode. Each says when it is done."
 while true; do
   printf 'When it is done, press Return here to fetch the result (or type q and Return to finish): '
   read -r answer || break
