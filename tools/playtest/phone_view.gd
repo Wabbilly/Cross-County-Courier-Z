@@ -27,6 +27,9 @@ const SPOTS := [
     {"id": "boardwalk", "road": "ACY:PHL@1.5", "view": "chase", "ground": 0.02},
     {"id": "fight", "road": "HOU:MSY@55", "view": "chase", "play": "full", "ground": 0.03},
     {"id": "fight_gun", "road": "HOU:MSY@55", "view": "gunner", "play": "full", "ground": 0.03},
+    {"id": "buggy", "road": "GJT:DEN@120", "view": "chase", "raider": "buggy", "ground": 0.03},      # the raider truck's other three bodies, beside the car and shooting
+    {"id": "van", "road": "GJT:DEN@120", "view": "chase", "raider": "van", "ground": 0.03},
+    {"id": "boat", "road": "GJT:DEN@120", "view": "chase", "raider": "boat", "ground": 0.03},
     {"id": "wreck", "road": "DEN:SLN@200", "view": "chase", "lies": "heli", "ground": 0.02},      # what lies in the road, with its smoke and the fuel in front
     {"id": "pack", "road": "GJT:DEN@120", "view": "chase", "kit": [2, 1, 1], "pack": 62.0, "ground": 0.02},      # with the ring where a rocket would land, and the button
     {"id": "blast", "road": "DEN:SLN@200", "view": "chase", "kit": [4, 3, 3], "pack": 66.0, "fire": 30, "ground": 0.01},      # both trails, and the largest there is going up
@@ -88,7 +91,7 @@ func _spot(s: Dictionary) -> void:
     if s.has("fire"):
         run.rockets.fire()
         await _frames(int(s.fire))
-    await _frames(int(s.shop) if int(s.get("shop", 0)) > 0 else 45 if s.has("screen") or s.get("play", "") == "full" else 30)
+    await _frames(int(s.shop) if int(s.get("shop", 0)) > 0 else 300 if s.has("raider") else 45 if s.has("screen") or s.get("play", "") == "full" else 30)
     if run and s.get("play", "") != "full": run.prog = float(String(s.road).get_slice("@", 1))
     if s.has("skid"):
         run.speed = Game.top_speed()
@@ -145,7 +148,11 @@ func _road(s: Dictionary) -> Node:
         for x in [run.packs, run.rockets, run.blast]: x.rng.seed = 7
         run.packs.form(float(s.pack))
     if s.has("lies"): run.hazards.put({"d": 0.0, "big": true, "kind": s.lies, "seed": 7919, "look": run.scenery.look_now()}, -42.0, {"row": [0, 1], "barrel": true, "crowd": false})
+    if s.has("raider"):
+        run.raiders.test_body = s.raider
+        run.raiders.force("technical")
     if s.get("play", "") == "full":
+        run.raiders.test_body = "technical"      # (the same one in both pictures)
         run.raiders.force("technical")
         for i in range(14):
             run._spawn(i % 5 == 4, "L" if i % 2 == 0 else "R")

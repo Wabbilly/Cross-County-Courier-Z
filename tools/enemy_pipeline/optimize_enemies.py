@@ -30,10 +30,10 @@ RAW, OUT = sys.argv[1:3]
 ONLY = sys.argv[3:]
 
 # ---------------------------------------------------------------- tuning
-FILES = {"technical": "raider_technical.glb", "flatbed": "raider_flatbed.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb",
+FILES = {"technical": "raider_technical.glb", "buggy": "raider_buggy.glb", "van": "raider_van.glb", "boat": "raider_boat.glb", "flatbed": "raider_flatbed.glb", "bike": "raider_bike.glb", "bike_smg": "raider_bike_smg.glb", "props": "raider_props.glb", "rammer": "rammer.glb",
          "boss": "boss_hauler.glb", "foot_a": "raider_foot_a.glb", "foot_b": "raider_foot_b.glb"}
-BUDGET = {"technical": 16000, "flatbed": 17500, "bike": 6900, "bike_smg": 6900, "props": 1300, "rammer": 15000, "boss": 28000, "foot_a": 2500, "foot_b": 2500}      # triangles on screen when OK
-FAR = {"technical": 900, "flatbed": 1000, "bike": 600, "bike_smg": 600, "rammer": 1000, "boss": 1400, "foot_a": 220, "foot_b": 220}             # triangles of the far version
+BUDGET = {"technical": 16000, "buggy": 15800, "van": 15800, "boat": 15800, "flatbed": 17500, "bike": 6900, "bike_smg": 6900, "props": 1300, "rammer": 15000, "boss": 28000, "foot_a": 2500, "foot_b": 2500}      # triangles on screen when OK
+FAR = {"technical": 900, "buggy": 900, "van": 900, "boat": 900, "flatbed": 1000, "bike": 600, "bike_smg": 600, "rammer": 1000, "boss": 1400, "foot_a": 220, "foot_b": 220}             # triangles of the far version
 APART = {"props"}           # files that are not vehicles: no rig entry, no far version
 FAR_BOSS = 60.0            # the same for anything with a trailer
 FAR_AT = 42.0              # metres from the camera where the far version takes over (post_import.gd reads it from the rig)
@@ -53,7 +53,7 @@ CELLS = {
     "dirt":    (256, 640, 128, 1.0, 0.0,  0.28), "oil":     (384, 640, 128, 1.0, 0.3,  0.12),
     "corr":    (512, 640, 256, 2.6, 0.20, 0.82), "hazard":  (768, 640, 128, 0.9, 0.15, 0.75), "mark":    (768, 768, 256, 1.0, 0.0,  0.95),
 }
-CELL_OF = {"cream": "worn", "tan": "worn", "oxide": "worn", "mustard": "worn", "dblue": "worn", "signY": "worn", "helmet": "worn", "rust": "rust", "prust": "prust", "plow": "prust",
+CELL_OF = {"cream": "worn", "tan": "worn", "oxide": "worn", "mustard": "worn", "dblue": "worn", "signY": "worn", "duney": "worn", "mint": "worn", "milk": "worn", "sea": "worn", "cone": "worn", "pink": "worn", "helmet": "worn", "rust": "rust", "prust": "prust", "plow": "prust",
            "brushed": "brushed", "olive": "olive", "alu": "pit", "wheel": "pit", "wood": "wood", "burlap": "burlap", "glass": "dirt", "lens": "dirt", "grid": "grid", "mud": "mud", "soot": "soot", "crack": "crack", "oil": "oil",
            "coal": "worn", "box": "corr", "boxD": "corr", "hazard": "hazard", "mark": "mark"}
 SWATCH = (0, 1008, 16)     # a row of plain white squares along the bottom, one per (metal, rough) pair

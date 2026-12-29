@@ -10,6 +10,7 @@ var ev: RunRaiders
 var run: Node
 var kind := ""
 var c: Dictionary              # its numbers: CFG.raiders.kinds[kind]
+var look := ""                 # which body it has (CFG .. bodies), for a kind that comes in more than one
 var rig: EnemyRig              # its model (null if the file is missing: then it is a plain box)
 var node: Node3D
 var tg := {}                   # its entry in run.zs
@@ -44,7 +45,8 @@ func begin(owner: RunRaiders, k: String, opts: Dictionary) -> void:
     kind = k
     c = owner.fitted(k)
     half_car = run.size.solid
-    rig = EnemyRig.make(k)
+    look = owner.body_for(k, String(opts.get("body", "")))
+    rig = EnemyRig.make(look)
     node = rig
     if rig == null:
         node = Node3D.new()
@@ -93,7 +95,8 @@ func view() -> Vector2:      # camera(), or a wide look at it while it is out of
     var L: Dictionary = ev.C.loose
     return Vector2(clampf((x - run.car_x) * 0.4, -float(L.camera[0]), float(L.camera[0])), float(L.camera[1]))
 
-func title() -> String: return String(c.name)
+func title() -> String: return String(c.bodies[look].name if c.has("bodies") else c.name)
+func called() -> String: return String(c.bodies[look].called if c.has("bodies") else "truck").to_upper()      # what the messages say
 
 # ---------- every frame, after tick
 func settle(_dt: float, v: float) -> void:

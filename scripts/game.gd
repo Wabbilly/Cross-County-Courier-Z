@@ -449,7 +449,9 @@ var CFG := {
                 "dodge": {"chance": 0.72, "react": 0.06, "sees": 1.6, "speed": 13.0, "brake": 40.0, "time": 0.7},      # he sees your swerve coming and gets out of the way, unless he is busy swinging, shooting, kicking or jumping
                 "wreck": {"sound": "bike_crash"}},
             # technical: paces the gun side and fires bursts. swerve_dodge multiplies its hit chance while you swerve.
-            "technical": {"name": "Raider technical", "from_miles": 300.0, "weight": 2.0, "tier_weight": [1.0, 1.2, 1.3, 1.4], "hp": 700.0, "with_car": 3.0, "r": 1.6, "bounty": 90.0, "arrives": "horn", "stay": 34.0,
+            # bodies: what it can look like (keys of enemies_rig.json). They all fight the same. called = the word in messages, not_with = cars of yours it would be mixed up with: that body stays home then
+            "technical": {"name": "Raider technical", "bodies": {"technical": {"name": "Raider technical", "called": "truck", "not_with": ["pickup"]}, "buggy": {"name": "Raider buggy", "called": "buggy"},
+                    "van": {"name": "Raider van", "called": "van"}, "boat": {"name": "Raider boat", "called": "boat"}}, "from_miles": 300.0, "weight": 2.0, "tier_weight": [1.0, 1.2, 1.3, 1.4], "hp": 700.0, "with_car": 3.0, "r": 1.6, "bounty": 90.0, "arrives": "horn", "stay": 34.0,
                 "gap": 3.9, "contact": 2.3, "lateral": 4.0, "close_speed": 10.0, "burst": 6, "rpm": 480.0, "burst_gap": 2.6,
                 "round": 1.3, "hit_chance": 0.5, "swerve_dodge": 0.45, "cargo_per_hit": 0.4, "swipe": 5.0, "swipe_self": 80.0, "camera_back": 5.0,
                 "accel": 14.0, "brakes": 14.0, "eager": 1.5, "top": 1.12, "top_share": 0.8,

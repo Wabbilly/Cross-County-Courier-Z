@@ -6,6 +6,9 @@ All original designs: no real make, model, badge or logo.
 | File | Root node | Surfaces / triangles OK | Damaged | Wrecked | Far version | Size |
 |---|---|---|---|---|---|---|
 | `raider_technical.glb` | `RaiderTechnical` | 28 / 16,211 | 27 / 19,003 | 8 / 12,284 | 1 / 898 | 2.5 MB |
+| `raider_buggy.glb` | `RaiderBuggy` | 23 / 15,805 | 24 / 18,120 | 8 / 10,499 | 1 / 891 | 1.7 MB |
+| `raider_van.glb` | `RaiderVan` | 27 / 15,680 | 26 / 18,996 | 8 / 11,852 | 1 / 876 | 2.3 MB |
+| `raider_boat.glb` | `RaiderBoat` | 26 / 15,842 | 26 / 18,829 | 8 / 11,825 | 1 / 887 | 1.8 MB |
 | `raider_flatbed.glb` | `RaiderFlatbed` | 35 / 17,399 | 34 / 19,237 | 6 / 9,861 | 1 / 998 | 2.3 MB |
 | `raider_bike.glb` | `RaiderBike` | 19 / 6,845 | 19 / 6,766 | 5 / 3,653 | 1 / 590 | 0.8 MB |
 | `raider_bike_smg.glb` | `RaiderBikeSmg` | 19 / 6,906 | 19 / 6,827 | 5 / 3,714 | 1 / 582 | 0.8 MB |
@@ -144,6 +147,188 @@ Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.4, 0.4, 0.7], `Wheel_
 - `t_fire` Attack: gunner firing: The gunner sweeps the mounted gun across the car side and fires in bursts: muzzle flash, tracers, recoil.
 - `t_hit` Getting hit: Rounds land on the truck: sparks, the body rocks, the crew flinches. After enough hits it goes to the damaged state, then starts over.
 - `t_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
+
+## Raider buggy (`raider_buggy.glb`)
+The raider truck's job on a pipe frame: low, light, engine out in the open.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Steer_FL / Steer_FR` | [1.62, 0.38, -0.84] | rotate about Y to steer (about 0.45 rad each way) |
+| `Wheel_FL, FR, RL, RR` | [1.62, 0.38, -0.84] | spin about Z (rolling forward is negative Z) |
+| `SteeringWheel` | [0.48, 0.92, 0] | rotate about its own X. Its parent SteeringAxis is the fixed column tilt; do not animate that |
+| `Gun_Yaw` | [-1, 1.625, -0.1] | rotate about Y. 0 = barrel forward, +PI/2 = barrel out the left side (its rest pose). The gunner rides it |
+| `Gun_Pitch` | [-1, 1.775, -0.1] | rotate about Z for elevation; slide along its own -X a few cm for recoil |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
+
+Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.62, 0.38, 0.84], `Wheel_RR` [-1.42, 0.5, 0.88], `Wheel_RL` [-1.42, 0.5, -0.88], `Door_R` [1.05, 0.6, 0.56], `Door_L` [1.05, 0.6, -0.56], `Hood` [1.05, 0.9, 0], `Bumper_Front` [2.1, 0.5, 0], `Roof` [0.6, 1.6, 0], `Fender_RR` [-1.42, 1.06, 0.7], `Fender_RL` [-1.42, 1.06, -0.7], `Armor_Bed_L` [-1.32, 1.05, -0.7], `Armor_Bed_R` [-1.3, 1.04, 0.7], `Armor_Door_L` [0.28, 0.9, -0.6], `Exhaust_R` [-2.2, 0.72, 0.45], `Exhaust_L` [-2.2, 0.72, -0.45], `Bumper_Rear` [-2.45, 0.8, 0], `Tailgate` [-2.52, 0.88, 0]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `Tailgate` | damaged | [-2.5245, 0.7707, 0] | [0.1095, 0.212, 0.84] |
+| `Roof` | wrecked | [0.1391, 1.6161, 0] | [0.9954, 0.1476, 1.012] |
+| `Hood` | wrecked | [1.5982, 0.6995, 0] | [1.115, 0.5612, 1.1214] |
+| `Door_L` | wrecked | [0.2673, 0.6975, -0.5848] | [1.6653, 0.591, 0.1308] |
+| `Exhaust_L` | wrecked | [-2.2935, 1.1411, -0.5066] | [0.6147, 0.9578, 0.2768] |
+| `Bumper_Front` | wrecked | [2.2639, 0.653, 0] | [0.4395, 0.447, 1.0655] |
+| `Fender_RL` | wrecked | [-1.4351, 0.8982, -0.8512] | [1.0876, 0.3941, 0.5327] |
+| `Armor_Bed_R` | wrecked | [-1.3, 0.84, 0.705] | [0.819, 0.4395, 0.028] |
+| `Wheel_FR` | wrecked | [1.62, 0.38, 0.84] | [0.798, 0.798, 0.22] |
+| `Door_R` | never | [0.2483, 0.7, 0.5562] | [1.6294, 0.595, 0.1383] |
+| `Fender_RR` | never | [-1.4348, 0.9244, 0.8518] | [1.0875, 0.4403, 0.5338] |
+| `Exhaust_R` | never | [-2.2935, 1.1411, 0.5066] | [0.6147, 0.9578, 0.2768] |
+| `Armor_Bed_L` | never | [-1.32, 0.84, -0.705] | [0.8162, 0.4517, 0.028] |
+| `Armor_Door_L` | never | [0.28, 0.66, -0.606] | [0.7055, 0.7055, 0.026] |
+| `Bumper_Rear` | never | [-2.5108, 0.6489, 0] | [0.1812, 0.4397, 0.9373] |
+
+### Damage-state nodes
+- Dented twins: `Door_R_Dented`, `Door_L_Dented`, `Hood_Dented`, `Roof_Dented`, `Fender_RR_Dented`, `Fender_RL_Dented`, `Tailgate_Dented` (each beside its `_OK` mesh)
+- Glass: `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tailgate` (gone / cracked / cracked), `Roof` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Exhaust_L` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Fender_RL` (gone / gone / cracked), `Armor_Bed_R` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Side`, `Dmg_Soot_Hood`
+- Sag when damaged: `Bumper_Front` [0.12, 0, 0], `Hood` [0, 0, 0.05], `Exhaust_L` [-0.25, 0, 0.1], `Fender_RR` [0.12, 0, 0], `Roof` [0, 0, -0.03]
+- Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
+- Effect nodes: `FX_Muzzle` on `Gun_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Bed` on `Body`, `FX_Exhaust` on `Body`, `FX_Sparks_Side` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (58)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_Gunner` | `Gun_Yaw` | ArmL | `IK_Gunner_HandL` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | ArmR | `IK_Gunner_HandR` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | LegL | `IK_Gunner_FootL` | `Gun_Yaw` |
+| `Crew_Gunner` | `Gun_Yaw` | LegR | `IK_Gunner_FootR` | `Gun_Yaw` |
+| `Crew_Driver` | `Body` | ArmL | `IK_Driver_HandL` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | ArmR | `IK_Driver_HandR` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | LegL | `IK_Driver_FootL` | `Body` |
+| `Crew_Driver` | `Body` | LegR | `IK_Driver_FootR` | `Body` |
+
+### Animations in the Dev Tool
+- `bu_drive` Driving: Rolling at speed: suspension bounce, wheels spinning, front wheels and the steering wheel working, the gunner riding the bumps.
+- `bu_fire` Attack: gunner firing: The gunner sweeps the mounted gun across the car side and fires in bursts: muzzle flash, tracers, recoil.
+- `bu_hit` Getting hit: Rounds land on the buggy: sparks, the body rocks, the crew flinches. After enough hits it goes to the damaged state, then starts over.
+- `bu_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
+
+## Raider van (`raider_van.glb`)
+The raider truck's job in an old ice cream van, cut open behind the cab.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Steer_FL / Steer_FR` | [1.35, 0.4, -0.76] | rotate about Y to steer (about 0.45 rad each way) |
+| `Wheel_FL, FR, RL, RR` | [1.35, 0.4, -0.76] | spin about Z (rolling forward is negative Z) |
+| `SteeringWheel` | [1.11, 1.31, -0.42] | rotate about its own X. Its parent SteeringAxis is the fixed column tilt; do not animate that |
+| `Gun_Yaw` | [-1.32, 1.63, -0.1] | rotate about Y. 0 = barrel forward, +PI/2 = barrel out the left side (its rest pose). The gunner rides it |
+| `Gun_Pitch` | [-1.32, 1.78, -0.1] | rotate about Z for elevation; slide along its own -X a few cm for recoil |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
+
+Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.35, 0.4, 0.76], `Wheel_RR` [-1.4, 0.4, 0.76], `Wheel_RL` [-1.4, 0.4, -0.76], `BedSide_R` [-1.2, 0.8, 0.92], `Door_R` [0.42, 1.2, 0.92], `Fender_FR` [1.9, 0.8, 0.92], `BedSide_L` [-1.2, 0.8, -0.92], `Door_L` [0.42, 1.2, -0.92], `Fender_FL` [1.9, 0.8, -0.92], `Roof` [0.1, 2.37, 0], `Roof_Cone` [0.72, 2.4, 0], `Armor_Windshield` [1.44, 2.24, 0], `Hood` [1.72, 1.14, 0], `Bumper_Front` [2.1, 0.5, 0], `Tailgate` [-2.5, 0.52, 0.46], `Armor_Tail` [-2.52, 0.98, -0.46], `Bumper_Rear` [-2.55, 0.46, 0], `Armor_Bed_L` [-0.62, 1.37, -0.965], `Armor_Bed_R` [-1.2, 1.4, 0.965]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `Tailgate` | damaged | [-2.5222, 1.0411, 0.4613] | [0.1053, 1.0722, 0.8826] |
+| `Roof_Cone` | wrecked | [0.6239, 3.0022, 0.0121] | [0.6478, 1.2871, 0.695] |
+| `Hood` | wrecked | [1.9085, 1.0686, -0.0011] | [0.3872, 0.2286, 1.8453] |
+| `Door_L` | wrecked | [1.142, 1.2669, -1.0236] | [1.516, 1.6462, 0.2914] |
+| `Fender_FL` | wrecked | [1.4416, 0.7902, -0.911] | [1.2661, 0.6947, 0.1386] |
+| `Bumper_Front` | wrecked | [2.269, 0.76, 0] | [0.258, 0.7334, 1.9] |
+| `Armor_Bed_R` | wrecked | [-1.2, 1.2, 0.97] | [1.0115, 0.4298, 0.028] |
+| `Armor_Windshield` | wrecked | [1.62, 1.69, 0.48] | [0.3599, 1.1061, 0.72] |
+| `Wheel_FR` | wrecked | [1.35, 0.4, 0.76] | [0.838, 0.838, 0.24] |
+| `Roof` | never | [0.72, 2.9819, 0] | [1.3445, 1.3277, 1.8871] |
+| `Door_R` | never | [1.0408, 1.2673, 0.9025] | [1.3093, 1.6454, 0.125] |
+| `Fender_FR` | never | [1.4465, 0.7921, 0.9336] | [1.2759, 0.6891, 0.1314] |
+| `BedSide_L` | never | [-1.0602, 1.3985, -0.9223] | [2.91, 1.9127, 0.1863] |
+| `BedSide_R` | never | [-1.0593, 1.3989, 0.9253] | [2.9122, 1.9137, 0.1825] |
+| `Armor_Bed_L` | never | [-0.62, 1.17, -0.97] | [0.8026, 0.4461, 0.028] |
+| `Armor_Tail` | never | [-2.5255, 0.8, -0.46] | [0.031, 0.3856, 0.8704] |
+| `Bumper_Rear` | never | [-2.608, 0.4675, 0] | [0.156, 0.115, 1.86] |
+
+### Damage-state nodes
+- Dented twins: `BedSide_R_Dented`, `BoxTop_R_Dented`, `Door_R_Skin_Dented`, `Fender_FR_Dented`, `BedSide_L_Dented`, `BoxTop_L_Dented`, `Door_L_Skin_Dented`, `Fender_FL_Dented`, `Roof_Dented`, `Hood_Dented`, `Tailgate_Dented` (each beside its `_OK` mesh)
+- Glass: `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Glass_Windshield` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Tailgate` (gone / cracked / cracked), `Roof_Cone` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Door_L` (gone / gone / cracked), `Fender_FL` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Armor_Bed_R` (gone / gone / cracked), `Armor_Windshield` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Side`, `Dmg_Soot_Hood`
+- Sag when damaged: `Roof_Cone` [-0.3, 0, 0.16], `Bumper_Front` [0.07, 0, 0], `Hood` [0, 0, 0.12], `Bumper_Rear` [-0.06, 0, 0], `Armor_Tail` [0.12, 0, 0]
+- Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
+- Effect nodes: `FX_Muzzle` on `Gun_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Bed` on `Body`, `FX_Exhaust` on `Body`, `FX_Sparks_Side` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (69)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_Gunner` | `Gun_Yaw` | ArmL | `IK_Gunner_HandL` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | ArmR | `IK_Gunner_HandR` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | LegL | `IK_Gunner_FootL` | `Gun_Yaw` |
+| `Crew_Gunner` | `Gun_Yaw` | LegR | `IK_Gunner_FootR` | `Gun_Yaw` |
+| `Crew_Driver` | `Body` | ArmL | `IK_Driver_HandL` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | ArmR | `IK_Driver_HandR` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | LegL | `IK_Driver_FootL` | `Body` |
+| `Crew_Driver` | `Body` | LegR | `IK_Driver_FootR` | `Body` |
+
+### Animations in the Dev Tool
+- `va_drive` Driving: Rolling at speed: suspension bounce, wheels spinning, front wheels and the steering wheel working, the gunner riding the bumps.
+- `va_fire` Attack: gunner firing: The gunner sweeps the mounted gun across the car side and fires in bursts: muzzle flash, tracers, recoil.
+- `va_hit` Getting hit: Rounds land on the van: sparks, the body rocks, the crew flinches. After enough hits it goes to the damaged state, then starts over.
+- `va_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
+
+## Raider boat (`raider_boat.glb`)
+The raider truck's job in a speedboat, bolted to a truck's frame.
+
+### Moving parts
+| Node | Pivot (x, y, z) | How to move it |
+|---|---|---|
+| `Steer_FL / Steer_FR` | [1.3, 0.42, -0.87] | rotate about Y to steer (about 0.45 rad each way) |
+| `Wheel_FL, FR, RL, RR` | [1.3, 0.42, -0.87] | spin about Z (rolling forward is negative Z) |
+| `SteeringWheel` | [0.54, 1.38, -0.36] | rotate about its own X. Its parent SteeringAxis is the fixed column tilt; do not animate that |
+| `Gun_Yaw` | [-1.15, 1.76, -0.1] | rotate about Y. 0 = barrel forward, +PI/2 = barrel out the left side (its rest pose). The gunner rides it |
+| `Gun_Pitch` | [-1.15, 1.91, -0.1] | rotate about Z for elevation; slide along its own -X a few cm for recoil |
+| `Body` | [0.0, 0.0, 0.0] | the sprung mass: move Y, rotate X (roll) and Z (pitch) for suspension. Axle_Front and Axle_Rear stay put |
+
+Other pivots (breakable or hinged, at rest): `Wheel_FR` [1.3, 0.42, 0.87], `Wheel_RR` [-1.45, 0.42, 0.87], `Wheel_RL` [-1.45, 0.42, -0.87], `Hull_R` [-0.2, 1, 0.9], `Hull_L` [-0.2, 1, -0.9], `Hood` [0.8, 1.5, 0], `Outboard` [-2.42, 1.34, 0], `Windscreen` [1.02, 1.5, 0], `Bow_Rail` [1.2, 1.6, 0], `Bumper_Front` [1.7, 0.52, 0], `Ring_L` [-0.35, 1.4, -0.99], `Tire_R` [-0.35, 1.4, 0.99], `Armor_Bed_L` [-1.5, 1.37, -0.975], `Armor_Bed_R` [-1.5, 1.37, 0.975]
+
+### Breakable parts
+| Node | Default states drop it | Centre | Box size |
+|---|---|---|---|
+| `Bow_Rail` | damaged | [1.8725, 1.7552, 0] | [1.3748, 0.405, 1.5956] |
+| `Outboard` | wrecked | [-2.702, 1.1129, 0] | [0.5786, 1.2694, 0.42] |
+| `Hood` | wrecked | [1.7116, 1.5959, 0] | [1.8289, 0.2982, 1.8227] |
+| `Windscreen` | wrecked | [0.6621, 1.6498, 0] | [0.7514, 0.5795, 1.7175] |
+| `Armor_Bed_R` | wrecked | [-1.5, 1.2, 0.975] | [0.813, 0.3698, 0.077] |
+| `Ring_L` | wrecked | [-0.35, 1.12, -0.985] | [0.6156, 0.6247, 0.2274] |
+| `Bumper_Front` | wrecked | [2.1013, 0.5525, 0] | [1.0133, 0.1548, 1.2962] |
+| `Wheel_FR` | wrecked | [1.3, 0.42, 0.87] | [0.878, 0.878, 0.27] |
+| `Hull_L` | never | [0.1185, 1.1471, -0.5107] | [5.0488, 1.195, 1.0478] |
+| `Hull_R` | never | [0.1185, 1.1471, 0.5193] | [5.0488, 1.1951, 1.0506] |
+| `Armor_Bed_L` | never | [-1.5, 1.2, -0.975] | [0.9129, 0.3738, 0.0776] |
+| `Tire_R` | never | [-0.35, 1.1221, 0.99] | [0.5361, 0.5596, 0.2242] |
+
+### Damage-state nodes
+- Dented twins: `Topside_R_Dented`, `Hull_R_Dented`, `Topside_L_Dented`, `Hull_L_Dented`, `Hood_Dented` (each beside its `_OK` mesh)
+- Glass: `Glass_Windshield` (ok / cracked / gone), `Glass_Door_R` (ok / gone / gone), `Glass_Door_L` (ok / cracked / gone), `Body` (ok / cracked / gone), `Body` (gone / gone / ok), `Bow_Rail` (gone / cracked / cracked), `Outboard` (gone / gone / cracked), `Hood` (gone / gone / cracked), `Windscreen` (gone / gone / cracked), `Armor_Bed_R` (gone / gone / cracked), `Ring_L` (gone / gone / cracked), `Bumper_Front` (gone / gone / cracked), `Body` (gone / gone / cracked), `Body` (ok / ok / gone)
+- Overlays from damaged: `Dmg_Holes`, `Dmg_Soot_Side`, `Dmg_Soot_Hood`
+- Sag when damaged: `Outboard` [0.22, 0, -0.14], `Bumper_Front` [0.07, 0, 0], `Hood` [0, 0, 0.03], `Armor_Bed_L` [0, 0, -0.2]
+- Wreck pose for `Body`: {"y": -0.12, "rx": 0.05, "rz": -0.035}
+- Effect nodes: `FX_Muzzle` on `Gun_Pitch`, `FX_Smoke_Engine` on `Body`, `FX_Fire_Engine` on `Body`, `FX_Fire_Bed` on `Body`, `FX_Exhaust` on `Body`, `FX_Sparks_Side` on `Body`
+- Hidden by default: every node in the rig's `hidden` list (53)
+
+### Crew and IK targets
+| Crew node | Rides on | Limb | Target node | Target rides on |
+|---|---|---|---|---|
+| `Crew_Gunner` | `Gun_Yaw` | ArmL | `IK_Gunner_HandL` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | ArmR | `IK_Gunner_HandR` | `Gun_Pitch` |
+| `Crew_Gunner` | `Gun_Yaw` | LegL | `IK_Gunner_FootL` | `Gun_Yaw` |
+| `Crew_Gunner` | `Gun_Yaw` | LegR | `IK_Gunner_FootR` | `Gun_Yaw` |
+| `Crew_Driver` | `Body` | ArmL | `IK_Driver_HandL` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | ArmR | `IK_Driver_HandR` | `SteeringWheel` |
+| `Crew_Driver` | `Body` | LegL | `IK_Driver_FootL` | `Body` |
+| `Crew_Driver` | `Body` | LegR | `IK_Driver_FootR` | `Body` |
+
+### Animations in the Dev Tool
+- `bo_drive` Driving: Rolling at speed: suspension bounce, wheels spinning, front wheels and the steering wheel working, the gunner riding the bumps.
+- `bo_fire` Attack: gunner firing: The gunner sweeps the mounted gun across the car side and fires in bursts: muzzle flash, tracers, recoil.
+- `bo_hit` Getting hit: Rounds land on the boat: sparks, the body rocks, the crew flinches. After enough hits it goes to the damaged state, then starts over.
+- `bo_wreck` Wrecking: It takes the killing hit: a blast, panels and a wheel torn off, the crew gone, and a burning hulk. Then it resets.
 
 ## Raider flatbed (`raider_flatbed.glb`)
 The technical's cousin: two riflemen on a flat deck, shooting from different stances on either side.

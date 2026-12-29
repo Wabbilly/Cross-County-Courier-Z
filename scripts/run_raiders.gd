@@ -22,6 +22,8 @@ var look_at_it := Vector2.ZERO
 var test_hp := 1.0             # testing: start the next raider at this share of its health
 var test_dir := ""             # testing: "front" or "rear" for the rammer's first charge
 var test_drop := ""            # testing: "caltrops", "oil" or "bottle" for whoever rides ahead
+var test_body := ""            # testing: the next ones have this body
+static var last_body := ""     # the same one never comes twice in a row, also not in the next run
 var test_pack := 0             # testing: so many bikes in the next pack
 var test_moves: Array = []     # testing: the rammer's moves, in this order, over and over
 var bar: RaiderBar
@@ -215,8 +217,18 @@ func _exit_tree() -> void:
     for p in packs: p.bikes.clear()
     for b in boarders: b.tg.clear()
 
+# Which body a raider comes with. Most kinds have one. want = this one.
+func body_for(kind: String, want := "") -> String:
+    var all: Dictionary = C.kinds[kind].get("bodies", {})
+    if all.is_empty(): return kind
+    if want == "": want = test_body
+    if all.has(want): return want
+    var can := all.keys().filter(func(b): return b != last_body and not all[b].get("not_with", []).has(MyCars.driven()))
+    last_body = can[rng.randi() % can.size()]
+    return last_body
+
 # Puts a raider on the road. opts, all optional: x, z = where it starts (else it comes from where its kind comes from),
-# hp = share of its health, quiet = no horn and no message, side = -1 or 1 (bikes and the flatbed).
+# body = which of its bodies, hp = share of its health, quiet = no horn and no message, side = -1 or 1 (bikes and the flatbed).
 func spawn(kind: String, opts := {}) -> Raider:
     if C.kinds[kind].get("drives", kind) == "bike": return spawn_pack(1, opts.merged({"kinds": [kind]})).bikes[0]
     return _add(kind, opts)

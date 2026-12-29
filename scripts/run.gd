@@ -1020,6 +1020,7 @@ func test_hook() -> void:      # testing:  -- --gunner --finish --race --roadblo
             if rd.size() > 1: raiders.test_hp = float(rd[1])
             if rd.size() > 2: raiders.test_dir = rd[2]
             if rd.size() > 3: raiders.test_moves = Array(rd[3].split("+"))
+        if a.begins_with("--body="): raiders.test_body = a.trim_prefix("--body=")      # --body=van --raider=technical  (CFG.raiders.kinds.technical.bodies)
         if a.begins_with("--pack="): raiders.test_pack = int(a.trim_prefix("--pack="))      # --raider=bike --pack=5
         if a == "--horde" or a.begins_with("--horde="): packs.form(110.0, int(a.get_slice("=", 1)) if "=" in a else 0)      # --fit=rocket:2 --horde  a pack of zombies across the road now (note N57), --horde=60 that many
         if a == "--rocket": rockets.fire()

@@ -93,7 +93,7 @@ func _go() -> void:
     run.scenery.jump()
     run.signs.jump()
     run._swap_seat()
-    run.raiders.spawn("technical", {"side": 1.0, "quiet": true, "x": run.car_x + 4.7, "z": -0.6})
+    run.raiders.spawn("technical", {"body": "technical", "side": 1.0, "quiet": true, "x": run.car_x + 4.7, "z": -0.6})
     for q in [[2.6, -11.0, false], [4.8, -15.0, true], [1.8, -19.0, false], [6.5, -24.0, false], [3.2, -30.0, false], [2.4, 6.5, false], [4.4, 9.0, true], [1.6, 13.0, false], [3.6, 18.0, false]]: _pin(q[0], q[1], q[2])
     RenderingServer.render_loop_enabled = false
     for i in range(45): await get_tree().process_frame

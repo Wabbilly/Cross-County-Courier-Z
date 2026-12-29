@@ -11,7 +11,7 @@ All of them, the trip test too: `--drive=<id>` plays in another car (the ids are
   touching the game. `--same=1` makes a seed play out the same to the last digit (the dice for looks move the gun a hair otherwise), so two builds can be compared run by run. `--push=1` holds the wheel all the way forward for the whole run. One row of 14 runs is good to about 3 points of health, a career is mostly luck: play several seeds.
   Every RUN line has `road`: the quiet stretches, what the road director brought and when, its breathers. `--set=director.on:0` is a run without it; the numbers are in
   claude/godot-build-status.md. `film.tscn` has `quiet_on` and `quiet_off` (the same lull with and without it) and `look_wreck`.
-- `film.tscn`: films one situation at 10 pictures a second (`--scene=`, `--out=`; `--list` prints the scenes) and prints draw calls and triangles. Needs a display, so on a server run it under `xvfb-run`.
+- `film.tscn`: films one situation at 10 pictures a second (`--scene=`, `--out=`; `--list` prints the scenes) and prints draw calls and triangles. Needs a display, so on a server run it under `xvfb-run`. `--body=buggy`, `van`, `boat` or `technical` picks the raider truck's body; without it a film takes any of them, a recording always the original.
   `--same=1` as in `balance.tscn`, so that two builds can be compared picture by picture.
   With `--record=file.json` it writes down how the raiders move instead of taking pictures; `record_clips.py <godot> <raider_clips.json>`
   does that for every move and cuts the clips the Dev Tool's Enemies tab plays. Run it again and publish the file there after any change to

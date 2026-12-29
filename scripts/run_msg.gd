@@ -18,7 +18,7 @@ const LOOK := [
     ["OUTLASTED", "check", "good"], ["OUTRAN", "check", "good"], ["HELD OFF", "check", "good"], ["BROKE OFF", "check", "good"], ["GAVE UP", "check", "good"],
     ["YOU WON", "flag", "good"], ["YOU LOST", "flag", "info"], ["GO!", "flag", "good"], ["FLOOR IT", "flag", "good"], ["ROADSTER", "flag", "info"],
     ["SWERVE HARD", "hand", "danger"], ["ON THE TRAILER", "trailer", "danger"], ["ROADBLOCK", "barrier", "danger"], ["MINE", "mine", "danger"],
-    ["SHOOT", "aim", "warn"], ["GET BEHIND", "aim", "warn"], ["RAMMER", "truck", "danger"], ["TRUCK", "truck", "danger"], ["TECHNICAL", "truck", "danger"], ["FLATBED", "truck", "danger"], ["HAULER", "truck", "danger"], ["TRAILER", "truck", "danger"],
+    ["SHOOT", "aim", "warn"], ["GET BEHIND", "aim", "warn"], ["RAMMER", "truck", "danger"], ["TRUCK", "truck", "danger"], ["TECHNICAL", "truck", "danger"], ["BUGGY", "truck", "danger"], ["RAIDER VAN", "truck", "danger"], ["THE VAN", "truck", "danger"], ["VAN COMING", "truck", "danger"], ["RAIDER BOAT", "truck", "danger"], ["THE BOAT", "truck", "danger"], ["BOAT COMING", "truck", "danger"], ["FLATBED", "truck", "danger"], ["HAULER", "truck", "danger"], ["TRAILER", "truck", "danger"],
     ["BIKE", "bike", "danger"], ["RIDER", "bike", "danger"], ["TORN OFF", "spanner", "info"], ["LOST", "cross", "danger"], ["%", "trunk", "warn"]]
 
 var run: Node

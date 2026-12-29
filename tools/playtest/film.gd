@@ -35,6 +35,7 @@ var cam := ""       # --cam=x,y,z,lx,ly,lz  a fixed camera beside the car (offse
 var how := ""                  # --how=roll  how the car goes in the wreck scene: roll or spin
 var keep := []                 # --keep=45,60  only these frames, as PNG at full size (the App Store pictures: tools/ios/store_shots.sh)
 var quiet := false             # --quiet  no first-time hints
+var body := ""                 # --body=van  what the raiders' gun truck looks like: technical (when it is recorded), buggy, van or boat
 var paint := ""                # --paint="Sunset orange"  --livery=Stripes  --extras=horns,sidepipes  how the car looks
 var livery := ""
 var extras := []
@@ -95,6 +96,7 @@ func _ready() -> void:
         if a.begins_with("--frames="): long = int(a.trim_prefix("--frames="))
         if a.begins_with("--keep="): keep = Array(a.trim_prefix("--keep=").split(",")).map(func(n): return int(n))
         if a == "--quiet": quiet = true
+        if a.begins_with("--body="): body = a.trim_prefix("--body=")
         if a.begins_with("--paint="): paint = a.trim_prefix("--paint=")
         if a.begins_with("--livery="): livery = a.trim_prefix("--livery=")
         if a.begins_with("--extras="): extras = Array(a.trim_prefix("--extras=").split(","))
@@ -153,6 +155,7 @@ func _go() -> void:
             if one != null and one.get("rng") is RandomNumberGenerator: one.rng.seed = 5
         run.hazards.dice.seed = 5
     run.calm = not scene in ["busy"]
+    run.raiders.test_body = body if body != "" or record == "" else "technical"
     if view >= 0: run.cam_view = view
     if cam != "": run.test_cam = cam.split_floats(",")
     run.race.at_miles = -1.0

@@ -4,7 +4,7 @@ extends RefCounted
 # where the rig says, the looks can be switched, only the shared materials are used, and each vehicle stays cheap enough to draw.
 
 # the most surfaces and triangles a vehicle may put on screen, in its OK and in its damaged look
-const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "flatbed": [45, 21000], "rammer": [40, 20000], "boss": [80, 45000], "foot_a": [14, 3500], "foot_b": [14, 3500]}
+const MOST := {"bike": [20, 7200], "bike_smg": [20, 7200], "technical": [45, 20000], "buggy": [28, 20000], "van": [28, 20000], "boat": [28, 20000], "flatbed": [45, 21000], "rammer": [40, 20000], "boss": [80, 45000], "foot_a": [14, 3500], "foot_b": [14, 3500]}
 const SHARED := "res://assets/enemies/enemy"
 
 static func run(parent: Node) -> String:

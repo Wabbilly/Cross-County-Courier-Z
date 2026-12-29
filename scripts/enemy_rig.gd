@@ -35,7 +35,7 @@ static func rig_data() -> Dictionary:
             _rigs = parsed
     return _rigs
 
-# kind is a key of enemies_rig.json: "bike", "technical" or "rammer". Returns null if the model is missing.
+# k is a key of enemies_rig.json: "bike", "technical", "van", "rammer" and so on. Returns null if the model is missing.
 static func make(k: String) -> EnemyRig:
     var data := rig_data()
     if not data.has(k):
@@ -289,10 +289,10 @@ func burn() -> void:
     for n in by_name:
         if String(n).begins_with("FX_Fire") and by_name[n] is Node3D: fires.append(Fx.fire(by_name[n], Vector3.ZERO, 0.8, 5.0))
 
-# Two red lamps at the back that light up when it brakes. Where they sit is in CFG (brake_lamps: x, y and z of the right one, and their size).
+# Two red lamps at the back that light up when it brakes. Where they sit is in CFG, for the bodies of the raider truck in the rig file (brake_lamps: x, y and z of the right one, and their size).
 var lamps: MeshInstance3D
 func brake(on: bool) -> void:
-    var k: Dictionary = Game.CFG.raiders.kinds.get(kind, {})
+    var k: Dictionary = def if def.has("brake_lamps") else Game.CFG.raiders.kinds.get(kind, {})
     if lamps == null:
         if not on or not k.has("brake_lamps"): return
         var st := SurfaceTool.new()

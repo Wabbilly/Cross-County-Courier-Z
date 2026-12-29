@@ -55,7 +55,7 @@ func _vehicle(rig, r) -> void:
     e.at.append_array(_place(rig.model.global_transform))
     var b: Vector3 = rig.body.transform.basis.get_euler(EULER_ORDER_XYZ)
     e.body.append_array([_mm(b.x), _mm(b.z), _mm(rig.body.position.y)])
-    for id in JOINTS.get(rig.kind, []):
+    for id in JOINTS.get(rig.kind if JOINTS.has(rig.kind) else "technical", []):
         var j: Node3D = rig.part(id)
         if j == null: continue
         var v: Vector3 = j.transform.basis.orthonormalized().get_euler(EULER_ORDER_XYZ)

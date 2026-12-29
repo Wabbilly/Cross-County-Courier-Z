@@ -24,5 +24,11 @@ in that list, or it gets merged into what it rides on. Every material has to be 
 Needs Node with Playwright and Chrome. Set `PLAYWRIGHT` (path to the playwright module) and `CHROME` (path to the browser) if they are
 not at `/opt/npm-tools/node_modules/playwright` and `/usr/bin/google-chrome`.
 
+The raider truck has four bodies: `technical` (the original), `buggy`, `van` and `boat`. They are four vehicles here and one kind of raider in the game:
+`CFG.raiders.kinds.technical.bodies` (scripts/game.gd) says which there are, what each is called and in front of which car it stays home. All four need the same
+names for the gun, the gunner, the driver, the wheels and the effects, because `scripts/raider_technical.gd` plays the same fight with each. In `enemies.html` the
+three new ones share `gunTruck()`, `mountedGun()` and `gunClips()`. Another body: build it there, add it to `FILES`, `BUDGET` and `FAR` in `optimize_enemies.py`,
+to `MOST` in `scripts/enemy_check.gd` and to `bodies`, then run `tools/trip_test.sh <godot> --only=bodies`: it looks for a barrel or a round in its own body.
+
 `scripts/enemy_check.gd` checks the result in every trip test: each node in the rig file is in the model once and in its place, only shared
 materials are used, and no vehicle draws more than its limit.

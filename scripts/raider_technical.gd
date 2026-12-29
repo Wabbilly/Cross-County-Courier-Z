@@ -3,6 +3,7 @@ extends Raider
 # Raider technical: paces the side the car's gun covers and fires bursts. Shoot it (the gunner does on his own), or swerve to spoil its aim.
 # Kill the man on the gun and the shooting is over: the driver drops back, then comes again and rams, from whichever side he likes.
 # Kill the driver through his side window and the truck crashes.
+# It comes with one of four bodies (truck, buggy, van, boat: CFG.raiders.kinds.technical.bodies). That is looks and a name only.
 
 var shots := 0
 var shot_t := 0.0
@@ -13,7 +14,7 @@ func start(_opts: Dictionary) -> void:
     side = run.guns.best_side()
     x = _beside()
     z = 40.0
-    run._say("RAIDER TECHNICAL · %s" % run.guns.side_name(side), 2.4)
+    run._say("%s · %s" % [title().to_upper(), run.guns.side_name(side)], 2.4)
 
 func _beside() -> float: return clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6)
 
@@ -40,7 +41,7 @@ func tick(dt: float, v: float) -> void:
             next = 1.0
     else:
         if t > float(c.stay):
-            leave("Outlasted a raider technical")
+            leave("Outlasted a %s" % title().to_lower())
             return
         z = move_toward(z, 1.0 + sin(t * 0.5) * 2.0, 2.5 * dt)
         next -= dt
@@ -66,7 +67,7 @@ func tick(dt: float, v: float) -> void:
             swipe_t = 1.0
             run._hurt(float(c.swipe), "shove", side)
             Sfx.play("ram_metal", 0.06)
-            run._say("SCRAPING THE TRUCK", 1.4)
+            run._say("SCRAPING THE %s" % called(), 1.4)
             hurt_self(float(c.swipe_self))
 
 func _rolling(dt: float) -> void:      # (shared with the flatbed)
@@ -80,7 +81,7 @@ func come_back() -> void:
     if absf(run.car_x + side * float(c.gap)) > run.ROAD_HALF + 1.8: side = -side
     go_to("return", 8.0)
     Sfx.play("horn", 0.05, 0.0, 0.92, Vector3(x, 1.0, z))
-    run._say("TRUCK COMING TO RAM YOU", 2.2)
+    run._say("%s COMING TO RAM YOU" % called(), 2.2)
 
 func _fury(dt: float, v: float) -> void:
     var m: Dictionary = c.ram
@@ -114,7 +115,7 @@ func _fury(dt: float, v: float) -> void:
                 run._hurt(float(m.hit), "shove", side)
                 run._hurt_cargo(float(m.cargo), float(m.cargo))
                 run.car_tx = clampf(run.car_x - side * float(m.shove), -run.ROAD_HALF - 0.6, run.ROAD_HALF + 0.6)
-                run._say("RAMMED BY THE TRUCK", 1.4)
+                run._say("RAMMED BY THE %s" % called(), 1.4)
                 Sfx.play("ram_metal", 0.05, 0.0, 0.95)
                 Fx.sparks(run, run.bend.point(Vector3((x + run.car_x) * 0.5, 1.0, 1.2)), v)
                 vx = side * 4.0

@@ -99,6 +99,7 @@ func _go() -> void:
             elif name.begins_with("push_"): error = await _check_push(name.trim_prefix("push_"))
             elif name.begins_with("smooth_"): error = await _check_smooth(name.trim_prefix("smooth_"))
             elif name.begins_with("music_"): error = await _check_music(name.trim_prefix("music_"))
+            elif name.begins_with("bodies_"): error = await _check_bodies(name.trim_prefix("bodies_"))
             elif name.begins_with("early_"): error = await _check_early(name.trim_prefix("early_"))
             elif name.begins_with("auto_"): error = await _check_auto(name.trim_prefix("auto_"))
             elif name.begins_with("guide_"): error = await _check_guide(name.trim_prefix("guide_"))
@@ -136,6 +137,7 @@ func _go() -> void:
     if error == "": error = await _check_overhead()
     if error == "": error = EnemyCheck.run(main.current)
     if error == "": error = await _check_raiders()
+    if error == "": error = await _check_bodies()
     if error == "": error = await _check_rammer()
     if error == "": error = await _check_people()
     if error == "": error = await _check_packs()
@@ -665,7 +667,8 @@ func _check_raiders() -> String:
         var sum: Dictionary = Game.last_summary
         var line := ""
         for e in sum.events:
-            if String(e).to_lower().contains(String(Game.CFG.raiders.kinds[kind].name).to_lower().trim_prefix("raider ")):
+            var names: Array = [Game.CFG.raiders.kinds[kind].name] + Game.CFG.raiders.kinds[kind].get("bodies", {}).values().map(func(b): return b.name)      # (the truck comes as a buggy, a van or a boat too)
+            if names.any(func(n): return String(e).to_lower().contains(String(n).to_lower().trim_prefix("raider "))):
                 line = e
         print("TRIP raider %s: %s to %s, health %d to %d, it went through %s, result: %s" % [kind, sum.kind, Game.towns[sum.to].name, int(health0), int(Game.state.health), str(states.keys()), line if line != "" else "none"])
         if not run.raiders.seen.any(func(k): return Game.CFG.raiders.kinds[k].get("drives", k) == Game.CFG.raiders.kinds[kind].get("drives", kind)):      # (a pack mixes its bikes)
@@ -2549,6 +2552,7 @@ func _check_overhead() -> String:      # no camera goes through what hangs over 
 func _check_auto(one := "") -> String: return await load("res://scripts/trip_test_auto.gd").new(self).run(one)      # auto-pick (note N52)
 func _check_guide(one := "") -> String: return await load("res://scripts/trip_test_guide.gd").new(self).run(one)      # the guided start (note N51)
 func _check_taps() -> String: return await load("res://scripts/trip_test_taps.gd").new(self).run()      # real fingers on the menus
+func _check_bodies(one := "") -> String: return await load("res://scripts/trip_test_bodies.gd").new(self).run(one)      # the raider truck as truck, buggy, van and boat
 func _check_smooth(one := "") -> String: return await load("res://scripts/trip_test_smooth.gd").new(self).run(one)      # no raider too early, no black disc, a first run that is ready
 func _check_music(one := "") -> String: return await load("res://scripts/trip_test_music.gd").new(self).run(one)      # what plays where, the change on the bar line, the radio and its button
 func _check_early(one := "") -> String:      # the first hours: short jobs, the load that is picked, part pay on the way
