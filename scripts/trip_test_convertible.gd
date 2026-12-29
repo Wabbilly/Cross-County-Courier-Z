@@ -361,6 +361,9 @@ func _garage() -> String:
         if not g.rig.part("Rifle").is_visible_in_tree(): return "on the page \"%s\" his rifle is gone" % page[0]
         var at: Vector3 = g.rig.body.global_transform.affine_inverse() * g.rig.part("Rifle").global_position
         if at.y < 0.3 or at.y > 1.9 or absf(at.x + 0.5) > 0.8 or absf(at.z - 0.4) > 0.6: return "on the page \"%s\" his rifle is at %s" % [page[0], at]
+        var him: PartnerRig = g.rig.crew.him
+        var butt: Vector3 = g.rig.body.global_transform.affine_inverse() * (g.rig.part("Rifle").global_transform * Vector3(him.R.butt[0], him.R.butt[1], 0.0))
+        if (butt.distance_to(him.C.park[0]) < 0.02) == page[1]: return "on the page \"%s\" his rifle %s" % [page[0], "leans in the car, and he stands beside it" if page[1] else "hangs in the air, %.0f cm from where it leans" % (butt.distance_to(him.C.park[0]) * 100.0)]
     for i in range(4):      # every rifle, tried on
         g.rig.apply(Game.look().merged({"gun": i + 1}, true))
         for k in range(1, 5):

@@ -133,6 +133,7 @@ func _parts_of(rig: CarRig) -> String:
     for n in P.put.keys() + P.roof_signs.parts + P.under.keys() + P.over.keys() + [car.engine.bay, car.engine.lid] + ([car.engine.dark] if car.engine.dark != "" else []): if rig.part(n) == null: return "there is no part %s" % n
     for z in car.engine.seen + P.under.values().reduce(func(l, q): return l + q, []) + P.over.values().reduce(func(l, q): return l + q, []): if not car.zones.has(z) or not car.zones[z].bolt_on: return "something shows once zone %s is off, and that one never comes off" % z
     for m in P.coats.keys() + ([P.bands.mat] if not P.bands.is_empty() else []): if not rig.mats.has(m): return "no material in the model is called \"%s\"" % m
+    for id in rig.by_name: for pre in ["Cabin_Crack_", "Cabin_Shards_", "Cabin_Holes_", "Cabin_Louvres", "Cabin_Glass_"]: if String(id).begins_with(pre) and rig.part(id).visible: return "%s shows through the windshield in the garage, and only the driver may see it" % id
     if P.stand.size() != Game.CFG.stances.size(): return "it does not say how it stands in every stance"
     if not CarRig.PAINT_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so no paint would show on it" % CarRig.PAINT_MATS[0]
     if not car.liveries.is_empty() and not CarRig.STRIPE_MATS.any(func(m): return rig.mats.has(m)): return "no material in the model is called \"%s\", so its stripes would have no colour" % CarRig.STRIPE_MATS[0]

@@ -44,5 +44,5 @@ godot --headless --path . -s tools/car_pipeline/convertible/check_partner.gd -- 
 `--trip-test --only=convertible`, or one of them: `convertible_aim` (twelve zombies all the way round), `_reach` (nothing is shot through the car), `_yours`, `_magazine`, `_wing`, `_noses`, `_light` (what it weighs), `_garage`, `_drive`. The whole test in this car: `tools/trip_test.sh <godot> --drive=convertible`.
 
 ## Sizes (Dec 28, 2026)
-133 pieces and 40,481 triangles bare, at most 207 and 54,846 with the heaviest of everything on it, every bullet hole and the worst load (`--only=convertible_light`, limits 210 and 55,000). The muscle car: 146 and 46,688, at most 279 and 67,669. The pickup: 111 and 37,170, at most 177 and 54,396.
+133 pieces and 40,414 triangles bare, at most 207 and 54,779 with the heaviest of everything on it, every bullet hole and the worst load (`--only=convertible_light`, limits 210 and 55,000). The muscle car: 146 and 46,688, at most 279 and 67,669. The pickup: 111 and 37,170, at most 177 and 54,396.
 The file is 6.0 MB.
