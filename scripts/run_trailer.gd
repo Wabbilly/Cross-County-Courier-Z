@@ -2,16 +2,15 @@ class_name RunTrailer
 extends Node3D
 # The trailer behind the car. Its nose is pinned to the tow ball and its wheels follow the way real ones do: they roll toward
 # the hitch, so it trails through a lane change, swings wide in a hard swerve and settles straight again. It never comes loose.
-# What it looks like goes by the job's trailer type and load (CFG.trailers); the models are tools/scenery_pipeline/models_cargo.py.
+# What it looks like goes by the job's trailer type and load (CFG.trailers); the models are tools/trailers/trailers.py.
 # Sizes along the road are measured from the car's centre, like everything else in a run (scripts/run.gd).
 
 const AXLE := 4.6              # its wheels behind the tow ball
 const FROM := 0.78             # its sides behind the ball, front and back: what a zombie can hang on to
 const TO := 6.18
-const TOPS := {               # how high each load stands, for a gun that has to shoot over it: stretches [from, to behind the ball, half its width, its top], by model and variant
-    "flatbed": [[[0.85, 5.9, 1.02, 1.69]], [[0.85, 6.2, 1.07, 1.71]], [[0.85, 5.95, 1.02, 2.0]], [[0.85, 1.0, 1.02, 1.69], [1.0, 5.6, 0.9, 1.44]]],
-    "box": [[[0.85, 6.2, 1.09, 2.37]], [[0.85, 6.2, 1.12, 2.3]], [[0.85, 6.2, 1.09, 2.3]]], "tanker": [[[0.95, 2.4, 1.0, 2.31], [2.4, 3.0, 1.02, 2.47], [3.0, 6.2, 1.0, 2.33]]],
-    "hauler": [[[1.15, 2.8, 0.88, 1.65], [2.8, 5.0, 0.87, 2.07], [5.0, 6.1, 0.9, 1.65]], [[1.0, 2.7, 0.88, 1.76], [2.7, 5.4, 0.87, 2.42], [5.4, 6.2, 0.93, 1.94]], [[1.15, 2.8, 0.88, 1.65], [2.8, 5.8, 0.88, 2.13], [5.8, 6.1, 0.9, 1.65]]]}
+const YARD := Color("3a332c")      # the depot's floor at its door, and the dark round the room (the garage)
+const NIGHT := Color("12100e")
+const RIMS := [1.0, 0.0, 0.35, 1.0]      # no two wheels came from the same place: how much of the trailer's paint each rim has
 const WHEELS := [Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE - 0.45)), Transform3D(Basis.IDENTITY, Vector3(0.98, 0.36, AXLE + 0.45)),
     Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE - 0.45)), Transform3D(Basis(Vector3.UP, PI), Vector3(-0.98, 0.36, AXLE + 0.45))]
 
@@ -23,6 +22,7 @@ var axle_x := 0.0
 var job: Dictionary = {}
 var look: Dictionary = {}
 var variant := 1
+var high := 0.0                # its highest spot, load and all
 var body: MeshInstance3D
 var wheels: MultiMeshInstance3D
 var roll := 0.0                # how far the wheels have turned
@@ -39,21 +39,20 @@ func setup(r: Node) -> void:
     job = Game.slot_job("trailer")
     look = look_of(job)
     variant = variant_of(job)
+    for s in tops(): high = maxf(high, float(s[3]))
     body = RoadProp.make(look.model, variant)
     add_child(body)
     wheels = MultiMeshInstance3D.new()
     wheels.multimesh = MultiMesh.new()
     wheels.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    wheels.multimesh.use_colors = true      # (always white: without it the phone renderer reads black)
+    wheels.multimesh.use_colors = true      # (white, its alpha the rim's share of the paint; without it the phone renderer reads black)
     wheels.multimesh.mesh = RoadProp.mesh("trailer_wheel")
     wheels.multimesh.instance_count = WHEELS.size()
-    for i in range(WHEELS.size()): wheels.multimesh.set_instance_color(i, Color.WHITE)
-    wheels.material_override = RoadProp.material()
+    for i in range(WHEELS.size()): wheels.multimesh.set_instance_color(i, Color(1, 1, 1, RIMS[i]))
     add_child(wheels)
     var lit := MeshInstance3D.new()
     lit.mesh = RoadProp.mesh("trailer_lamps")
-    lamps = StandardMaterial3D.new()
-    lamps.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    lamps = _glass()
     lit.material_override = lamps
     lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(lit)
@@ -77,7 +76,10 @@ static func wear_of(of: Dictionary) -> float:
         if float(of.get("cond", 100.0)) <= float(step[0]): now = float(step[1])
     return now
 
-func tops() -> Array: return TOPS[look.model][clampi(variant, 1, TOPS[look.model].size()) - 1]
+# How high its load stands, for a gun that has to shoot over it: stretches [from, to behind the ball, half its width, its top]. The build measures them (tools/trailers).
+func tops() -> Array:
+    var all: Array = RoadProp.info(look.model).tops
+    return all[clampi(variant, 1, all.size()) - 1]
 
 # The same trailer standing still (the garage): its tow eye at the node's middle, as on the road.
 static func parked(of: Dictionary) -> Node3D:
@@ -85,25 +87,48 @@ static func parked(of: Dictionary) -> Node3D:
     var n := Node3D.new()
     n.add_child(RoadProp.make(its.model, variant_of(of), Color(String(its.paint)), 0.35, wear_of(of)))
     for w in WHEELS:
-        var wheel := RoadProp.make("trailer_wheel")
+        var wheel := RoadProp.make("trailer_wheel", 1, Color(String(its.paint)), 0.35, wear_of(of))
         wheel.transform = w
         n.add_child(wheel)
     var lit := MeshInstance3D.new()
     lit.mesh = RoadProp.mesh("trailer_lamps")
-    var m := StandardMaterial3D.new()
-    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    m.albedo_color = Color("6e140e")
-    lit.material_override = m
+    lit.material_override = _glass()
     n.add_child(lit)
+    var yard := MeshInstance3D.new()
+    yard.mesh = _yard(float(Game.car().size.ball))
+    var ground := lit.material_override.duplicate()
+    ground.albedo_color = Color.WHITE
+    yard.material_override = ground
+    n.add_child(yard)
     for c in n.get_children(): c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     return n
 
-# It gets darker as the load is knocked about.
+# The ground outside the depot's door. A trailer is longer than the room (GarageRoom), so its tail stands out there, where the floor's picture is black: the floor's colour, going dark.
+static func _yard(from: float) -> ArrayMesh:
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var rows := [[6.68, YARD], [7.6, YARD.lerp(NIGHT, 0.35)], [9.4, YARD.lerp(NIGHT, 0.8)], [13.0, NIGHT]]
+    for i in range(rows.size() - 1):
+        for corner in [[-1, i], [1, i], [1, i + 1], [-1, i], [1, i + 1], [-1, i + 1]]:
+            st.set_color(rows[corner[1]][1])
+            st.add_vertex(Vector3(9.0 * corner[0], 0.009, float(rows[corner[1]][0]) - from))
+    return st.commit()
+
+# The glass of its lamps: lit by itself, its ribs are in the colour of its corners.
+static func _glass() -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.vertex_color_use_as_albedo = true
+    m.albedo_color = Color("6e140e")
+    return m
+
+# It gets rustier and dirtier as the load is knocked about.
 func _wear() -> void:
     var now := wear_of(job)
     if now == worn: return
     worn = now
-    body.material_override = RoadProp.material(Color(String(look.paint)), 0.35, worn)
+    body.material_override = RoadProp.rig(Color(String(look.paint)), worn)
+    wheels.material_override = body.material_override
 
 # Call after the car has moved. v = how fast the road goes by.
 func tick(dt: float, v: float) -> void:

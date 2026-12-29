@@ -7,7 +7,7 @@ const Pictures := preload("res://phone_test/pictures.gd")
 
 # road "A:B@mile". view: chase, close, high, bumper, driver, gunner, seat. play: empty or full (zombies all round, a technical, bodies on the road).
 # lies: a wreck in the road ahead (CFG.hazards.kinds). kit: launcher, warhead and rack on the car. pack: zombies across the road so many metres ahead when it starts, and
-# fire: a rocket into them right away, and so many frames more until the picture (note N57). skid: on the brakes, and so many frames of it. ground: at least so much of the picture has to be ground. even: film it as well
+# tows: a trailer of that kind with that on it. fire: a rocket into them right away, and so many frames more until the picture (note N57). skid: on the brakes, and so many frames of it. ground: at least so much of the picture has to be ground. even: film it as well
 # In every one of them smoke and dust are looked at as well: they must not put a black shape into the picture (F1, Dec 28).
 const SPOTS := [
     {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
@@ -30,6 +30,7 @@ const SPOTS := [
     {"id": "wreck", "road": "DEN:SLN@200", "view": "chase", "lies": "heli", "ground": 0.02},      # what lies in the road, with its smoke and the fuel in front
     {"id": "pack", "road": "GJT:DEN@120", "view": "chase", "kit": [2, 1, 1], "pack": 62.0, "ground": 0.02},      # with the ring where a rocket would land, and the button
     {"id": "blast", "road": "DEN:SLN@200", "view": "chase", "kit": [4, 3, 3], "pack": 66.0, "fire": 30, "ground": 0.01},      # both trails, and the largest there is going up
+    {"id": "towing", "road": "FLG:GAL@95", "view": "chase", "tows": "Box:Live gators", "ground": 0.03},      # a trailer, with its own pictures
     {"id": "even", "road": "FLG:GAL@85", "view": "chase", "ground": 0.05, "even": true},      # (here the car is past metre 1,024 of the road's 1,600)
     {"id": "garage", "screen": "garage"},
     {"id": "map", "screen": "map"},
@@ -118,6 +119,8 @@ func _road(s: Dictionary) -> Node:
             Game.state.owned[q[0]] = range(int(s.kit[q[1]]) + 1)
             Game.state.fit[q[0]] = int(s.kit[q[1]])
         Game.state.rockets = Game.rack()
+    if s.has("tows"):
+        Game.state.cargo = [{"id": 900, "name": String(s.tows).get_slice(":", 1), "slot": "trailer", "trailer": String(s.tows).get_slice(":", 0), "person": "", "special": "", "long": false, "fragile": false, "from": ends[0], "dest": ends[1], "miles": 300.0, "pay": 100.0, "due": 99.0, "cond": 100.0}]
     main.go("run")
     var run: Node = main.current
     run.crowd.rng.seed = 7      # (its dice are thrown anew for every run: here the zombies look the same both times)

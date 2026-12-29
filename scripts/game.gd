@@ -364,10 +364,10 @@ var CFG := {
     # trailers: which model and paint each type gets, and which of its variants each load is (scripts/run_trailer.gd, assets/cargo)
     "trailers": {
         "Flatbed": {"model": "flatbed", "paint": "6f7f86", "loads": {"Lumber": 1, "Scrap steel": 2, "Old cedar logs": 3, "V8 blocks": 4}},
-        "Box": {"model": "box", "paint": "a3a08f", "loads": {"Canned food": 1, "Water barrels": 1, "Longhorn cattle": 2, "Live gators": 3}},
-        "Tanker": {"model": "tanker", "paint": "8f9690", "loads": {"Diesel": 1}},
+        "Box": {"model": "box", "paint": "918c72", "loads": {"Canned food": 1, "Water barrels": 4, "Longhorn cattle": 2, "Live gators": 3}},
+        "Tanker": {"model": "tanker", "paint": "86938c", "loads": {"Diesel": 1}},
         "Car hauler": {"model": "hauler", "paint": "8c3a2c", "loads": {}},      # (no list: any of its variants)
-        "worn": [[75.0, 0.18], [50.0, 0.38], [25.0, 0.6]]},      # below this condition of the load it is this dark with soot and dents
+        "worn": [[75.0, 0.18], [50.0, 0.38], [25.0, 0.6]]},      # below this condition of the load it is this much rustier and dirtier
     # what you carry. durability: every hit on a load, whatever did it, is divided by this (2 = it takes twice as much to ruin it).
     # full_pay: at this condition (percent) or better it pays in full. Below it the pay falls in a straight line to "worst" just above zero; at zero the job fails.
     "cargo": {"durability": 2.0, "full_pay": 75.0, "worst": 0.7},

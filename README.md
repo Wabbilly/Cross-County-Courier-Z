@@ -148,6 +148,7 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
   city scenery around it. `godot --headless --path . -- --check-world` checks all of it (the trip test runs the same check).
 - `scripts/garage.gd`, `map_screen.gd`, `run.gd`: the three screens. `scripts/ui.gd`: shared look.
 - `scripts/run_pickups.gd`, `run_race.gd`, `run_roadblock.gd`, `run_raiders.gd`: what happens on the road. `scripts/sfx.gd`: sound.
+- `scripts/run_trailer.gd`: the trailer on the hitch, on the road and in the garage. Its models, one for each load, are built in `tools/trailers` (see the README there).
 - `scripts/run_scenery.gd`, `run_land.gd`, `run_weather.gd`, `scenery_cfg.gd`: the roadside, the land, the weather and all their numbers. `run_signs.gd`: the signs (`run_shapes.gd` builds their posts and panels).
 - Looking at a stretch of road: `godot --path . -- --screen=run --road=FLG:GAL --at=160 --calm` starts a run on that road (town
   codes from `data/world.json`), 160 miles in, with nothing spawning. Add `--shot=/tmp/run.png --stats` for a picture and the draw calls.
@@ -157,6 +158,6 @@ that should reach the Mac. The Godot version the launcher fetches is pinned in `
 - Uses the Compatibility renderer. Nothing here has a GPU to compare renderers on, so it stays on the lighter one
   until it can be timed on a real iPhone. `docs/ios-release.md` says how the test app gets onto one.
 - Tested by running it headless on Linux with a software renderer. It has not been run on a Mac or iPhone yet.
-- Trailer, roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
+- Roadblock wrecks and pickups are placeholder shapes. Exit ramps are strips of asphalt nobody drives on.
 - State-line and exit positions were written from memory of the real highways and scaled to the map's miles. They are approximate.
 - The sounds are generated and have not been listened to on real speakers yet; volumes are a first guess.

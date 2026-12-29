@@ -1,7 +1,7 @@
 class_name RoadProp
 # Hands out the models of assets/cargo (tools/scenery_pipeline/models_cargo.py), those of assets/road (models_road.py: what lies on the road to be steered
 # round) and those of the roadside that get used on the road itself (wrecks in a roadblock): one mesh and one material each, so one draw call. A model that
-# holds several variants gives just the one asked for.
+# holds several variants gives just the one asked for. The trailers (tools/trailers) have a file for each load, and pictures and a shader of their own.
 
 static var _index := {}
 static var _road := {}
@@ -23,8 +23,10 @@ static func file(id: String) -> String: return "res://assets/%s/%s.res" % ["carg
 static func mesh(id: String, variant := 1) -> Mesh:
     var key := "%s %d" % [id, variant]
     if not _meshes.has(key):
-        var all: ArrayMesh = load(file(id))
-        _meshes[key] = all if int(info(id).get("variants", 1)) < 2 else _only(all, variant)
+        if info(id).has("files"): _meshes[key] = load("res://assets/cargo/%s.res" % info(id).files[clampi(variant, 1, info(id).files.size()) - 1])
+        else:
+            var all: ArrayMesh = load(file(id))
+            _meshes[key] = all if int(info(id).get("variants", 1)) < 2 else _only(all, variant)
     return _meshes[key]
 
 # Just the triangles of one variant, and what all of them share.
@@ -63,8 +65,21 @@ static func material(tint := Color.WHITE, shine := 0.35, burnt := 0.0) -> Shader
         _mats[key] = m
     return _mats[key]
 
+# What a trailer is made of, in its own paint; burnt = how knocked about its load is.
+static func rig(paint := Color.WHITE, burnt := 0.0) -> ShaderMaterial:
+    var key := "rig %s %.2f" % [paint.to_html(), burnt]
+    if not _mats.has(key):
+        var m := ShaderMaterial.new()
+        m.shader = preload("res://scripts/trailer.gdshader")
+        m.set_shader_parameter("skin", load("res://assets/cargo/rig_color.webp"))
+        m.set_shader_parameter("shape", load("res://assets/cargo/rig_shape.webp"))
+        m.set_shader_parameter("tint", paint)
+        m.set_shader_parameter("burnt", burnt)
+        _mats[key] = m
+    return _mats[key]
+
 static func make(id: String, variant := 1, tint := Color.WHITE, shine := 0.35, burnt := 0.0) -> MeshInstance3D:
     var n := MeshInstance3D.new()
     n.mesh = mesh(id, variant)
-    n.material_override = material(tint, shine, burnt)
+    n.material_override = rig(tint, burnt) if info(id).get("rig", false) else material(tint, shine, burnt)
     return n

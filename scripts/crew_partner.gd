@@ -40,7 +40,7 @@ func _nobody() -> Dictionary:
         rig.add_child(p[k])
     return p
 
-# What is on the car says how low he can aim: what is fitted, what is torn off, and what it tows (0 nothing, 1 a flatbed, 2 something taller).
+# What is on the car says how low he can aim: what is fitted, what is torn off, and what it tows (0 nothing, 1 a low load on a flatbed, 2 something taller).
 var towing := 0
 var _seen := []
 func wears() -> void:

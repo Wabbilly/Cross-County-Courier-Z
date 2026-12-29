@@ -42,7 +42,7 @@ func setup(g: RunGuns) -> void:
 func tick(dt: float, firing: bool) -> void:
     var dry: bool = float(Game.state.ammo) <= 0.0
     quiet += dt
-    crew.towing = 0 if run.trailer == null else (1 if run.trailer.look.model == "flatbed" else 2)
+    crew.towing = 0 if run.trailer == null else (1 if run.trailer.high < 1.8 else 2)      # (logs on a flatbed stand as high as a box)
     crew.wears()
     _magazine(dt)
     him.pistol = dry and run.over == ""

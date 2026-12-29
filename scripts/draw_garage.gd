@@ -3,9 +3,9 @@ extends SubViewport
 # The depot's garage, drawn once for nobody while the title is up, so that it opens without a stop (P5, batch B14, Dec 28). scripts/draw_ahead.gd has it and says when.
 # Why: on Billy's iPhone the longest picture of the first minutes after an install was the garage opening for the first time, 749 ms, and before it another 240 to read its files (log of
 # Dec 26, 6:40 PM). Later on it takes 190. It has lamps of its own, so whatever stands in it needs a shader of its own, about 25 of them.
-# How: the real room (scripts/garage_room.gd) with the car you drive as it stands and the two leads, on a picture 64 pixels wide. First everything is out of sight. Then, one in a picture (a
-# few while the intro's logo stands still), comes whatever brings a kind of surface that was not there yet. After that all of it goes again, but for one material of each kind: with the last
-# of a kind Godot throws its shader away.
+# How: the real room (scripts/garage_room.gd) with the car you drive as it stands, the two leads and a trailer, which is made of stuff of its own (scripts/trailer.gdshader), on a picture 64
+# pixels wide. First everything is out of sight. Then, one in a picture (a few while the intro's logo stands still), comes whatever brings a kind of surface that was not there yet. After
+# that all of it goes again, but for one material of each kind: with the last of a kind Godot throws its shader away.
 # The files stay read until the garage has opened. Nobody keeps a list: a new lamp, wall or part in there is looked up like the rest.
 
 static var kept := {}             # kind of surface -> its material, for the whole session
@@ -14,12 +14,14 @@ var files: Array = []             # paths, then what was read
 var reading := false
 var room: GarageRoom
 var rig: CarRig
+var towed: Node3D
 var todo: Array = []              # [part, the layers it is seen in], each brings a kind that was not there yet
 var out: Array = []               # what is in sight for this picture
 var done := false
 
 static func paths() -> Array:
-    var list := [GarageRoom.ROOM, "res://assets/garage/depot_light.png", "res://assets/garage/grime.webp", "res://assets/garage/scuff.webp"] + GarageRoom.PEOPLE.values()
+    var list := [GarageRoom.ROOM, "res://assets/garage/depot_light.png", "res://assets/garage/grime.webp", "res://assets/garage/scuff.webp",
+        "res://assets/cargo/rig_color.webp", "res://assets/cargo/rig_shape.webp"] + GarageRoom.PEOPLE.values()
     for side in GarageRoom.WALLS: list.append("res://assets/garage/depot_%s.webp" % side)
     return list.filter(func(p): return ResourceLoader.exists(p))
 
@@ -51,6 +53,11 @@ func step(smooth: bool, many := 1) -> bool:
         add_child(rig)
         rig.set_process(false)
         for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]: if rig.part(id): rig.part(id).visible = false      # (parked: scripts/garage.gd)
+        return true
+    if towed == null:      # (what is on it does not matter, they are all of one kind)
+        towed = RunTrailer.parked({"id": 0, "trailer": "Flatbed", "name": "Lumber"})
+        towed.position.z = float(rig.car.size.ball)
+        add_child(towed)
         return true
     if todo.is_empty() and out.is_empty():
         room.place("jobs", Game.look())
@@ -116,4 +123,4 @@ func _exit_tree() -> void:      # he was faster: what the threads have read is a
 
 func _through() -> void:
     done = true
-    for n in [room, rig]: if n: n.queue_free()
+    for n in [room, rig, towed]: if n: n.queue_free()

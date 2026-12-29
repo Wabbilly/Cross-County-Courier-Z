@@ -117,6 +117,9 @@ open, `--towing=Box` hitches a trailer, `--film=open` films the swing.
 Over the road: `overhead.tscn` drives under every kind of sign that hangs over the road with every outside camera and trailer, takes the pictures and says how much of the picture one flat colour fills
 (`--cams=0,1,2 --tow=,Flatbed,Box,Tanker --signs=guide,welcome,advance,exit,mileage --road=FLG:ABQ`). A sign the camera goes through fills a third to two thirds of it.
 
+Trailers: `trailers.tscn` takes a picture of every trailer with every load in one frozen moment of a run, from the game's cameras and from close by (`--loads=Lumber,Diesel --views=chase,close,high,shoulder,seat,back,right,nose,top
+--cond=40 --hang`), with the draw calls and triangles. `--holes` paints whatever is seen from behind bright pink and counts it: it has to be nothing.
+
 New players and money: `newplayer.tscn` (headless) plays the first runs of many new saves with a driver of a chosen skill (`--who=bot|soso|rough`) who picks loads his way (`--pick=best|auto|fill|yellow|near`), spends his way (`--spend=keep|tag`)
 and writes down every dollar, one FIRSTRUNS line per run (`--careers=14 --career=20 --seed=1`, `--ads=all` watches every ad there is, `--parts=24 --gates=open` starts further on, `--until=58` stops with the run that paid for
 that many upgrades, `--same=1` rolls the same dice for two price lists). `yellow.tscn` presses only the yellow button on a new save

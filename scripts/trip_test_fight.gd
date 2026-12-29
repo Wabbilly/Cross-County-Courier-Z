@@ -360,6 +360,8 @@ func _trailers() -> String:
         looks["%s %d" % [tr.look.model, tr.variant]] = j.name
         var box: AABB = tr.body.mesh.get_aabb()
         if box.end.z > RunTrailer.TO + 0.7 or absf(box.position.x) > 1.45 or box.end.y > 2.75: return "%s: the trailer is %.1f m long, %.1f wide to one side, %.1f high" % [j.name, box.end.z, -box.position.x, box.end.y]
+        var behind := seen_from_behind(tr.body.mesh)
+        if behind > 2: return "%s: you can look through the trailer (%d of 900 looks at it meet a face from behind, which is not drawn)" % [j.name, behind]
         var turned: float = tr.roll
         Game.state.cargo[-1].cond = 20.0
         r.brake = 1.0
@@ -369,5 +371,31 @@ func _trailers() -> String:
         if tr.lamps.albedo_color.r < 0.9: return "the trailer's lamps do not come on with the brakes"
         r.brake = 0.0
     if looks.size() < 9: return "only %d different trailers: %s" % [looks.size(), str(looks)]
-    print("TRIP trailers: %d loads, %d different looks" % [jobs.size(), looks.size()])
+    for part in ["trailer_wheel", "trailer_lamps"]: if seen_from_behind(RoadProp.mesh(part)) > 2: return "you can look through the %s" % part
+    print("TRIP trailers: %d loads, %d different looks, solid from every side" % [jobs.size(), looks.size()])
     return ""
+
+# Looks at a model from all round, low and high, 900 times: how often is the first thing it meets the back of a face? Those are not drawn, so there one sees the road through it. Two
+# faces back to back (the thin skin of a car's wing) are one that has both sides.
+static func seen_from_behind(mesh: Mesh) -> int:
+    var solid := mesh.generate_triangle_mesh()
+    var faces := solid.get_faces()
+    var both := {}
+    for i in range(0, faces.size(), 3):
+        var key := (faces[i] + faces[i + 1] + faces[i + 2]).snappedf(0.002)
+        both[key] = int(both.get(key, 0)) + 1
+    var box := mesh.get_aabb()
+    var dice := RandomNumberGenerator.new()
+    dice.seed = 5
+    var behind := 0
+    for k in range(900):
+        var turn := dice.randf() * TAU
+        var eye := box.get_center() + Vector3(sin(turn), 0, cos(turn)) * box.size.length() * dice.randf_range(0.8, 1.6)
+        eye.y = box.position.y + box.size.length() * dice.randf_range(0.02, 1.1)
+        var to := box.position + box.size * Vector3(dice.randf(), dice.randf(), dice.randf())
+        var way := (to - eye).normalized()
+        var hit := solid.intersect_ray(eye, way)
+        if hit.is_empty(): continue
+        var i: int = int(hit.face_index) * 3
+        if Plane(faces[i], faces[i + 1], faces[i + 2]).normal.dot(way) > 0.0 and int(both[(faces[i] + faces[i + 1] + faces[i + 2]).snappedf(0.002)]) < 2: behind += 1
+    return behind

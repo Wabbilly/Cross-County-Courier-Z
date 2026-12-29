@@ -1,8 +1,8 @@
 extends Node
-# Pictures of the models of models_cargo.py (trailers, loads, pickups, roadblock pieces) as the game draws them, in the light of a look.
+# Pictures of the models of assets/cargo (the trailers with their loads, pickups, roadblock pieces) as the game draws them, in the light of a look.
 #   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1400x900 res://tools/scenery_pipeline/view_cargo.tscn -- --out=/tmp/m.jpg --models=flatbed:1,tanker --tint=8a3a2a
 var out := "/tmp/m.jpg"
-var names := ["flatbed:1", "flatbed:2", "flatbed:3", "flatbed:4", "box:1", "box:2", "box:3", "tanker:1", "hauler:1", "hauler:2", "hauler:3"]
+var names := ["flatbed:1", "flatbed:2", "flatbed:3", "flatbed:4", "box:1", "box:2", "box:3", "box:4", "tanker:1", "hauler:1", "hauler:2", "hauler:3"]
 var look := "red_rock"
 var tint := "b8452e"
 var high := 0.4
@@ -53,9 +53,14 @@ func _ready() -> void:
         spot.add_child(n)
         if id in ["flatbed", "box", "tanker", "hauler"]:
             for w in RunTrailer.WHEELS:
-                var m := RoadProp.make("trailer_wheel")
+                var m := RoadProp.make("trailer_wheel", 1, Color(tint))
                 m.transform = n.transform * w
                 spot.add_child(m)
+            var lamps := MeshInstance3D.new()
+            lamps.mesh = RoadProp.mesh("trailer_lamps")
+            lamps.material_override = RunTrailer._glass()
+            lamps.position = n.position
+            spot.add_child(lamps)
     var g := MeshInstance3D.new()
     g.mesh = PlaneMesh.new()
     g.mesh.size = Vector2(900, 900)

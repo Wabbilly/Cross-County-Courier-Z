@@ -13,9 +13,12 @@ func _init() -> void:
     var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + "/index.json"))
     DirAccess.make_dir_recursive_absolute(dir)
     for f in DirAccess.get_files_at(dir):      # models that are gone
-        if f.ends_with(".res") and not index.has(f.get_basename()): DirAccess.remove_absolute(dir + f)
+        if f.ends_with(".res") and not index.has(f.get_basename()) and not index.values().any(func(i): return f.get_basename() in i.get("files", [])): DirAccess.remove_absolute(dir + f)
     var bytes := 0
-    for id in index:
+    var todo := []
+    for id in index: for f in index[id].get("files", [id]): todo.append([f, index[id].get("rig", false)])
+    for what in todo:
+        var id: String = what[0]
         var b := FileAccess.get_file_as_bytes("%s/%s.bin" % [from, id])
         var n := b.decode_u32(0)
         var ni := b.decode_u32(4)
@@ -50,6 +53,11 @@ func _init() -> void:
         arr[Mesh.ARRAY_TEX_UV2] = uw
         arr[Mesh.ARRAY_COLOR] = c
         arr[Mesh.ARRAY_INDEX] = ix
+        if what[1]:      # a trailer's pictures have bumps: which way their right is, at every corner
+            var st := SurfaceTool.new()
+            st.create_from_arrays(arr)
+            st.generate_tangents()
+            arr = st.commit_to_arrays()
         var m := ArrayMesh.new()
         m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
         ResourceSaver.save(m, dir + id + ".res", ResourceSaver.FLAG_COMPRESS)
@@ -58,5 +66,5 @@ func _init() -> void:
     var lines := []
     for id in index: lines.append("  %s: %s" % [JSON.stringify(id), JSON.stringify(index[id])])
     out.store_string("{\n" + ",\n".join(lines) + "\n}\n")
-    print("PACKED %d models, %.1f MB" % [index.size(), bytes / 1048576.0])
+    print("PACKED %d models in %d files, %.1f MB" % [index.size(), todo.size(), bytes / 1048576.0])
     quit()
