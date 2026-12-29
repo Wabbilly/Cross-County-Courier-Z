@@ -54,6 +54,7 @@ var sides_for := -1.0
 var strip_at := 0.0
 var jobs: MapJobs          # tickets at the drops on this depot's board
 var range_glow: SubViewport
+static var _round: ImageTexture
 var gates := []            # roads that are shut, where somebody stands between you and the region: [{at, way = along the road, region}]
 
 func _ready() -> void:
@@ -181,16 +182,26 @@ func _range_picture() -> ViewportTexture:
     n.draw.connect(func():
         for half in [[range_now.one, 0.0], [range_now.stops, AREA.size.y]]:
             var off := Vector2(0, half[1]) - AREA.position
+            var ends := {}
+            for s in half[0]: for at in s: ends[at] = true
             for i in range(int(FADE)):      # from the widest and darkest to the narrowest and brightest
                 var r := FADE - i
                 var c := Color((i + 0.5) / FADE, 0, 0)
-                for s in half[0]:
-                    n.draw_line(s[0] + off, s[1] + off, c, r * 2.0)
-                    n.draw_circle(s[0] + off, r, c)
-                    n.draw_circle(s[1] + off, r, c))
+                for s in half[0]: n.draw_line(s[0] + off, s[1] + off, c, r * 2.0)
+                for at in ends: n.draw_texture_rect(_disc(), Rect2(at + off - Vector2(r, r), Vector2(r, r) * 2.0), false, c))
     view.add_child(n)
     add_child(view)
     return view.get_texture()
+
+# A round end for those lines. Not draw_circle(): each circle goes to the graphics chip as a shape of its own, thousands of them, and the map took a fifth of a second to open on a phone.
+static func _disc() -> Texture2D:
+    if _round == null:
+        const N := 64
+        var im := Image.create_empty(N, N, true, Image.FORMAT_RGBA8)
+        for y in range(N): for x in range(N): im.set_pixel(x, y, Color(1, 1, 1, clampf(N / 2.0 - Vector2(x + 0.5 - N / 2.0, y + 0.5 - N / 2.0).length() + 0.5, 0.0, 1.0)))
+        im.generate_mipmaps()
+        _round = ImageTexture.create_from_image(im)
+    return _round
 
 # The bars on the map: on every road into a region whose boss still holds it, at the state line. Roads between two held regions get none yet.
 func _find_gates() -> void:

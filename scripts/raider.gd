@@ -114,10 +114,20 @@ func settle(_dt: float, v: float) -> void:
 
 # Moves it sideways toward a spot; it picks up and loses sideways speed instead of jumping to it.
 func steer_to(want_x: float, speed: float, dt: float, pull := 30.0) -> void:
+    want_x = squeezed(want_x)
     if want_x > run.ROAD_HALF - 1.0: want_x = minf(want_x, maxf(run.ramps.blocks.room(float(run.prog) * run.ramps.mpm - z, 1.1), run.car_x + 2.2))      # a closed exit's blockade stands there (scripts/run_blocks.gd): squeeze past it, beside the car
     var to_go := want_x - x
     vx = move_toward(vx, signf(to_go) * minf(speed, absf(to_go) * 5.0), pull * dt)
     x += vx * dt
+
+# It drives through nothing beside the road (RunScenery.room_beside): where a rail, a lamp or a wreck comes close it moves in, as far as the car leaves it room.
+func squeezed(want_x: float) -> float:
+    if absf(want_x) < run.ROAD_HALF - 1.0: return want_x
+    var Q: Dictionary = ev.C.squeeze
+    var out := signf(want_x)
+    var here: float = float(run.prog) * run.scenery.metres_per_mile - z
+    var room: float = run.scenery.room_beside(out, here - 4.0, here + maxf(own, 15.0) * float(Q.ahead)) - float(Q.half[1 if tg.big else 0])
+    return out * minf(absf(want_x), maxf(room, out * run.car_x + float(c.contact) + float(Q.gap)))
 
 # Drives it toward a place along the road. It has weight: it can only speed up and brake so hard, and only go so fast, so a car that
 # brakes hard is overshot and one that boosts is lost. close and fall = how fast it gains on the car and drops back, m/s.

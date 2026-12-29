@@ -7,6 +7,7 @@ APART = 14          # a pixel counts as different when one of its colours is so 
 MOST = 0.6          # ... and so many percent of a picture may be
 COAL = 0.0001       # so much of a picture may be black because of smoke, dust or fire
 UNEVEN = 1.6        # from one picture to the next the road may change at most so much more or less than before
+STROKES = 1000      # in so many pieces at most the map's glow goes to the graphics chip (it was 11,500, and the map took a fifth of a second to open)
 
 
 def messages(path):
@@ -44,6 +45,7 @@ def main():
         for who, q in (("phone", p), ("computer", c)):
             if "ground" in q and q["ground"] < q["wants"]: bad.append("%s: only %.1f%% of the %s's picture is ground, it should be %.0f%% at least" % (id, 100 * q["ground"], who, 100 * q["wants"]))
             if q.get("coal", 0) > COAL: bad.append("%s: %.2f%% of the %s's picture is black, and it is smoke, dust or fire that does it" % (id, 100 * q["coal"], who))
+            if q.get("strokes", 0) > STROKES: bad.append("%s: the map's glow goes to the %s's graphics chip in %d pieces" % (id, who, q["strokes"]))
             if q.get("even", 0) > UNEVEN: bad.append("%s: on the %s the road runs in jerks (one step %.1f times the next)" % (id, who, q["even"]))
         for row, im in ((0, a), (1, b)): sheet.paste(im.resize((198, 429)), (i * 200 + 1, 30 + row * 463))
         draw.text((i * 200 + 4, 10), id + "  PHONE", fill="black")

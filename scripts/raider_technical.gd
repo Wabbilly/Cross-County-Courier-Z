@@ -16,7 +16,7 @@ func start(_opts: Dictionary) -> void:
     z = 40.0
     run._say("%s · %s" % [title().to_upper(), run.guns.side_name(side)], 2.4)
 
-func _beside() -> float: return clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6)
+func _beside() -> float: return squeezed(clampf(run.car_x + side * float(c.gap), -run.ROAD_HALF - 3.6, run.ROAD_HALF + 3.6))
 
 func camera() -> Vector2:
     if z > half_car + 3.0: return Vector2(0.0, float(c.camera_back))
@@ -89,7 +89,7 @@ func _fury(dt: float, v: float) -> void:
     if fury_t > float(m.stay) and st != "lunge":
         leave("Outlasted a %s" % title().to_lower())
         return
-    var beside: float = run.car_x + side * float(m.gap)
+    var beside: float = squeezed(run.car_x + side * float(m.gap))
     var surge := v + 14.0
     match st:
         "return":      # out to its side first, then up alongside

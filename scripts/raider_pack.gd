@@ -89,8 +89,9 @@ func _apart(dt: float) -> void:
             var k := (1.0 - absf(dx) / float(R[0])) * float(R[2]) * dt
             var out := signf(dx) if absf(dx) > 0.05 else (1.0 if i % 2 == 0 else -1.0)
             if a.side != b.side: out = signf(a.side - b.side)      # they are changing places: each toward his own side, or they would block each other for good
-            for pair in [[a, out], [b, -out]]:      # the car is as solid as ever: whoever has it on that side stays put
+            for pair in [[a, out], [b, -out]]:      # the car is as solid as ever, and so is a rail beside the road: whoever has one on that side stays put
                 var to: float = pair[0].x + pair[1] * k
+                if absf(to) > absf(pair[0].x) and pair[0].squeezed(to) != to: continue
                 if absf(to - run.car_x) > float(pair[0].c.contact) + 0.1 or absf(pair[0].z) > run.size.solid + 1.5: pair[0].x = to
             var back := (1.0 - absf(dz) / float(R[1])) * float(R[2]) * dt * (1.0 if dz > 0.0 else -1.0)
             a.z += back

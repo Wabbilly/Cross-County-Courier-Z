@@ -24,6 +24,8 @@ extends Node3D
 #   - whatever is big stands on the lowest bit of ground under it, as that ground is drawn, and has a skirt that reaches further down (_seat, "skirt").
 
 const ROAD_HALF := 7.4          # half the width of the asphalt, the same as in run.gd
+const CLOSE := 14.0             # metres from the road's middle: what stands further out is in nobody's way (close)
+const ROWS_BEFORE := 30         # rows of the land before the first metre of the trip (close)
 
 var run: Node
 var S: Dictionary = Game.CFG.scenery
@@ -40,6 +42,7 @@ var big := []                   # the big single things that can reach into the 
 var parked := []                # what lies about on the last stretch and must not stand in one another: wrecked cars, rocks, billboards (_apart). Each as _mark() makes it
 var strung := []                # and what stands there in a row, a fence, a wall, lamps, poles: none of those lies in it
 var houses := []                # and its buildings, the same way: no tree grows in one, and none stands in another (S.buildings)
+var close := {}                 # for each side of the road (-1, 1) and every row of the land: how near to the road's middle something solid comes (room_beside)
 var sets := []                  # [{from, to, look, set}] which prop set stands where
 var shade: Dictionary
 var env: Environment
@@ -300,6 +303,10 @@ static func tilt(heading: float, up: float) -> Vector3:
 func _plan() -> void:
     planned = true
     var length: float = run.miles * metres_per_mile
+    for side in [-1, 1]:
+        close[side] = PackedFloat32Array()
+        close[side].resize(int((length + float(S.see_ahead)) / float(S.row)) + ROWS_BEFORE * 2)
+        close[side].fill(INF)
     land.pads.append_array(run.ramps.yards())      # the depots stand on level land
     _plan_marks(length)
     land.plan(rng, length)
@@ -461,6 +468,7 @@ func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") ->
             for i in range(-2, 3): if run.ramps.takes(d + i * long / 2.0, mid, 4.0): return false
     var tints: Array = c.get("tint", ["ffffff"])
     spots.append({"d": d, "x": x, "out": PackedVector2Array() if across else _outline(String(c.shape), stand, x, d), "mid": mid, "across": across, "long": clear, "deep": deep, "shape": String(c.shape), "size": size, "yaw": yaw, "tint": String(tints[rng.randi() % tints.size()]), "name": called, "art": int(c.get("art", -1)), "lift": float(c.get("lift", 0.0)), "mark": sure})
+    if not across: _comes_close(spots[-1].out)
     if not bool(c.get("verge", false)) and not across and not bool(c.get("no_pad", false)): land.pads.append({"d": d, "x": mid, "rd": long + 2.0, "rx": deep + 2.0})
     return true
 
@@ -479,6 +487,28 @@ func _off_road(shape: String, stand: Basis, x: float) -> float:
     for q in _outline(shape, stand, x, 0.0): near = minf(near, q.x * side)
     if near == INF: return x
     return x + side * maxf(0.0, float(S.off_road[0 if float(models()[shape].hi[1]) < 0.6 else 1]) - near)
+
+# How far out the land beside the road is free between these two metres, on its left (-1) or right (1): up to the first rail, lamp or wreck. INF: nothing near. The raiders ask before they drive there.
+func room_beside(side: float, from: float, to: float) -> float:
+    var rows: PackedFloat32Array = close.get(-1 if side < 0.0 else 1, PackedFloat32Array())
+    var near := INF
+    for i in range(maxi(0, _row_of(from)), mini(rows.size() - 1, _row_of(to)) + 1): near = minf(near, rows[i])
+    return near
+
+func _row_of(d: float) -> int: return int(floor(d / float(S.row))) + ROWS_BEFORE
+
+func _comes_close(here: PackedVector2Array) -> void:      # writes that down for something solid with this outline
+    if here.is_empty(): return
+    var side := -1 if here[0].x < 0.0 else 1
+    var near := INF
+    var from := INF
+    var to := -INF
+    for q in here:
+        near = minf(near, q.x * side)
+        from = minf(from, q.y)
+        to = maxf(to, q.y)
+    if near > CLOSE: return
+    for i in range(maxi(0, _row_of(from)), mini(close[side].size() - 1, _row_of(to)) + 1): close[side][i] = minf(close[side][i], near)
 
 # Two wrecked cars do not stand in one another, nor in a rock, a billboard or something big (S.apart)
 func _apart(here: PackedVector2Array, d: float) -> bool:
@@ -774,6 +804,7 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> bool:      # f
             if not _build_on(round_it, d): return false
         elif _inside(houses, round_it, d, 0.1): return false
         if S.apart.has(p.shape) and ([-10.0, -5.0, 5.0, 10.0].any(func(m): return land.bridge(d + m)) or not _apart(round_it, d)): return false      # (a bridge's deck begins a little before it does)
+        if pools[p.shape].box[1].y > 0.6: _comes_close(round_it)
     var pool: Dictionary = pools[p.shape]
     var y := _seat(pool, stand, x, d)
     if y < land.height(x, d) - float(S.bury) * pool.box[1].y * size: return false      # too steep here to build on
@@ -878,6 +909,7 @@ func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumb
     elif not round_it.is_empty() and not S.railway.has(p.shape):      # a rail, a wall, a fence, a lamp: none where a building or something big stands, and a wreck that reaches into it has broken through
         if _in_big(round_it) or _inside(houses, round_it, d, 0.1) or _inside(parked, round_it, d): return
     if not round_it.is_empty() and not S.buildings.has(p.shape): strung.append(_mark(round_it, d))
+    _comes_close(round_it)
     var tints: Array = p.get("tint", ["ffffff"])
     _put(p.shape, Transform3D(b, Vector3(x, (y0 + y1) / 2.0 + (y1 - y0) * post / float(p.every) + float(p.get("lift", 0.0)), -d)), Color(String(tints[here.randi() % tints.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
 

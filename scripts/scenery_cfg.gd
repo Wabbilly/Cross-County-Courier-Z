@@ -83,7 +83,7 @@ static var DATA := {
     "site_gap": [90.0, 210.0],   # metres between two big things
     "tier_wreckage": 0.45,       # how much more wreckage each danger tier brings
     "relief": 2.2, "white": 2.6, "exposure": 1.0,
-    "off_road": [7.6, 8.7],      # nothing solid beside the road comes closer to its middle than this: flat things (litter), and all others. The asphalt ends at 7.4, and the car can use half of the gravel
+    "off_road": [7.6, 9.3],      # nothing solid beside the road comes closer to its middle than this: flat things (litter), and all others. The asphalt ends at 7.4, the car can use half of the gravel, and a raider's truck squeezes in between (CFG.raiders.squeeze)
     "apart": ["dead_car", "tractor_old", "rocks", "boulders", "lava", "bales", "drums", "turbine", "billboard", "billboard_old"],      # these never stand in one another, nor in a big thing. A rail, a fence or a lamp gives way to them
     "buildings": ["houses", "rowhouses", "midrise", "towers", "casino_back"],      # nor do these, and no wall or fence runs through one
     "railway": ["track", "boxcar", "hopper"],      # and this has no gaps

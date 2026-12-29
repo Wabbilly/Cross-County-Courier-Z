@@ -105,6 +105,7 @@ func _spot(s: Dictionary) -> void:
     get_tree().paused = false
     img.save_png("%s/%s.png" % [out, s.id])
     var got := {"draws": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "tris": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)}
+    if main.current.get("range_glow"): got.strokes = main.current.range_glow.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)      # (the glow on the map is painted once, while it opens)
     if run:
         got.ground = await Pictures.ground(get_viewport(), run)
         got.wants = float(s.ground) * (0.6 if s.view in ["gunner", "seat"] and not run.guns.one_side else 1.0)      # (a gunner in the open looks down on his own car)

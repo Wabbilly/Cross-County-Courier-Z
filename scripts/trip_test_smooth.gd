@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of what the chat "smooth-start" fixed or built (batch B14, Dec 28).
-#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _short  _banks  _boss  _ahead
+#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _rails  _short  _banks  _boss  _ahead
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["bikes", "puffs", "bottle", "shove", "short", "banks", "boss", "ahead"]:
+    for check in ["bikes", "puffs", "bottle", "shove", "rails", "short", "banks", "boss", "ahead"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -157,6 +157,49 @@ func _shove() -> String:
             await t._frames(1)
             if absf(run.car_x) > run.ROAD_HALF + 0.7: return "the ram truck pushes the car off the shoulder, to %.1f m from the middle of the road" % run.car_x
     print("TRIP smooth: beside the car on the wrong side the ram truck drops back and goes round, it moves the car %.1f m at most" % most)
+    return ""
+
+# ----- beside a car in the outer lane a raider rides next to the road, where rails, lamps and wrecks stand: it moves in for them, and drives through none
+func _rails() -> String:
+    var said := []
+    for q in [["technical", 1.0], ["flatbed", 1.0], ["flatbed", -1.0], ["bike", 1.0], ["bike", -1.0]]:
+        Game.new_game("PIT")
+        t._open_gates()
+        Game.pending_run = Game.route("PIT", "CRW")      # (something stands close to the road on two thirds of it)
+        t.main.go("run")
+        await t._frames(3)
+        var run: Node = await _again(t.main.current)
+        run.raiders.force(q[0])
+        await t._frames(2)
+        var bikes: bool = q[0] == "bike"
+        var half: float = Game.CFG.raiders.squeeze.half[0 if bikes else 1] - 0.05
+        var long := 1.0 if bikes else 2.5
+        var met := 0
+        var wide := 0.0
+        for i in range(900):
+            run.car_x = q[1] * 5.55
+            run.car_tx = run.car_x
+            Game.state.health = Game.max_health()
+            for e in run.raiders.cars:
+                if not bikes: e.side = q[1]
+                e.t = 5.0
+                e.tg.hp = 1000.0
+            await t._frames(1)
+            if run.raiders.cars.is_empty(): return "the raider %s is gone after %d pictures, so nothing was checked" % [q[0], i]
+            for e in run.raiders.cars:
+                if absf(e.z) > 12.0 or e.x * q[1] < 5.55: continue
+                var m: float = float(run.prog) * run.scenery.metres_per_mile - e.z
+                wide = maxf(wide, (e.x - run.car_x) * q[1])
+                if run.scenery.room_beside(q[1], m - 4.0, m + 4.0) < 10.5: met += 1
+                var box := PackedVector2Array([Vector2(e.x - half, m - long), Vector2(e.x + half, m - long), Vector2(e.x + half, m + long), Vector2(e.x - half, m + long)])
+                for thing in run.scenery.strung + run.scenery.parked:
+                    if absf(thing[2].y - m) > float(thing[3]) + 4.0: continue
+                    for bit in Geometry2D.intersect_polygons(thing[1], box):      # in square metres (a rail through the middle of a bike: 0.6. Bikes push each other aside, a hand's breadth is all right)
+                        if RunScenery._size(bit) > 0.3: return "a raider %s drives through what stands %.1f m from the middle of the road (mile %.1f, the car is in the outer lane on the %s)" % [q[0], absf(thing[2].x), run.prog, "right" if q[1] > 0.0 else "left"]
+        if met < 150: return "only %d of 900 pictures had something close beside the road for the raider %s" % [met, q[0]]
+        if not bikes and wide < 3.7: return "the raider %s never rides further off than %.1f m, also where nothing stands" % [q[0], wide]
+        said.append("%s %d" % [q[0], met])
+    print("TRIP smooth: beside the outer lane raiders move in for what stands there and drive through nothing (pictures with something close by: %s)" % ", ".join(said))
     return ""
 
 func _again(run: Node) -> Node:      # the same quiet run, with what is on board now
