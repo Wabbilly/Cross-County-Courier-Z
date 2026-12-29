@@ -130,6 +130,7 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
    easy to keep while you steer, and does the car speed up when you did not mean it to?
 3. Run into something big: the phone buzzes, not too much.
 4. Silent mode on: the game goes quiet. Off: the sound is back. Nothing crackles on the speaker.
+   Tap the small radio above the camera button a few times: is it easy to hit without looking, and do you still hear the guns and the warnings over it?
 5. In a drive, swipe up to the home screen, wait, come back: "Pulled over" is up, nothing fires by itself, the sound is back after
    "Back to the road". The same after a call, or after pulling down Control Center.
 6. In a drive, close the app for good and open it: the car is at the depot it left from, loads and cash as they were at the start of that drive.
@@ -138,8 +139,8 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
 9. Drive until a wreck lies in the road: do you see early enough which lane is free? The small stuff (tires, crates, cones, holes) too? When red drums stand
    in front of one, get into that lane and hold FIRE.
 
-How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). A drive itself is not
-saved, only what was there when it began.
+How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). The game's own music then
+plays on top of it until Music is switched off, in Settings or in the pause menu. A drive itself is not saved, only what was there when it began.
 
 Checked without a phone (`--only=phone` in the trip test, with the edges of an iPhone 16 Pro Max): menus and HUD clear of cutout and home bar, two
 fingers at once, nothing stays pressed after a pause, opening again after being closed in a run. To see the edges on a computer: `-- --notch=55,30`.
