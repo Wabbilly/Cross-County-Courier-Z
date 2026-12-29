@@ -318,6 +318,10 @@ func farewell(words: String, plan: Dictionary, fast := 1.0) -> void:
     await get_tree().create_timer(CFG.FIRST_SAYS * minf(1.0, fast * 2.0)).timeout
     if log_file: log_file.flush()
     First.close(get_tree())
+    if not is_inside_tree(): return
+    await get_tree().create_timer(2.0).timeout      # still here: this phone does not let an app close itself. By hand it is as good
+    note("# the app did not close by itself")
+    l.text = "%sNow close the app for good\n(swipe it away).\n\nThen open it again and leave it alone\nuntil it says so once more: start %d of %d." % [words, plan.done.size() + 1, plan.done.size() + plan.todo.size()]
 
 func ride_over() -> void:
     for b in [check, before_after, launch]: b.visible = true

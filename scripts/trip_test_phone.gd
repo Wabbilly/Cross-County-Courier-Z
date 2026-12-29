@@ -145,6 +145,9 @@ func _first_launch() -> String:
             elif i == 0 and not phone.ride.plan.done.is_empty(): why = "a start that was cut off counts"
             elif i == 2 and (phone.ride.card == null or phone.ride.plan.done.size() != 2): why = "the first launch check does not end after its last start"
             elif i == 2 and not (phone.ride.summed.contains("as until Dec 28") and phone.ride.summed.contains("Everything once") and phone.ride.summed.contains("Title")): why = "the table of the first launch check is missing something"
+        if i == 0 and why == "":      # a phone that does not let it close itself: then the words say what to do
+            await t._frames(70)
+            if not phone.find_children("*", "Label", true, false).any(func(l): return l.text.contains("swipe it away") and l.text.contains("start 1 of 2")): why = "an app that cannot close itself says nothing"
         phone.queue_free()
         await t._frames(3)
         if why != "": break
