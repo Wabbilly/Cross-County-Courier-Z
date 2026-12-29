@@ -81,6 +81,7 @@ func standing() -> String:
                     if float(w[0]) > d + float(S.swap[0]) and absf(pool.thin.until[w[1]] - float(w[0])) > 0.1: return "a %s changes over with nothing to change from (%s)" % [shape, where]
             var why := _beside(sc.note.filter(func(n): return n[0] in SOLID and -n[2].origin.z < d + 230.0), sc.metres_per_mile)
             if why == "": why = _trees(sc.note, sc.spots.filter(func(q): return q.across), sc.metres_per_mile)
+            if why == "": why = _one_another(sc.note.filter(func(n): return -n[2].origin.z < d + 260.0 and (LINES.has(n[0]) or LIE.has(n[0]) or S.buildings.has(n[0]))), sc.metres_per_mile)
             if why != "": return "%s (%s)" % [why, where]
             sc.note = sc.note.filter(func(n): return -n[2].origin.z > d)
             d += 180.0
@@ -88,7 +89,7 @@ func standing() -> String:
         if sc.crowded > 0: return "%d things that were still ahead had to give their place away, so they vanished in plain sight (%s to %s)" % [sc.crowded, ends[0], ends[1]]
     Game.state.runs = runs
     if left_out * 20 > walls: return "%d pieces of the walls of trees are left out for being too steep, of %d" % [left_out, walls]
-    print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees; what lies about beside them stays %.1f m from the middle of the road" % [seen, roads.size(), most, trees, beside[1]])
+    print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees; what lies about beside them stays %.1f m from the middle of the road, and %d rails, walls, fences and lamps run through nothing" % [seen, roads.size(), most, trees, beside[1], lines])
     return ""
 
 # What lies about beside the road stays off it (what is on it can be hit, this cannot), and no wrecked car stands in another one. By the models' own corners.
@@ -105,6 +106,30 @@ func _beside(what: Array, mpm: float) -> String:
         if n[0] != "dead_car": continue
         for c in cars: if absf(c[0].y - out[0].y) < 14.0 and not Geometry2D.intersect_polygons(c, out).is_empty(): return "two wrecked cars stand in one another at mile %.1f" % [-out[0].y / mpm]
         cars.append(out)
+    return ""
+
+# A rail, a wall or a fence does not run through a wreck, a rock or a building, a lamp does not stand in one, no building stands in another, and nothing stands there twice.
+const LINES := ["guardrail", "barrier", "soundwall", "fence", "chainfence", "dune_fence", "lamp"]
+const LIE := ["dead_car", "tractor_old", "rocks", "drums"]
+var lines := 0      # so many of them looked at
+func _one_another(all: Array, mpm: float) -> String:
+    var on := all.map(_round)
+    var mids := on.map(func(o): return Array(o).reduce(func(a, b): return a + b, Vector2.ZERO) / o.size())
+    for i in range(all.size()):
+        var a: String = all[i][0]
+        if LINES.has(a): lines += 1
+        for k in range(i + 1, all.size()):
+            var b: String = all[k][0]
+            if mids[i].distance_squared_to(mids[k]) > 1600.0: continue
+            var where := "at mile %.1f, %.0f m from the middle of the road" % [-mids[i].y / mpm, mids[i].x]
+            if a == b and mids[i].distance_to(mids[k]) < 0.1: return "there are two %s in the same place %s" % [a, where]
+            var line := LINES.has(a) or LINES.has(b)
+            if LINES.has(a) and LINES.has(b): continue
+            if LIE.has(a) and LIE.has(b): continue      # (wrecked cars: _beside)
+            if not line and (LIE.has(a) or LIE.has(b)): continue
+            var least := 0.0 if LIE.has(a) or LIE.has(b) else 0.12 * minf(RunScenery._size(on[i]), RunScenery._size(on[k]))
+            for bit in Geometry2D.intersect_polygons(on[i], on[k]):
+                if RunScenery._size(bit) > least + 0.01: return "a %s stands in a %s %s" % [a, b, where]
     return ""
 
 var _hulls := {}

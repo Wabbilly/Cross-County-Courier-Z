@@ -445,10 +445,11 @@ def overpass(m):      # a road over the road, high enough for the highest chase 
 # ---------------------------------------------------------------- writing them out
 def outline(p):      # what a solid model takes up on the ground: the corners round everything on it that is lower than 4.5 m, seen from above (run_scenery.gd keeps the road clear with it)
     low = p[p[:, 1] < 4.5][:, [0, 2]].astype(np.float32); h = cv2.approxPolyDP(cv2.convexHull(low), 0.1, True)[:, 0]
+    if len(h) < 3: (x0, z0), (x1, z1) = low.min(0), low.max(0); h = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]      # a wire fence: too thin for that
     return [[round(float(x), 2), round(float(z), 2)] for x, z in h]
 def build(name):
     f, bake, opt = MODELS[name]; m = M(abs(hash(name)) % 1000 if False else sum(map(ord, name))); f(m); m.bake(**bake); a = m.arrays(); lo, hi = a["p"].min(0), a["p"].max(0)
-    if max(m.L) < 100: opt = dict(opt, out=outline(a["p"]))
+    if max(m.L) < 100 or name in ("chainfence", "camp", "fire_tower"): opt = dict(opt, out=outline(a["p"]))      # (no green things. These three have wire or slats, and are solid all the same)
     return a, dict(opt, tris=len(a["i"]), verts=len(a["p"]), variants=max(1, int((np.array(m.F) % 16).max())), art=bool((np.array(m.F) >= 16).any()), lo=[round(float(v), 2) for v in lo], hi=[round(float(v), 2) for v in hi], leaf=bool(max(m.L) >= 100))
 def write(args):
     out, name = args; t = time.time(); a, info = build(name)

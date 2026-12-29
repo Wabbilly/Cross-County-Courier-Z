@@ -36,8 +36,10 @@ var layers := []                # [{ahead, to}]  how far ahead each kind of thin
 var pools := {}                 # model -> {mm, node, until, top, cap, live_to, ...}
 var spots := []                 # the sites and landmarks of the trip, in driving order: {d, x, side, shape, ...}
 var spot_next := 0
-var parked := []                # the wrecked cars of the last stretch (_apart)
-var houses := []                # and the houses that stand in rows, the same way: no tree grows in one (_in_house)
+var big := []                   # the big single things that can reach into the row that is being laid
+var parked := []                # what lies about on the last stretch and must not stand in one another: wrecked cars, rocks, billboards (_apart). Each as _mark() makes it
+var strung := []                # and what stands there in a row, a fence, a wall, lamps, poles: none of those lies in it
+var houses := []                # and its buildings, the same way: no tree grows in one, and none stands in another (S.buildings)
 var sets := []                  # [{from, to, look, set}] which prop set stands where
 var shade: Dictionary
 var env: Environment
@@ -478,24 +480,48 @@ func _off_road(shape: String, stand: Basis, x: float) -> float:
     if near == INF: return x
     return x + side * maxf(0.0, float(S.off_road[0 if float(models()[shape].hi[1]) < 0.6 else 1]) - near)
 
-# Two wrecked cars do not stand in one another, and none stands in something big. (parked: those of the last stretch, [metre of the road, outline])
-func _apart(shape: String, stand: Basis, x: float, d: float) -> bool:
-    var here := _outline(shape, stand, x, d)
-    while not parked.is_empty() and float(parked[0][0]) < d - 60.0: parked.pop_front()
-    for q in parked: if absf(float(q[0]) - d) < 12.0 and not Geometry2D.intersect_polygons(q[1], here).is_empty(): return false
-    if _in_big(here, d): return false
-    parked.append([d, here])
+# Two wrecked cars do not stand in one another, nor in a rock, a billboard or something big (S.apart)
+func _apart(here: PackedVector2Array, d: float) -> bool:
+    if _inside(parked, here, d) or _inside(strung, here, d) or _in_big(here): return false
+    parked.append(_mark(here, d))
     return true
 
-func _in_big(here: PackedVector2Array, d: float) -> bool:      # does it reach into one of the big single things
-    for q in spots: if not q.out.is_empty() and absf(float(q.d) - d) < float(q.long) + 30.0 and not Geometry2D.intersect_polygons(q.out, here).is_empty(): return true
+static func _mark(here: PackedVector2Array, d: float) -> Array:      # [metre of the road, outline, its middle, how far it reaches from there]
+    var mid := Vector2.ZERO
+    for q in here: mid += q / here.size()
+    var far := 0.0
+    for q in here: far = maxf(far, mid.distance_squared_to(q))
+    return [d, here, mid, sqrt(far)]
+
+# Does it reach into one of these, with more than such a share of the smaller of the two?
+static func _inside(list: Array, here: PackedVector2Array, d: float, share := 0.0) -> bool:
+    if list.is_empty(): return false
+    var me := _mark(here, d)
+    for q in list:
+        var room: float = float(q[3]) + float(me[3])
+        if absf(q[2].y - me[2].y) > room or q[2].distance_squared_to(me[2]) > room * room: continue
+        for bit in Geometry2D.intersect_polygons(q[1], here): if share == 0.0 or _size(bit) > share * minf(_size(here), _size(q[1])): return true
     return false
+
+static func _size(of: PackedVector2Array) -> float:      # in square metres
+    var twice := 0.0
+    for i in range(of.size()): twice += of[i - 1].cross(of[i])
+    return absf(twice) / 2.0
+
+func _build_on(here: PackedVector2Array, d: float) -> bool:      # is there room for this building? Then it is on the list
+    if _in_big(here) or _inside(houses, here, d, 0.1): return false
+    houses.append(_mark(here, d))
+    return true
+
+func _in_big(here: PackedVector2Array) -> bool:      # does it reach into one of the big single things
+    return big.any(func(q): return not Geometry2D.intersect_polygons(q.out, here).is_empty())
 
 func _under(x: float, d: float) -> bool:      # is this place under a road that crosses, or what else goes over ours
     return spots.any(func(q): return bool(q.across) and absf(float(q.d) - d) < minf(float(q.long), 9.0) and absf(x) < float(q.deep) + 2.0)
 
-func _in_house(x: float, d: float) -> bool:      # is this place inside one of a row of houses
-    for q in houses: if absf(float(q[0]) - d) < 20.0 and Geometry2D.is_point_in_polygon(Vector2(x, d), q[1]): return true
+func _in_house(x: float, d: float) -> bool:      # is this place inside a building
+    var at := Vector2(x, d)
+    for q in houses: if absf(q[2].y - d) < float(q[3]) and Geometry2D.is_point_in_polygon(at, q[1]): return true
     return false
 
 func _bounds(id: String) -> Array:
@@ -716,17 +742,20 @@ func _scatter(p: Dictionary, d: float, look: Dictionary) -> void:
         var dd := d + (rng.randf_range(-1.0, 1.0) * float(p.clump[2]) if n > 1 else 0.0)
         var xx := x + (rng.randf_range(-1.0, 1.0) * float(p.clump[2]) if n > 1 else 0.0)
         if absf(xx) < float(p.x[0]) or signf(xx) != side: xx = side * (float(p.x[0]) + rng.randf())
-        _one(p, xx, dd, look)
+        for tries in range(4 if S.buildings.has(p.shape) else 1):      # (a building that finds no room looks for another place close by, or the skyline would get thinner)
+            if _one(p, xx, dd, look): break
+            xx = side * lerpf(float(p.x[0]), float(p.x[1]), rng.randf())
+            dd = d + rng.randf_range(-16.0, 16.0)
 
-func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
+func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> bool:      # false: it does not stand here
     var twin := float(look.get("land", {}).get("twin", 0.0)) > 0.2
-    if twin and x < -19.5 and x > -RunLand.TWIN_OUT and not bool(p.get("on_road", false)): return      # the other roadway is here
-    if run.ramps.takes(d, x): return      # keep the ramps clear (scripts/run_ramps.gd)
+    if twin and x < -19.5 and x > -RunLand.TWIN_OUT and not bool(p.get("on_road", false)): return false      # the other roadway is here
+    if run.ramps.takes(d, x): return false      # keep the ramps clear (scripts/run_ramps.gd)
     var half: float = pools[p.shape].foot.length() * float(p.size[1])
-    if x > 0.0 and half > float(S.seat[0]) and [-half, half].any(func(m): return run.ramps.takes(d + m, x - half) or run.ramps.takes(d + m, x) or run.ramps.takes(d + m, x + half)): return
-    if not _clear(x, d, 0.5) or (absf(x) > RunLand.FLAT and _in_house(x, d)): return
-    if not bool(p.get("in_water", false)) and land.wet(x, d): return
-    if land.bridge(d) and (absf(x) < 24.0 or not bool(p.get("in_water", false))): return
+    if x > 0.0 and half > float(S.seat[0]) and [-half, half].any(func(m): return run.ramps.takes(d + m, x - half) or run.ramps.takes(d + m, x) or run.ramps.takes(d + m, x + half)): return false
+    if not _clear(x, d, 0.5) or (absf(x) > RunLand.FLAT and _in_house(x, d)): return false
+    if not bool(p.get("in_water", false)) and land.wet(x, d): return false
+    if land.bridge(d) and (absf(x) < 24.0 or not bool(p.get("in_water", false))): return false
     var size := rng.randf_range(float(p.size[0]), float(p.size[1]))
     var yaw := deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else rng.randf() * TAU
     if bool(p.get("face", false)): yaw = (0.0 if x > 0.0 else PI) + (deg_to_rad(rng.randf_range(-float(p.turn), float(p.turn))) if p.has("turn") else 0.0)      # its front (the model's -x side) looks at the road
@@ -737,17 +766,22 @@ func _one(p: Dictionary, x: float, d: float, look: Dictionary) -> void:
     var keep := _off_road(p.shape, stand, x)
     if keep != x:
         x = keep
-        if run.ramps.takes(d, x): return
-    if pools[p.shape].box[1].y * size > 4.0 and _under(x, d): return      # (a tree would grow through the deck)
-    if S.apart.has(p.shape) and ([-10.0, -5.0, 5.0, 10.0].any(func(m): return land.bridge(d + m)) or not _apart(p.shape, stand, x, d)): return      # (a bridge's deck begins a little before it does)
+        if run.ramps.takes(d, x): return false
+    if pools[p.shape].box[1].y * size > 4.0 and _under(x, d): return false      # (a tree would grow through the deck)
+    var round_it := _outline(p.shape, stand, x, d)
+    if not round_it.is_empty():
+        if S.buildings.has(p.shape):
+            if not _build_on(round_it, d): return false
+        elif _inside(houses, round_it, d, 0.1): return false
+        if S.apart.has(p.shape) and ([-10.0, -5.0, 5.0, 10.0].any(func(m): return land.bridge(d + m)) or not _apart(round_it, d)): return false      # (a bridge's deck begins a little before it does)
     var pool: Dictionary = pools[p.shape]
     var y := _seat(pool, stand, x, d)
-    if y < land.height(x, d) - float(S.bury) * pool.box[1].y * size: return      # too steep here to build on
+    if y < land.height(x, d) - float(S.bury) * pool.box[1].y * size: return false      # too steep here to build on
     if bool(p.get("in_water", false)) and land.wet(x, d): y -= float(p.get("sink", 0.2))
     var arts: Array = look.boards if look.has("boards") and p.has("art") else p.get("art", [0])      # each region has billboards of its own
     var art := int(arts[rng.randi() % arts.size()])
     _put(p.shape, Transform3D(stand, Vector3(x, y - float(p.get("sink", 0.0)) * size, -d)), _tint(p.tint), 1 + rng.randi() % int(pool.variants), art, d, not bool(p.get("no_shade", false)))
-    if p.shape == "houses": houses.append([d, _outline(p.shape, stand, x, d)])
+    return true
 
 # The height something is put at: that of the ground in its middle, but never so high that the lowest ground under it is out of reach of its foot.
 func _seat(pool: Dictionary, stand: Basis, x: float, d: float) -> float:
@@ -781,11 +815,13 @@ func _slope(x: float, d: float, by := 1.0) -> Basis:
     return Basis(Quaternion(Vector3.UP, up)) if up.y < 0.9999 else Basis.IDENTITY
 
 # Things at a fixed spacing. They follow the land along their length, so a fence runs up and down with it.
-func _row(p: Dictionary, k: int, look: Dictionary, share: float) -> void:
+func _row(p: Dictionary, k: int, look: Dictionary, share: float, entered: bool) -> void:
     var d := k * float(p.every) + float(p.get("shift", 0.0))
     var here := RandomNumberGenerator.new()
     here.seed = hash("%s %d" % [p.shape, k])
-    if share < 1.0 and here.randf() > share: return
+    if share < 1.0:      # where one country goes over into the next. If both have such a row, each piece comes from one of them, never from both or neither
+        var roll := here.randf()
+        if (1.0 - roll if entered else roll) > share: return
     for side in ([float(p.side)] if p.has("side") else [-1.0, 1.0]):
         if here.randf() < float(p.get("gaps", 0.0)): continue
         if p.has("stretch") and noise_at(d / float(p.stretch), hash(p.shape) % 97 + side * 3.0) < float(p.get("share", 0.5)): continue      # comes and goes
@@ -836,11 +872,12 @@ func _run_piece(p: Dictionary, x: float, d: float, side: float, here: RandomNumb
     var b := Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), along)
     if side < 0.0: b = b * Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)) if not bool(p.get("same_way", false)) else b
     if p.has("lean"): b = b * Basis(Vector3.BACK, here.randf_range(-float(p.lean), float(p.lean)))
-    if wide > float(S.seat[0]) and absf(x) > RunLand.FLAT:      # houses: not in something big that stands there already
-        var round_it := _outline(p.shape, b, x, d)
-        if _in_big(round_it, d): return
-        while not houses.is_empty() and float(houses[0][0]) < float(run.prog) * metres_per_mile - 60.0: houses.pop_front()
-        houses.append([d, round_it])
+    var round_it := _outline(p.shape, b, x, d)
+    if S.buildings.has(p.shape):
+        if not _build_on(round_it, d): return
+    elif not round_it.is_empty() and not S.railway.has(p.shape):      # a rail, a wall, a fence, a lamp: none where a building or something big stands, and a wreck that reaches into it has broken through
+        if _in_big(round_it) or _inside(houses, round_it, d, 0.1) or _inside(parked, round_it, d): return
+    if not round_it.is_empty() and not S.buildings.has(p.shape): strung.append(_mark(round_it, d))
     var tints: Array = p.get("tint", ["ffffff"])
     _put(p.shape, Transform3D(b, Vector3(x, (y0 + y1) / 2.0 + (y1 - y0) * post / float(p.every) + float(p.get("lift", 0.0)), -d)), Color(String(tints[here.randi() % tints.size()])), 1 + here.randi() % int(pool.variants), 0, d, false)
 
@@ -916,6 +953,7 @@ func _build_cell(li: int, d: float) -> void:
     var row := float(S.row)
     var m := mix_at((d + row / 2.0) / metres_per_mile)
     var s := set_at(d)
+    big = spots.filter(func(q): return not q.out.is_empty() and absf(float(q.d) - d) < float(q.long) + 60.0)
     var rough := 1.0 + (float(Game.danger_tier(run.run, maxf(0.0, d) / metres_per_mile)) - 1.0) * float(S.tier_wreckage)
     for which in range(2):      # 0 = the look being left, 1 = the look being entered
         var part := 1.0 - float(m[2]) if which == 0 else float(m[2])
@@ -935,7 +973,7 @@ func _build_cell(li: int, d: float) -> void:
             if _layer_of(p) != li or not pools.has(p.shape): continue
             var every := float(p.every)
             var off := float(p.get("shift", 0.0))
-            for k in range(int(ceil((d - off) / every)), int(ceil((d + row - off) / every))): _row(p, k, look, part)
+            for k in range(int(ceil((d - off) / every)), int(ceil((d + row - off) / every))): _row(p, k, look, part, which == 1)
     if li == 2:
         _bridge_row(d, d + row)
         while spot_next < spots.size() and float(spots[spot_next].d) < d + row:
@@ -958,6 +996,7 @@ func tick(dt: float) -> void:
         while float(layer.to) < car + float(layer.ahead) + row * li / 4.0:      # (each layer at a frame of its own, and the land at another: no frame has to do it all)
             _build_cell(li, float(layer.to))
             layer.to = float(layer.to) + row
+    for list in [parked, strung, houses]: while not list.is_empty() and float(list[0][0]) < car - 60.0: list.pop_front()
     var gone := car - float(S.keep_behind)
     for shape in pools:      # a shape with nothing left in view is not drawn at all
         var p: Dictionary = pools[shape]
@@ -1004,8 +1043,7 @@ func jump() -> void:
             p.melt.clear()
     for layer in layers: layer.to = car - float(S.see_behind)
     spot_next = 0
-    parked.clear()
-    houses.clear()
+    for list in [parked, strung, houses]: list.clear()
     while spot_next < spots.size() and float(spots[spot_next].d) + float(spots[spot_next].long) < car - float(S.see_behind): spot_next += 1
     sky_key = ""
     air_key = []
