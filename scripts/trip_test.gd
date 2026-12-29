@@ -2734,6 +2734,6 @@ func _check_save() -> String:
     Game.state = before
     Game.save_game()
     print("TRIP save: backup kept, a broken save falls back to it, an incomplete save is repaired, Start over keeps settings")
-    return ""
+    return load("res://scripts/trip_test_saves.gd").new(self).run()
 
 func _check_phone() -> String: return await load("res://scripts/trip_test_phone.gd").new(self).run()

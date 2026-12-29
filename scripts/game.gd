@@ -2361,6 +2361,7 @@ func _load_from(path: String) -> bool:
     if json.parse(FileAccess.get_file_as_string(path)) != OK:
         return false
     var data = json.data
+    _none_out(data)
     if typeof(data) != TYPE_DICTIONARY or not data.has("at"):
         return false
     if int(data.get("v", 1)) == 2:
@@ -2372,6 +2373,17 @@ func _load_from(path: String) -> bool:
     _gates_arrive()
     gates_changed()
     return true
+
+# A number that is none stands in the file as "null". It counts as missing, and what is missing is filled in below: one of them, wherever it came
+# from, would otherwise have cost the whole save.
+static func _none_out(data) -> void:
+    if not (data is Dictionary or data is Array): return
+    var keys: Array = data.keys() if data is Dictionary else range(data.size() - 1, -1, -1)
+    for k in keys:
+        if data[k] == null or data[k] is float and not is_finite(data[k]):
+            if data is Array: data.remove_at(k)
+            else: data.erase(k)
+        else: _none_out(data[k])
 
 # Fills in anything a save is missing (fields added by newer builds, or lost to a bad write) and drops what no
 # longer fits the world (a job to a town that is gone), so a damaged or old save loads instead of breaking a screen.
