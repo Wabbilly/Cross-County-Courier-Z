@@ -58,6 +58,7 @@ func _open(on: bool) -> void:
         if main.current is TitleScreen and main.current.ready_ms > 0: return
 
 func _all() -> String:
+    Game.state.merge({"dmg": {}, "glass": {}, "health": Game.max_health()}, true)      # (a panel that was hit is another mesh, and the check before this one may have hit some)
     await _open(false)      # switched off: the title's drive gets one of each kind ready itself, as until Dec 28
     if d.told.things > 0 or not d.first.is_empty(): return "switched off (CFG.warm.draw.on), it draws all the same"
     if RunWarm.kept.size() < 60: return "switched off, only %d kinds of surface are ready after the title" % RunWarm.kept.size()
@@ -92,7 +93,6 @@ func _all() -> String:
     if not g.done: return "the garage is not through after %d pictures" % PATIENCE
     main.go("garage")
     await t._frames(4)
-    if is_instance_valid(g): return "the garage's stage stays when the garage is open"
     var strange := _strange(main.current)
     if not strange.is_empty(): return "the garage opens with %d kinds of surface that were never drawn in its light, so a phone stops for each: %s" % [strange.size(), ", ".join(strange.slice(0, 5))]
     # then a little at a time, and to the end
@@ -108,12 +108,15 @@ func _all() -> String:
         most = maxi(most, d.on_stage.size())
         if n == 60: main.go("map")      # on to the next screen, as a player would
     if n >= PATIENCE: return "it is not through after %d pictures (%d kinds, %d things, %d to read)" % [n, d.first.size(), d.rest.size() + d.simple.size(), d.soon.size() + d.more.size()]
+    if is_instance_valid(g) and not g.over: return "what a beaten car shows in the garage is not drawn beforehand"
     if most > int(Game.CFG.warm.draw.most) + int(Game.CFG.warm.draw.simple): return "%d things on the stage in one picture" % most
     await t._frames(3)
     if d.stage != null: return "the stage stays when everything is through"
+    if is_instance_valid(g): return "the garage's stage stays when everything is through"
     for e in DrawAhead.diary: _learn(e)
     # and now whatever a run can bring
-    var why := ""
+    var why: String = await _beaten()
+    if why != "": return why
     for r in ROADS:
         why = await _drive(r)
         if why != "": return why
@@ -128,6 +131,51 @@ func _all() -> String:
     if why != "": return why
     print("TRIP smooth: %s; whatever happened on %d roads and in a boss fight was on the list, and in %s too" % [told, ROADS.size(), " and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower()))])
     return ""
+
+# The page after a hard run, in its very first picture: the car stands in the garage's light with everything broken that can break, a launcher on it and each of the paints. Nothing in there
+# may be new, and no lamp of another kind than the garage has may burn for even one picture: every surface would need another shader. (How a mesh is packed costs next to nothing.)
+func _beaten() -> String:
+    for finish in ["gloss", "matte"]:
+        _player("PHX")
+        Game.state.finish = finish
+        Game.pending_run = Game.route("PHX", "TUS")
+        main.go("run")
+        var run: Node = main.current
+        await t._frames(6)
+        var i := 0
+        for z in Game.car().zones:
+            Game.state.dmg[z] = [1.0, 0.7, 0.2][i % 3]
+            i += 1
+        for pane in Game.car().panes: Game.state.glass[pane] = 0.6
+        Game.state.health = Game.max_health() * 0.1
+        run.over = "wreck"
+        run._summary()
+        var page: Array = run.find_children("*", "RunSummary", true, false)
+        if page.is_empty(): return "a run that is over opens no page"
+        var why := _new_in(page[0].room, "the page after a hard run (%s paint)" % finish)
+        await t._frames(3)
+        if why == "": why = _new_in(page[0].room, "the page after a hard run (%s paint)" % finish)
+        if why == "":
+            main.go("garage", {"tab": "custom"})
+            why = _new_in(main.current, "the garage after a hard run (%s paint)" % finish)
+        if why != "": return why
+    main.current.sel = "rockets"      # its own lamp
+    main.current.refresh()
+    await t._frames(3)
+    return _new_in(main.current, "the page with the rockets")
+
+func _new_in(room: Node, where: String) -> String:
+    for l in room.find_children("*", "OmniLight3D", true, false): if l.is_visible_in_tree(): return "%s: a lamp of a kind the garage has not burns (%s), so a phone stops for every surface of the car" % [where, l.get_parent().name]
+    var had := {}
+    for k in DrawGarage.kept:
+        had[_plain(k)] = true
+        had[_plain(k).replace(" true", " false")] = true      # (what throws a shadow has been drawn without one too)
+    var strange := _strange(room, had)
+    return "" if strange.is_empty() else "%s has %d kinds of surface that were never drawn in the garage's light, so a phone stops for each: %s" % [where, strange.size(), ", ".join(strange.slice(0, 6))]
+
+static func _plain(kind: String) -> String:      # a kind of surface without how its corners are packed
+    var w := kind.trim_suffix(" bent").rsplit(" ", true, 3)
+    return "%s %s %s%s" % [w[0], w[2], w[3], " bent" if kind.ends_with(" bent") else ""]
 
 func _changed(other: String, road: Array) -> String:
     var name: String = String(Cars.of(other).name).to_lower()
@@ -172,16 +220,19 @@ func _hurried() -> String:
     if not d.first.is_empty(): return "for a player in a hurry the raiders bring %d kinds of surface that are not ready" % d.first.size()
     return ""
 
-# What stands in the garage as it opens and is of no kind that DrawGarage has drawn.
-func _strange(n: Node) -> Array:
+# What stands in the garage as it opens and is of no kind that DrawGarage has drawn. (had: the kinds without how they are packed, for _new_in)
+func _strange(n: Node, had := {}) -> Array:
     if n is Node3D and not n.visible: return []
     var out := []
+    if n is CPUParticles3D and n.mesh and not had.is_empty():
+        if not had.has(_plain(RunWarm.kind_of(n.material_override if n.material_override else n.mesh.surface_get_material(0), n.mesh, 0, 7, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF))): out.append("smoke or sparks (%s)" % n.name)
     if n is MeshInstance3D and n.mesh:
         for i in range(n.mesh.get_surface_count()):
             var own: Material = n.get_surface_override_material(i)
             var kind := RunWarm.kind_of(n.material_override if n.material_override else (own if own else n.mesh.surface_get_material(i)), n.mesh, i, 0, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-            if kind != "" and not DrawGarage.kept.has(kind + (" bent" if n.skin else "")): out.append(String(n.name))
-    for c in n.get_children(): out += _strange(c)
+            if n.skin: kind += " bent" if kind != "" else ""
+            if kind != "" and not (DrawGarage.kept.has(kind) if had.is_empty() else had.has(_plain(kind))): out.append(String(n.name))
+    for c in n.get_children(): out += _strange(c, had)
     return out
 
 func _meshes_of(scene: PackedScene) -> Dictionary:

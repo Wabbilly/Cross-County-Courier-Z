@@ -6,6 +6,8 @@ extends SubViewport
 # How: the real room (scripts/garage_room.gd) with the car you drive as it stands, the two leads and a trailer, which is made of stuff of its own (scripts/trailer.gdshader), on a picture 64
 # pixels wide. First everything is out of sight. Then, one in a picture (a few while the intro's logo stands still), comes whatever brings a kind of surface that was not there yet. After
 # that all of it goes again, but for one material of each kind: with the last of a kind Godot throws its shader away.
+# At last, when a run's own surfaces are through (more): what is not in sight on this car now. What he can bolt on, and what a hard run leaves, for the page about that run: cracks, holes,
+# scrapes, smoke, the bay under a lost hood. Until Dec 29 that page made 27 shaders new (20 of them because of the launcher's lamp, see scripts/rocket_rig.gd).
 # The files stay read until the garage has opened. Nobody keeps a list: a new lamp, wall or part in there is looked up like the rest.
 
 static var kept := {}             # kind of surface -> its material, for the whole session
@@ -19,7 +21,12 @@ var todo: Array = []              # [part, the layers it is seen in], each bring
 var out: Array = []               # what is in sight for this picture
 var parts: Array = []             # all that stands in there: [part, its kinds of surface, the layers it is seen in]
 var turned := false               # the car has had its turn in the other paint as well
-var done := false
+var done := false                 # the garage as it opens is through
+var hidden: Array = []            # for the last part: what else is on the car, as in "parts",
+var made: Array = []              # and what is made for it
+var to_dent: Array = []
+var picked := false
+var over := false                 # that is through as well
 
 static func paths() -> Array:
     var list := [GarageRoom.ROOM, "res://assets/garage/depot_light.png", "res://assets/garage/grime.webp", "res://assets/garage/scuff.webp",
@@ -87,6 +94,80 @@ func step(smooth: bool, many := 1) -> bool:
     render_target_update_mode = SubViewport.UPDATE_ONCE
     return true
 
+# The last part, one thing in a picture as well: whatever else this car can show in here. False = there was nothing to do.
+func more(smooth: bool) -> bool:
+    if over or not done: return false
+    for n in out: n.layers = 0
+    out.clear()
+    msaa_3d = Viewport.MSAA_2X if smooth else Viewport.MSAA_DISABLED
+    if hidden.is_empty(): _hidden()
+    elif not to_dent.is_empty(): _dent(to_dent.pop_front())
+    elif not picked: _pick()
+    elif todo.is_empty(): over = true
+    else:
+        out.append(todo[0][0])
+        out[0].layers = todo.pop_front()[1]
+        render_target_update_mode = SubViewport.UPDATE_ONCE
+    return true
+
+# Every part of the car that is out of sight now: what he can bolt on, cracks, bullet holes, what is under the hood. And what is only made for a beaten car: a scrape, smoke, pushed-in panels.
+# (The crew is not in here, nobody sits in a parked car.)
+func _hidden() -> void:
+    CarPaint.turn(rig)      # (back in the paint he has)
+    for n in rig.find_children("*", "MeshInstance3D", true, false):
+        if n.mesh and n.skin == null and not n.is_visible_in_tree(): hidden.append([n, _kinds(n), n.layers])
+    rig._smoke(true)
+    var bolted := MeshInstance3D.new()      # a launcher or what a region sells
+    bolted.mesh = RocketRig.rocket(false, 0)
+    bolted.material_override = CarExtras.paint()
+    rig.add_child(bolted)
+    made = [_scrape(), rig.smoke, bolted]
+    to_dent = DrawAhead.panels(rig, {})      # (one of each kind)
+
+func _dent(panel: MeshInstance3D) -> void:      # one that was hit is made anew, and its corners are packed in another way then
+    var n: MeshInstance3D = _copy(panel)
+    n.mesh = rig._dented(panel.mesh, [])
+    made.append(n)
+
+func _pick() -> void:
+    picked = true
+    for n in made: hidden.append([n, _kinds(n), 1])
+    _order(hidden, parts)
+    for t in todo: if not made.has(t[0]) or t[0] == rig.smoke: t[0] = _copy(t[0])
+    for n in made: n.layers = 0
+
+func _scrape() -> MeshInstance3D:      # what CarWear.panel() lays over a panel that was hit
+    var marked := CarWear.panel(BoxMesh.new(), [{"c": Vector3(0, 0.5, 0), "d": Vector3.DOWN, "r": 0.2, "h": 0.0}], "hood")
+    var last := marked.get_surface_count() - 1
+    var n := MeshInstance3D.new()
+    n.mesh = ArrayMesh.new()
+    n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, marked.surface_get_arrays(last))
+    n.mesh.surface_set_material(0, marked.surface_get_material(last))
+    rig.add_child(n)
+    return n
+
+func _copy(of: GeometryInstance3D) -> GeometryInstance3D:      # out of sight, until its turn comes
+    var n: GeometryInstance3D
+    if of is CPUParticles3D:
+        n = MultiMeshInstance3D.new()
+        n.multimesh = MultiMesh.new()
+        n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+        n.multimesh.use_colors = true
+        n.multimesh.use_custom_data = true
+        n.multimesh.mesh = of.mesh
+        n.multimesh.instance_count = 1
+        n.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+        n.multimesh.set_instance_color(0, Color.WHITE)
+    else:
+        n = MeshInstance3D.new()
+        n.mesh = of.mesh
+        for i in range(of.mesh.get_surface_count()): n.set_surface_override_material(i, of.get_surface_override_material(i))
+    n.material_override = of.material_override
+    n.cast_shadow = of.cast_shadow
+    n.layers = 0
+    rig.add_child(n)
+    return n
+
 func _find(n: Node, all: Array) -> Array:      # everything in sight as the garage opens: [part, its kinds of surface, the layers it is seen in]
     if n is Node3D and not n.visible: return all
     if n is GeometryInstance3D:
@@ -117,6 +198,9 @@ func _order(all: Array, had := []) -> void:
 func _kinds(n: GeometryInstance3D) -> Dictionary:
     var kinds := {}
     if n is Label3D: kinds["words %d" % n.font_size] = null
+    elif n is CPUParticles3D and n.mesh:
+        var k := RunWarm.kind_of(n.material_override if n.material_override else n.mesh.surface_get_material(0), n.mesh, 0, 7, n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+        if k != "": kinds[k] = n.material_override if n.material_override else n.mesh.surface_get_material(0)
     elif n is MeshInstance3D and n.mesh:
         for i in range(n.mesh.get_surface_count()):
             var own: Material = n.get_surface_override_material(i)
@@ -131,4 +215,4 @@ func _exit_tree() -> void:      # he was faster: what the threads have read is a
 
 func _through() -> void:
     done = true
-    for n in [room, rig, towed]: if n: n.queue_free()
+    towed.queue_free()

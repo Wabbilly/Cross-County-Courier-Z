@@ -135,8 +135,9 @@ static void w_glBindRenderbuffer(u32 t, u32 id) { cur_rb = id; r_glBindRenderbuf
 static void w_glRenderbufferStorage(u32 t, u32 f, int w, int h) { rb[cur_rb % MAXF].fmt = f; rb[cur_rb % MAXF].samples = 1; r_glRenderbufferStorage(t, f, w, h); }
 static void w_glRenderbufferStorageMultisample(u32 t, int n, u32 f, int w, int h) { rb[cur_rb % MAXF].fmt = f; rb[cur_rb % MAXF].samples = n; r_glRenderbufferStorageMultisample(t, n, f, w, h); }
 static void w_glRenderbufferStorageMultisampleEXT(u32 t, int n, u32 f, int w, int h) { rb[cur_rb % MAXF].fmt = f; rb[cur_rb % MAXF].samples = n; r_glRenderbufferStorageMultisampleEXT(t, n, f, w, h); }
-static void w_glEnable(u32 c) { if (c == 0x0BE2) blend = 1; r_glEnable(c); }
-static void w_glDisable(u32 c) { if (c == 0x0BE2) blend = 0; r_glDisable(c); }
+static int unseen = 0;      // nothing gets drawn, the corners are only moved (whoever hangs on a skeleton): what is left of the last blend does not matter
+static void w_glEnable(u32 c) { if (c == 0x0BE2) blend = 1; if (c == 0x8C89) unseen = 1; r_glEnable(c); }
+static void w_glDisable(u32 c) { if (c == 0x0BE2) blend = 0; if (c == 0x8C89) unseen = 0; r_glDisable(c); }
 static void w_glBlendFunc(u32 s, u32 d) { bs_rgb = bs_a = s; bd_rgb = bd_a = d; r_glBlendFunc(s, d); }
 static void w_glBlendFuncSeparate(u32 s, u32 d, u32 sa, u32 da) { bs_rgb = s; bd_rgb = d; bs_a = sa; bd_a = da; r_glBlendFuncSeparate(s, d, sa, da); }
 static void w_glBlendEquation(u32 e) { beq = e; r_glBlendEquation(e); }
@@ -154,6 +155,7 @@ static void draw(int indexed) {
     uint64_t h = 7, l = 11; for (const char *c = where; *c; c++) h = mix(h, *c);
     for (int i = 0; i < ATTR; i++) if (v->a[i].on) { Att *a = &v->a[i]; l = mix(mix(mix(mix(l, i * 64 + a->size), a->type), a->norm * 4096 + a->stride), a->div); }
     uint64_t b = blend ? mix(mix(mix(bs_rgb, bd_rgb), mix(bs_a, bd_a)), beq) : 3; b = mix(b, mask[0] | mask[1] << 1 | mask[2] << 2 | mask[3] << 3);
+    if (unseen) b = 5;
     if (!p->named && cur_prog) { p->named = 1; fprintf(out, "N %u.%u %s\n", cur_prog, p->again, p->sig ? p->sig : "?"); }
     if (first(mix(mix(mix(mix(h, cur_prog), p->again), l), b))) fprintf(out, "P %ld %s %u.%u %llx %s\n", frame, where, cur_prog, p->again, (unsigned long long)(l & 0xffffff), blend ? "blend" : "solid");
     isz fresh = 0; long born = 0; int corners = 0; isz list = 0;

@@ -4,6 +4,7 @@ extends Node
 #   --play=once      a run in which every button, hit and effect happens once (phone_test/once.gd), and more besides (MORE)
 #   --play=drive     a run from the on-ramp to the depot, driven by the crew
 #   --play=new       a new player's first run, the guided one
+#   --beaten         with --play=drive: he only drives the first seconds and the last miles, and comes home with everything broken that can break. Then back into the garage
 #   --trip=PHX:TUS   which run. --secs=34 how long "once" takes. --names=/tmp/names.json where the names of meshes and pictures go
 #   --cfg=warm.ahead.draw.on:false      another number in CFG, as many as you like, to compare
 
@@ -16,6 +17,7 @@ var menus := 2.0
 var play := "once"
 var road := "PHX:TUS"
 var secs := 34.0
+var beaten := false
 var names_to := ""
 var mark_to := ""
 var said: Array = []
@@ -34,6 +36,7 @@ func _ready() -> void:
         if a.begins_with("--menus="): menus = float(a.trim_prefix("--menus="))
         if a.begins_with("--play="): play = a.trim_prefix("--play=")
         if a.begins_with("--trip="): road = a.trim_prefix("--trip=")      # (main.gd takes --road for itself)
+        if a == "--beaten": beaten = true
         if a.begins_with("--secs="): secs = float(a.trim_prefix("--secs="))
         if a.begins_with("--names="): names_to = a.trim_prefix("--names=")
         if a.begins_with("--cfg="):
@@ -195,8 +198,21 @@ func _drive(run: Node) -> void:
         if now != was: mark("the road %s" % now)
         was = now
         Game.state.health = maxf(Game.state.health, Game.max_health() * 0.3)
+        if beaten and t > 8.0 and run.ramp_drive.doing == "" and run.prog < run.miles - 3.0:
+            run.prog = run.miles - 2.5
+            for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
+            var i := 0
+            for z in Game.car().zones:
+                Game.state.dmg[z] = [1.0, 0.7, 0.2][i % 3]
+                i += 1
+            for pane in Game.car().panes: Game.state.glass[pane] = 0.6
+            run.rig.show_damage(run)
     mark("the end")
     await _wait(4.0)
+    if beaten:
+        mark("garage again")
+        main.go("garage")
+        await _wait(3.0)
 
 # ---------- names for what the graphics chip gets: a mesh is known by its size, a picture by its shape
 func _names() -> void:

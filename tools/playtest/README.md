@@ -68,7 +68,7 @@ trouble in every region of the country and a picture from every camera, to be lo
 
 **New to the graphics chip: `first_run/first_run.sh <godot>`.** What does a first run show that was never drawn before? That is what makes a phone stop: 20 to 130 ms for a shader it has not met.
 It opens the game under the phone's limits as a player does, goes through the title, the garage and the map, and plays a run: `--play=once` (every button, hit, effect and raider once, the default),
-`drive` (from the on-ramp to the depot), `new` (a new player's guided run), `--trip=HOU:MSY`, `--menus=0.4` for a player who taps through. `first_draws.c` sits between Godot and the driver and
+`drive` (from the on-ramp to the depot; with `--beaten` he comes home with everything broken, and the page after the run and the garage are counted too), `new` (a new player's guided run), `--trip=HOU:MSY`, `--menus=0.4` for a player who taps through. `first_draws.c` sits between Godot and the driver and
 writes down everything a draw call uses for the first time. The table says what came where, `--list` names it, and with `--most=0` it fails if anything came after the road was on the screen.
 What is missing belongs in `scripts/draw_ahead.gd` or `others()` in `scripts/run_warm.gd`. `--cfg=warm.draw.on:false` shows how it was until Dec 28 (38 shaders on the road).
 The trip test looks for the same without a screen (`--only=smooth_ahead`), so this is for finding out what exactly, and for what is drawn flat (the dash, the menus).

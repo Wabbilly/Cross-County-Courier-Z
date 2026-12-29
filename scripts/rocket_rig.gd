@@ -21,7 +21,7 @@ var out := false:                                    # in a run: it has just fir
     set(v):
         if v and not out and not still: k = 1.0
         out = v
-var lamp: OmniLight3D
+var lamp: SpotLight3D
 
 static func fit(rig: CarRig, look: Dictionary) -> RocketRig:
     var r: RocketRig = rig.get_meta("rockets") if rig.has_meta("rockets") else null
@@ -40,10 +40,14 @@ static func fit(rig: CarRig, look: Dictionary) -> RocketRig:
         r.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         r.arm.add_child(r.mesh)
         r.still = rig.close_up
-        if rig.close_up:      # a lamp on the garage floor while its page is open
-            r.lamp = OmniLight3D.new()
+        if rig.close_up:      # a lamp on the garage floor while its page is open. (A spot, like the garage's own: with a light of another kind every surface of the car needs another shader)
+            r.lamp = SpotLight3D.new()
+            r.lamp.visible = false
             r.lamp.position = on.lamp - on.at
-            r.lamp.omni_range = 2.6
+            r.lamp.basis = Basis.looking_at(-r.lamp.position)
+            r.lamp.spot_range = 2.6
+            r.lamp.spot_angle = 80.0
+            r.lamp.spot_angle_attenuation = 0.05      # (as bright everywhere in front of it)
             r.lamp.light_energy = 1.5
             r.lamp.light_color = Color("ffdcb0")
             r.add_child(r.lamp)

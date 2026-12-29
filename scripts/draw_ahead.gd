@@ -7,7 +7,8 @@ extends Node
 # How: a stage of its own that nobody sees, 64 pixels wide, with a run's own air and sun (RunScenery.new_air, new_sun) and the same kinds of picture: the main one, the
 # shadows, and the driver's mirror where that is not like the main one. Things stand on it for one picture each, tiny, right before its camera.
 # What: the garage in its own light, because it opens next (scripts/draw_garage.gd). Then for a run: first one of each kind of surface, then every single mesh with its pictures, at last the
-# simpler versions a mesh has for further off. Nobody keeps a list, they are looked up:
+# simpler versions a mesh has for further off. In between, when no kind of surface is missing for a run any more: what he can bolt on in the garage, and a beaten car in its light, for the page
+# after the run. Nobody keeps a list, they are looked up:
 #   - everything that hangs in the title's drive, which is a real run with the car you drive, down to the parts that are hidden (dents, flashes, the cockpit)
 #   - what a run only makes when it needs it (RunWarm.others)
 #   - every raider, whole, damaged and wrecked, and whatever can stand beside a road or lie on it, in the whole country
@@ -164,14 +165,17 @@ func _doors(rig: CarRig) -> void:
 # Of the others one of each kind as it would be, without a dent. (Shiny paint lies on the part, not in its mesh: scripts/car_paint.gd)
 func _dent(rig: CarRig, n: MeshInstance3D) -> void: _add(rig._dented(n.mesh, []), n.material_override, CarPaint.on(rig, n.mesh), 0, n.cast_shadow, n.layers)
 
-func _panels(rig: CarRig) -> Array:
+func _panels(rig: CarRig) -> Array: return panels(rig, seen)
+
+static func panels(rig: CarRig, had: Dictionary) -> Array:      # whatever a hit can push in, one of each kind
     var out := []
+    var skins: Array = rig.car.zones.keys().map(func(z): return rig._zone_skin(z))      # (on the pickup a bumper is one as well)
     for n in rig.find_children("*", "MeshInstance3D", true, false):
-        if n.mesh == null or not (String(n.name).ends_with("_Skin") or String(n.name).begins_with("Holes_L") or String(n.name).begins_with("Hood_T")): continue
+        if n.mesh == null or not (skins.has(n) or String(n.name).ends_with("_Skin") or String(n.name).begins_with("Holes_L") or String(n.name).begins_with("Hood_T")): continue
         var key := "dent"
         for i in range(n.mesh.get_surface_count()): key += " %d" % n.mesh.surface_get_material(i).get_instance_id()
-        if seen.has(key): continue
-        seen[key] = true
+        if had.has(key): continue
+        had[key] = true
         out.append(n)
     return out
 
@@ -243,7 +247,7 @@ func _input(ev: InputEvent) -> void:
     if ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse or ev is InputEventKey: quiet = maxf(quiet, float(C.quiet))
 
 func _process(dt: float) -> void:
-    if garage and main.screen != "title":      # (it has been built for real, in this very picture or before)
+    if garage and (garage.over or main.screen == "run" or (main.screen != "title" and not garage.done)):      # (it has been built for real, in this very picture or before)
         garage.queue_free()
         garage = null
     var now := Time.get_ticks_usec()
@@ -269,6 +273,7 @@ func _process(dt: float) -> void:
     if hurry_to == 0 and not first.is_empty(): return _one()
     for i in range(int(C.at_logo)): if not first.is_empty(): _put(first.pop_front())
     if on_stage.is_empty() and not soon.is_empty(): return soon.pop_front().call()
+    if on_stage.is_empty() and garage and garage.more(_smooth()): return      # nothing of a run is a new kind any more: then what he can bolt on in the garage, and what a hard run leaves
     if on_stage.is_empty():
         while rest.size() < many and not more.is_empty() and Time.get_ticks_usec() - now < int(float(C.read) * 1000.0): more.pop_front().call()      # (small files, a few at once)
         for i in range(many): if not rest.is_empty(): _put(rest.pop_front())
