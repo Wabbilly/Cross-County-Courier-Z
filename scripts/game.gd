@@ -669,6 +669,7 @@ var CFG := {
         "long": 230.0, "radius": 330.0, "most_turn": 0.6,      # how far it goes past the point where it leaves the road, how tightly it curves away, and the most it turns (sideways metres per metre ahead)
         "gore": 54.0, "chevrons_from": 18.0,      # the painted fork, and where its chevrons start
         "rise": [5.0, 7.5], "rise_after": 56.0, "rise_by": 155.0, "crest": 172.0, "bank": 1.6,      # how high it climbs or how deep it drops, where that starts, where it is reached, where a climbing one tips over, and how far its banks run out per metre of height
+        "bank_soft": 0.55,      # how much of the light a bank takes as level ground does: with the sun behind it, it was nearly black beside pale land
         "up": 0.45, "down": 0.3, "level_looks": ["swamp", "lowcountry", "florida", "petro", "dry_lake", "back_bay", "boardwalk"],      # the share that climb and that drop; the rest, and all in these looks, stay level
         "apron": 16.0, "end_bank": 19.0, "fade": 60.0, "step": 4.0,      # land carried along beside a cut, to meet the strips of ground; the last metres, where a dropping one comes back up to the land; the last stretch, which melts into the country; how finely it is cut
         "rail_from": 26.0, "rail_from_shut": 58.0, "rail_out": 0.95, "rail_post": 4.0,      # guardrails: where they start past the nose (and at a closed exit), how far outside the surface they stand, their posts

@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of what the chat "smooth-start" fixed or built (batch B14, Dec 28).
-#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _short  _ahead
+#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _short  _banks  _boss  _ahead
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["bikes", "puffs", "bottle", "shove", "short", "ahead"]:
+    for check in ["bikes", "puffs", "bottle", "shove", "short", "banks", "boss", "ahead"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -198,6 +198,65 @@ func _short() -> String:
             for p in s._props_of(q.look, "") + s._rows_of(q.look, ""): if not s.pools.has(p.shape): return "%s to %s: no %s in %.0f m of %s, though it always stands there" % [r[1], r[2], p.shape, (float(q.to) - float(q.from)) * s.metres_per_mile, q.look]
     if without == 0: return "no stretch without a set of things among the eight roads with the shortest ones, so nothing was checked"
     print("TRIP smooth: on the eight roads with the shortest stretches of country, %d without a set of things, everything stands that always does" % without)
+    return ""
+
+# ----- the bank of a climbing ramp on the side the sun does not reach: in the shade, but not black beside pale land
+func _banks() -> String:
+    var high := INF
+    for id in Game.CFG.scenery.looks: high = minf(high, float(Game.CFG.scenery.looks[id].get("sun_high", -float(Game.CFG.scenery.sun_angle[0]))))
+    Game.new_game("TWF")
+    t._open_gates()
+    Game.pending_run = Game.route("TWF", "SLC")
+    t.main.go("run")
+    await t._frames(3)
+    var run: Node = t.main.current
+    var least := 1.0
+    var corners := 0
+    for r in run.ramps.list:
+        if float(r.rise) <= 0.0: continue
+        var built: MeshInstance3D = run.ramps._build(r)
+        var a: Array = built.mesh.surface_get_arrays(0)
+        var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+        for i in range(0, at.size(), 3):
+            var n: Vector3 = a[Mesh.ARRAY_NORMAL][i]
+            if absf(n.x) < 0.1 or n.y < 0.3 or (at[i + 1] - at[i]).cross(at[i + 2] - at[i]).length() < 1.0: continue      # the road on top, the rails, and slivers where a bank begins
+            corners += 1
+            least = minf(least, (n.y * sin(high) - Vector2(n.x, n.z).length() * cos(high)) / sin(high))
+        built.queue_free()
+        if corners > 0: break
+    if corners < 40: return "no climbing ramp from Twin Falls to Salt Lake City, so nothing was checked"
+    if least < 0.25: return "the bank of a climbing ramp gets %.0f%% of the sun that level land gets, on the side away from it: nearly black" % (maxf(0.0, least) * 100.0)
+    print("TRIP smooth: the shady bank of a climbing ramp gets %.0f%% of the light of level land under the lowest sun of a day" % (least * 100.0))
+    return ""
+
+# ----- with you on a gun that turns all the way round, your driver goes behind whatever is still whole on the boss. Beside him, as it is right for the window gun, his
+# far wheels could not be hit, and the fight ran out
+func _boss() -> String:
+    var ids: Array = Cars.ready().filter(func(id): return id == Cars.FIRST or String(Cars.of(id).gun.kind) != "side")
+    for id in ids:
+        t.main.go("garage")      # (nobody changes cars on the road)
+        await t._frames(3)
+        MyCars.add(id)
+        MyCars.take(id)
+        Game.pending_run = BossBot.stage("lakes")
+        t.main.go("run")
+        await t._frames(3)
+        var run: Node = t.main.current
+        var b: RunBoss = run.boss
+        BossBot.skip_to_fight(run, 90.0)
+        for i in range(300):
+            if b.state == "fight": break
+            await t._frames(1)
+        if b.state != "fight": return "the fight with the boss does not start in the %s" % id
+        if run.mode == "drive": run._swap_seat()
+        for side in ["R", "L"]:
+            for k in b.hauler.spots: b.hauler.spots[k].hp = float(b.hauler.spots[k].max) if String(k).begins_with("Wheel") and String(k).ends_with(side) else 0.0
+            var at := b.line_up() - b.hauler.x
+            if id == Cars.FIRST and at > -1.0: return "with the window gun your driver no longer keeps the boss on the gun side"
+            if id != Cars.FIRST and (at < 0.5 if side == "R" else at > -0.5): return "only his %s wheels are left, and your driver in the %s stays %.1f m to the other side of him" % ["right" if side == "R" else "left", id, absf(at)]
+    t.main.go("garage")
+    await t._frames(3)
+    print("TRIP smooth: on the gun, %d cars line up with what is left of a boss" % ids.size())
     return ""
 
 # ----- everything a first run shows was drawn beforehand (scripts/trip_test_ahead.gd)

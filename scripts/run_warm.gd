@@ -158,7 +158,7 @@ func others() -> Node3D:
     post.begin(Mesh.PRIMITIVE_TRIANGLES)
     RunBlocks._bar(post, Vector3.ZERO, Vector3.UP, 0.1, Color.WHITE)
     for pair in [[RunBend.strip(1.0, 8.0), RunBend.paint(Color(1, 0, 0, 0.5), true, true), true], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED)], [RunBend.strip(1.0, 8.0), RunBend.paint(Color.RED, false, true)],
-            [shape, RunBend.paint(Color.RED)], [shape, RunBend.paint(Color.RED, false, true)], [post.commit(), RunBlocks.lamp_material()],      # the depot at the end, and the lamps before it
+            [shape, RunBend.paint(Color.RED)], [shape, RunBend.paint(Color.RED, false, true)], [post.commit(), RunBlocks.lamp_material()], [run.ramps.bit(), RunRamps.paint()],      # the depot at the end, the lamps before it and the way off to it
             [RunScenery.mesh(leaves), RunScenery.material(true, false, 0.0)], [RunScenery.mesh("towers"), RunScenery.material(false, false, 0.0, 45.0, 0, 0.0, 0.0, false, true)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(false, Color.WHITE)], [RunBlocks.mesh(RunBlocks.index().keys()[0]), RunBlocks.material(true, Color.WHITE)],
             [shape, CarWear.scuff()], [shape, CarWear.dirty(run.rig.mats[CarRig.PAINT_MATS.filter(func(id): return run.rig.mats.has(id))[0]])],      # the scrapes and the dirt on the car on the screen after a run (note N46)
             [shape, RunSigns.thin()], [shape, RunExits.glow()], [shape, RunShapes.material()], [QuadMesh.new(), lit], [PlaneMesh.new(), flare], [bare.commit(), lit]] + CarPaint.close_by(run.rig).map(func(m): return [shape, m]):      # (and its paint there)

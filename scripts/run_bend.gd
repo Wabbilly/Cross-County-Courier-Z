@@ -63,6 +63,7 @@ static func paint(color := Color.WHITE, see_through := false, glow := false, sid
         m.set_shader_parameter("grain", 1.0 if relief > 0.0 else 0.0)
         if relief > 0.0:
             m.set_shader_parameter("tarmac", RunLand.pic("road"))
+            m.set_shader_parameter("detail", RunLand.pic("ground"))
             _grainy.append(m)
         _mats[key] = m
     return _mats[key]

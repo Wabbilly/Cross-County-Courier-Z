@@ -396,6 +396,10 @@ func _colors(look: String) -> Dictionary:
             "shoulder": Color(String(L.shoulder)), "kind": Vector4(L.kind[0], L.kind[1], L.kind[2], L.kind[3]) if L.has("kind") else Vector4(1, 0, 0, 0), "patch": float(L.get("patch", 30.0)), "fields": L.get("fields", [])}
     return _looks[look]
 
+func kind_at(d: float) -> Vector4:      # shares of sand, grass, rock and litter at a metre of the road
+    var m: Array = sc.mix_at(d / sc.metres_per_mile)
+    return (_colors(m[0]).kind as Vector4).lerp(_colors(m[1]).kind, float(m[2]))
+
 func _tone(look: String, x: float, y: float, d: float, steep: float) -> Array:      # [colour, kinds]
     var k := _colors(look)
     var ax := absf(x)

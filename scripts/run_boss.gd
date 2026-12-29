@@ -234,8 +234,8 @@ func line_up() -> float:
     if hauler == null: return run.car_x
     if state == "last" and run.mode == "gun": return clampf(hauler.chest().x - float(C.driver.gun_off[1]), -run.ROAD_HALF + 0.8, run.ROAD_HALF - 0.8)
     if state == "last": return clampf(hauler.aim_line(), -run.ROAD_HALF + 0.8, run.ROAD_HALF - 0.8)
-    if run.mode == "gun": return clampf(hauler.x - float(C.gunner_back), -run.ROAD_HALF + 0.8, run.ROAD_HALF - 0.8)
-    var best := INF
+    if run.mode == "gun" and run.guns.one_side: return clampf(hauler.x - float(C.gunner_back), -run.ROAD_HALF + 0.8, run.ROAD_HALF - 0.8)
+    var best := INF      # (at the wheel, and for a gun that turns all the way round: behind whatever is still whole)
     var to := hauler.x
     for k in hauler.spots:
         if not hauler.alive(k): continue

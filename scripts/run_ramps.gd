@@ -223,7 +223,7 @@ func _build(r: Dictionary) -> MeshInstance3D:
         var land: Color = ground.call(m)
         var e := edges(r, m)
         var h := height(r, m)
-        var q := {"m": m, "s": s, "e": e, "h": h, "land": land, "fade": fade, "stone": Color(run.scenery.shoulder_at(m)).lerp(land, fade), "tar": asphalt.lerp(land, fade), "white": white.lerp(land, fade), "yellow": yellow.lerp(land, fade)}
+        var q := {"m": m, "s": s, "e": e, "h": h, "land": land, "kind": run.scenery.land.kind_at(m) if float(r.rise) != 0.0 else Vector4.ZERO, "fade": fade, "stone": Color(run.scenery.shoulder_at(m)).lerp(land, fade), "tar": asphalt.lerp(land, fade), "white": white.lerp(land, fade), "yellow": yellow.lerp(land, fade)}
         if i > 0:
             if off: _row(st, r, prev, q)
             else: _row(st, r, q, prev)
@@ -232,17 +232,25 @@ func _build(r: Dictionary) -> MeshInstance3D:
     _rails(st, r)
     var mi := MeshInstance3D.new()
     mi.mesh = st.commit()
-    mi.material_override = RunBend.paint(Color.WHITE, false, false, 1.0, float(Game.CFG.road_shape.relief) * 0.5)
+    mi.material_override = paint()
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     mi.extra_cull_margin = 200.0
     road.add_child(mi)
     return mi
 
+static func paint() -> ShaderMaterial: return RunBend.paint(Color.WHITE, false, false, 1.0, float(Game.CFG.road_shape.relief) * 0.5)
+
+func bit() -> ArrayMesh:      # a piece of ground packed like a ramp, to have it drawn once before the first exit comes (scripts/run_warm.gd)
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    _quad(st, Vector3.ZERO, Vector3(0, 0, 1), Vector3(1, 0, 1), Vector3(1, 0, 0), Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE)
+    return st.commit()
+
 # One slice of the ramp between two rows; a is the one nearer to the open end of the lane, b the one further out on the ramp.
 func _row(st: SurfaceTool, r: Dictionary, a: Dictionary, b: Dictionary) -> void:
     var g := float(C.gravel)
     var beside: bool = float(b.s) <= 0.5
-    # banks from the gravel's edge to the level ground (a level ramp has none)
+    # banks from the gravel's edge to the level ground (a level ramp has none): land, so they have its grain
     if float(r.rise) != 0.0 and (absf(a.h) > 0.005 or absf(b.h) > 0.005):
         for side in [0, 1]:
             var out := -1.0 if side == 0 else 1.0
@@ -251,12 +259,14 @@ func _row(st: SurfaceTool, r: Dictionary, a: Dictionary, b: Dictionary) -> void:
             var oa := ia + out * absf(a.h) * float(C.bank)
             var ob := ib + out * absf(b.h) * float(C.bank)
             var dark := 0.86 if side == 0 else 0.94
-            var ca: Color = Color(a.land) * dark
-            var cb: Color = Color(b.land) * dark
-            _quad(st, Vector3(ia, float(a.h) - 0.03, a.m), Vector3(ib, float(b.h) - 0.03, b.m), Vector3(ob, -0.074, b.m), Vector3(oa, -0.074, a.m), ca, cb, b.land, a.land)
+            var ca := Color(Color(a.land) * dark, 0.0)
+            var cb := Color(Color(b.land) * dark, 0.0)
+            var la := Color(a.land, 0.0)
+            var lb := Color(b.land, 0.0)
+            _quad(st, Vector3(ia, float(a.h) - 0.03, a.m), Vector3(ib, float(b.h) - 0.03, b.m), Vector3(ob, -0.074, b.m), Vector3(oa, -0.074, a.m), ca, cb, lb, la, float(C.bank_soft), a.kind, b.kind)
             if float(r.rise) < 0.0:      # the land is opened in straight strips (cut): this closes what is left between them and the curved bank
                 var w := out * float(C.apron)
-                _quad(st, Vector3(oa, -0.074, a.m), Vector3(ob, -0.074, b.m), Vector3(ob + w, -0.076, b.m), Vector3(oa + w, -0.076, a.m), a.land, b.land, b.land, a.land)
+                _quad(st, Vector3(oa, -0.074, a.m), Vector3(ob, -0.074, b.m), Vector3(ob + w, -0.076, b.m), Vector3(oa + w, -0.076, a.m), la, lb, lb, la, 0.0, a.kind, b.kind)
     # gravel on either side, not under the surface (two sheets so close together would flicker far off), then the surface, then its lines
     if not beside: _strip(st, a, b, float(a.e.x) - g, float(a.e.x) + 0.06, float(b.e.x) - g, float(b.e.x) + 0.06, -0.024, "stone")
     _strip(st, a, b, float(a.e.y) - 0.06, float(a.e.y) + g, float(b.e.y) - 0.06, float(b.e.y) + g, -0.024, "stone")
@@ -271,18 +281,22 @@ func _row(st: SurfaceTool, r: Dictionary, a: Dictionary, b: Dictionary) -> void:
 func _strip(st: SurfaceTool, a: Dictionary, b: Dictionary, al: float, ar: float, bl: float, br: float, y: float, color: String) -> void:
     _quad(st, Vector3(al, float(a.h) + y, a.m), Vector3(bl, float(b.h) + y, b.m), Vector3(br, float(b.h) + y, b.m), Vector3(ar, float(a.h) + y, a.m), a[color], b[color], b[color], a[color])
 
-# Four corners given as (across, up, metres along). Faces up whichever way round the ramp is built.
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
+# Four corners given as (across, up, metres along), a and d at one row, b and c at the next. Faces up whichever way round the ramp is built. soft = how much of the
+# light it takes as level ground does. A bank has colours without alpha, and tells what kind of land it is at either row (scripts/road.gdshader).
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color, cc: Color, cd: Color, soft := 0.0, here := Vector4.ZERO, there := Vector4.ZERO) -> void:
     var p := [Vector3(a.x, a.y, -a.z), Vector3(b.x, b.y, -b.z), Vector3(c.x, c.y, -c.z), Vector3(d.x, d.y, -d.z)]
     var k := [ca, cb, cc, cd]
     for t in [[0, 1, 2], [0, 2, 3]]:
         var n: Vector3 = (p[t[2]] - p[t[0]]).cross(p[t[1]] - p[t[0]])      # Godot's front is clockwise
         if n.length_squared() < 1e-9: continue
         var order: Array = t if n.y >= 0.0 else [t[0], t[2], t[1]]
-        n = n.normalized() * (1.0 if n.y >= 0.0 else -1.0)
+        n = (n.normalized() * (1.0 if n.y >= 0.0 else -1.0)).lerp(Vector3.UP, soft).normalized()
         for i in order:
+            var kind := here if i == 0 or i == 3 else there
             st.set_normal(n)
             st.set_color(k[i])
+            st.set_uv(Vector2(kind.x, kind.y))
+            st.set_uv2(Vector2(kind.z, kind.w))
             st.add_vertex(p[i])
 
 # The painted fork between the road and the ramp: surface as long as it is narrow, with chevrons pointing at the traffic (an on-ramp's has none).
