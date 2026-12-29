@@ -100,6 +100,7 @@ func _build_map() -> void:
     printed = JSON.parse_string(FileAccess.get_file_as_string(PRINT))
     wide_font = FontVariation.new()
     wide_font.base_font = UI.font("bold")
+    wide_font.variation_transform = UI.font("bold").get_transform(0)      # (or Godot makes letters of its own for it, and too large: tools/fonts/letters.gd)
     wide_font.spacing_glyph = 4
     var table := ColorRect.new()
     table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

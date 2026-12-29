@@ -19,7 +19,9 @@ func run() -> String:
     main = t.main
     # as if the game had just been opened: nothing is ready
     var was := [RunWarm.kept, RunWarm.kinds, RunWarm.letters, RunWarm.models, RunWarm.cars, RunWarm.driven, DrawAhead.seen, DrawAhead.told, DrawGarage.kept]
+    var how: Dictionary = Game.CFG.warm.draw.duplicate()
     var why: String = await _all()
+    Game.CFG.warm.draw.merge(how, true)
     main.go("garage")
     if t.get_tree().node_added.is_connected(_new_one): t.get_tree().node_added.disconnect(_new_one)
     if is_instance_valid(d): d.free()
@@ -62,6 +64,8 @@ func _all() -> String:
     await _open(false)      # switched off: the title's drive gets one of each kind ready itself, as until Dec 28
     if d.told.things > 0 or not d.first.is_empty(): return "switched off (CFG.warm.draw.on), it draws all the same"
     if RunWarm.kept.size() < 60: return "switched off, only %d kinds of surface are ready after the title" % RunWarm.kept.size()
+    var longest: float = Game.CFG.warm.draw.longest
+    Game.CFG.warm.draw.longest = 0.0      # as on a phone where every picture takes long
     await _open(true)
     var drive: Node = main.current.drive
     if drive == null: return "the title has no drive"
@@ -78,27 +82,34 @@ func _all() -> String:
     for other in others: for m in _meshes_of(CarRig.model_of(Cars.of(other))): if listed.has(m): return "the %s is got ready as well, and nobody drives it" % Cars.of(other).name
     # never under a finger
     await t._frames(3)
-    var before: int = d.told.things
     for i in range(40):
         d._input(InputEventScreenDrag.new())
         await t._frames(1)
-    if int(d.told.things) > before: return "it goes on with a finger on the screen"
-    # then the garage, which opens next, one part of it in a picture
+        if d.worked: return "it goes on with a finger on the screen"
+    # then the garage, which opens next: on a slow phone one part of it in a picture. The title's car stands still meanwhile, so that nobody sees those pictures come late
     var g: DrawGarage = d.garage
     if g == null: return "the garage is not drawn beforehand"
+    var stood := 0
     for i in range(PATIENCE):
         if g.done: break
+        var before: Array = [drive.clock, drive.prog, drive.cam.global_transform]
         await t._frames(1)
-        if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture, with the title on the screen"
+        if d.worked: stood += 1
+        if d.worked and [drive.clock, drive.prog, drive.cam.global_transform] != before: return "the garage gets ready while the title's car drives"
+        if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture on a slow phone"
+    Game.CFG.warm.draw.longest = longest
     if not g.done: return "the garage is not through after %d pictures" % PATIENCE
-    # and in the title no more than that: the car drives there, and everybody sees a picture that takes long
+    if stood < 20: return "the garage was through after %d pictures, one part of it in each" % stood
+    # then it gets going, and in the title nothing more is drawn: everybody would see a picture that takes long
     await t._frames(2)
-    before = d.told.things
+    var before: int = d.told.things
+    var clock: float = drive.clock
     var to_do := d.first.size()
     for i in range(60):
         await t._frames(1)
-        if d.worked or not d.on_stage.is_empty(): return "it draws for a run while the title's car drives"
+        if d.worked or not d.on_stage.is_empty(): return "it draws while the title's car drives"
     if int(d.told.things) > before or d.first.size() != to_do: return "%d kinds of surface were made ready while the title's car drives" % (to_do - d.first.size())
+    if drive.clock - clock < 0.6 or drive.pace < 1.0: return "the title's car does not get going again (%.2f seconds in 2, pace %.2f)" % [drive.clock - clock, drive.pace]
     main.go("garage")
     await t._frames(4)
     var strange := _strange(main.current)
@@ -138,6 +149,8 @@ func _all() -> String:
         why = await _changed(others[i], ROADS[i % ROADS.size()])
         if why != "": return why
     why = await _hurried()
+    if why != "": return why
+    why = await _patience()
     if why != "": return why
     print("TRIP smooth: %s; whatever happened on %d roads and in a boss fight was on the list, and in %s too" % [told, ROADS.size(), " and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower()))])
     return ""
@@ -275,6 +288,20 @@ func _hurried() -> String:
     DrawAhead.seen = {}      # (so that they are looked at once more)
     for k in EnemyRig.rig_data(): if EnemyRig.rig_data()[k] is Dictionary and EnemyRig.rig_data()[k].has("file"): d._raider(k)
     if not d.first.is_empty(): return "for a player in a hurry the raiders bring %d kinds of surface that are not ready" % d.first.size()
+    return ""
+
+# The title's car waits for the garage only so long.
+func _patience() -> String:
+    Game.CFG.warm.draw.hold = 0.2
+    Game.CFG.warm.draw.longest = 0.0
+    await _open(true)
+    var drive: Node = main.current.drive
+    var g: DrawGarage = d.garage
+    for i in range(200):
+        await t._frames(1)
+        if d.held < 0.1: OS.delay_msec(5)      # (it counts the real time)
+    if g == null or g.done: return "the title's car had nothing to wait for, so its patience was not checked"
+    if drive.pace < 1.0: return "the title's car waits for the garage for ever"
     return ""
 
 # What stands in the garage as it opens and is of no kind that DrawGarage has drawn. (had: the kinds without how they are packed, for _new_in)

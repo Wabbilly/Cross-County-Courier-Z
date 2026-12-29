@@ -76,7 +76,6 @@ func run() -> String:
             hidden += 1
             if hidden == 1:
                 ahead.worked = true
-                ahead.hidden = true
                 DrawAhead.at_work = ahead
             OS.delay_msec(60)
             if hidden == 5:

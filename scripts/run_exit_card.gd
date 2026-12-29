@@ -13,6 +13,9 @@ var ex: RunExits
 var run: Node
 var shown := 0.0
 var r := {}
+var plate := Control.new()     # all of it but the arrow. Painted again only when something on it changes, else it is just moved
+var arrow := Control.new()     # it nods
+var on_it := []                # what the plate shows
 
 func setup(exits: RunExits) -> void:
     ex = exits
@@ -20,13 +23,28 @@ func setup(exits: RunExits) -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     visible = false
+    for c in [plate, arrow]:
+        c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(c)
+    plate.draw.connect(_paint)
+    arrow.draw.connect(func():
+        arrow.draw_line(Vector2(-9, 9), Vector2(5, -5), Color.WHITE, 4.0, true)
+        arrow.draw_colored_polygon(PackedVector2Array([Vector2(9, -9), Vector2(8, 4), Vector2(-4, -8)]), Color.WHITE))
 
 func _process(dt: float) -> void:
     var on := ex.near()
     if on: r = ex.next
     shown = move_toward(shown, 1.0 if on else 0.0, dt * 5.0)
     visible = shown > 0.0 and not r.is_empty()
-    if visible: queue_redraw()
+    if not visible: return
+    var nod := 2.5 * sin(ex.blink * 7.0)
+    plate.position = box().position
+    arrow.position = plate.position + Vector2(W - 19 + nod, 22 - nod)
+    var s := says()
+    var now := [s, not s.flash or fmod(ex.blink, 0.5) < 0.32]
+    if now != on_it:
+        on_it = now
+        plate.queue_redraw()
 
 func box() -> Rect2:
     var y: float = run.hud_ctl.top_origin().y + 50.0 + run.hud_ctl.top_height() + 34.0
@@ -49,36 +67,32 @@ func says() -> Dictionary:
 
 func _tint(share: float) -> Color: return Color("7bc47f") if share >= 0.66 else (Color("f2c230") if share >= 0.33 else Color("ff6a55"))
 
-func _draw() -> void:
-    if r.is_empty(): return
-    var b := box()
-    var s := says()
-    draw_rect(Rect2(b.position + Vector2(2, 4), b.size), Color(0, 0, 0, 0.35))
-    draw_rect(b, Color(0.06, 0.06, 0.065, 0.9))
+func _paint() -> void:
+    if on_it.is_empty(): return
+    var s: Dictionary = on_it[0]
+    var b := Rect2(Vector2.ZERO, box().size)
+    plate.draw_rect(Rect2(b.position + Vector2(2, 4), b.size), Color(0, 0, 0, 0.35))
+    plate.draw_rect(b, Color(0.06, 0.06, 0.065, 0.9))
     # the sign: where, how far, and an arrow off to the right
-    draw_rect(Rect2(b.position, Vector2(W, 42)), GREEN)
-    draw_rect(Rect2(b.position + Vector2(2, 2), Vector2(W - 4, 38)), Color.WHITE, false, 1.5)
+    plate.draw_rect(Rect2(b.position, Vector2(W, 42)), GREEN)
+    plate.draw_rect(Rect2(b.position + Vector2(2, 2), Vector2(W - 4, 38)), Color.WHITE, false, 1.5)
     var heavy := UI.font("heavy")
     var fs := UI.fit_size(s.town, W - 40.0, 20, 13, "heavy")
-    draw_string(heavy, b.position + Vector2(8, 20), s.town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
-    draw_string(heavy, b.position + Vector2(8, 36), s.dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-    var nod := 2.5 * sin(ex.blink * 7.0)
-    var a := b.position + Vector2(W - 19, 22) + Vector2(nod, -nod)
-    draw_line(a + Vector2(-9, 9), a + Vector2(5, -5), Color.WHITE, 4.0, true)
-    draw_colored_polygon(PackedVector2Array([a + Vector2(9, -9), a + Vector2(8, 4), a + Vector2(-4, -8)]), Color.WHITE)
+    plate.draw_string(heavy, b.position + Vector2(8, 20), s.town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+    plate.draw_string(heavy, b.position + Vector2(8, 36), s.dist, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
     # two by two
     for i in range(s.rows.size()):
         var at := b.position + Vector2(9 + 73.0 * (i % 2), 49 + 27.0 * (i / 2))
         var row: Array = s.rows[i]
         if row[0] == "crate":
-            draw_rect(Rect2(at + Vector2(1, 2), Vector2(15, 14)), row[2], false, 2.0)
-            draw_line(at + Vector2(1, 2), at + Vector2(16, 16), row[2], 1.6, true)
-            draw_line(at + Vector2(16, 2), at + Vector2(1, 16), row[2], 1.6, true)
-        else: UI.icon(self, row[0], at, 18.0, row[2])
-        draw_string(heavy, at + Vector2(22, 16), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, row[2])
+            plate.draw_rect(Rect2(at + Vector2(1, 2), Vector2(15, 14)), row[2], false, 2.0)
+            plate.draw_line(at + Vector2(1, 2), at + Vector2(16, 16), row[2], 1.6, true)
+            plate.draw_line(at + Vector2(16, 2), at + Vector2(1, 16), row[2], 1.6, true)
+        else: UI.icon(plate, row[0], at, 18.0, row[2])
+        plate.draw_string(heavy, at + Vector2(22, 16), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, row[2])
     # the gas, or that this is the stop
-    var lit: bool = not s.flash or fmod(ex.blink, 0.5) < 0.32
+    var lit: bool = on_it[1]
     var foot := Rect2(b.position + Vector2(4, 104), Vector2(W - 8, 26))
-    draw_rect(foot, s.foot[1] if lit else Color(s.foot[1], 0.25))
+    plate.draw_rect(foot, s.foot[1] if lit else Color(s.foot[1], 0.25))
     var fw := UI.text_width(s.foot[0], 19, "heavy")
-    draw_string(heavy, foot.position + Vector2((foot.size.x - fw) / 2.0, 19.5), s.foot[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
+    plate.draw_string(heavy, foot.position + Vector2((foot.size.x - fw) / 2.0, 19.5), s.foot[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)

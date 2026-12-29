@@ -8,6 +8,9 @@ var T: Dictionary = Game.CFG.title
 var on: Dictionary = Game.car().title      # and what of it goes by the car (scripts/cars)
 var clock := 0.0
 var from := 0.0                # the mile the picture starts at
+var pace := 1.0                # how fast it goes: 0 as long as it stands still for scripts/draw_ahead.gd, then up to 1 (CFG.title.starts)
+var shown := 0                 # pictures so far
+var dust: Array = []
 
 func _ready() -> void:
     calm = true
@@ -99,7 +102,14 @@ static func best() -> Dictionary:
     l.load = {}
     return l
 
+# Right after an install the phone takes a second or more to get the garage ready, in which every picture comes late. So the car stands still until that is through, and then gets going.
 func _process(dt: float) -> void:
+    shown += 1
+    pace = 0.0 if DrawAhead.holds() else minf(1.0, pace + dt / float(T.starts))
+    for p in dust: p.speed_scale = DUST * pace
+    if shown > 5:      # (until then everything takes its place)
+        if pace <= 0.0: return
+        dt *= smoothstep(0.0, 1.0, pace)
     var gas: float = Game.state.gas
     clock += dt
     car_tx = car_x
@@ -136,12 +146,14 @@ func _chasers() -> void:      # drawn straight into the crowd's own meshes; the 
         m.set_instance_custom_data(n, Color(int(clip.start) + int(at), int(clip.start) + (int(at) + 1) % int(clip.frames), at - floorf(at), i * 2 + b))
         crowd._show(m, n + 1)
 
+const DUST := 0.35
 func _dust() -> void:      # what the wheels throw up
     for side in [-1.0, 1.0]:
         var p := Fx.cloud(self, Vector3(car_x + side * float(on.dust[0]), float(on.dust[1]), float(on.dust[2])), 1.5, 14)
         p.color_ramp = null
         p.color = Color(0.86, 0.62, 0.42, 0.22)
-        p.speed_scale = 0.35
+        p.speed_scale = DUST
+        dust.append(p)
 
 func _look(c: Camera3D, _k: float) -> void:
     var drift := sin(clock * float(T.drift)) * 0.22

@@ -348,7 +348,7 @@ static func slider(least: float, most: float, step: float, says: String) -> HSli
     return s
 
 # ---------- small drawn signs. at = top left, s = size of the square they fill
-static func icon(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
+static func icon(c, id: String, at: Vector2, s: float, color: Color) -> void:      # c: the Control that is being drawn, or a HudPen
     var k := s / 16.0
     match id:
         "pump":      # body with a window, foot, hose and nozzle

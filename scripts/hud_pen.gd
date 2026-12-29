@@ -48,12 +48,11 @@ func _between(a: int, b: int, n: int, closed := false) -> void:
         idx[w + 5] = a + next
         w += 6
 
-func disc(c: Vector2, r: float, col: Color) -> void:
+func disc(c: Vector2, r: float, col: Color, soft := true) -> void:
     var k := 64 if r > 6.0 else 32
     var u := _round(k)
     var mid := _put(PackedVector2Array([c]), col)
     var edge := _put(Transform2D(0.0, Vector2(r, r), 0.0, c) * u, col)
-    var out := _put(Transform2D(0.0, Vector2(r + SOFT, r + SOFT), 0.0, c) * u, Color(col, 0.0))
     var w := idx.size()
     idx.resize(w + k * 3)
     for i in range(k):
@@ -61,14 +60,14 @@ func disc(c: Vector2, r: float, col: Color) -> void:
         idx[w + 1] = edge + i
         idx[w + 2] = edge + i + 1
         w += 3
-    _between(edge, out, k + 1)
+    if soft: _between(edge, _put(Transform2D(0.0, Vector2(r + SOFT, r + SOFT), 0.0, c) * u, Color(col, 0.0)), k + 1)
 
-func arc(c: Vector2, r: float, from: float, to: float, n: int, col: Color, wide: float) -> void:
+func arc(c: Vector2, r: float, from: float, to: float, n: int, col: Color, wide: float, soft := true) -> void:
     var p := PackedVector2Array()
     p.resize(n)
     var step := clampf(to - from, -TAU, TAU) / (n - 1.0)
     for i in range(n): p[i] = c + Vector2.from_angle(from + step * i) * r
-    lines(p, col, wide)
+    lines(p, col, wide, soft)
 
 func fill(p: PackedVector2Array, col: Color) -> void:      # hard edges, any shape without holes
     var n := _put(p, col)
@@ -166,6 +165,16 @@ static func _box(r: Rect2, radii: Array, by: float, more: float) -> PackedVector
         var mid := Vector2(b.position.x + c if k in [0, 3] else b.end.x - c, b.position.y + c if k < 2 else b.end.y - c)
         for i in range(9): out.append(mid + u[(16 + k * 8 + i) % 32] * c)
     return out
+
+# The same by the names that a CanvasItem has for them, so that UI.icon() can draw with a pen too.
+func draw_circle(c: Vector2, r: float, col: Color, _filled := true, _wide := -1.0, soft := false) -> void: disc(c, r, col, soft)
+func draw_arc(c: Vector2, r: float, from: float, to: float, n: int, col: Color, wide := 1.0, soft := false) -> void: arc(c, r, from, to, n, col, wide, soft)
+func draw_line(a: Vector2, b: Vector2, col: Color, wide := 1.0, soft := false) -> void: line(a, b, col, wide, soft)
+func draw_polyline(p: PackedVector2Array, col: Color, wide := 1.0, soft := false) -> void: lines(p, col, wide, soft)
+func draw_colored_polygon(p: PackedVector2Array, col: Color) -> void: fill(p, col)
+func draw_rect(r: Rect2, col: Color, filled := true, wide := 1.0, _soft := false) -> void:
+    if filled: rect(r, col)
+    else: frame(r, col, wide)
 
 func done() -> ArrayMesh:
     made += 1

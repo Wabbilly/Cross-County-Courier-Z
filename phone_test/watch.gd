@@ -28,12 +28,17 @@ func start(m: Node) -> void:
 
 func stop() -> void: Sfx.heard = null
 
-# So many letters of all fonts Godot has made. For each new one it sends a whole page to the graphics chip again, up to 2 MB: until Dec 29 that was most of what still stuttered. So a long frame says
-# how many have come since the second before it. (Too much work to look in every frame.)
+# So many letters Godot has had to make while the app runs, in all fonts. For each new one it sends a whole page to the graphics chip again, up to 2 MB: until Dec 29 that was most of what still
+# stuttered. The menus and the dash have ready ones since (tools/fonts/letters.gd), which do not count. So a long frame says how many have come since the second before it. (Too much work to look in every frame.)
+static var ready := {}      # font -> how many it came with
 static func letters() -> int:
     var n := 0
     for f in UI._fonts.values() + [ThemeDB.fallback_font]:
-        for r in f.get_rids(): for i in TextServerManager.get_primary_interface().font_get_size_cache_info(r): n += int(i.glyphs)
+        var has := 0
+        for r in f.get_rids(): for i in TextServerManager.get_primary_interface().font_get_size_cache_info(r):
+            if i.size_px != Vector2i(ThemeDB.fallback_font_size, 0) or i.has("viewport_oversampling"): has += int(i.glyphs)      # (every label is measured in that one for a moment, and never drawn so)
+        if not ready.has(f): ready[f] = has if f != ThemeDB.fallback_font else 0
+        n += has - int(ready[f])
     return n
 
 static func _video() -> float: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1024.0

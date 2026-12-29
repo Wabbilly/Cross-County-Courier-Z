@@ -6,7 +6,7 @@ extends RefCounted
 static func has(id: String) -> bool:
     return id in ["swerve", "lanes", "brake", "warn", "flag", "eye", "note", "bolt", "wheel", "wheelback", "wheelup", "hand", "swap", "pin", "aim", "mine", "exit", "noexit", "bike", "truck", "sound", "phone", "bulb", "tow", "coin", "gate", "barrier", "spanner", "clock", "rocket", "car", "speed", "ram"]
 
-static func draw(c: CanvasItem, id: String, at: Vector2, s: float, color: Color) -> void:
+static func draw(c, id: String, at: Vector2, s: float, color: Color) -> void:
     var k := s / 16.0
     var p := func(x: float, y: float) -> Vector2: return at + Vector2(x, y) * k
     var line := func(pts: Array, w: float) -> void:

@@ -12,11 +12,12 @@ extends Node
 #   - everything that hangs in the title's drive, which is a real run with the car you drive, down to the parts that are hidden (dents, flashes, the cockpit)
 #   - what a run only makes when it needs it (RunWarm.others)
 #   - every raider, whole, damaged and wrecked, and whatever can stand beside a road or lie on it, in the whole country
-# When: while nobody waits, and where nobody can see that a picture takes long. As long as the intro's logo stands still it may take as long as the title's own first picture did
-# (CFG.warm.draw.logo). Then in the garage and on the map, whenever nothing moves there: one thing after another, a new kind of surface through the main picture, the shadow and the mirror's
-# separately, never with a finger on the screen. In the title the car drives, and there a long picture shows (Billy's phone, Dec 29: 20 seconds of stutter after an install). So nothing is drawn
-# for a run there, only the parts of the garage that the logo did not get to, because it opens next, with a rest after each. A run that starts before all this is through draws the kinds that are
-# missing while it loads. CFG.warm.draw.on = false switches it off.
+# When: while nobody waits, and only where nothing on the screen moves, so that nobody can see that a picture takes long (Billy's phone, Dec 29: the title and the garage stuttered for 20 seconds
+# after an install, one kind of surface takes 50 to 230 ms there in Low Power Mode). As long as the intro's logo stands still it may take as long as the title's own first picture did
+# (CFG.warm.draw.logo). In the title the car stands still until the garage is through, which opens next (holds(), scripts/title_drive.gd): after an install for two or three seconds, else for a few
+# pictures. Then it gets going, and from there on nothing is drawn. The rest comes in the garage and on the map, whenever nothing moves there and no finger is on the screen: one thing after another,
+# a new kind of surface through the main picture, the shadow and the mirror's separately, because a finger that comes meanwhile has to wait for it. A run that starts before all this is through draws
+# the kinds that are missing while it loads. CFG.warm.draw.on = false switches it off.
 # How many shaders, pictures and meshes a first run shows that were never drawn before: tools/playtest/first_run/first_run.sh counts them.
 
 const SMALL := 0.001               # what stands on the stage is this much smaller than life, and so many metres before the lens
@@ -39,14 +40,13 @@ var more: Array = []               # ... and without, after all the others
 var simple: Array = []             # meshes that Godot has made simpler versions of: those come last
 var coming := {}                   # the kinds of surface in "first"
 var way := 0                       # which kinds of picture the front one of "first" has been through (_one)
-var many := 4                      # so many of the others in one picture, for now
+var many := 1                      # so many of the others in one picture, for now
 var quiet := 0.0                   # seconds until it goes on
 var hurry_to := 0                  # until then (ticks, µs) the logo stands still and nobody minds a long picture. -2 = as soon as the title's own first picture is drawn
 var last := 0
 var worked := false                # the picture before this one had something of ours to do
-var hidden := false                # ... where nobody could see that it took long
 var usual := 0.0                   # how long a picture takes without that, ms
-var measure := 0                   # pictures until that is looked at again
+var held := 0.0                    # how long the title's car has stood still for the garage, seconds
 var car := ""                      # whose parts are in
 var garage: DrawGarage             # the garage's surfaces, in its own light, while the title is up
 
@@ -123,8 +123,12 @@ func _hand_over(these: Array) -> Array:
 # Is it still in a hurry, with the logo on the screen? scripts/title.gd waits for this before the logo goes.
 static func hurries() -> bool: return at_work != null and at_work.hurry_to != 0
 
-# The picture that is just over got something ready while nothing on the screen moved. (For the phone test: it counts those apart)
-static func unseen() -> bool: return at_work != null and at_work.worked and at_work.hidden
+# In the title the car stands still until the garage is ready, for CFG.warm.draw.hold seconds at most.
+static func holds() -> bool:
+    return at_work != null and at_work.main.screen == "title" and at_work.garage != null and not at_work.garage.done and at_work.held < float(at_work.C.hold)
+
+# The picture that is just over got something ready. Nothing on the screen moved then. (For the phone test: it counts those apart)
+static func unseen() -> bool: return at_work != null and at_work.worked
 
 # ---------- what has to be drawn
 func _gather(n: Node) -> void:
@@ -268,20 +272,10 @@ func _process(dt: float) -> void:
         if hurry_to == -1: return
         hurry_to = now + int(minf(float(C.logo[0]), ms / 1000.0 * float(C.logo[1])) * 1e6)      # (ms: the title's own first picture. Short when the phone has kept its shaders, long after an install)
     elif hurry_to > 0 and (now > hurry_to or first.is_empty() or not is_instance_valid(main.intro)): hurry_to = 0
-    if hurry_to == 0:
-        if not _may(dt): return
-        hidden = _still()
-        measure -= 1
-        if measure <= 0 and not hidden:      # now and then a picture without anything, to know how long one takes
-            measure = int(C.measure)
-            return
-    else: hidden = true
-    if not hidden and (garage == null or garage.done): return      # (something moves, and that one waits for nothing any more)
+    if main.screen == "title" and not is_instance_valid(main.intro): held += ms / 1000.0
+    if hurry_to == 0 and not (_may(dt) and _still()): return
     worked = true
-    if garage and garage.step(_smooth(), int(C.at_logo) if hurry_to != 0 else 1): return      # that one opens next
-    if not hidden:
-        worked = false
-        return
+    if garage and garage.step(_smooth(), int(C.at_logo) if hurry_to != 0 else many): return      # that one opens next
     if hurry_to == 0 and not first.is_empty(): return _one()
     for i in range(int(C.at_logo)): if not first.is_empty(): _put(first.pop_front())
     if on_stage.is_empty() and not soon.is_empty(): return soon.pop_front().call()
@@ -307,26 +301,21 @@ func _may(dt: float) -> bool:
     quiet -= dt
     return quiet <= 0.0
 
-# Does nothing on the screen move, so that nobody can tell how long a picture takes? The garage once its camera has come to rest and no lid swings and nothing is bolted on, the map when it is not
-# on its way somewhere.
+# Does nothing on the screen move, so that nobody can tell how long a picture takes? The title as long as its car stands still for us, the garage once its camera has come to rest and no lid swings
+# and nothing is bolted on, the map when it is not on its way somewhere.
 func _still() -> bool:
     var s: Node = main.current
     if not is_instance_valid(s): return false
     match main.screen:
+        "title": return holds()
         "garage": return s.rig.bolting.is_empty() and not s.rig.lids.values().any(func(l): return l.get("going", false)) \
                 and absf(s.yaw - s.goal.yaw) + absf(s.pitch - s.goal.pitch) + absf(s.dist - s.goal.dist) + s.focus.distance_to(s.goal.focus) < float(C.still)
         "map": return s.aim.is_empty()
     return false
 
-func _learn(ms: float) -> void:      # did the picture come late because of what stood there?
+func _learn(ms: float) -> void:      # nobody sees how long it took, but a finger that comes now has to wait for it
     told.ms += maxf(0.0, ms - usual)
-    if hurry_to > 0: return
-    if hidden:      # nobody sees that, but a finger that comes now has to wait for it
-        many = maxi(1, many / 2) if ms > float(C.longest_still) else mini(many * 2, int(C.most))
-    elif ms > usual * float(C.late[0]) + float(C.late[1]):
-        many = maxi(1, many / 2)
-        quiet = maxf(quiet, minf((ms - usual) * float(C.rest) / 1000.0, float(C.longest_rest)))
-    else: many = mini(many * 2, int(C.most))
+    if hurry_to <= 0: many = maxi(1, many / 2) if ms > float(C.longest) else mini(many * 2, int(C.most))
 
 func _put(t: Dictionary) -> void:
     on_stage.append(_speck(t))

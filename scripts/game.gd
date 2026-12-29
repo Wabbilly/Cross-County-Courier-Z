@@ -329,14 +329,13 @@ var CFG := {
         # everything a run shows is drawn once before the first one, on a stage nobody sees (scripts/draw_ahead.gd), and the garage before it opens (draw_garage.gd). on: false = as until Dec 28.
         # at_logo: so many kinds of surface in one picture while the intro's logo stands still, before the title comes. logo: for so many seconds at most, and for so many times
         # as long as the title's own first picture took. (That is no more than what the title's drive got ready there for nothing until then, so the title comes no later: 1.7 s
-        # after an install and 0.2 s after that on Billy's phone, Dec 26.) After that it is one kind in a picture, and only where nothing moves: still = how far the garage's camera may be from where it
-        # is going, longest_still = ms that a picture of many small things takes there at most, because a finger that comes meanwhile waits for it.
-        # most: meshes in one picture. read: ms for reading files in one. In the title, where the car drives, only the garage gets ready. late: a picture that took this many times the usual one and so
-        # many ms came late because of it. Then it rests for so many times what it was late (longest_rest: seconds at most). quiet: seconds after a finger was on the screen. new_car: and after
-        # changing cars (it rolls in first). measure: every so many pictures one without anything.
+        # after an install and 0.2 s after that on Billy's phone, Dec 26.) After that only where nothing moves. hold: the title's car stands still for so many seconds at most, until the garage is
+        # through. still: how far the garage's camera may be from where it is going. most: meshes in one picture, one at first and then twice as many each time, until a picture takes longer than
+        # longest (ms), because a finger that comes meanwhile waits for it. A new kind of surface is one thing in a picture there. read: ms for reading files in one. quiet: seconds after a finger
+        # was on the screen. new_car: and after changing cars (it rolls in first).
         # simple: a mesh as if it stood at so many distances, for the simpler versions of it. wrecks: what else lies on the road, and how many variants of it
         # at_run: somebody who taps through right after installing sets out before it is through: his first run stays covered so many seconds longer at most, with so many things in each picture
-        "draw": {"on": true, "logo": [1.5, 1.3], "at_logo": 8, "at_run": [0.25, 3], "most": 24, "read": 2.0, "still": 0.02, "longest_still": 80.0, "late": [1.3, 2.0], "rest": 4.0, "longest_rest": 0.4, "quiet": 0.8, "new_car": 5.0, "measure": 10, "size": 64, "simple": 10,
+        "draw": {"on": true, "logo": [1.5, 1.3], "at_logo": 4, "hold": 4.0, "at_run": [0.25, 3], "most": 24, "longest": 80.0, "read": 2.0, "still": 0.02, "quiet": 0.8, "new_car": 5.0, "size": 64, "simple": 10,
             "wrecks": {"dead_car": 4, "car_pile": 1, "bus": 1}},
         "files": ["res://assets/enemies/raider_props.glb", "res://assets/vehicles/roadster.glb"],
         "props": ["pick_gas", "pick_ammo", "pick_paint", "burn_barrel", "fuel_drums", "finish"]},
@@ -647,7 +646,7 @@ var CFG := {
     "title": {"miles": 300.0, "start": 0.22, "hour": {"sun": 0.55, "warm": 0.75, "tone": "ff7a30"}, "lane": 0.0, "drift": 0.35, "dead": 212,
         "hero": {"yaw": 0.0, "rock": [0.7, 0.012], "wheels": 9.0, "gun": 50.0}, "slow": 0.7, "room": 45.0,
         "roll": -8.0, "fov": 49.0,
-        "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6}, "fade": 0.45, "chase_pace": 0.35,
+        "lamp": {"from": [-2.5, 5.0, 7.0], "color": "fff0dc", "energy": 0.6}, "fade": 0.45, "chase_pace": 0.35, "starts": 1.4,      # starts: it takes so many seconds to get going, when it stood still at first (scripts/draw_ahead.gd)
         "chasers": [[-1.92, 3.28, "hang", 0, 2.7, -1.14], [-0.85, 3.70, "hang", 0, 3.5, -1.24], [4.4, -28.0, "run", 0, 0.1, 0.0], [5.6, -34.0, "run", 1, 0.0, 0.0]],
         "fetch": ["res://scripts/garage.gd", "res://scripts/map_screen.gd", "res://assets/garage/depot_light.png"],
         "early": ["res://scripts/title_drive.gd"]},      # read while the studio's intro plays

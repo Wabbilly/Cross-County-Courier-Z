@@ -56,19 +56,31 @@ func _draw() -> void:
         ring = Color("9aa0a8")
     elif share < 0.3: ring = Color("ff8a3c")
     if not out and share < 0.995:
-        draw_arc(at, r, deg_to_rad(125), deg_to_rad(235), 24, Color(0, 0, 0, 0.45), 6.0, true)
-        draw_arc(at, r, deg_to_rad(125), deg_to_rad(125 + 110 * clampf(share, 0.0, 1.0)), 24, ring, 3.0, true)
+        draw_mesh(_belt(0), null, Transform2D(0.0, at))
+        draw_mesh(_belt(int(ceil(clampf(share, 0.0, 1.0) * STEPS))), null, Transform2D(0.0, at), ring)
         if run.cool > 0.0:
-            var f := get_theme_default_font()
+            var f := UI.font("bold")
             var word := "RELOADING" if run.guns.partner else "COOLING"
-            draw_string_outline(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0, 0, 0, 0.7))
-            draw_string(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, ring)
+            draw_string_outline(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 16, 4, Color(0, 0, 0, 0.7))
+            draw_string(f, at + Vector2(-60, r + 18), word, HORIZONTAL_ALIGNMENT_CENTER, 120, 16, ring)
     if hit_t > 0.0 or kill_t > 0.0:
         var dead := kill_t > 0.0
         var k: float = kill_t / float(C.kill_secs) if dead else hit_t / float(C.hit_secs)
         cross(self, at, k, dead, Game.hit_size())
 
+# The belt round the mark as far as it goes, in so many steps, each made once (scripts/hud_pen.gd). 0 = what it lies on.
+const STEPS := 110
+var belts := {}
+func _belt(step: int) -> ArrayMesh:
+    if not belts.has(step):
+        var p := HudPen.new()
+        if step == 0: p.arc(Vector2.ZERO, float(C.ring), deg_to_rad(125), deg_to_rad(235), 24, Color(0, 0, 0, 0.45), 6.0)
+        else: p.arc(Vector2.ZERO, float(C.ring), deg_to_rad(125), deg_to_rad(125 + 110.0 * step / STEPS), 24, Color.WHITE, 3.0)
+        belts[step] = p.done()
+    return belts[step]
+
 # The four ticks and the dot, opened up by k (0 to 1). A hit is drawn right over them and the eye takes the two as one, so they share their size.
+static var dot: ArrayMesh
 static func aim_mark(c: CanvasItem, mid: Vector2, k: float, col: Color, size: float) -> void:
     var S: Dictionary = Game.CFG.sight
     var s: float = size * float(S.hit_size)
@@ -78,7 +90,11 @@ static func aim_mark(c: CanvasItem, mid: Vector2, k: float, col: Color, size: fl
     for shade in [true, false]:
         var ink := Color(0, 0, 0, 0.55) if shade else col
         for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]: c.draw_line(mid + d * from, mid + d * to, ink, w + 2.5 if shade else w, true)
-        c.draw_circle(mid, 3.0 * sqrt(s) if shade else 1.8 * sqrt(s), ink)
+        if dot == null:
+            var p := HudPen.new()
+            p.disc(Vector2.ZERO, 1.0, Color.WHITE, false)
+            dot = p.done()
+        c.draw_mesh(dot, null, Transform2D(0.0, Vector2.ONE * sqrt(s) * (3.0 if shade else 1.8), 0.0, mid), ink)
 
 # The cross on a hit (white) or a kill (bigger, red), k from 1 as it lands down to 0. size is the slider in Settings, which draws it too.
 # The lines thin out slower than the cross shrinks, and keep a dark edge, so a small one still shows on bright sand and on dark asphalt.

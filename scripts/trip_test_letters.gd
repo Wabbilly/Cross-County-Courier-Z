@@ -65,6 +65,8 @@ func run() -> String:
     await t._frames(20)
     var after := _count()
     for id in after: if after[id] != before.get(id, [1, 0]): return "letters of \"%s\" were made while the game ran: %s, before %s (sizes, letters)" % [id, after[id], before.get(id, [1, 0])]
+    var error := late()
+    if error != "": return error
     # the words in the 3D picture: each letter made before it is drawn, all in one go
     var l := RunPickups.word("QUARTZ")
     RunWarm.spell(l)
@@ -81,13 +83,20 @@ func run() -> String:
     print("TRIP smooth: %d ready letters in %d fonts, one page each, as large and as wide as the fonts say, enough for %d words; none had to be made for %d pages of the menus, %d messages and an exit's card" % [ready, UI.FONTS.size(), words.size(), ScreenFrame.TABS.size() + 2, speaks])
     return ""
 
-# At the end of the whole test: whatever was not among the ready letters stands on a page of its own.
+# At the end of the whole test, and after the look round above: whatever was not among the ready letters stands on a page of its own.
 static func late() -> String:
     for id in UI.FONTS:
         var f := UI.font(id) as FontFile
         var at := Vector2i(f.msdf_size, 0)
-        for n in f.get_glyph_list(0, at):
-            if f.get_glyph_texture_idx(0, at, n) > 0: return "somewhere in the whole test a letter had to be made for \"%s\": %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
+        for i in range(f.get_cache_count()):      # (a FontVariation of it is one more. It shares the letters if all but its spacing is the same)
+            if f.get_transform(i) != f.get_transform(0): return "something writes with a kind of \"%s\" that has to make letters of its own (a FontVariation needs its variation_transform, as in map_screen.gd)" % id
+            for size in f.get_size_cache_list(i): if size != at: return "letters of \"%s\" were made in another size: %s" % [id, size]
+            for n in f.get_glyph_list(i, at):
+                if f.get_glyph_texture_idx(i, at, n) > 0: return "a letter had to be made for \"%s\" while the game ran: %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
+    var l := RunPickups.word("X")      # only the words over the pickups are in Godot's own lettering. (And every label goes through it for a moment when it is put on a page, 16 large, but is never drawn so)
+    for size in (ThemeDB.fallback_font as FontFile).get_size_cache_list(0):
+        if not size.x in [l.font_size, ThemeDB.fallback_font_size] and (ThemeDB.fallback_font as FontFile).get_glyph_list(0, size).size() > 0: return "something is written in Godot's own lettering, %d large, and has to make every letter of it. UI.font() has ready ones" % size.x
+    l.free()
     return ""
 
 # How many sizes and letters every one of them holds now.

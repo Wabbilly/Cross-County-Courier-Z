@@ -13,13 +13,15 @@ var seen := 0
 func _init(test: Node) -> void: t = test
 
 func run() -> String:
-    for file in ["run_hud", "run_hud_rocket", "run_hud_radio", "run_cabin"]:
+    for file in ["run_hud", "run_hud_rocket", "run_hud_radio", "run_cabin", "run_msg", "run_sight", "raider_warn", "boss_bar"]:
         for line in FileAccess.get_file_as_string("res://scripts/%s.gd" % file).split("\n"):
             var code := line.get_slice("#", 0)
-            for call_ in DEAR: if code.contains(call_ + "("): return "%s.gd draws a part of the dash stroke by stroke again, in every picture (%s). Make a piece of it (scripts/hud_pen.gd)" % [file, code.strip_edges().left(80)]
+            for call_ in DEAR: if code.contains(call_ + "("): return "%s.gd draws something stroke by stroke again, in every picture (%s). Make a piece of it (scripts/hud_pen.gd)" % [file, code.strip_edges().left(80)]
     # a quiet road: nothing on the dash has to be made
     run_ = await t._stage()
     h = run_.hud_ctl
+    for l in RunMsg.LOOK:      # the signs of the messages are drawn with a pen, too
+        if RunMsg._signed({"tone": l[2], "icon": l[1]}) and run_.hud.msg._sign(l[1], 20, RunMsg.TONE[l[2]]).get_surface_count() != 1: return "the sign \"%s\" of a message is empty" % l[1]
     run_.cool = 0.0
     Game.state.owned.boost = [0, 1]
     Game.state.fit.boost = 1
@@ -30,6 +32,17 @@ func run() -> String:
     await t._frames(150)
     var new_ := h.kept.keys().filter(func(id): return id != "gas" and h.kept[id].size() != had.get(id, 0))
     if not new_.is_empty() or HudPen.made - before > 12: return "driving straight on for 5 seconds, the dash made %d of its pieces anew: %s and the gas gauge" % [HudPen.made - before, new_]
+    # the exit's card is moved and not painted anew
+    run_.prog = float(run_.ramps.list.filter(func(r): return r.kind == "off" and r.depot)[-1].from) / run_.ramps.mpm - 1.5
+    for part in [run_.scenery, run_.signs, run_.ramps, run_.depots, run_.exits]: part.jump()
+    var card: RunExitCard = run_.exits.card
+    var paints := [0, 0]
+    card.plate.draw.connect(func(): paints[0] += 1)
+    for i in range(60):
+        await t._frames(1)
+        if card.visible: paints[1] += 1
+    if paints[1] < 30: return "the exit's card was up for %d of 60 pictures" % paints[1]
+    if paints[0] < 1 or paints[0] > 12: return "the exit's card was painted %d times in %d pictures" % paints
     # everything it can show, twice: the second time all of it is there already
     run_.set_process(false)
     h.set_process(false)

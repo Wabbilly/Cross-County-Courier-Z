@@ -8,7 +8,7 @@
 GODOT="${1:?path to godot}"; shift
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../../.." || exit 1
 # (a computer without a graphics chip takes a quarter of a second for one shader. So nothing counts as late here, or the stage of scripts/draw_ahead.gd would hold back all the time)
-OUT=/tmp/first_run; PASS=("--cfg=warm.draw.logo:[600.0,1000.0]" "--cfg=warm.draw.late:[1000.0,10000.0]"); READ=()
+OUT=/tmp/first_run; PASS=("--cfg=warm.draw.logo:[600.0,1000.0]" "--cfg=warm.draw.longest:100000.0" "--cfg=warm.draw.hold:600.0"); READ=()
 for a in "$@"; do case "$a" in --out=*) OUT="${a#--out=}" ;; --list|--most=*) READ+=("$a") ;; *) PASS+=("$a") ;; esac; done
 rm -rf "$OUT"; mkdir -p "$OUT/home/CrossCountryCourierZ"
 gcc -O2 -shared -fPIC -w -o "$OUT/first_draws.so" "$HERE/first_draws.c" -ldl || { echo "first_draws.c does not build"; exit 1; }

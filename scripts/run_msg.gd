@@ -27,6 +27,7 @@ var lines: Array = []        # oldest first: {text, tone, icon, left, age, n, li
 var foot := -1.0             # where the newest line stands, sliding
 var mid := 0.0
 var wide := 300.0
+var signs := {}              # [sign, size, colour] -> its mesh
 
 # What is up, newest first: for the tests and the phone test's log.
 var text: String:
@@ -192,6 +193,16 @@ func _spot(m: Dictionary) -> Rect2:
     var row := float(C.row)
     return Rect2(mid - w / 2.0, foot - row * (float(m.up) + 1.0), w, row)
 
+# A sign in one size and colour, made once and kept (scripts/hud_pen.gd): drawn anew in every picture a truck and its shadow were 24 draw calls.
+func _sign(id: String, px: int, col: Color) -> ArrayMesh:
+    var key := [id, px, col]
+    if not signs.has(key):
+        if signs.size() > 150: signs.clear()
+        var p := HudPen.new()
+        UI.icon(p, id, Vector2.ZERO, px, col)
+        signs[key] = p.done()
+    return signs[key]
+
 func _draw() -> void:
     var f := UI.font("heavy")
     for m in lines:
@@ -204,8 +215,8 @@ func _draw() -> void:
         var edge := Color(0.02, 0.02, 0.02, 0.85 * a * a)
         if _signed(m):
             var at := base + Vector2(0, -px * 0.86)
-            UI.icon(self, m.icon, at + Vector2(1.2, 1.4), px, Color(0, 0, 0, 0.75 * a))
-            UI.icon(self, m.icon, at, px, ink)
+            draw_mesh(_sign(m.icon, px, Color.BLACK), null, Transform2D(0.0, at + Vector2(1.2, 1.4)), Color(1, 1, 1, 0.75 * a))
+            draw_mesh(_sign(m.icon, px, TONE[m.tone]), null, Transform2D(0.0, at), Color(1, 1, 1, a))
             base.x += px + 6.0
         draw_string_outline(f, base, _says(m), HORIZONTAL_ALIGNMENT_LEFT, -1, px, int(C.edge), edge)
         draw_string(f, base, _says(m), HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
