@@ -134,7 +134,8 @@ func _fight() -> String:
         for i in range(90):
             if r.raiders.busy(): break
             await t._frames(1)
-        if not r.raiders.busy(): return "no raider came"
+        if not r.raiders.busy(): return "no raider came (round %d, %s to %s, mile %.0f of %.0f, over \"%s\", paused %s, health %.0f, still planned %d, race %s, roadblock %s, pack %s, wreck %s, leaving %s)" % [round_ + 1, Game.state.at, r.run.to, r.prog, r.miles,
+            r.over, t.get_tree().paused, Game.state.health, r.raiders.plan.size(), r.race.busy(), r.roadblock.active(), r.packs.busy(), r.hazards.in_way(), r.ramp_drive.doing]
         var secs := 0.0
         while not Music.decks.has("fight") and secs < 4.0:
             secs += FRAME
