@@ -81,6 +81,9 @@ const PARTS := [      # ground: the land taken away; scale: the 3D picture at an
     {"id": "no_car", "name": "No car"},
     {"id": "no_crowd", "name": "No zombies drawn"},
     {"id": "no_msaa", "name": "No edge smoothing"},
+    {"id": "paint_matte", "name": "Only paint, matte", "finish": "matte"},      # nothing but the car's trunk lid on the screen, the most its paint can cost (note N54)
+    {"id": "paint_gloss", "name": "Only paint, gloss", "finish": "gloss"},
+    {"id": "paint_high", "name": "Only paint, high gloss", "finish": "high"},
     {"id": "as_is_again", "name": "As it is, again"},
     {"id": "scale_70", "name": "3D at 70% size", "scale": 0.7},
     {"id": "scale_50", "name": "3D at 50% size", "scale": 0.5},

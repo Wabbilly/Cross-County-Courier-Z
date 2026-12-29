@@ -518,6 +518,21 @@ func _without(p: Dictionary) -> Callable:
         return func():
             back.call()
             eyes.use()
+    if p.has("finish"):
+        run.rig.look.finish = p.finish
+        CarPaint.wear(run.rig)
+        run.takeover = func(c: Camera3D, _k: float):      # right above the lid
+            c.cull_mask = CarRig.SEEN[""]
+            c.near = 0.1
+            c.keep_aspect = Camera3D.KEEP_WIDTH
+            c.fov = 40.0
+            c.position = Vector3(run.car_x, 1.95, 2.05)
+            c.look_at(Vector3(run.car_x, 0.0, 2.05), Vector3.RIGHT)
+        return func():
+            if not is_instance_valid(run): return
+            run.takeover = Callable()
+            run.rig.look.finish = String(Game.state.finish)
+            CarPaint.wear(run.rig)
     match p.id:
         "no_shadow":
             var was: bool = run.scenery.sun.shadow_enabled
