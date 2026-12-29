@@ -2,6 +2,7 @@ extends SceneTree
 # Turns the .bin models of models.py into the .res meshes the game loads, and writes data/scenery_models.json.
 #   godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=<folder of models.py>
 # models_cargo.py's go elsewhere: add  --to=res://assets/cargo/ --index=res://data/cargo_models.json
+# --add packs only what is in the folder and leaves every other model as it is (a few new ones, without building all of them again).
 func _init() -> void:
     var from := ""
     var dir := "res://assets/scenery/models/"
@@ -11,9 +12,13 @@ func _init() -> void:
         if a.begins_with("--to="): dir = a.trim_prefix("--to=")
         if a.begins_with("--index="): list = a.trim_prefix("--index=")
     var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(from + "/index.json"))
+    var all := index
+    if OS.get_cmdline_user_args().has("--add"):
+        all = JSON.parse_string(FileAccess.get_file_as_string(list))
+        all.merge(index, true)
     DirAccess.make_dir_recursive_absolute(dir)
     for f in DirAccess.get_files_at(dir):      # models that are gone
-        if f.ends_with(".res") and not index.has(f.get_basename()) and not index.values().any(func(i): return f.get_basename() in i.get("files", [])): DirAccess.remove_absolute(dir + f)
+        if f.ends_with(".res") and not all.has(f.get_basename()) and not all.values().any(func(i): return f.get_basename() in i.get("files", [])): DirAccess.remove_absolute(dir + f)
     var bytes := 0
     var todo := []
     for id in index: for f in index[id].get("files", [id]): todo.append([f, index[id].get("rig", false)])
@@ -64,7 +69,7 @@ func _init() -> void:
         bytes += FileAccess.get_file_as_bytes(dir + id + ".res").size()
     var out := FileAccess.open(list, FileAccess.WRITE)
     var lines := []
-    for id in index: lines.append("  %s: %s" % [JSON.stringify(id), JSON.stringify(index[id])])
+    for id in all: lines.append("  %s: %s" % [JSON.stringify(id), JSON.stringify(all[id])])
     out.store_string("{\n" + ",\n".join(lines) + "\n}\n")
     print("PACKED %d models in %d files, %.1f MB" % [index.size(), todo.size(), bytes / 1048576.0])
     quit()

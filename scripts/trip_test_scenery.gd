@@ -175,7 +175,7 @@ func landmarks() -> String:
                 for q in near:
                     if absf(float(q.d) - d) > 260.0: return "%s stands %d m from its mile" % [m.name, int(absf(float(q.d) - d))]
                 var first: Dictionary = what.parts[0]
-                var side := (-1.0 if String(m.side) == "left" else 1.0) * (-1.0 if back else 1.0) * float(first.get("side", 1.0))
+                var side := (1.0 if String(m.side) == "sea" else (-1.0 if String(m.side) == "left" else 1.0) * (-1.0 if back else 1.0)) * float(first.get("side", 1.0))      # "sea": the same way round both ways
                 if not bool(first.get("across", false)) and not near.any(func(q): return signf(float(q.x)) == side): return "%s stands on the wrong side of the road" % m.name
                 seen += 1
     print("TRIP landmarks: %d stand at their mile, on their side, both ways" % seen)

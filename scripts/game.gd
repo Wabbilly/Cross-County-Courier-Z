@@ -940,7 +940,7 @@ func route_number(hwy: String) -> int:      # 40 for "I-40"; 0 for a road that i
 #   posts  [{from, to, hwy, real, by, dir, mile0, mile1}]   the highway really followed, and (when real) its own miles at both ends: they
 #                                        start again at state lines and count down when it is driven south or west (mile_at); dir = the way it
 #                                        is signed as driven, where the road says so ("dir" in data/world.json, as signed from its "a" end)
-#   landmarks [{at, name, kind, side}]   things worth seeing, side "left" or "right" as driven
+#   landmarks [{at, name, kind, side}]   things worth seeing, side "left" or "right" as driven, or "sea": it stands the same way round whichever way you drive
 #   looks  [{from, to, look}]            which scenery look each stretch has (CFG.scenery.looks)
 #   blend                                how many miles a change of look is spread over on this trip
 # Roads store their data from their "a" end; a leg driven the other way is read backwards.
@@ -1145,6 +1145,7 @@ func world_problems() -> Array:
         for m in r.get("landmarks", []):
             if float(m.get("at", -1.0)) < 0.0 or float(m.get("at", -1.0)) > miles:
                 out.append("%s: the landmark \"%s\" is outside the road" % [label, m.get("name", "")])
+            if not m.get("side", "right") in ["left", "right", "sea"]: out.append("%s: the landmark \"%s\" stands on no side there is (left, right or sea)" % [label, m.get("name", "")])
         if r.has("ends") and (typeof(r.ends) != TYPE_ARRAY or r.ends.size() != 2 or typeof(r.ends[0]) != TYPE_STRING or typeof(r.ends[1]) != TYPE_STRING):
             out.append("%s: ends needs two exit numbers as text, the one in %s and the one in %s" % [label, towns[r.a].name, towns[r.b].name])
         if r.has("control") and (typeof(r.control) != TYPE_ARRAY or r.control.size() != 2 or String(r.control[0]) == "" or String(r.control[1]) == ""):

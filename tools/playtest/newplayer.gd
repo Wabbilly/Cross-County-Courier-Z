@@ -73,7 +73,7 @@ func _where() -> String:      # the same as in balance.gd
 func _one(n: int, sd: int) -> void:
     seed(sd * 77)
     rng.seed = sd * 991
-    Game.new_game(Game.start_town)
+    Game.new_game(String(arg.get("from", Game.start_town)))      # --from=LAS  a career that begins somewhere else
     if arg.has("parts"):      # --parts=24 --gates=open  a player who is that far already
         Game.state.cash = 999999.0
         for i in range(int(arg.parts)): _buy_next(0.0)

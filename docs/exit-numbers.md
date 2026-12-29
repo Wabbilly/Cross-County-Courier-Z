@@ -1551,7 +1551,24 @@ Where the game bends the real roads:
 - I-76 in New Jersey has no mile markers: it is 3 miles long and counts the other way. In the game it is 2.
 - Route 42 begins at mile 13.2, not 14.3.
 - Atlantic City is exit 2, US-40 and US-322 at the edge of the city, on both roads. Exit 1 is only the ramps to the convention center and the marina.
-- The Pine Barrens and the marsh begin at one mile. Really one turns into the other over ten.
+- The Pine Barrens begin at mile 56 out of New York and at mile 20 out of Philadelphia, some miles early. The marsh begins at one place on each road, mile 93 and mile 45. Really the pines and the marsh lie in and out of each other from the Mullica River on, and the Expressway meets the marsh 6 miles before the city.
+- The sea comes right up to the road, always on the left. Really the Expressway ends a few blocks from the beach.
+
+The sights, and where they really stand:
+
+| In the game | Mile from New York | Mile from Philadelphia | Really |
+|---|---|---|---|
+| Toll plaza in the pines | 86 | 42 | The Parkway has one southbound at its mile 68.6 and one northbound at 53.5, the Expressway one at 17.4 (game mile 43). In the game one plaza on each road stands over both directions |
+| Fire tower | 91 | 27 | Bass River's by the Parkway (game mile 102) and Blue Anchor's by exit 33 of the Expressway (27) |
+| Blueberry farm | | 31 | Hammonton, all round exit 28 |
+| Wind farm in the marsh | 97 | 46 | five turbines at the edge of the city |
+| Mullica River, Beach Thorofare | 106 | 51 | the river at the Parkway's mile 49 (game mile 105), the thorofare half a mile before the city |
+| Lighthouse | 114 | 54 | the north end of the city |
+| Pier with the wheel | 116 | 55 | on the boardwalk |
+| Casinos on the boardwalk | 117 | 56 | along the boardwalk and by the marina |
+| Wooden elephant | 120 | 57 | the beach at Margate, 5 miles south of the pier |
+
+None of them is a likeness: the tower, the lighthouse, the elephant, the pier, the plaza and the casinos are our own designs, with names we made up or none.
 
 
 ## The ends of each road

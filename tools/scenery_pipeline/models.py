@@ -448,7 +448,7 @@ def write(args):
         f.write(struct.pack("<2I", len(a["p"]), a["i"].size)); [f.write(a[k].tobytes()) for k in ("p", "n", "u", "w")]; f.write(a["c"].tobytes()); f.write(a["i"].tobytes())
     return name, info, time.time() - t
 if __name__ == "__main__":
-    import multiprocessing as mp, models, models2; MODELS = models.MODELS      # (models2.py adds the second half to the same table)
+    import multiprocessing as mp, models, models2, models_jersey; MODELS = models.MODELS      # (models2.py adds the second half to the same table, models_jersey.py southern New Jersey)
     write, build = models.write, models.build
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); names = sys.argv[2:] or list(MODELS); idx = json.load(open(f"{out}/index.json")) if os.path.exists(f"{out}/index.json") else {}
     with mp.Pool(2) as p:

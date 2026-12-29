@@ -192,6 +192,7 @@ func _ready() -> void:
     if run.get("depart", false) and not ramps.start().is_empty(): ramp_drive.join(ramps.start())
     _camera(1.0)
     crowd.setup(self)
+    RunWings.attend(self)          # something in the pines of New Jersey, rarely (scripts/run_wings.gd)
     add_child(RunSound.new())      # engine, wind, tires, the engines of others, the place (scripts/run_sound.gd)
     RunWarm.start(self)            # the phone gets every effect ready now, not when it is first seen (scripts/run_warm.gd)
 

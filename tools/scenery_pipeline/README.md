@@ -7,8 +7,8 @@ Everything beside the road is built by code in this folder and packed into `asse
 | `fetch_ph.py`, `fetch_acg.py` | download the CC0 pictures from Poly Haven and ambientCG into a source folder of your own (not in the repo). What was used is listed in `assets/scenery/CREDITS.md` |
 | `python3 textures.py <source folder> <repo> [solid\|leaf\|ground\|road]` | makes the picture sheets. `layers.json` says which square is which |
 | `python3 far.py <source folder> <repo>` | the far country round the horizon and the clouds (`-` as the source folder paints the horizon alone) |
-| `python3 models.py <folder> [names]` | builds the models (all of them, or just the named ones). `models.py` holds the first half, `models2.py` the rest, `kit.py` the tools they are built with (boxes, rods, rocks, leaves, soft shadows baked in by `ao.c`) |
-| `godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=<folder>` | turns them into `assets/scenery/models/*.res` and writes `data/scenery_models.json` |
+| `python3 models.py <folder> [names]` | builds the models (all of them, or just the named ones). `models.py` holds the first half, `models2.py` the rest, `models_jersey.py` what stands only in southern New Jersey (note N62), `kit.py` the tools they are built with (boxes, rods, rocks, leaves, soft shadows baked in by `ao.c`) |
+| `godot --headless --path . -s tools/scenery_pipeline/pack_models.gd -- --from=<folder>` | turns them into `assets/scenery/models/*.res` and writes `data/scenery_models.json`. With `--add` only the models in the folder, all others stay |
 | `view_models.tscn` | a picture of any models in the light of any look: `--models=barn,silo --look=farm --out=/tmp/m.jpg` |
 
 After new pictures run `godot --headless --path . --import` once.

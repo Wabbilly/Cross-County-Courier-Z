@@ -21,7 +21,7 @@ const MAP := preload("res://scripts/map_screen.gd")
 const BADGES := {"NJ Turnpike": ["NEW JERSEY", "TURNPIKE"], "Garden State Parkway": ["GARDEN STATE", "PARKWAY"], "AC Expressway": ["AC", "EXPRESSWAY"]}
 
 func run() -> String:
-    for check in [drives, clock, badges, jobs, mistakes]:
+    for check in [drives, sights, weight, wings, clock, badges, jobs, mistakes]:
         var before: Dictionary = Game.state.duplicate(true)
         var why: String = await check.call()
         Game.state = before
@@ -88,6 +88,113 @@ func drives() -> String:
     print("TRIP jersey: both roads to Atlantic City both ways: 14 exits, %d signs, %d sights in their places" % [signs, sights])
     return ""
 
+# The country at the end of both roads, whichever way you drive: the sea and what stands on the beach on the left, the casinos on the right, the highway on legs
+# over open water before the city, and a toll plaza over the road that everything goes through.
+func sights() -> String:
+    var low := INF
+    for v in RunScenery.mesh("toll_plaza").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+        if absf(v.x) < 8.6: low = minf(low, v.y)
+    for v in Game.cams():      # the cameras that ride above the car go under its roof
+        if float(v.get("y", 0.0)) > low - 0.8: return "the %s camera would go through the roof of the toll plaza (%.1f m)" % [v.name, low]
+    if low < 8.0: return "something of the toll plaza hangs %.1f m over the lanes" % low
+    for way in DRIVES:
+        Game.state.runs = 0      # (a layout in which no set of props begins in the marsh, on three of the four drives)
+        var run: Node = await _start(way)
+        var sc: Node = run.scenery
+        var there := {}
+        for m in run.track.landmarks:
+            var parts: Array = sc.spots.filter(func(q): return q.name == m.name)
+            there[m.kind] = parts.size()
+            if not m.kind in ["lighthouse", "pier", "elephant", "boardwalk_casinos"]: continue
+            for q in parts:
+                if m.kind == "boardwalk_casinos":
+                    if float(q.x) < 16.0: return "%s: the %s stands on the beach" % [way, q.shape]
+                elif float(q.x) > -16.0: return "%s: %s does not stand on the beach" % [way, m.name]
+                elif float(sc.land._at(float(q.d)).sea) < 0.95: return "%s: there is no sea at %s" % [way, m.name]
+        for kind in ["toll_plaza", "fire_tower", "lighthouse", "pier", "elephant"]:
+            if int(there.get(kind, 0)) != 1: return "%s has %d of %s, not one" % [way, int(there.get(kind, 0)), kind]
+        if int(there.boardwalk_casinos) < 8: return "%s: only %d things stand in the street of the casinos" % [way, int(there.boardwalk_casinos)]
+        if sc.land.raised.size() != 1 or float(sc.land.raised[0].to) - float(sc.land.raised[0].from) < 130.0: return "%s: the highway does not stand on legs in the marsh: %s" % [way, str(sc.land.raised)]
+        for q in sc.spots:      # a raised highway takes the ground away: nothing big may stand in the water there by mistake
+            if absf(float(q.x)) > 1.0 and float(q.d) + float(q.long) - 6.0 > float(sc.land.raised[0].from) - 6.0 and float(q.d) - float(q.long) + 6.0 < float(sc.land.raised[0].to) + 6.0 and q.shape != "turbine": return "%s: a %s stands in the water at metre %d" % [way, q.shape, int(q.d)]
+        var plaza: Dictionary = sc.spots.filter(func(q): return q.shape == "toll_plaza")[0]
+        if absf(float(plaza.size) - 1.0) > 0.01: return "%s: the toll plaza is %.1f times its size, and its roof was measured at 1" % [way, float(plaza.size)]
+        for s in run.signs.plan(run.run, run.track):
+            if absf(float(s.at) * sc.metres_per_mile - float(plaza.d)) < 9.0: return "%s: a %s sign stands inside the toll plaza" % [way, s.kind]
+        for s in run.track.looks:      # short as it is, the marsh has its grass and its islands
+            if s.look != "back_bay": continue
+            run.prog = (float(s.from) + float(s.to)) / 2.0 - 2.0
+            sc.jump()
+            for shape in ["wheat_field", "marsh_island"]:
+                if not sc.pools.has(shape) or int(sc.pools[shape].top) < 5: return "%s: the marsh has no %s" % [way, shape]
+    print("TRIP jersey: both ways the sea is on the left and the casinos on the right, the highway stands on legs over the bay, and the toll plaza leaves %.1f m over the lanes" % low)
+    return ""
+
+# How much of the country is drawn at once, all the way down both roads both ways (scripts/trip_test_scenery.gd looks at one stretch of each look).
+func weight() -> String:
+    var S: Dictionary = Game.CFG.scenery
+    var most := [0, 0, ""]
+    for way in DRIVES:
+        var run: Node = await _start(way)
+        for k in range(60):
+            run.prog = run.miles * (k + 0.5) / 60.0
+            run.scenery.tick(0.0)
+            var st: Dictionary = run.scenery.stats()
+            if int(st.triangles) > int(most[1]): most[2] = "%s mile %d" % [way, int(run.prog)]
+            most = [maxi(int(most[0]), int(st.in_view)), maxi(int(most[1]), int(st.triangles)), most[2]]
+            if int(st.triangles) > int(S.most_triangles): return "%d triangles of scenery at once at mile %d of %s; the limit is %d" % [int(st.triangles), int(run.prog), way, int(S.most_triangles)]
+            if int(st.in_view) > int(S.most_drawn): return "%d models are in view at once at mile %d of %s; the limit is %d" % [int(st.in_view), int(run.prog), way, int(S.most_drawn)]
+            if k % 10 == 9: await t._frames(1)
+    print("TRIP jersey: at most %d models and %d triangles of scenery drawn at once on the way to Atlantic City and back (%s)" % most)
+    return ""
+
+# What crosses the road in the pines: on about one trip in seven, only there, high over the road, and it does nothing.
+func wings() -> String:
+    var trips := 0
+    for way in ["NYC>ACY", "PHL>ACY", "ACY>NYC", "ACY>PHL"]:
+        var trip: Dictionary = Game.route(way.get_slice(">", 0), way.get_slice(">", 1))
+        var track: Dictionary = Game.trip_track(trip)
+        for n in range(250):
+            var at := RunWings.plan(trip, track, n)
+            if at < 0.0: continue
+            trips += 1
+            if Game.CFG.scenery.wings.look != _look_at(track, at): return "something flies at mile %.0f of %s, and there are no pines" % [at, way]
+            for m in track.landmarks:
+                if m.kind == "toll_plaza" and at < float(m.at) and (float(m.at) - at) * Game.trip_mpm(trip) < 300.0: return "it flies in front of the toll plaza, at mile %.0f of %s" % [at, way]
+    if trips < 90 or trips > 200: return "it comes on %d trips of 1000" % trips
+    RunWings.always = true
+    for r in Game.roads:
+        if r.a == "ACY" or r.b == "ACY": continue
+        var trip: Dictionary = Game.route(r.a, r.b)
+        if RunWings.plan(trip, Game.trip_track(trip), 1) >= 0.0: return "it flies between %s and %s too" % [r.a, r.b]
+    var run: Node = await _start("PHL>ACY")
+    RunWings.always = false
+    var it: RunWings = null
+    for c in run.get_children():
+        if c is RunWings: it = c
+    if it == null or it.visible: return "it is not there, or already seen at the start"
+    var was := [run.zs.size(), run.kills, Game.state.health, run.hud.msg.text]
+    run.prog = it.mile + 0.01
+    var sides := {}
+    var frames := 0
+    while is_instance_valid(it) and not it.is_queued_for_deletion() and frames < 400:
+        it._process(1.0 / 30.0)
+        frames += 1
+        if not it.visible: continue
+        var p: Vector3 = it.position - run.bend.at(it.position.z)
+        sides[signf(p.x)] = true
+        if absf(p.x) < 14.0 and p.y < 7.0: return "it comes down to %.1f m over the road" % p.y
+        if p.z > -30.0: return "it comes as close as %.0f m" % -p.z
+    if sides.size() < 2 or frames < 60 or frames > 200: return "it does not cross the road (%d frames, sides %s)" % [frames, str(sides.keys())]
+    if was != [run.zs.size(), run.kills, Game.state.health, run.hud.msg.text]: return "it did something to the run"
+    print("TRIP jersey: something with wings crosses the road in the pines on %d trips of 1000, on no other road, and does nothing" % trips)
+    return ""
+
+func _look_at(track: Dictionary, mile: float) -> String:
+    for s in track.looks:
+        if mile >= float(s.from) and mile <= float(s.to): return String(s.look)
+    return ""
+
 # "secs" on a road: it takes that long, alone and as part of a longer trip; a road without it takes what its miles make.
 func clock() -> String:
     for way in DRIVES:
@@ -95,6 +202,7 @@ func clock() -> String:
         var took: float = run.miles / run.mi_per_sec
         if absf(took - 80.0) > 0.1: return "%s takes %.0f seconds, not 80" % [way, took]
         if absf(Game.stretch_seconds(run.run, 0.0, run.miles) - 80.0) > 0.01: return "the race and the raiders think %s takes %.0f seconds" % [way, Game.stretch_seconds(run.run, 0.0, run.miles)]
+        if absf(Game.stretch_seconds(run.run, 0.0, 400.0) - Game.run_seconds(400.0)) > 0.01: return "400 miles take %.0f seconds because the trip begins on %s" % [Game.stretch_seconds(run.run, 0.0, 400.0), way]
     var long: Dictionary = Game.route("NYC", "ACY")
     var more: Dictionary = Game.route("ACY", "PHL")
     long.legs = long.legs + more.legs
@@ -181,8 +289,9 @@ func jobs() -> String:
             var plain: float = Game.job_pay(j.slot, id, j.dest, float(j.miles)) * float(Game.CFG.jobs.special_pay) * (float(Game.CFG.person_bonus) if j.person != "" else 1.0)
             if float(j.pay) < plain * 0.85 - 5.0 or float(j.pay) > plain * 1.2 + 5.0: return "%s from %s pays $%d, a load of a region would pay $%d" % [j.name, Game.towns[id].name, int(j.pay), int(plain)]
             pays[j.name] = true
-            if Game.state.board.filter(func(q): return String(q.special) != "" and not J.has(String(q.special))).size() != 1: return "%s has lost what its region ships" % Game.towns[id].name
-    if pays.size() != J.size(): return "of the casino loads only %s ever came" % str(pays.keys())
+            var region: int = Game.own_loads(id, "special").size()      # (none if this car has no spot for it: the convertible and a bank guard)
+            if Game.state.board.filter(func(q): return String(q.special) != "" and not J.has(String(q.special))).size() != region: return "%s has lost what its region ships" % Game.towns[id].name
+    if pays.size() != J.values().filter(func(c): return Spots.of(c) != "").size(): return "of the casino loads only %s ever came" % str(pays.keys())
     # a car that cannot carry one of them gets one of the others
     var car: Dictionary = Game.car()
     var spots: Array = car.spots
@@ -207,7 +316,7 @@ func mistakes() -> String:
     var keep: Dictionary = road.duplicate(true)
     var missed := []
     var spoils := {"a direction that is none": func(): road.posts[3].dir = "EASTWARD", "a direction that is a number": func(): road.posts[1].dir = 3,
-        "less time than its miles take": func(): road.secs = 20, "more time than any drive may take": func(): road.secs = 2000, "a time in words": func(): road.secs = "80"}
+        "a sight on no side": func(): road.landmarks[0].side = "above", "less time than its miles take": func(): road.secs = 20, "more time than any drive may take": func(): road.secs = 2000, "a time in words": func(): road.secs = "80"}
     for what in spoils:
         spoils[what].call()
         if Game.world_problems().is_empty(): missed.append(what)

@@ -120,5 +120,22 @@
   "tank": {"art":false,"hi":[1.81,2.4,3.4],"leaf":false,"lo":[-1.81,0.0,-5.38],"tris":562.0,"variants":1.0,"verts":918.0},
   "chopper": {"art":false,"hi":[1.43,6.14,10.35],"leaf":false,"lo":[-2.8,-1.87,-3.64],"tris":254.0,"variants":1.0,"verts":418.0},
   "camp": {"art":false,"hi":[12.65,2.68,21.0],"leaf":true,"lo":[-1.58,0.0,-18.1],"tris":202.0,"variants":1.0,"verts":366.0},
-  "chainfence": {"art":false,"hi":[0.05,2.45,4.0],"leaf":true,"lo":[-0.04,0.0,-4.05],"tris":32.0,"variants":1.0,"verts":42.0}
+  "chainfence": {"art":false,"hi":[0.05,2.45,4.0],"leaf":true,"lo":[-0.04,0.0,-4.05],"tris":32.0,"variants":1.0,"verts":42.0},
+  "toll_plaza": {"art":false,"hi":[17.84,16.2,7.51],"leaf":false,"lo":[-41.05,-0.15,-5.5],"rigid":true,"tris":1030.0,"variants":1.0,"verts":2048.0},
+  "boardwalk": {"art":false,"hi":[2.96,5.62,6.0],"leaf":false,"lo":[-3.18,0.0,-6.0],"tris":258.0,"variants":3.0,"verts":440.0},
+  "boardwalk_shops": {"art":false,"hi":[7.1,6.4,12.05],"leaf":false,"lo":[-3.73,-0.23,-12.05],"tris":438.0,"variants":1.0,"verts":876.0},
+  "dune_fence": {"art":false,"hi":[0.52,1.24,4.0],"leaf":false,"lo":[-0.04,-0.2,-4.0],"tris":92.0,"variants":1.0,"verts":168.0},
+  "pier": {"art":false,"hi":[91.66,40.16,13.0],"leaf":false,"lo":[-6.7,-7.03,-13.0],"rigid":true,"tris":2098.0,"variants":1.0,"verts":3947.0},
+  "lighthouse": {"art":false,"hi":[6.1,41.0,16.1],"leaf":false,"lo":[-5.0,0.0,-5.0],"rigid":true,"tris":484.0,"variants":1.0,"verts":622.0},
+  "elephant": {"art":false,"hi":[4.42,19.0,7.56],"leaf":false,"lo":[-4.66,0.0,-14.26],"rigid":true,"tris":1571.0,"variants":1.0,"verts":3435.0},
+  "fire_tower": {"art":false,"hi":[5.7,28.5,4.0],"leaf":true,"lo":[-3.09,-0.01,-3.09],"tris":204.0,"variants":1.0,"verts":334.0},
+  "pitch_pine": {"art":false,"hi":[4.86,11.79,3.97],"leaf":true,"lo":[-4.63,-0.34,-3.48],"thin":"pitch_pine_far","tris":84.0,"variants":1.0,"verts":134.0},
+  "pitch_pine_far": {"art":false,"hi":[2.06,9.93,2.36],"leaf":true,"lo":[-1.86,0.0,-2.36],"tris":12.0,"variants":1.0,"verts":20.0},
+  "berry_field": {"art":false,"hi":[24.81,3.2,22.32],"leaf":true,"lo":[-0.65,-0.08,-22.38],"tris":500.0,"variants":1.0,"verts":1000.0},
+  "osprey": {"art":false,"hi":[1.3,7.4,1.34],"leaf":false,"lo":[-1.13,-2.5,-1.21],"tris":204.0,"variants":1.0,"verts":428.0},
+  "marsh_island": {"art":false,"hi":[5.02,1.68,9.12],"leaf":true,"lo":[-4.39,-0.5,-7.74],"tris":62.0,"variants":1.0,"verts":131.0},
+  "casino_gull": {"art":false,"hi":[27.9,61.1,27.2],"leaf":false,"lo":[-13.77,0.0,-27.65],"rigid":true,"tris":290.0,"variants":1.0,"verts":580.0},
+  "casino_crown": {"art":false,"hi":[26.0,69.0,22.2],"leaf":false,"lo":[-0.84,0.0,-22.2],"rigid":true,"tris":536.0,"variants":1.0,"verts":884.0},
+  "casino_moon": {"art":false,"hi":[26.0,82.0,25.2],"leaf":false,"lo":[-0.75,0.0,-25.2],"rigid":true,"tris":234.0,"variants":1.0,"verts":468.0},
+  "casino_back": {"art":false,"hi":[27.0,69.0,24.0],"leaf":false,"lo":[1.1,0.0,-24.4],"rigid":true,"tris":44.0,"variants":1.0,"verts":88.0}
 }

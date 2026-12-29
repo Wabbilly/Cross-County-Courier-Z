@@ -3,7 +3,7 @@ extends Node
 #   xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 res://tools/playtest/looks.tscn -- --out=/tmp/looks
 # Writes <out>/<name>_<view>.jpg and prints a line per spot: draw calls and triangles of a calm, empty road there (the car and HUD included).
 #   --only=name,name    just these spots        --views=chase,bumper,gunner    (chase is the default)      --spots=A:B@miles,...  other spots
-#   --steps=4 --stride=1.5      a row of pictures further down the road (stride in seconds at full speed)
+#   --steps=4 --stride=1.5      a row of pictures further down the road (stride in seconds at full speed)        --hour=day|late|early    always at that hour
 
 const SPOTS := {
     "desert": "PHX:TUS@70", "mojave": "BAR:LAS@70", "great_basin": "RNO:EKO@150", "red_rock": "GAL:ABQ@55", "painted": "FLG:GAL@95", "ponderosa": "KNG:FLG@132",
@@ -37,6 +37,7 @@ func _ready() -> void:
         if a == "--plan": plan = true
         if a.begins_with("--air="): air = a.trim_prefix("--air=")
         if a.begins_with("--cam="): cam = a.trim_prefix("--cam=")
+        if a.begins_with("--hour="): SceneryCfg.DATA.hours = SceneryCfg.DATA.hours.filter(func(h): return h.name == a.trim_prefix("--hour="))
         if a.begins_with("--spots="):
             spots = {}
             for s in a.trim_prefix("--spots=").split(","): spots[s.replace(":", "-").replace("@", "_")] = s
@@ -114,7 +115,10 @@ func _go() -> void:
         for v in views:
             run.cam_view = maxi(0, int(VIEWS[v]))
             if v == "gunner" and run.mode == "drive": run._swap_seat()
-            for i in range(40): await get_tree().process_frame
+            RenderingServer.render_loop_enabled = false      # (nobody sees these forty, and they cost most of the time)
+            for i in range(36): await get_tree().process_frame
+            RenderingServer.render_loop_enabled = true
+            for i in range(4): await get_tree().process_frame
             for s in range(steps):
                 if s > 0:
                     RenderingServer.render_loop_enabled = false

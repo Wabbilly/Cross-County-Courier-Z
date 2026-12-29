@@ -746,3 +746,14 @@ func at_99b_map_plates() -> void:
 func at_99c_map_florida() -> void:
     _new("ORL", 2400.0)
     await _near("MIA", 2.6)
+
+func _casino(at: String, load_: String) -> void:      # what only a casino town ships, on its brass tag
+    _new(at, 2400.0)
+    for i in range(60):
+        Game.refresh_board()
+        if Game.state.board.any(func(j): return j.special == load_): break
+    await _garage("jobs", String(Game.CFG.town_jobs[load_].slot))
+
+func at_99d_jobs_slots() -> void: await _casino("LAS", "slots")
+func at_99e_jobs_cash() -> void: await _casino("ACY", "chips")
+func at_99f_jobs_roller() -> void: await _casino("ACY", "roller")
