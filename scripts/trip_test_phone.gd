@@ -47,6 +47,13 @@ func run() -> String:
     await t._frames(5)
     phone.hide_it(true)
     if phone.panel.visible or not phone.dot.visible: return "the readout does not hide"
+    for says in ["1", "0"]:      # the part in the iPhone app that tells whether his own music plays: the log and the readout pass it on
+        OS.set_environment(Music.YOURS, says)
+        await t._frames(3)
+        phone.log_file.flush()
+        var word := "on" if says == "1" else "off"
+        if not FileAccess.get_file_as_string(phone.log_file.get_path()).contains("# your own music %s at" % word) or not phone.reading().contains("your music %s" % word): return "the test app does not say whether the player's own music plays"
+    OS.unset_environment(Music.YOURS)
     phone.start_ride("ride")
     var ride: Node = phone.ride
     ride.fast = 0.12

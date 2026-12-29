@@ -43,6 +43,8 @@ go "again, made already" "This build is made already" 0 'n\nq\n'
 X="$B/Game/store/xcode"; J="$X/CrossCountryCourierZ.xcodeproj/project.pbxproj"
 grep -q "PRODUCT_BUNDLE_IDENTIFIER = com.wabbilly.crosscountrycourierz;" "$J" && grep -q "DEVELOPMENT_TEAM = 7DJ29R83T7" "$J" && grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' "$J"; ok $? "app ID, team, iPhone and iPad"
 [ "$(grep -c "PoingGodotAdMobDeps in Frameworks" "$J")" = 2 ] && grep -q "GodotIap.framework" "$J"; ok $? "Google's kits and the purchase add-on are in the Xcode project"
+[ "$(grep -c 'void your_music_begin' "$X/CrossCountryCourierZ/dummy.cpp")" = 1 ]; ok $? "the game can tell when his own music plays"
+"$(dirname "$0")/test_your_music.sh" --builds "$X/CrossCountryCourierZ/dummy.cpp"; ok $? "and the file it is in can be built, with what the add-ons put there"
 ! strings -a "$X/CrossCountryCourierZ.pck" | grep -qE "addons/(admob/(assets|android)|godot-iap/android)/[A-Za-z0-9_/.-]+[.](import|remap)|phone_test/[a-z_]+[.](gdc|gd[.]remap)"; ok $? "nothing of the add-ons' own pictures or the test ride goes to players"
 strings -a "$X/CrossCountryCourierZ.pck" | grep -q "addons/admob/gdscript/src/api/RewardedAdLoader"; ok $? "the ad classes are in the game"
 fresh; sed -i 's/"ids": "test"/"ids": "real"/' "$P/scripts/game.gd"; out="$(CCZ_BASE="$B" PATH="$F:$PATH" "$SH" "$P/tools/ios/store.sh" 2>&1)"; printf '%s' "$out" | grep -q "asks for real ads"; ok $? "a build with real ads is refused"

@@ -6,7 +6,8 @@ extends Node
 #   a boss      Moneyball, from the moment he shows up. It is the only thing that cuts in on the radio.
 #   the radio   the button above the camera's: five stations of three or four songs, all there are but the boss's. A station plays instead of the driving and the fight music
 #               until it is switched off.
-# Quieter under a warning; silent under an ad, in the pause menu of a run, and while the app is not in front.
+# Quieter under a warning; silent under an ad, in the pause menu of a run, and while the app is not in front. And silent, the radio too, while the player listens to music of
+# his own on his phone (Billy, Dec 29): only the iPhone app can tell, a few lines built into it say so (tools/ios/your_music.cpp).
 # main.gd says which screen is up (at()); everything about a run is only read. Numbers: CFG.music (scripts/music_cfg.gd). A piece without a file is silence, never an
 # error, and it has dice of its own, so it never changes how a run plays out.
 
@@ -28,6 +29,9 @@ var on_air := ""               # the radio's song
 var heard := ""                # the song the game itself has just played (Dust Devil on the road, October in the garage), until the radio has played one
 var shift := {}                # station -> seconds: how far its own clock is from the real one, since it left out a song (_something_else)
 var away := false              # the app is not in front
+var back := 0.0                # above 0: it has only just come back to the front
+var yours := false             # the player's own music plays, so ours does not
+var yours_left := 0.0          # seconds until ours comes back once his has stopped
 var held := false              # everything stands still
 var ducked := 0.0
 var rng := RandomNumberGenerator.new()
@@ -57,7 +61,9 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
     if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]: away = true
-    elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]: away = false
+    elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+        away = false
+        if OS.has_environment(YOURS): back = float(C.yours.back)      # (he may have started his music out there: first wait for the answer)
 
 # ---------- the switch
 func on() -> bool: return bool(Game.state.get("settings", {}).get("music", true))
@@ -72,6 +78,27 @@ func stop() -> void:      # all of it, now
     for id in decks.keys(): _drop(id)
     lead = ""
     on_air = ""
+
+# ---------- his own music
+const YOURS := "CCZ_YOUR_MUSIC"      # "1" while another app plays music, "0" while none does, not there where nobody can tell (a Mac, for one)
+
+func may() -> bool: return on() and not yours      # may there be music at all now
+
+func _listen(dt: float) -> void:
+    dt = minf(dt, 0.1)      # (the first frame after the app was away is as long as it was)
+    back = maxf(0.0, back - dt)
+    if OS.get_environment(YOURS) == "1":
+        if not yours:
+            if where == "run": _keep_road()
+            if held or back > 0.0: stop()
+            else: _quiet_but("", float(C.yours.out))
+            lead = ""
+            on_air = ""
+        yours = true
+        yours_left = float(C.yours.wait)
+    elif yours:      # not at once: between two of his songs it is quiet as well
+        yours_left -= dt
+        yours = yours_left > 0.0
 
 # ---------- the radio
 func stations() -> int: return C.radio.stations.size()
@@ -179,7 +206,7 @@ func _drop(piece: String) -> void:
         d.p.stop()
         d.p.queue_free()
 
-func _held() -> bool: return away or Store.showing or (where == "run" and get_tree().paused)
+func _held() -> bool: return away or back > 0.0 or Store.showing or (where == "run" and get_tree().paused)
 
 func _run_decks(dt: float) -> void:
     ducked = move_toward(ducked, 1.0 if Sfx.duck > 0.0 else 0.0, dt * float(C.duck_in if Sfx.duck > 0.0 else C.duck_out))
@@ -218,6 +245,7 @@ func at(screen: String, node: Node) -> void:      # main.gd has put up another s
             fetch(song_path(on_now(station)[0][0]))
 
 func _process(dt: float) -> void:
+    _listen(dt)
     if where == "" or not on():
         if not decks.is_empty(): stop()
         return
@@ -227,7 +255,7 @@ func _process(dt: float) -> void:
         for d in decks.values(): if d.p: d.p.stream_paused = quiet
     if quiet: return
     _run_decks(dt)
-    if not is_instance_valid(it): return
+    if yours or not is_instance_valid(it): return
     match where:
         "title": if not is_instance_valid(it.get("intro")): _screen("title", dt)      # (the studio's intro has a sound of its own)
         "garage", "map": _screen("garage", dt)

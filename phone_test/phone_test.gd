@@ -16,6 +16,7 @@ var watch := preload("res://phone_test/watch.gd").new()
 var complaints := preload("res://phone_test/complaints.gd").new()      # what the engine and the scripts say is wrong
 var said_t := 0.0
 var said_n := 0
+var his := "no answer yet"     # his own music, last time (his_music())
 var build := "unknown"
 var stamp := ""                # when this session started, for the file names
 var last := 0                  # ticks of the last frame, microseconds
@@ -96,12 +97,15 @@ func phone_lines() -> Array:
     return ["phone %s, %s %s, %d processors" % [OS.get_model_name(), OS.get_name(), OS.get_version(), OS.get_processor_count()],
         "graphics %s, %s, renderer %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_method()],
         "screen %dx%d at %.0f a second, the app asks for %d, safe area %s" % [size.x, size.y, DisplayServer.screen_get_refresh_rate(), 120 if FrameRate.high_now() else 60, str(DisplayServer.get_display_safe_area())],
-        "app %s, Low Power Mode %s" % ["debug" if OS.is_debug_build() else "release", power()]]
+        "app %s, Low Power Mode %s, your own music %s" % ["debug" if OS.is_debug_build() else "release", power(), his_music()]]
 
 # Low Power Mode, as far as an app like this can tell: a screen that can do 120 says 60 while it is on.
 func power() -> String:
     if not OS.get_model_name() in CFG.FAST_SCREENS: return "not known on this device"
     return "ON" if DisplayServer.screen_get_refresh_rate() < 100.0 else "off"
+
+# Is his own music on, as the part in the iPhone app says (tools/ios/your_music.cpp)? The first answer comes a moment after the start, so it is also noted whenever it changes.
+func his_music() -> String: return {"1": "on", "0": "off"}.get(OS.get_environment(Music.YOURS), "no answer yet")
 
 func note(line: String) -> void:
     if log_file: log_file.store_line(line)
@@ -159,6 +163,9 @@ func _process(_dt: float) -> void:
     t_begin = now
     happened = watch.told()
     _complaints(ms / 1000.0)
+    if his_music() != his:
+        his = his_music()
+        note("# your own music %s at %.1f s, %s" % [his, now / 1e6, where()])
     if ms > CFG.AWAY_MS and last > ms * 1000.0 and not recent.is_empty() and not loading:
         note("# away for %.1f s, %s" % [ms / 1000.0, where()])
         skip = 3
@@ -202,6 +209,7 @@ func reading() -> String:
     var mem := "%d MB" % int(memory_mb()) if memory_mb() > 0.0 else "%d MB pictures" % int(video_mb())
     var lines := "%d fps   worst %d\n%.1f ms   worst %.0f\ngame %.1f   draw %.1f\n%d draws   %dk tris\n%s\n%s" % [roundi(1000.0 / maxf(0.01, ms)), roundi(1000.0 / maxf(0.01, worst)), ms, worst, game_ms, draw_ms, draws(), tris() / 1000, mem, build]
     lines += "\nLow Power Mode %s" % power()
+    if OS.has_environment(Music.YOURS): lines += "\nyour music %s" % his_music()
     if complaints.count() > 0: lines += "\n%d complaints" % complaints.count()
     return (ride.heading() + "\n" + lines) if ride else lines
 

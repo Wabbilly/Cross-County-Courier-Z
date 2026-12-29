@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of the music and the car's radio (note N64, scripts/music.gd, scripts/run_hud_radio.gd).
-#   -- --trip-test --only=music      or one of them:  --only=music_files  _places  _fight  _rest  _radio  _again  _boss  _button  _switch  _held  _dice  _real
+#   -- --trip-test --only=music      or one of them:  --only=music_files  _places  _fight  _rest  _radio  _again  _boss  _button  _switch  _held  _yours  _dice  _real
 # The pieces go by the frames' time here instead of the sound card's (Music.made_up), so that a minute of music is over in a second; _real plays one for real.
 
 const FRAME := 1.0 / 30.0
@@ -13,7 +13,7 @@ func _init(test: Node) -> void: t = test
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
     var was := [Music.made_up, Music.wall]
-    for check in ["files", "places", "fight", "rest", "radio", "again", "boss", "button", "switch", "held", "dice", "real"]:
+    for check in ["files", "places", "fight", "rest", "radio", "again", "boss", "button", "switch", "held", "yours", "dice", "real"]:
         if one != "" and one != check: continue
         Music.made_up = check != "real"
         Music.stop()
@@ -26,6 +26,9 @@ func run(one := "") -> String:
         Music.wall = was[1]
         Music.shift = {}
         Music.away = false
+        _his("")
+        Music.yours = false
+        Music.back = 0.0
         Music.stop()
         t.get_tree().paused = false
         Game.state = before.duplicate(true)
@@ -486,6 +489,102 @@ func _held() -> String:
     await t._frames(60)
     if Music.ducked > 0.1: return "it stays quiet after a warning"
     print("TRIP music held: still in the pause menu, under an ad and away from the app; quieter under a warning")
+    return ""
+
+# ----- the player's own music on his phone (Billy, Dec 29): ours and the radio go quiet by themselves, and come back when his has stopped
+func _his(says: String) -> void:      # what the iPhone's part would say: "1", "0", "" = nobody can tell
+    if says == "": OS.unset_environment(Music.YOURS)
+    else: OS.set_environment(Music.YOURS, says)
+
+func _yours() -> String:
+    var r: Node
+    var waits := []
+    for what in ["drive", "fight", "radio"]:
+        _his("0")
+        Music.kept.drive = 5 * int(C.pieces.drive.phrase) * float(C.pieces.drive.bar)
+        r = await _road()
+        if what == "radio": r.hud_ctl.tap("radio")
+        if what == "fight": r.raiders.force("bike")
+        if await _until(what, 9.0) < 0.0: return "his music is off, and ours does not play (%s)" % what
+        await t._frames(45)
+        var station := Music.station
+        var at: Vector2 = r.hud_ctl.radio.rect().get_center()
+        var next: float = Music._phrase(Music.decks.drive.t) if what == "drive" else 0.0
+        _his("1")
+        await t._frames(2)
+        if _on() != "": return "his music is on, and %s goes on" % _on()
+        await t._frames(int(float(C.yours.out) / FRAME) + 3)
+        if not Music.decks.is_empty(): return "%s still sounds under his music" % str(Music.decks.keys())
+        if r.hud_ctl.radio.there() or r.hud_ctl.widget_at(at) == "radio": return "the radio's button stands there while his own music plays"
+        r.hud_ctl.radio.tap()      # (the key on a keyboard, or a finger that was on it)
+        if Music.station != station or not Music.on() or not Sfx.on(): return "his music changes the settings"
+        for i in range(90):
+            await t._frames(1)
+            if not Music.decks.is_empty(): return "%s starts over his music" % str(Music.decks.keys())
+        _his("0")      # between two of his songs
+        for i in range(60):
+            await t._frames(1)
+            if not Music.decks.is_empty(): return "it comes back between two of his songs"
+        _his("1")
+        await t._frames(20)
+        _his("0")
+        if what == "fight" and not r.raiders.busy(): r.raiders.force("bike")
+        var secs := await _until(what, float(C.yours.wait) + 6.0)
+        if secs < 0.0: return "his music is over and ours does not come back (%s, \"%s\")" % [what, _on()]
+        if secs < float(C.yours.wait) - 0.2: return "it comes back after %.1f seconds" % secs
+        if not r.hud_ctl.radio.there() or Music.station != station: return "the radio is not as it was"
+        if what == "drive" and absf(Music.decks.drive.t - next) > 0.3: return "the road's song goes on at %.1f seconds, not at %.1f" % [Music.decks.drive.t, next]
+        waits.append(secs)
+        Music.station = -1
+    # it is on from the start: the title, the garage, the map, a run and even a boss stay without music
+    _his("1")
+    for screen in ["title", "garage", "map"]:
+        t.main.go(screen)
+        for i in range(45):
+            await t._frames(1)
+            if Music.decks.values().any(func(d): return d.goal > 0.0): return "the %s has music over his" % screen
+    Game.pending_run = BossBot.stage(Game.regions.guarded()[0])
+    t.main.go("run")
+    await t._frames(3)
+    r = t.main.current
+    r.calm = true
+    BossBot.skip_to_fight(r, 700.0)
+    for i in range(1800):
+        Game.state.health = Game.max_health()
+        await t._frames(1)
+        if not Music.decks.is_empty(): return "a boss has music over his"
+        if r.boss.state == "fight" and r.boss.fight_secs > 2.0: break
+    if r.boss.state != "fight": return "no fight"
+    # out of the app, he starts his music there, and back in: not a moment of ours, though the answer takes a little
+    _his("0")
+    t.main.go("garage")
+    if await _until("garage", 9.0) < 0.0: return "the garage stays quiet"
+    for his in [true, false]:
+        await t._frames(30)
+        Music._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+        await t._frames(3)
+        var from: float = Music.decks.garage.t
+        Music._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+        for i in range(int(float(C.yours.back) / FRAME) - 5):
+            if i == 25 and his: _his("1")
+            await t._frames(1)
+            if Music.decks.has("garage") and Music.decks.garage.t > from + 0.01: return "back in the app and ours sounds before anybody knows about his"
+        if his:
+            await t._frames(60)
+            if not Music.decks.is_empty(): return "back in the app with his music on, and ours plays"
+            _his("0")
+        if await _until("garage", 9.0) < 0.0: return "back in the app and the garage stays quiet"
+        var on_from: float = Music.decks.garage.t
+        await t._frames(20)
+        if Music.decks.garage.t <= on_from: return "back in the app and ours stands still"
+    # a device that cannot tell: nothing of all this
+    _his("")
+    Music._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    await t._frames(3)
+    Music._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+    await t._frames(4)
+    if Music.held: return "without the iPhone's part it waits for an answer nobody gives"
+    print("TRIP music yours: quiet under his own, with its button, on every screen, in a fight and with a boss; back %s s after his" % ", ".join(waits.map(func(w): return "%.1f" % w)))
     return ""
 
 # ----- it has dice of its own

@@ -21,11 +21,12 @@ func rect() -> Rect2:
 
 func touch() -> Rect2: return Rect2(Vector2(hud.size.x - TOUCH.x, rect().end.y + 2.0 - TOUCH.y), TOUCH)
 
-func there() -> bool: return Music.on()      # no music at all, no radio
+func there() -> bool: return Music.may()      # no music at all, no radio. The same while he listens to his own on his phone
 
 func hit(p: Vector2) -> bool: return there() and touch().has_point(p)
 
 func tap() -> void:
+    if not there(): return
     var song := Music.next_station()
     hud.run._say("RADIO: %s" % song if song != "" else "RADIO OFF", 1.6)
 

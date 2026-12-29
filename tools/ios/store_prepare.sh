@@ -92,6 +92,7 @@ fi
 grep -q PoingGodotAdMobDeps "$P" && [ -f "$OUT/admob_spm/Package.swift" ] || stop "Google's kits are not in the Xcode project."
 IOS_EXPORT_DIR="$OUT" GODOT_IAP_ADDON_DIR="$PROJECT/addons/godot-iap" XCODEPROJ="$OUT/$APP.xcodeproj" \
   bash "$PROJECT/addons/godot-iap/scripts/fix_ios_embed.sh" >> "$OUT/export.log" 2>&1 || { tail -5 "$OUT/export.log"; stop "the purchase add-on is not in the Xcode project."; }
+/bin/bash "$PROJECT/tools/ios/your_music.sh" "$OUT/$APP/dummy.cpp"
 
 I="$OUT/$APP/$APP-Info.plist"
 for k in GADApplicationIdentifier SKAdNetworkItems NSUserTrackingUsageDescription; do grep -q "$k" "$I" || stop "$k is missing in the app's Info.plist."; done

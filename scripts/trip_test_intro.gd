@@ -109,7 +109,12 @@ func later() -> String:
 func silent() -> String:
     var got := await _play(0.5, false)
     if got.why != "": return got.why
-    return "" if got.loud <= -60.0 else "the intro is heard with the sound switched off (%.0f dB)" % got.loud
+    if got.loud > -60.0: return "the intro is heard with the sound switched off (%.0f dB)" % got.loud
+    OS.set_environment(Music.YOURS, "1")      # the iPhone app says that his own music is on
+    got = await _play(0.5)
+    OS.unset_environment(Music.YOURS)
+    if got.why != "": return got.why
+    return "" if got.loud <= -60.0 else "the intro is heard over the player's own music (%.0f dB)" % got.loud
 
 # No video, and one that is no video
 func spoiled() -> String:

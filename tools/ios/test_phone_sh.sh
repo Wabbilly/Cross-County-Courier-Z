@@ -61,6 +61,8 @@ O="$B/Game/phone/project/build/ios-test"
 grep -q "DEVELOPMENT_TEAM = AB12CD34EF" "$O/CourierZTest.xcodeproj/project.pbxproj" && grep -q "com.wabbilly.crosscountrycourierz.test" "$O/CourierZTest.xcodeproj/project.pbxproj" && echo "ok    team and test app ID are in the Xcode project" || { bad=1; echo "WRONG team or app ID"; }
 R="$O/PrivacyInfo.xcprivacy"
 for c in C617.1 35F9.1 E174.1; do grep -q "$c" "$R" || { bad=1; echo "WRONG the privacy file has no $c"; }; done
+[ "$(grep -c 'void your_music_begin' "$O/CourierZTest/dummy.cpp")" = 1 ] && grep -q "dummy.cpp in Sources" "$O/CourierZTest.xcodeproj/project.pbxproj" && grep -q "xcrun --sdk iphoneos clang++" "$S/calls" && echo "ok    the game can tell when his own music plays" || { bad=1; echo "WRONG your_music.cpp is not in the app"; }
+"$(dirname "$0")/test_your_music.sh" --builds "$O/CourierZTest/dummy.cpp" && echo "ok    and the file it is in can be built" || { bad=1; echo "WRONG the file with your_music.cpp in it cannot be built"; }
 grep -q "does not use the microphone" "$O/CourierZTest/CourierZTest-Info.plist" && ! grep -A1 "UsageDescription" "$O/CourierZTest/CourierZTest-Info.plist" | grep -q "<string></string>" && echo "ok    privacy file and the words for camera, microphone and photos" || { bad=1; echo "WRONG empty words for camera, microphone or photos"; }
 cp "$O/CourierZTest.pck" "$W/test.pck"; echo "test pack: $W/test.pck"
 [ $bad = 0 ] && echo "PHONE SCRIPT PASS" || echo "PHONE SCRIPT FAIL"

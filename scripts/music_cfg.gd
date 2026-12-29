@@ -34,6 +34,8 @@ const DATA := {
             {"id": "synth", "songs": [["night_shift", "NIGHT SHIFT", 119.728], ["synth_of_dreams", "SYNTH OF DREAMS", 117.503], ["bannanas", "BANNANAS", 163.651]]},
             {"id": "soul", "songs": [["outro", "OUTRO", 146.961], ["away", "AWAY", 141.477], ["rain_delay", "RAIN DELAY", 133.026]]},
         ]},
+    # the player's own music on his phone: ours goes in "out", comes back once his has been off for "wait", and after the app was away it waits "back" for the answer
+    "yours": {"out": 0.4, "wait": 4.0, "back": 1.5},
     "duck_db": 6.0, "duck_in": 9.0, "duck_out": 2.2,      # quieter under a warning (SOUND_MIX.warnings), and how quickly it gets there and back (share a second)
     "far": -60.0,                  # as quiet as nothing
 }

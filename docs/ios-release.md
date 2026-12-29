@@ -131,6 +131,8 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
 3. Run into something big: the phone buzzes, not too much.
 4. Silent mode on: the game goes quiet. Off: the sound is back. Nothing crackles on the speaker.
    Tap the small radio above the camera button a few times: is it easy to hit without looking, and do you still hear the guns and the warnings over it?
+   Then your own music: start a song in Spotify or Apple Music and open the game. The game has no music now and no radio button, the engine and the guns are there. Stop
+   your song: a few seconds later the game's music is back. If it is not like that, the readout says "your music on" or "off", or nothing at all: tell Claude which.
 5. In a drive, swipe up to the home screen, wait, come back: "Pulled over" is up, nothing fires by itself, the sound is back after
    "Back to the road". The same after a call, or after pulling down Control Center.
 6. In a drive, close the app for good and open it: the car is at the depot it left from, loads and cash as they were at the start of that drive.
@@ -139,8 +141,21 @@ without the ground, and its "Full road" and "Empty road, plains" went another wa
 9. Drive until a wreck lies in the road: do you see early enough which lane is free? The small stuff (tires, crates, cones, holes) too? When red drums stand
    in front of one, get into that lane and hold FIRE.
 
-How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). The game's own music then
-plays on top of it until Music is switched off, in Settings or in the pause menu. A drive itself is not saved, only what was there when it began.
+How it is meant to work: silent mode mutes the game and music from another app keeps playing (Godot's "Ambient" sound setting). The game's own music, the radio and the sound of
+the studio intro are quiet as long as it does, and come back about 4 seconds after it has stopped (Billy, Dec 29; "Your own music" below). A drive itself is not saved, only what was
+there when it began.
+
+### Your own music (Dec 29, 2026)
+
+Godot cannot tell whether another app plays music. About 25 lines of C++ (`tools/ios/your_music.cpp`) can: once a second they ask iOS for `secondaryAudioShouldBeSilencedHint`, which Apple made
+for exactly this, and leave the answer in the environment (`CCZ_YOUR_MUSIC`, "1" or "0"), where `scripts/music.gd` reads it. `tools/ios/your_music.sh` adds them to `dummy.cpp` in the Xcode
+project, after every export and before Xcode builds; `phone.sh` and `store_prepare.sh` call it, so both versions have it and Billy does nothing extra. If Apple's compiler does not take the
+lines, the script says "Left out: ..." and the app is built without them: then the game's music plays on top of his until he switches Music off. Whoever makes the Xcode project another way
+has to run it too. On a Mac nobody can tell, nothing changes there.
+
+- Tested here: `tools/ios/test_your_music.sh` (the lines with stand-ins for iOS), both scripts' tests with the real export, where the finished file is built for an iPhone's chip with
+  Apple's open headers, and `--only=music` in the trip test (its part "yours"). Not tested: the real Xcode, and what iOS answers while Spotify, Apple Music, a podcast or a call is on.
+- The test app's log says "# your own music on at ..." every time it changes, and "no answer yet" at the top. If nothing else ever comes, the lines are not in the app.
 
 Checked without a phone (`--only=phone` in the trip test, with the edges of an iPhone 16 Pro Max): menus and HUD clear of cutout and home bar, two
 fingers at once, nothing stays pressed after a pause, opening again after being closed in a run. To see the edges on a computer: `-- --notch=55,30`.

@@ -218,6 +218,7 @@ if [ "$again" = yes ]; then
   mkdir -p "$OUT"
   "$GODOT" --headless --path "$PROJECT" --export-release "$PRESET" "$OUT/$APP.xcodeproj" > "$PHONE/export.log" 2>&1
   [ -d "$OUT/$APP.xcodeproj" ] && [ -f "$OUT/$APP.pck" ] || { grep -i error "$PHONE/export.log" | head -20; stop "Godot could not make the Xcode project."; }
+  /bin/bash "$PROJECT/tools/ios/your_music.sh" "$OUT/$APP/dummy.cpp"
 
   # ---------- 8. The app
   say "Building the app with Xcode (a few minutes the first time) ..."

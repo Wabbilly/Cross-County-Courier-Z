@@ -57,7 +57,7 @@ static func wants_intro(switches: PackedStringArray) -> bool: return switches.is
 
 func _open_with_intro(ahead: ReadAhead, up := StudioIntro.new()) -> void:      # (the trip test brings its own)
     intro = up
-    intro.sound = Sfx.on()
+    intro.sound = Sfx.on() and OS.get_environment(Music.YOURS) != "1"      # (nor over the player's own music)
     if ahead: ahead.set_process(false)
     Store.in_run = true      # no consent form and no tracking question over it: the store holds them back as it does in a run
     intro.gone.connect(func():
