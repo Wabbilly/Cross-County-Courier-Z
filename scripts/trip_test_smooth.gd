@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of what the chat "smooth-start" fixed or built (batch B14, Dec 28).
-#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _rails  _short  _banks  _boss  _ahead
+#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _rails  _short  _banks  _quick  _boss  _ahead
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["bikes", "puffs", "bottle", "shove", "rails", "short", "banks", "boss", "ahead"]:
+    for check in ["bikes", "puffs", "bottle", "shove", "rails", "short", "banks", "quick", "boss", "ahead"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -219,6 +219,50 @@ func _again(run: Node) -> Node:      # the same quiet run, with what is on board
     r.cool = 1e9
     r.bend.flat = true
     return r
+
+# ----- while it builds, the scenery only looks at what is near a place, and works each place out once (RunScenery._remember). That has to say what looking at everything says,
+# on roads with many exits, rivers, a highway on legs and banks. Whoever makes something reach further than the 60 m of a window finds out here.
+func _quick() -> String:
+    var asked := 0
+    var yes := [0, 0, 0]
+    for road in [["HOU", "ABQ"], ["MSY", "MOB"], ["DEN", "SLC"], ["PIT", "NYC"]]:
+        Game.new_game(road[0])
+        t._open_gates()
+        seed(asked + 5)
+        Game.pending_run = Game.route(road[0], road[1])
+        t.main.go("run")
+        await t._frames(2)
+        var run: Node = t.main.current
+        var sc: Node = run.scenery
+        var rng := RandomNumberGenerator.new()
+        rng.seed = 77
+        var places := []
+        var from := rng.randf_range(0.0, run.miles * sc.metres_per_mile * 0.4)
+        for i in range(900): places.append(from + i * 4.0 + rng.randf_range(-70.0, 70.0))      # down the road, with jumps to and fro as it builds
+        var spots: Array = places.map(func(_d): return [rng.randf_range(-60.0, 60.0), rng.randf_range(1.0, 10.0)])
+        var got := []
+        for quick in [false, true]:
+            var said := []
+            sc._remember(quick)
+            for i in range(places.size()):
+                var d: float = places[i]
+                var x: float = spots[i][0]
+                if not quick:
+                    sc.land._ctx_d = -1e9
+                    sc.near_at = INF
+                var all: Dictionary = sc.land._at(d)
+                var clear: bool = sc._clear(x, d, spots[i][1]) if quick else not sc.spots.any(func(q): return not bool(q.across) and absf(float(q.d) - d) <= 90.0 and absf(float(q.d) - d) < float(q.long) - 2.0 + spots[i][1] and absf(float(q.mid) - x) < float(q.deep) + 2.0 + spots[i][1])
+                said.append([hash(all), run.ramps.takes(d, x, spots[i][1]), clear, sc.land.bridge(d)])
+            sc._remember(false)
+            got.append(said)
+        for i in range(places.size()):
+            if got[0][i] != got[1][i]: return "%s to %s, metre %.1f, %.1f m out: looking at what is near says %s, looking at everything %s" % [road[0], road[1], places[i], spots[i][0], got[1][i], got[0][i]]
+            for k in range(3): yes[k] += int(got[0][i][k + 1] == (k != 1))
+            if got[0][i][3] and not sc.land.decks(places[i] - 12.0, places[i] + 12.0): return "%s to %s, metre %.1f: a bridge, and decks() says there is none" % [road[0], road[1], places[i]]
+        asked += places.size()
+    if yes.any(func(n): return n < 20): return "the places looked at say nothing: %s of %d in a ramp, not clear, on a bridge" % [str(yes), asked]
+    print("TRIP the quick way: %d places on four roads, %d in a ramp, %d with something big, %d on a bridge, and what is near says the same as everything" % [asked, yes[0], yes[1], yes[2]])
+    return ""
 
 # ----- a short stretch of country has what always stands in it, also when no set of things begins on it (a set lasts 230 to 420 m; until Dec 28 a mountain of 160 m came without a tree)
 func _short() -> String:
