@@ -1283,7 +1283,7 @@ func _service_plate(r: Dictionary, cash: float) -> PanelContainer:
 # ---------- Settings (scripts/settings_sheet.gd)
 func _settings_sheet() -> void:
     _back_row("Settings")
-    settings.fill(sheet, refresh, func(): get_parent().go("garage"))
+    settings.fill(sheet, refresh, func(): get_parent().go("garage"), func(): return frame.sheet_room())
 
 # ---------- placards on the car
 func _fill_pins() -> void:

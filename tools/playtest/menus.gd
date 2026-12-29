@@ -46,6 +46,10 @@ func _frames(n: int) -> void:
     for i in range(n): await get_tree().process_frame
 
 func _new(at := "ABQ", cash := 615.0) -> void:
+    if Store.ads != null:      # (after the Settings at their longest)
+        Store.ads = null
+        Store.mode = "off"
+        SettingsSheet.pretend_phone = false
     seed(108)
     StandIns.take_back()      # (only the scenes of the shop have other cars)
     Game.new_game(at)
@@ -425,6 +429,25 @@ func at_67_first_garage() -> void:
     await _garage("jobs")
 
 func at_68_settings() -> void: await _garage("jobs", "settings")
+
+# Settings at their longest: a phone's switches, the store on and the law asking for Google's form. Ends the same way as it began, so it can stand among the others.
+func _longest() -> void:
+    SettingsSheet.pretend_phone = true
+    Store.mode = "live"
+    Store.ads = load("res://scripts/trip_test_links.gd").Law.new()
+
+func at_69_settings_longest() -> void:
+    _longest()
+    await at_68_settings()
+
+func at_69b_settings_longest_end() -> void:      # dragged to its end
+    await at_69_settings_longest()
+    await _frames(6)
+    main.current.settings.fold.scroll.scroll_vertical = 9999
+
+func at_69c_title_settings_longest() -> void:
+    _longest()
+    await at_61_title_settings()
 
 # Rockets (note N57): the three pages under the nose, Service's fourth row, and the board after a run
 func _launcher(l: int, head := 0, rack := 1, left := -1) -> void:

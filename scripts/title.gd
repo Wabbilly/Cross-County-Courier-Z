@@ -121,7 +121,7 @@ func _fill() -> void:
     var head := UI.shaded(UI.line("Settings", 23, UI.INK, "bold"))
     head.custom_minimum_size.y = 32
     sheet.add_child(head)
-    settings.fill(sheet, _fill, func(): get_parent().go("title"))
+    settings.fill(sheet, _fill, func(): get_parent().go("title"), func(): return face.size.y - UI.safe_edges(face).x - 2.0 - box.get_theme_stylebox("panel").get_minimum_size().y)      # (clear of the notch)
     var done := UI.go_button("Done")
     done.pressed.connect(close_settings)
     sheet.add_child(done)

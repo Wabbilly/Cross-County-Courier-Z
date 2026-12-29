@@ -178,6 +178,7 @@ func _go() -> void:
     if error == "": error = await _check_losing()
     if error == "": error = await _check_balance()
     if error == "": error = await _check_hints()
+    if error == "": error = await _check_links()
     if error == "": error = await _check_director()
     if error == "": error = await _check_hazards()
     if error == "": error = await _check_rockets()
@@ -2551,6 +2552,9 @@ func _check_depot(one := "") -> String:      # the way through a depot: the boar
 
 func _check_hints(one := "") -> String:      # Settings, calling a run off, dropping a load, the words of a run, hints, saving up, the boss checklist, the title screen
     return await load("res://scripts/trip_test_hints.gd").new(self).run(one)
+
+func _check_links() -> String:      # the privacy policy and the help page in Settings, and Settings on the smallest iPhones
+    return await load("res://scripts/trip_test_links.gd").new(self).run()
 
 func _check_hazards(one := "") -> String:      # wrecks and small stuff in the road, the fuel in front of some
     return await load("res://scripts/trip_test_hazards.gd").new(self).run(one)

@@ -195,6 +195,10 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
   - after a reward ad no forced ad shows for 4 minutes either
   - Remove ads: one non-consumable purchase that stops the forced ads only
   - Restore Purchases in Settings (garage, Settings button), plus Privacy choices where the law requires it
+  - "Privacy policy" and "Help and contact" in Settings, side by side, in every build, with the store off too (since Dec 28, 2026). They open
+    https://wabbilly.github.io/privacy.html and https://wabbilly.github.io/support.html in Safari. Apple wants both inside the app: App Review guidelines
+    5.1.1(i) and 1.5. "Privacy choices" is something else, Google's consent form. Settings opens from the garage and from the gear on the title screen. The
+    addresses are constants in `scripts/settings_sheet.gd`; the trip test (`--only=links`) checks them, and that Settings fits on the smallest iPhones
 - `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
   when the store goes live, so the game runs the same with or without them installed.
 - Ad unit IDs: `CFG.store.ios` has two sets, `test` (Google's public ones, they always serve test ads) and `real` (from Billy's AdMob account, in
@@ -291,5 +295,8 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 2. (account) In App Store Connect: answer App Privacy (AdMob collects identifiers, usage data and diagnostics; Google
    publishes the exact answers for its SDK), the age rating questions (zombies and guns), and export compliance.
 3. (account) Add screenshots, description, keywords, support link, privacy policy link, and category.
-4. (account) Swap the test ad IDs for the real ones, upload that build, attach the in-app purchase to the version, and
+4. (account) In App Store Connect, on the version's page under App Review Information, Notes: tell Apple's reviewer where the two links are. Ready to paste:
+   "The privacy policy and the support page are inside the app: tap the gear at the top right of the title screen, or the gear in the garage. The buttons are
+   called Privacy policy and Help and contact. No account or sign-in is needed." Before that, press both once on the phone: each has to open its page in Safari.
+5. (account) Swap the test ad IDs for the real ones, upload that build, attach the in-app purchase to the version, and
    press Submit for Review.

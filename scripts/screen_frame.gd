@@ -78,6 +78,10 @@ func _draw() -> void:
 func open_rect() -> Rect2:
     return gap.get_global_rect()
 
+# How high what is in the drawer can get before it pushes the tabs off the screen. A strip of the picture stays.
+func sheet_room() -> float:
+    return size.y - plate.custom_minimum_size.y - rail.custom_minimum_size.y - bottom.get_theme_stylebox("panel").get_minimum_size().y - 24.0
+
 func refresh() -> void:
     _fill_plate()
     _fill_rail()
