@@ -152,6 +152,7 @@ func _layer(paint: Callable) -> Control:
     var c := Control.new()
     c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # (for _dot)
     c.draw.connect(paint)
     add_child(c)
     return c
@@ -203,6 +204,9 @@ static func _disc() -> Texture2D:
         im.generate_mipmaps()
         _round = ImageTexture.create_from_image(im)
     return _round
+
+# A small filled circle, all of them in one draw call. (The map paints itself anew in every picture while a finger moves it, and drawn as circles they were 450 of its 660.)
+static func _dot(on: CanvasItem, at: Vector2, r: float, col: Color) -> void: on.draw_texture_rect(_disc(), Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 
 # The bars on the map: on every road into a region whose boss still holds it, at the state line. Roads between two held regions get none yet.
 func _find_gates() -> void:
@@ -425,9 +429,12 @@ func _draw_print() -> void:
     if not roads.is_empty():
         var wide := clampf(2.4 + zoom * 1.5, 2.8, 6.0)
         under.draw_multiline(roads, ROAD_EDGE, wide)
-        for p in roads: under.draw_circle(p, wide / 2.0, ROAD_EDGE)
+        var ends := {}
+        for p in roads: ends[p] = true
+        for p in ends: _dot(under, p, wide / 2.0, ROAD_EDGE)
         if wide > 3.6: under.draw_multiline(roads, ROAD_FILL, wide - 2.6)
-    for s in shields: _shield(_to_screen(s[0]), s[1], s[2])
+    for s in shields: _shield(_to_screen(s[0]), s[1])
+    for s in shields: _number(_to_screen(s[0]), s[1], s[2])      # (after all of them: their letters are one draw call then)
     _draw_region_names()
 
 func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
@@ -443,12 +450,19 @@ func _pieces(flat: Array, view: Rect2, out: PackedVector2Array) -> void:
 const PLATES := {"interstate": [[-10, -9], [-5, -7.5], [0, -10], [5, -7.5], [10, -9], [12, -3], [10.5, 3.5], [6, 9], [0, 12], [-6, 9], [-10.5, 3.5], [-12, -3]],
     "us": [[-8, -10], [0, -8.5], [8, -10], [12, -6], [10, -1], [11.5, 4], [8, 9], [0, 11], [-8, 9], [-11.5, 4], [-10, -1], [-12, -6]],
     "toll": [[-12, -9.5], [12, -9.5], [12.8, -6.8], [15.5, -6], [15.5, 6], [12.8, 6.8], [12, 9.5], [-12, 9.5], [-12.8, 6.8], [-15.5, 6], [-15.5, -6], [-12.8, -6.8]]}
-func _shield(p: Vector2, kind: String, says: String) -> void:
-    var o := PackedVector2Array()
-    for q in PLATES[kind]: o.append(p + Vector2(q[0], q[1]))
-    under.draw_colored_polygon(o, Color("fffaf0"))
-    o.append(o[0])
-    under.draw_polyline(o, ROAD_EDGE, 1.6, true)
+var plates := {}      # each kind drawn once (scripts/hud_pen.gd)
+func _shield(p: Vector2, kind: String) -> void:
+    if not plates.has(kind):
+        var o := PackedVector2Array()
+        for q in PLATES[kind]: o.append(Vector2(q[0], q[1]))
+        var pen := HudPen.new()
+        pen.fill(o, Color("fffaf0"))
+        o.append(o[0])
+        pen.lines(o, ROAD_EDGE, 1.6)
+        plates[kind] = pen.done()
+    under.draw_mesh(plates[kind], null, Transform2D(0.0, p))
+
+func _number(p: Vector2, kind: String, says: String) -> void:
     under.draw_string(UI.font("heavy"), p + Vector2(-16, 5.5 if says.length() < 3 else 4.8), says, HORIZONTAL_ALIGNMENT_CENTER, 32, 14 if says.length() < 3 or kind != "toll" else 13, PEN)
 
 # ---------- what you drew on it
@@ -460,8 +474,8 @@ func _draw_ink() -> void:
         if id == Game.state.at or id == sel or chain.has(id) or drops.has(id): continue
         var ok: bool = range_now.far.has(id)
         var s := clampf(3.2 + zoom * 1.1, 3.6, 5.6) * (1.0 if ok else 0.8)
-        ink.draw_circle(p, s + 1.4, PEN if ok else Color("8a7d6b"))
-        ink.draw_circle(p, s - 0.6, Color("fffaf0"))
+        _dot(ink, p, s + 1.4, PEN if ok else Color("8a7d6b"))
+        _dot(ink, p, s - 0.6, Color("fffaf0"))
     for leg in range(ways.size() - 1, -1, -1):      # red marker: the next drive solid, the ones after it dashed
         var pts := PackedVector2Array()
         for id in ways[leg]: pts.append(_to_screen(_town_pos(id)))
