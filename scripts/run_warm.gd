@@ -206,6 +206,15 @@ static func keep(key: String, m: Material) -> void:
     if m: kept[key] = m
     kinds[key.rsplit(" ", true, 3)[0] if m else key] = true
 
+# The letters of words that stand in the 3D picture, all made at once. Left alone, Godot makes one when it comes to it and sends the whole page to the graphics chip again, up to 2 MB for each.
+static func spell(l: Label3D, text := "") -> void:
+    var f: Font = l.font if l.font else ThemeDB.fallback_font
+    if not f is FontFile or f.multichannel_signed_distance_field: return
+    if text == "": text = l.text
+    for i in range(text.length()):
+        f.render_range(0, Vector2i(l.font_size, 0), text.unicode_at(i), text.unicode_at(i))
+        if l.outline_size > 0: f.render_range(0, Vector2i(l.font_size, l.outline_size), text.unicode_at(i), text.unicode_at(i))
+
 # Words that stand in the road: their own kind of surface, and a picture of every letter in that size. Returns the kind if something in them is new, "" if not.
 static func letters_of(l: Label3D, note: bool) -> String:
     var kind := "Label3D %d %d %d %d %s" % [l.font_size, l.outline_size, l.billboard, l.alpha_cut, l.font.resource_path if l.font else ""]
@@ -215,7 +224,9 @@ static func letters_of(l: Label3D, note: bool) -> String:
         if have.has(c) or c == " ": continue
         new = true
         if note: have[c] = true
-    if new and note: letters[kind] = have
+    if new and note:
+        letters[kind] = have
+        spell(l)
     return kind if new else ""
 
 func _letters(l: Label3D) -> void:

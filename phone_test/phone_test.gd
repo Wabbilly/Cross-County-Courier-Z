@@ -145,7 +145,9 @@ func where() -> String:
     return s
 
 func why(ms: float) -> String:      # the last frame: who took the time, and what was going on
-    return "scripts %.0f, drawing %.0f, waiting %.0f. %s" % [game_ms, draw_ms, maxf(0.0, ms - game_ms - draw_ms), happened]
+    var letters: int = watch.letters() - watch.had
+    return "scripts %.0f, drawing %.0f, waiting %.0f. %s%s%s" % [game_ms, draw_ms, maxf(0.0, ms - game_ms - draw_ms), "nothing moves, and something is got ready for a run. " if DrawAhead.unseen() else "", happened,
+            ", %d new letters" % letters if letters > 0 else ""]
 
 func _exit_tree() -> void:
     watch.stop()
@@ -188,6 +190,7 @@ func _process(_dt: float) -> void:
     if second.ms >= 1000.0:
         note("%.1f,%s,%.1f,%.2f,%.1f,%.2f,%.2f,%d,%d,%.0f,%.0f" % [now / 1e6, where(), 1000.0 * second.n / second.ms, second.ms / second.n, second.worst, second.game / second.n, second.draw / second.n, draws(), tris(), memory_mb(), video_mb()])
         second = {"n": 0, "ms": 0.0, "worst": 0.0, "game": 0.0, "draw": 0.0}
+        watch.had = watch.letters()
         if log_file: log_file.flush()
     show_t -= ms / 1000.0
     if show_t <= 0.0:
@@ -231,6 +234,7 @@ func _build() -> void:
     panel.add_child(col)
     text = Label.new()
     text.add_theme_font_size_override("font_size", 12)
+    text.add_theme_font_override("font", UI.font("body"))      # (its letters are ready: the engine's own font would be made letter by letter, and the readout would stop the picture it measures)
     text.add_theme_color_override("font_color", Color(0.8, 1.0, 0.75))
     text.text = build
     col.add_child(text)
@@ -263,6 +267,7 @@ func button(words: String, what: Callable) -> Button:
     b.text = words
     b.custom_minimum_size = Vector2(44, 44)
     b.add_theme_font_size_override("font_size", 13)
+    b.add_theme_font_override("font", UI.font("bold"))
     b.focus_mode = Control.FOCUS_NONE
     b.pressed.connect(what)
     return b

@@ -91,10 +91,20 @@ func _all() -> String:
         await t._frames(1)
         if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture, with the title on the screen"
     if not g.done: return "the garage is not through after %d pictures" % PATIENCE
+    # and in the title no more than that: the car drives there, and everybody sees a picture that takes long
+    await t._frames(2)
+    before = d.told.things
+    var to_do := d.first.size()
+    for i in range(60):
+        await t._frames(1)
+        if d.worked or not d.on_stage.is_empty(): return "it draws for a run while the title's car drives"
+    if int(d.told.things) > before or d.first.size() != to_do: return "%d kinds of surface were made ready while the title's car drives" % (to_do - d.first.size())
     main.go("garage")
     await t._frames(4)
     var strange := _strange(main.current)
     if not strange.is_empty(): return "the garage opens with %d kinds of surface that were never drawn in its light, so a phone stops for each: %s" % [strange.size(), ", ".join(strange.slice(0, 5))]
+    var why: String = await _unseen()
+    if why != "": return why
     # then a little at a time, and to the end
     var n := 0
     var most := 0
@@ -115,7 +125,7 @@ func _all() -> String:
     if is_instance_valid(g): return "the garage's stage stays when everything is through"
     for e in DrawAhead.diary: _learn(e)
     # and now whatever a run can bring
-    var why: String = await _beaten()
+    why = await _beaten()
     if why != "": return why
     for r in ROADS:
         why = await _drive(r)
@@ -131,6 +141,52 @@ func _all() -> String:
     if why != "": return why
     print("TRIP smooth: %s; whatever happened on %d roads and in a boss fight was on the list, and in %s too" % [told, ROADS.size(), " and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower()))])
     return ""
+
+# In the garage and on the map only while nothing moves: not while the camera glides, a lid swings or the map is on its way, and not under a finger that just rests on the glass.
+func _unseen() -> String:
+    for k in ["camera", "lid", "finger", "map"]:
+        if k == "map":
+            main.go("map")
+            await t._frames(40)
+        var s: Node = main.current
+        for i in range(400):      # (until it is at rest and at work again)
+            if DrawAhead.unseen(): break
+            await t._frames(1)
+        if not DrawAhead.unseen(): return "it does not go on while nothing moves in the %s (before the %s)" % [main.screen, k]
+        var moved := func() -> bool: return false
+        match k:
+            "camera":
+                s.goal.yaw += 0.8
+                moved = func(): return absf(s.yaw - s.goal.yaw) > 0.03
+            "lid":
+                s.rig.open_part(s.rig.car.engine.lid, not s.rig.is_open(s.rig.car.engine.lid))
+                moved = func(): return s.rig.lids[s.rig.car.engine.lid].going
+            "finger": _finger(true)
+            "map":
+                s.aim = {"zoom": s.zoom * 1.6, "pan": s.pan + Vector2(60, 0)}
+                moved = func(): return not s.aim.is_empty()
+        await t._frames(1)
+        var seen := 0
+        var bad := 0
+        for i in range(60):
+            if k != "finger" and not moved.call(): break
+            seen += 1
+            await t._frames(1)
+            if d.worked and (k == "finger" or moved.call()): bad += 1
+        if k == "finger": _finger(false)
+        if seen < 5: return "the %s did not move, so nothing was checked" % k
+        if bad > 0: return "it goes on while something moves on the screen (%s): %d of %d pictures" % [k, bad, seen]
+    main.go("garage")
+    await t._frames(4)
+    return ""
+
+func _finger(down: bool) -> void:
+    var ev := InputEventMouseButton.new()
+    ev.button_index = MOUSE_BUTTON_LEFT
+    ev.pressed = down
+    ev.position = Vector2(2, 2)
+    ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+    Input.parse_input_event(ev)
 
 # The page after a hard run, in its very first picture: the car stands in the garage's light with everything broken that can break, a launcher on it and each of the paints. Nothing in there
 # may be new, and no lamp of another kind than the garage has may burn for even one picture: every surface would need another shader. (How a mesh is packed costs next to nothing.)
@@ -203,6 +259,7 @@ func _changed(other: String, road: Array) -> String:
 # A player who taps through before it is through, right after installing: what is still missing is drawn while his first run loads, as much as he waited for anyway until Dec 28.
 func _hurried() -> String:
     await _open(true)
+    main.go("garage")
     for i in range(PATIENCE): if d.first.size() > 8: await t._frames(1)
     var before := d.first.size()
     if before == 0 or d.soon.is_empty(): return "there is nothing left to do after the title, so a player in a hurry cannot be checked"

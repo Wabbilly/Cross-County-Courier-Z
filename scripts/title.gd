@@ -73,6 +73,7 @@ func _load() -> void:
     else:
         for i in range(2): await get_tree().process_frame      # the name and the button are on the screen before anything heavy starts
     if not is_inside_tree(): return
+    for id in UI.FONTS: UI.font(id)      # the letters of every page, so that none has to read them
     drive = load("res://scripts/title_drive.gd").new()
     add_child(drive)
     if is_instance_valid(intro): Store.in_run = true      # (building the road let go of it; the intro is still up, see scripts/main.gd)

@@ -13,3 +13,13 @@ The menus (`scripts/ui.gd`) use three more families, Latin subset, all under the
 - Barlow Condensed SemiBold, Bold and ExtraBold: everything you read. Copyright 2017 The Barlow Project Authors. Licence in `OFL-BarlowCondensed.txt`. From `@fontsource/barlow-condensed`.
 - Saira Stencil One: the yellow buttons. Copyright 2019 The Saira Stencil Project Authors. Licence in `OFL-SairaStencilOne.txt`. From `@fontsource/saira-stencil-one`.
 - Kalam Regular and Bold: chalk writing. Copyright 2014 Indian Type Foundry. Licence in `OFL-Kalam.txt`. From `@fontsource/kalam`.
+
+## letters/
+
+`letters/<name>.res` is what the menus and the dash really draw with, one file for each of `UI.FONTS` in `scripts/ui.gd`. Every letter is in there once, as a picture that
+says how far each point is from the letter's edge, and the graphics chip draws any size and any outline from it. They are made out of the files above:
+
+    godot --headless --path . -s tools/fonts/letters.gd
+
+Run that again when one of the six fonts changes, or when a page needs a letter that is not among them (`--trip-test --only=smooth_letters` says so).
+Why, and what is put right on the way, stands at the top of `tools/fonts/letters.gd`.

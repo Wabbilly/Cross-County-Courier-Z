@@ -27,9 +27,10 @@ const SLOT := {"trailer": Color("2d5f93"), "trunk": Color("6d4587"), "seat": Col
 const WIDE := 480.0        # menus are a phone's width; in a wider window they stand in the middle
 const TOUCH := 44.0        # the smallest thing a finger has to hit
 const ART := "res://assets/ui/"
-const FONTS := {
+const FONTS := {      # as they were bought in. What is drawn are the ready letters made from them (LETTERS): once for every size, so nothing is made new while the game runs (tools/fonts/letters.gd)
     "body": "barlow-condensed-latin-600-normal.woff", "bold": "barlow-condensed-latin-700-normal.woff", "heavy": "barlow-condensed-latin-800-normal.woff",
     "stencil": "saira-stencil-one-latin-400-normal.woff", "chalk": "kalam-latin-400-normal.woff", "chalkb": "kalam-latin-700-normal.woff"}
+const LETTERS := "res://assets/fonts/letters/%s.res"
 # picture: [pixels per layout unit, corners that keep their size, room inside (left, top, right, bottom)]
 const SKINS := {
     "btn": [3.0, Vector4(12, 12, 12, 12), Vector4(14, 8, 14, 8)],
@@ -51,7 +52,7 @@ static var _art := {}
 
 static func font(id: String) -> Font:
     if not _fonts.has(id):
-        _fonts[id] = load("res://assets/fonts/" + String(FONTS[id]))
+        _fonts[id] = load(LETTERS % id)
     return _fonts[id]
 
 static func art(id: String) -> Texture2D:

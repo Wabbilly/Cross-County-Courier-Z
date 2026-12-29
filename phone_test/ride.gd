@@ -52,6 +52,8 @@ var stripped := {}             # ... and which materials have been given it
 var said := 0                  # complaints before this scene
 var times := {}                # this scene's loading in ms: build = the game makes it, wait = until a player sees it, after = the longest frame right after that, own = the ride's own work
 var press_to := ""             # the town that the map drives to
+var there := false             # the scene is set up: its car is at its mile, and what belongs to it is on the road
+var ahead: Array = []          # frames of this scene in which the game got a run ready while nothing on the screen moved (scripts/draw_ahead.gd): nobody can see how long those take
 var slow := {}                 # tests: id of a scene -> the ride's own work for it takes so many ms longer
 var plan := {}                 # the first launch check: which start of the app this is (first.gd)
 var title_ms := 0              # when its title was there
@@ -81,6 +83,9 @@ func cut_off(gone: bool) -> void:
 # ---------- one frame
 func _frame(ms: float) -> void:
     if away: return
+    if DrawAhead.unseen():
+        if taking: ahead.append(ms)
+        return
     if not taking:
         settle_worst = maxf(settle_worst, ms)
         return
@@ -208,6 +213,7 @@ func _scene(s: Dictionary) -> void:
     if slow.has(s.id): await get_tree().create_timer(0.0).timeout      # (at the end of a frame, where the ride goes on after it has taken a picture)
     # its own work first: its car and its trip. For the boss it tries the way to him from every depot, which the game never does
     var t0 := Time.get_ticks_usec()
+    if new: there = false
     if new and not s.get("mine", false):
         _put_down()
         if s.has("screen"): _car("FLG")
@@ -233,6 +239,7 @@ func _scene(s: Dictionary) -> void:
     if new and (s.has("road") or s.has("boss")): _there(s)
     if s.has("kit"): _kit(s.kit)
     if is_instance_valid(run): _view(int(s.get("view", 0)))
+    there = true
     times.own += _since(t0)
     if settles and (not await _past() or not await _wait(CFG.SETTLE * minf(1.0, fast * 2.0))): return
     _begin()
@@ -311,6 +318,7 @@ func _strip() -> void:
 
 func _begin() -> void:
     frames = PackedFloat32Array()
+    ahead = []
     spikes = []
     spikes_n = 0
     for k in samples: samples[k] = []
@@ -450,7 +458,7 @@ func _crowd(n: int) -> void:      # zombies all round, near enough to be drawn i
 func _hands(dt: float) -> void:
     if scene.is_empty() or get_tree().paused: return
     _fill()
-    if run.over != "": return
+    if run.over != "" or not there: return      # (until Dec 29 it did not wait for that, and the pack of five bikes was ten)
     if scene.get("play", "") == "touch": return _touch(dt)
     if bot:
         if not bot.hands(dt): run.car_tx = 1.85
@@ -489,6 +497,7 @@ func _parts() -> void:
         _plan(CFG.PARTS_ROAD)
         _road(CFG.PARTS_ROAD)
         _there(CFG.PARTS_ROAD)
+        there = true
         times = {}
         phone.loading = true
         scene = CFG.PARTS_ROAD
@@ -573,6 +582,7 @@ func _long() -> void:
         _plan(scene)
         _road(scene)
         _there(scene)
+        there = true
         times = {}
         _view(0)
         if await _wait(CFG.SETTLE * minf(1.0, fast * 2.0)):
@@ -618,10 +628,13 @@ func _next_start() -> bool:
     var note := {}
     if whole:
         note = {"power": phone.power(), "build": phone.build, "scenes": [], "title": title_ms, "garage": 0.0, "run": 0.0}
+        var still := {}      # what nobody sees, of all scenes together: how many pictures, and the longest
         for r in results:
             note.scenes.append({"id": r.id, "name": r.name, "worst": r.ms_worst, "over": r.over})
+            if r.ahead > 0: still = {"id": "still", "name": "Getting ready, nothing moves", "worst": maxf(still.get("worst", 0.0), r.ahead_worst), "over": still.get("over", 0) + r.ahead}
             if r.id == "garage": note.garage = r.wait_ms
             if r.id == CFG.FIRST[0]: note.run = r.wait_ms
+        if not still.is_empty(): note.scenes.append(still)
     phone.note("# first launch check: %s" % First.next(plan, note))
     if plan.todo.is_empty():
         summed = First.table(plan.done)
@@ -650,7 +663,8 @@ func _sum(id: String, title: String) -> Dictionary:
         "late": 100.0 * late / maxi(1, f.size()), "under_45": 100.0 * low / maxi(1, f.size()), "game": _mean(samples.game), "game_95": _mid(samples.game, 0.95), "draw": _mean(samples.draw), "draw_95": _mid(samples.draw, 0.95),
         "draws": int(_mid(samples.draws)), "draws_most": int(_mid(samples.draws, 1.0)), "tris": int(_mid(samples.tris)), "tris_most": int(_mid(samples.tris, 1.0)),
         "video_mb": phone.video_mb(), "memory_mb": phone.memory_mb(), "load_ms": times.get("build", 0.0), "wait_ms": times.get("wait", 0.0), "after_ms": times.get("after", 0.0), "own_ms": times.get("own", 0.0),
-        "over": f.filter(func(x): return x > CFG.FIRST_MS).size(), "spikes": spikes.duplicate(), "spikes_n": spikes_n}
+        "over": f.filter(func(x): return x > CFG.FIRST_MS).size(), "spikes": spikes.duplicate(), "spikes_n": spikes_n,
+        "ahead": ahead.size(), "ahead_ms": ahead.reduce(func(x, y): return x + y, 0.0), "ahead_worst": _mid(ahead, 1.0)}
 
 # The table, as text to read or paste.
 func _top(what_: String) -> String:
@@ -679,6 +693,7 @@ func table() -> String:
     var d := DrawAhead.at_work      # (scripts/draw_ahead.gd: only when the app opened with the title)
     if d: out += "drawn ahead: %s\n" % ("%d things in %d pictures, which came %d ms later for it in all; %d still to do" % [DrawAhead.told.things, DrawAhead.told.pictures, int(DrawAhead.told.ms), d.first.size() + d.rest.size() + d.soon.size() + d.more.size() + d.simple.size()] if d.C.on else "switched off")
     for k in late: out += "  %s\n" % late[k]
+    for r in results: if r.ahead > 0: out += "got ready for a run while nothing moved in %s: %d pictures, %.0f ms in all, the longest %.0f. Nobody sees those, so they are not in the table\n" % [r.name, r.ahead, r.ahead_ms, r.ahead_worst]
     for r in results:
         for q in r.spikes: out += "long frame in %s: %.0f ms, %s: %s\n" % [r.name, q[0], q[1], q[2]]
         if r.spikes_n > r.spikes.size(): out += "  and %d more over %d ms in %s\n" % [r.spikes_n - r.spikes.size(), int(CFG.SPIKE_MS), r.name]

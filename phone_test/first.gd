@@ -90,7 +90,7 @@ static func close(tree: SceneTree) -> void:
 
 # All the starts side by side: for each scene the longest frame and how many were over CFG.FIRST_MS.
 static func table(done: Array) -> String:
-    var out := "The first minutes after opening the app: the longest frame in ms, and in brackets how many were over %d ms\n%-28s" % [int(CFG.FIRST_MS), ""]
+    var out := "The first minutes after opening the app: the longest frame in ms, and in brackets how many were over %d ms\n(Getting ready, nothing moves: pictures in which nothing on the screen moved, so nobody sees them. In brackets how many there were)\n%-28s" % [int(CFG.FIRST_MS), ""]
     for d in done: out += " %-17s" % ("emptied before" if d.fresh else "opened again")
     out += "\n%-28s" % ""
     for d in done: out += " %-17s" % WAYS[d.way]

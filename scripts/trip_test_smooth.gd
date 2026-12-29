@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of what the chat "smooth-start" fixed or built (batch B14, Dec 28).
-#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _rails  _short  _banks  _quick  _boss  _ahead
+#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _rails  _short  _banks  _quick  _boss  _letters  _ahead
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["bikes", "puffs", "bottle", "shove", "rails", "short", "banks", "quick", "boss", "ahead"]:
+    for check in ["bikes", "puffs", "bottle", "shove", "rails", "short", "banks", "quick", "boss", "letters", "ahead"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -352,6 +352,7 @@ func _boss() -> String:
 
 # ----- everything a first run shows was drawn beforehand (scripts/trip_test_ahead.gd)
 func _ahead() -> String: return await load("res://scripts/trip_test_ahead.gd").new(t).run()
+func _letters() -> String: return await load("res://scripts/trip_test_letters.gd").new(t).run()
 
 func _emitters(at: Node):      # how many there are, or what is wrong with one
     var n := 0

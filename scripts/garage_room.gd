@@ -112,6 +112,8 @@ static func blob(at: Vector3, size: Vector2, dark: float, parent: Node3D) -> Mes
 
 func set_town(town: String) -> void:
     signs[0].text = town.to_upper()
+    RunWarm.spell(signs[0], "ABCDEFGHIJKLMNOPQRSTUVWXYZ.")      # (every town's, so that no garage has to make some when it opens)
+    RunWarm.spell(signs[1])
 
 const LENS := 43.0           # degrees across a phone's width
 

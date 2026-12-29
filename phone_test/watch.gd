@@ -15,6 +15,7 @@ var asked := 0
 var nodes := 0
 var things := 0
 var video := 0.0
+var had := 0                # letters, a second ago at most
 
 func start(m: Node) -> void:
     main = m
@@ -26,6 +27,14 @@ func start(m: Node) -> void:
     video = _video()
 
 func stop() -> void: Sfx.heard = null
+
+# So many letters of all fonts Godot has made. For each new one it sends a whole page to the graphics chip again, up to 2 MB: until Dec 29 that was most of what still stuttered. So a long frame says
+# how many have come since the second before it. (Too much work to look in every frame.)
+static func letters() -> int:
+    var n := 0
+    for f in UI._fonts.values() + [ThemeDB.fallback_font]:
+        for r in f.get_rids(): for i in TextServerManager.get_primary_interface().font_get_size_cache_info(r): n += int(i.glyphs)
+    return n
 
 static func _video() -> float: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1024.0
 

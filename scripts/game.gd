@@ -329,12 +329,14 @@ var CFG := {
         # everything a run shows is drawn once before the first one, on a stage nobody sees (scripts/draw_ahead.gd), and the garage before it opens (draw_garage.gd). on: false = as until Dec 28.
         # at_logo: so many kinds of surface in one picture while the intro's logo stands still, before the title comes. logo: for so many seconds at most, and for so many times
         # as long as the title's own first picture took. (That is no more than what the title's drive got ready there for nothing until then, so the title comes no later: 1.7 s
-        # after an install and 0.2 s after that on Billy's phone, Dec 26.) After that it is one kind in a picture.
-        # most: meshes in one picture. read: ms for reading files in one. late: a picture that took this many times the usual one and so many ms came late because of it: half as many then, and a rest of so many
-        # times what it was late (longest_rest: seconds at most), less of it where less moves. quiet: seconds after a finger was on the screen. new_car: and after changing cars (it rolls in first). measure: every so many pictures one without anything.
+        # after an install and 0.2 s after that on Billy's phone, Dec 26.) After that it is one kind in a picture, and only where nothing moves: still = how far the garage's camera may be from where it
+        # is going, longest_still = ms that a picture of many small things takes there at most, because a finger that comes meanwhile waits for it.
+        # most: meshes in one picture. read: ms for reading files in one. In the title, where the car drives, only the garage gets ready. late: a picture that took this many times the usual one and so
+        # many ms came late because of it. Then it rests for so many times what it was late (longest_rest: seconds at most). quiet: seconds after a finger was on the screen. new_car: and after
+        # changing cars (it rolls in first). measure: every so many pictures one without anything.
         # simple: a mesh as if it stood at so many distances, for the simpler versions of it. wrecks: what else lies on the road, and how many variants of it
         # at_run: somebody who taps through right after installing sets out before it is through: his first run stays covered so many seconds longer at most, with so many things in each picture
-        "draw": {"on": true, "logo": [1.5, 1.0], "at_logo": 8, "at_run": [0.25, 3], "most": 24, "read": 2.0, "late": [1.3, 2.0], "rest": {"title": 4.0, "garage": 2.0, "map": 1.0}, "longest_rest": 0.4, "quiet": 0.5, "new_car": 5.0, "measure": 10, "size": 64, "simple": 10,
+        "draw": {"on": true, "logo": [1.5, 1.3], "at_logo": 8, "at_run": [0.25, 3], "most": 24, "read": 2.0, "still": 0.02, "longest_still": 80.0, "late": [1.3, 2.0], "rest": 4.0, "longest_rest": 0.4, "quiet": 0.8, "new_car": 5.0, "measure": 10, "size": 64, "simple": 10,
             "wrecks": {"dead_car": 4, "car_pile": 1, "bus": 1}},
         "files": ["res://assets/enemies/raider_props.glb", "res://assets/vehicles/roadster.glb"],
         "props": ["pick_gas", "pick_ammo", "pick_paint", "burn_barrel", "fuel_drums", "finish"]},
