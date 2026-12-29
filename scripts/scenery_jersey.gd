@@ -29,7 +29,7 @@ const LOOKS := {
             {"shape": "grass_dry", "n": 90.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 28.0, "tint": NEEDLES},
             {"shape": "grass_dry", "n": 30.0, "x": [9.4, 22.0], "size": [0.45, 0.75], "verge": true, "thick": 34.0, "tint": ["8a8c50", "a07a48"]}],
         "rows": [{"shape": "pinewall", "every": 58.0, "x": 72.0, "x_twin": 80.0, "far": true, "gaps": 0.1, "tint": PITCH}, {"shape": "pinewall", "every": 58.0, "x": 124.0, "shift": 29.0, "far": true, "gaps": 0.1, "tint": PITCH},
-            {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 300.0, "share": 0.42, "verge": true, "tint": ["8a5a40"]}],
+            {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 300.0, "share": 0.42, "verge": true, "tint": ["8a5a40"]}],
         "sets": {      # (a set begins only where the one before ends, so the forest itself is in "base")
             "pitch": {"props": [{"shape": "pitch_pine", "n": 7.0, "x": [17.0, 34.0], "size": [0.45, 0.75], "tint": PITCH}]},
             "scrub_oak": {"props": [{"shape": "sapling", "n": 9.0, "x": [18.0, 48.0], "size": [0.7, 1.05], "tint": SCRUB}, {"shape": "sapling", "n": 14.0, "x": [16.5, 34.0], "size": [0.3, 0.6], "tint": SCRUB}]},
@@ -48,7 +48,7 @@ const LOOKS := {
             {"shape": "marsh_island", "n": 15.0, "x": [25.0, 140.0], "size": [0.6, 1.7], "in_water": true, "sink": 0.1, "no_shade": true, "tint": MARSH},
             {"shape": "osprey", "n": 0.55, "x": [20.0, 60.0], "size": [0.9, 1.2], "in_water": true, "sink": 0.1, "no_shade": true, "tint": ["ffffff"]},
             {"shape": "billboard", "n": 0.5, "x": [18.5, 24.0], "size": [1.0, 1.2], "face": true, "turn": 6, "tint": ["ffffff"], "art": [6, 6, 0, 8]}],
-        "rows": [{"shape": "pole", "every": 40.0, "x": 19.0, "side": 1.0, "same_way": true, "far": true, "stretch": 1200.0, "share": 0.55}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.7, "verge": true, "tint": ["b8a898"]},
+        "rows": [{"shape": "pole", "every": 40.0, "x": 19.0, "side": 1.0, "same_way": true, "far": true, "stretch": 1200.0, "share": 0.55}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.7, "verge": true, "tint": ["b8a898"]},
             {"shape": "wheat_field", "every": 16.0, "x": 16.4, "x_twin": 39.6, "gaps": 0.08, "tint": MARSH}, {"shape": "wheat_field", "every": 16.0, "x": 27.0, "x_twin": 50.0, "shift": 7.0, "gaps": 0.14, "tint": MARSH}, {"shape": "wheat_field", "every": 16.0, "x": 39.0, "x_twin": 62.0, "shift": 3.0, "gaps": 0.2, "tint": MARSH}],
         "sites": [{"shape": "boat", "often": 4.0}, {"shape": "beach_house", "often": 6.0, "lift": -0.4, "tint": BUNGALOW}]},
     "boardwalk": {"name": "Boardwalk", "ground": "a89d80", "shoulder": "9c9484", "soil": ["b2a688", "9a9074", "beb296"], "rock": "a89c80", "rock2": "b4a88e", "kind": [0.88, 0.08, 0.0, 0.04], "patch": 24.0, "river": "4e6a78", "boards": [0, 0, 3, 4, 5, 6, 6],

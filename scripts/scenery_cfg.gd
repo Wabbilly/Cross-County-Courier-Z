@@ -83,7 +83,7 @@ static var DATA := {
     "site_gap": [90.0, 210.0],   # metres between two big things
     "tier_wreckage": 0.45,       # how much more wreckage each danger tier brings
     "relief": 2.2, "white": 2.6, "exposure": 1.0,
-    "off_road": [7.6, 9.3],      # nothing solid beside the road comes closer to its middle than this: flat things (litter), and all others. The asphalt ends at 7.4, the car can use half of the gravel, and a raider's truck squeezes in between (CFG.raiders.squeeze)
+    "off_road": [7.6, 9.8],      # nothing solid beside the road comes closer to its middle than this: flat things (litter), and all others, rails and lamps too. The asphalt ends at 7.4, the car can use half of the gravel, and beside a car in the outer lane a raider's truck needs the rest (CFG.raiders.squeeze)
     "apart": ["dead_car", "tractor_old", "rocks", "boulders", "lava", "bales", "drums", "turbine", "billboard", "billboard_old"],      # these never stand in one another, nor in a big thing. A rail, a fence or a lamp gives way to them
     "buildings": ["houses", "rowhouses", "midrise", "towers", "casino_back"],      # nor do these, and no wall or fence runs through one
     "railway": ["track", "boxcar", "hopper"],      # and this has no gaps
@@ -407,7 +407,7 @@ static var DATA := {
                 {"shape": "rocks", "n": 4.0, "x": [11.0, 50.0], "size": [0.6, 2.0], "sink": 0.12, "tint": ["8a8680", "76726c", "9a948c"]},
                 {"shape": "grass_dry", "n": 90.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 26.0, "tint": ["a8a468", "c0b078"]},
                 {"shape": "boulders", "n": 0.5, "x": [24.0, 60.0], "size": [0.5, 1.1], "tint": ["8a8680", "76726c"]}],
-            "rows": [{"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.55, "verge": true}, {"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.3, "tint": ["4e6248", "566a50"]}],
+            "rows": [{"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.55, "verge": true}, {"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.3, "tint": ["4e6248", "566a50"]}],
             "sets": {
                 "aspens": {"props": [{"shape": "birch", "n": 9.0, "x": [17.0, 80.0], "size": [0.7, 1.2], "clump": [1, 3, 4.0], "tint": ["d0a844", "c09a48", "b0a04c"]}]},
                 "burn": {"props": [{"shape": "snag", "n": 8.0, "x": [16.5, 90.0], "size": [1.0, 2.0], "lean": 0.06, "tint": ["4a4440", "3a3634", "6a6058"]}]},
@@ -424,7 +424,7 @@ static var DATA := {
                 {"shape": "spruce", "n": 9.0, "x": [60.0, 190.0], "size": [0.8, 1.2], "far": true, "tint": ["8c9c98", "a4b0b0"]},
                 {"shape": "rocks", "n": 4.0, "x": [11.0, 50.0], "size": [0.6, 2.0], "sink": 0.2, "tint": ["a8aab0", "888a8e", "c0c4ca"]},
                 {"shape": "snag", "n": 0.8, "x": [17.0, 60.0], "size": [0.8, 1.4], "lean": 0.06, "tint": ["ffffff"]}],
-            "rows": [{"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.45, "verge": true}, {"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.35, "tint": ["8494a0", "78889a"]}],
+            "rows": [{"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.45, "verge": true}, {"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.35, "tint": ["8494a0", "78889a"]}],
             "sets": {
                 "timber": {"props": [{"shape": "spruce", "n": 8.0, "x": [17.0, 70.0], "size": [0.7, 1.2], "tint": ["8c9c98", "a4b0b0"]}]},
                 "rockfall": {"props": [{"shape": "boulders", "n": 1.2, "x": [22.0, 60.0], "size": [0.5, 1.2], "tint": ["a8aab0", "888a8e"]}]}},
@@ -519,7 +519,7 @@ static var DATA := {
                 {"shape": "grass_green", "n": 130.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 28.0, "tint": MEADOW},
                 {"shape": "weeds", "n": 70.0, "x": [9.4, 20.0], "size": [0.7, 1.2], "verge": true, "thick": 34.0, "tint": ["7e8c4c", "949454"]},
                 {"shape": "rocks", "n": 1.2, "x": [11.0, 40.0], "size": [0.5, 1.4], "sink": 0.1, "tint": ["8c8478", "7a7266"]}],
-            "rows": [{"shape": "grove", "every": 58.0, "x": 62.0, "x_twin": 72.0, "far": true, "gaps": 0.1, "tint": LEAF}, {"shape": "grove", "every": 58.0, "x": 118.0, "shift": 29.0, "far": true, "gaps": 0.1, "tint": LEAF}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.68, "verge": true}],
+            "rows": [{"shape": "grove", "every": 58.0, "x": 62.0, "x_twin": 72.0, "far": true, "gaps": 0.1, "tint": LEAF}, {"shape": "grove", "every": 58.0, "x": 118.0, "shift": 29.0, "far": true, "gaps": 0.1, "tint": LEAF}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.68, "verge": true}],
             "sets": {
                 "mixed": {"props": [{"shape": "pine_south", "n": 4.0, "x": [17.0, 70.0], "size": [0.6, 0.9], "tint": PINES}]},
                 "clearing": {"props": [{"shape": "grass_green", "n": 22.0, "x": [16.0, 50.0], "size": [1.1, 1.8], "tint": MEADOW}, {"shape": "bales", "n": 1.2, "x": [18.0, 50.0], "size": [0.9, 1.1], "tint": ["ffffff"]}], "sites": [{"shape": "barn", "often": 1.5, "x": [2.0, 14.0], "tint": ["c0a890", "ffffff"]}, {"shape": "farmhouse", "often": 1.5}]},
@@ -536,7 +536,7 @@ static var DATA := {
                 {"shape": "spruce", "n": 3.0, "x": [18.0, 110.0], "size": [0.6, 1.0], "tint": FIR},
                 {"shape": "weeds", "n": 100.0, "x": [9.4, 20.0], "size": [0.7, 1.2], "verge": true, "thick": 34.0, "tint": ["74864a", "889050"]},
                 {"shape": "rocks", "n": 3.0, "x": [11.0, 40.0], "size": [0.5, 1.7], "sink": 0.1, "tint": ["847c70", "726a60"]}],
-            "rows": [{"shape": "grove", "every": 58.0, "x": 62.0, "x_twin": 72.0, "far": true, "gaps": 0.05, "tint": LEAF}, {"shape": "grove", "every": 58.0, "x": 120.0, "shift": 29.0, "far": true, "gaps": 0.05, "tint": LEAF}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.4, "verge": true}],
+            "rows": [{"shape": "grove", "every": 58.0, "x": 62.0, "x_twin": 72.0, "far": true, "gaps": 0.05, "tint": LEAF}, {"shape": "grove", "every": 58.0, "x": 120.0, "shift": 29.0, "far": true, "gaps": 0.05, "tint": LEAF}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.4, "verge": true}],
             "sets": {
                 "hollow": {"sites": [{"shape": "shack", "often": 2.0}, {"shape": "church", "often": 1.2}, {"shape": "trailer_home", "often": 1.2, "turn": 20}]},
                 "coal": {"sites": [{"shape": "headframe", "often": 2.0, "x": [4.0, 18.0]}, {"shape": "coal", "often": 2.5, "x": [4.0, 18.0]}], "rows": [{"shape": "track", "every": 20.0, "x": 50.0, "side": 1.0, "far": true}]},
@@ -591,7 +591,7 @@ static var DATA := {
                 {"shape": "reeds", "n": 18.0, "x": [15.0, 70.0], "size": [0.6, 1.0], "thick": 50.0, "in_water": true, "tint": ["8c9450", "a09c5c", "7c8848"]},
                 {"shape": "palmetto", "n": 12.0, "x": [11.0, 40.0], "size": [0.7, 1.3], "thick": 40.0, "tint": ["6e8846", "7c904e"]},
                 {"shape": "weeds", "n": 110.0, "x": [9.2, 20.0], "size": [0.7, 1.3], "verge": true, "thick": 30.0, "tint": ["74884a", "8a9452"]}],
-            "rows": [{"shape": "pole", "every": 40.0, "x": 19.0, "side": 1.0, "same_way": true, "far": true, "stretch": 1200.0, "share": 0.45, "lean": 0.06}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.5, "verge": true}],
+            "rows": [{"shape": "pole", "every": 40.0, "x": 19.0, "side": 1.0, "same_way": true, "far": true, "stretch": 1200.0, "share": 0.45, "lean": 0.06}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.5, "verge": true}],
             "sets": {
                 "cypress": {"props": [{"shape": "cypress", "n": 7.0, "x": [19.0, 80.0], "size": [0.7, 1.1], "in_water": true, "tint": ["74824c", "687844"]}]},
                 "cane": {"rows": [{"shape": "corn", "every": 16.0, "x": 21.0, "x_twin": 43.0, "tint": ["8a9c4c", "7c9044"]}, {"shape": "corn", "every": 16.0, "x": 28.5, "x_twin": 50.0, "tint": ["8a9c4c", "7c9044"]}], "sites": [{"shape": "farmhouse", "often": 1.5}]},
@@ -610,7 +610,7 @@ static var DATA := {
                 {"shape": "weeds", "n": 100.0, "x": [9.2, 20.0], "size": [0.7, 1.3], "verge": true, "thick": 30.0, "tint": ["8a8c58", "a09468"]},
                 {"shape": "reeds", "n": 8.0, "x": [16.0, 70.0], "size": [0.6, 1.0], "thick": 60.0, "in_water": true, "tint": ["a8a45c", "949a54"]},
                 {"shape": "oak", "n": 0.9, "x": [26.0, 110.0], "size": [0.6, 0.9], "clump": [1, 3, 6.0], "tint": ["6c7848", "788050"]}],
-            "rows": [{"shape": "pylon", "every": 90.0, "x": 70.0, "side": -1.0, "same_way": true, "far": true}, {"shape": "chainfence", "every": 8.0, "x": 17.0, "x_twin": 40.0, "stretch": 320.0, "share": 0.4}, {"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "stretch": 700.0, "share": 0.5}],
+            "rows": [{"shape": "pylon", "every": 90.0, "x": 70.0, "side": -1.0, "same_way": true, "far": true}, {"shape": "chainfence", "every": 8.0, "x": 17.0, "x_twin": 40.0, "stretch": 320.0, "share": 0.4}, {"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "stretch": 700.0, "share": 0.5}],
             "sets": {
                 "refinery": {"sites": [{"shape": "refinery", "often": 5.0, "x": [2.0, 10.0], "clear": 0.0, "tint": ["ffffff", "e0d4c0"]}]},
                 "tank_farm": {"sites": [{"shape": "oil_tanks", "often": 4.0}, {"shape": "warehouse", "often": 1.0}]},
@@ -628,7 +628,7 @@ static var DATA := {
                 {"shape": "palmetto", "n": 34.0, "x": [11.0, 60.0], "size": [0.7, 1.4], "thick": 60.0, "tint": ["84985a", "74904c"]},
                 {"shape": "grass_green", "n": 160.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 28.0, "tint": ["9cac58", "aeae68", "88a04e"]},
                 {"shape": "reeds", "n": 8.0, "x": [18.0, 80.0], "size": [0.6, 1.0], "thick": 60.0, "in_water": true, "tint": ["949a54", "a8a45c"]}],
-            "rows": [{"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.35, "tint": PINES}, {"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "stretch": 900.0, "share": 0.65}],
+            "rows": [{"shape": "pinewall", "every": 58.0, "x": 130.0, "far": true, "gaps": 0.35, "tint": PINES}, {"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "stretch": 900.0, "share": 0.65}],
             "sets": {
                 "palms": {"rows": [{"shape": "palm", "every": 14.0, "x": 17.6, "x_twin": 40.5, "gaps": 0.15, "lean": 0.08, "tint": ["8a9c52", "7c9048"]}], "sites": [{"shape": "motel", "often": 2.0}, {"shape": "stripmall", "often": 1.0}]},
                 "flatwoods": {"props": [{"shape": "pine_south", "n": 10.0, "x": [17.0, 70.0], "size": [0.6, 0.95], "tint": PINES}]},
@@ -649,7 +649,7 @@ static var DATA := {
                 {"shape": "sapling", "n": 5.0, "x": [16.5, 30.0], "size": [0.4, 0.8], "tint": AUTUMN},
                 {"shape": "grass_dry", "n": 110.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 28.0, "tint": ["b8a868", "a8a060"]},
                 {"shape": "rocks", "n": 2.6, "x": [11.0, 40.0], "size": [0.5, 1.7], "sink": 0.15, "tint": ["8a8886", "787674"]}],
-            "rows": [{"shape": "grove", "every": 58.0, "x": 64.0, "x_twin": 74.0, "far": true, "gaps": 0.12, "tint": ["a07c48", "8c8048", "a86a40"]}, {"shape": "pinewall", "every": 58.0, "x": 120.0, "shift": 29.0, "far": true, "gaps": 0.1, "tint": ["566a50", "5e6e50"]}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.6, "verge": true}],
+            "rows": [{"shape": "grove", "every": 58.0, "x": 64.0, "x_twin": 74.0, "far": true, "gaps": 0.12, "tint": ["a07c48", "8c8048", "a86a40"]}, {"shape": "pinewall", "every": 58.0, "x": 120.0, "shift": 29.0, "far": true, "gaps": 0.1, "tint": ["566a50", "5e6e50"]}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.6, "verge": true}],
             "sets": {
                 "spruce": {"props": [{"shape": "spruce", "n": 9.0, "x": [17.0, 70.0], "size": [0.6, 1.0], "tint": FIR}]},
                 "village": {"sites": [{"shape": "church", "often": 2.0}, {"shape": "farmhouse", "often": 2.0}, {"shape": "barn", "often": 1.5, "x": [2.0, 14.0]}], "props": [{"shape": "grass_green", "n": 20.0, "x": [16.0, 50.0], "size": [1.0, 1.6], "tint": MEADOW}]},
@@ -685,7 +685,7 @@ static var DATA := {
                 {"shape": "weeds", "n": 150.0, "x": [9.2, 20.0], "size": [0.8, 1.4], "verge": true, "thick": 30.0, "tint": ["6a8448", "5e7a42", "7c8c50"]},
                 {"shape": "sapling", "n": 4.0, "x": [16.5, 30.0], "size": [0.35, 0.7], "tint": ["6a8046", "7a8a4c"]},
                 {"shape": "rocks", "n": 1.6, "x": [11.0, 40.0], "size": [0.5, 1.6], "sink": 0.15, "tint": ["66685e", "565850"]}],
-            "rows": [{"shape": "pinewall", "every": 58.0, "x": 64.0, "x_twin": 74.0, "far": true, "gaps": 0.05, "tint": ["4c6248", "54684e"]}, {"shape": "pinewall", "every": 58.0, "x": 116.0, "shift": 29.0, "far": true, "gaps": 0.05, "tint": ["4c6248", "54684e"]}, {"shape": "guardrail", "every": 8.0, "x": 9.75, "stretch": 260.0, "share": 0.6, "verge": true}],
+            "rows": [{"shape": "pinewall", "every": 58.0, "x": 64.0, "x_twin": 74.0, "far": true, "gaps": 0.05, "tint": ["4c6248", "54684e"]}, {"shape": "pinewall", "every": 58.0, "x": 116.0, "shift": 29.0, "far": true, "gaps": 0.05, "tint": ["4c6248", "54684e"]}, {"shape": "guardrail", "every": 8.0, "x": 10.25, "stretch": 260.0, "share": 0.6, "verge": true}],
             "sets": {
                 "old_growth": {"props": [{"shape": "fir", "n": 8.0, "x": [17.0, 60.0], "size": [1.4, 2.0], "tint": ["4a5e44", "52684a"]}]},
                 "clearcut": {"props": [{"shape": "snag", "n": 4.0, "x": [16.5, 70.0], "size": [0.3, 0.6], "lean": 0.1, "tint": ["ffffff"]}], "sites": [{"shape": "logs", "often": 4.0, "x": [1.0, 10.0]}]},
@@ -776,7 +776,7 @@ static var DATA := {
                 {"shape": "weeds", "n": 70.0, "x": [9.4, 20.0], "size": [0.7, 1.2], "verge": true, "thick": 30.0, "tint": ["84904e", "949454"]},
                 {"shape": "grass_green", "n": 90.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 28.0, "tint": MEADOW},
                 {"shape": "dead_car", "n": 1.0, "x": [10.8, 15.0], "size": [0.97, 1.05], "turn": 40, "sink": 0.02, "tint": CARS}],
-            "rows": [{"shape": "houses", "every": 21.0, "x": 32.0, "x_twin": 49.0, "stretch": 360.0, "share": 0.45, "gaps": 0.12, "far": true, "tint": ["ffffff", "e8e0d4", "d8dcd8", "e0d0c0"]}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 300.0, "share": 0.52, "tint": ["ffffff", "e4dccc"]}, {"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "stretch": 900.0, "share": 0.35},
+            "rows": [{"shape": "houses", "every": 21.0, "x": 32.0, "x_twin": 49.0, "stretch": 360.0, "share": 0.45, "gaps": 0.12, "far": true, "tint": ["ffffff", "e8e0d4", "d8dcd8", "e0d0c0"]}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 300.0, "share": 0.52, "tint": ["ffffff", "e4dccc"]}, {"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "stretch": 900.0, "share": 0.35},
                 {"shape": "grove", "every": 58.0, "x": 150.0, "far": true, "gaps": 0.3, "tint": LEAF}],
             "sets": {
                 "shops": {"sites": [{"shape": "stripmall", "often": 4.0}, {"shape": "gas_old", "often": 1.0}, {"shape": "diner", "often": 1.0}]},
@@ -795,7 +795,7 @@ static var DATA := {
                 {"shape": "drums", "n": 1.0, "x": [10.5, 20.0], "size": [0.9, 1.1], "tint": ["ffffff"]},
                 {"shape": "weeds", "n": 60.0, "x": [9.2, 20.0], "size": [0.6, 1.1], "verge": true, "thick": 26.0, "tint": ["8a8c58", "a09468"]},
                 {"shape": "litter", "n": 8.0, "x": [7.9, 16.0], "size": [0.8, 1.3], "verge": true, "tint": ["ffffff", "d8d0c0"]}],
-            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "barrier", "every": 4.0, "x": 9.7, "stretch": 130.0, "share": 0.55, "verge": true}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 260.0, "share": 0.65, "tint": ["ffffff", "d8ccb8"]},
+            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "barrier", "every": 4.0, "x": 10.2, "stretch": 130.0, "share": 0.55, "verge": true}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 260.0, "share": 0.65, "tint": ["ffffff", "d8ccb8"]},
                 {"shape": "rowhouses", "every": 31.0, "x": 24.0, "x_twin": 42.0, "stretch": 300.0, "share": 0.5, "far": true, "gaps": 0.1}],
             "sets": {
                 "blocks": {"sites": [{"shape": "midrise", "often": 5.0, "x": [2.0, 8.0], "clear": 2.0, "tint": ["ffffff", "e0d8cc"]}]},
@@ -814,7 +814,7 @@ static var DATA := {
                 {"shape": "dead_car", "n": 1.8, "x": [10.8, 16.0], "size": [0.97, 1.05], "turn": 60, "sink": 0.02, "tint": CARS + BURNT},
                 {"shape": "grass_dry", "n": 60.0, "x": [9.2, 20.0], "size": [0.6, 1.0], "verge": true, "thick": 26.0, "tint": STRAW},
                 {"shape": "litter", "n": 6.0, "x": [7.9, 16.0], "size": [0.8, 1.3], "verge": true, "tint": ["ffffff", "d8d0c0"]}],
-            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "palm_fan", "every": 17.0, "x": 20.6, "x_twin": 41.0, "stretch": 340.0, "share": 0.5, "gaps": 0.15, "lean": 0.03, "tint": ["7c8c4c", "8a9454"]}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 280.0, "share": 0.5, "tint": ["f4e0c4", "e8d4b4"]}],
+            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "palm_fan", "every": 17.0, "x": 20.6, "x_twin": 41.0, "stretch": 340.0, "share": 0.5, "gaps": 0.15, "lean": 0.03, "tint": ["7c8c4c", "8a9454"]}, {"shape": "soundwall", "every": 12.0, "x": 18.4, "x_twin": 40.4, "stretch": 280.0, "share": 0.5, "tint": ["f4e0c4", "e8d4b4"]}],
             "sets": {
                 "shops": {"sites": [{"shape": "stripmall", "often": 4.0, "clear": 3.0}, {"shape": "motel", "often": 1.5}, {"shape": "diner", "often": 1.0}]},
                 "offices": {"sites": [{"shape": "midrise", "often": 5.0, "x": [2.0, 12.0], "clear": 3.0, "tint": ["fff4e4", "e8dcc8"]}]},
@@ -832,7 +832,7 @@ static var DATA := {
                 {"shape": "dead_car", "n": 1.8, "x": [10.8, 16.0], "size": [0.97, 1.05], "turn": 60, "sink": 0.02, "tint": CARS + BURNT},
                 {"shape": "billboard", "n": 0.7, "x": [18.5, 24.0], "size": [1.0, 1.25], "face": true, "turn": 6, "tint": ["ffffff"], "art": [6, 6, 0, 8]},
                 {"shape": "litter", "n": 6.0, "x": [7.9, 16.0], "size": [0.8, 1.3], "verge": true, "tint": ["ffffff", "d8d0c0"]}],
-            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.4, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "palm_fan", "every": 13.0, "x": 18.2, "x_twin": 40.6, "gaps": 0.2, "lean": 0.03, "tint": ["7c8c4c", "8a9454"]}],
+            "rows": [{"shape": "lamp", "every": 46.0, "x": 10.9, "side": 1.0, "lean": 0.03, "gaps": 0.15}, {"shape": "palm_fan", "every": 13.0, "x": 18.2, "x_twin": 40.6, "gaps": 0.2, "lean": 0.03, "tint": ["7c8c4c", "8a9454"]}],
             "sets": {
                 "casinos": {"sites": [{"shape": "casino", "often": 6.0, "x": [2.0, 10.0], "clear": 2.0}]},
                 "motels": {"sites": [{"shape": "motel", "often": 4.0}, {"shape": "stripmall", "often": 2.0}, {"shape": "diner", "often": 1.0}]}},

@@ -393,7 +393,7 @@ var CFG := {
         # the driver is dead: seconds until it crashes, how hard it veers, how fast it slows, the chance it veers away from the car, what it costs if it hits you, and how the camera makes room to watch (aside at most, back)
         "loose": {"secs": [0.9, 1.5], "swerve": 6.5, "slows": 4.0, "away": 0.6, "off_road": 1.4, "knock": 3.0, "camera": [2.6, 6.0]},
         # beside the road stand rails, lamps and wrecks: it looks so many seconds ahead and moves in, to so many metres clear of the car. half = half its width, a bike and everything else
-        "squeeze": {"ahead": 1.0, "gap": 0.35, "half": [0.45, 1.1]},
+        "squeeze": {"ahead": 1.0, "gap": 0.9, "half": [0.45, 1.1]},
         # how people fall (metres a second aside, up, along), how long the camera stays on it, and what running one over does to the car
         "fall": {"shot": [0.8, 1.8, 2.6], "ram": [4.2, 4.6, 3.0], "thrown": [2.6, 4.4, 8.0], "over": [5.4, 7.0], "look": 1.1, "bump": 1.3, "shake": 0.22, "slow": 0.985},
         "tier": {"often": [1.0, 1.25, 1.5, 1.8], "tough": [1.0, 1.15, 1.3, 1.5], "bounty": [1.0, 1.3, 1.7, 2.2]},
