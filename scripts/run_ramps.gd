@@ -22,6 +22,9 @@ const ROAD_HALF := 7.4
 var run: Node
 var C: Dictionary = Game.CFG.ramps
 var list := []
+var asked_often := false       # the scenery is building (remember): then takes() only looks at the ramps round the place
+var near_by := []
+var near_at := INF
 var mpm := 15.0
 var road: Node3D
 var queue := []                  # ramps still to be built, nearest first
@@ -157,16 +160,30 @@ func next_off(m: float, depot := false) -> Dictionary:
 # Is this spot beside the road needed by a ramp? (posts, trees, wrecks and guardrails keep out; "room" = how much more space they want)
 func takes(m: float, x: float, room := 4.0) -> bool:
     if x < 0.0: return false
-    for r in list:
+    var these := _round(m) if asked_often else list
+    if these.is_empty(): return false
+    for r in these:
         if m < float(r.from) - 8.0 or m > float(r.to) + 12.0: continue
         var e := edges(r, clampf(m, float(r.from), float(r.to)))
         var bank := absf(height(r, m)) * float(C.bank) + float(C.gravel)
         if e.x < ROAD_HALF + 1.5 and x > ROAD_HALF - 1.0 and x < ROAD_HALF + 3.0: return true      # nothing stands in the mouth of it
         if x > e.x - bank - room and x < e.y + bank + room: return true
     var plot := RunDepot.plot()      # and the yard the ramp leads to
-    for r in list:
+    for r in these:
         if r.kind == "off" and r.depot and m > float(r.at) + plot.position.y - 14.0 and m < float(r.at) + plot.end.y + 14.0 and x > plot.position.x - 16.0 - room and x < plot.end.x + 12.0 + room: return true
     return false
+
+# The ramps within 60 m of a place, with all they take up. The scenery asks takes() for every post of a fence while it builds, mostly where there is none.
+func _round(m: float) -> Array:
+    if absf(m - near_at) > 60.0:
+        near_at = m
+        var plot := RunDepot.plot()
+        near_by = list.filter(func(r): return m > float(r.from) - 68.0 and m < float(r.to) + 72.0 or m > float(r.at) + plot.position.y - 74.0 and m < float(r.at) + plot.end.y + 74.0)
+    return near_by
+
+func remember(on: bool) -> void:      # (only as long as it builds: run_boss.gd moves the road later)
+    asked_often = on
+    near_at = INF
 
 # Where the ground has to open for a ramp that goes down, for the strip of land from metre a to metre b: from x to x (Vector2.ZERO = nowhere).
 func cut(a: float, b: float) -> Vector2:

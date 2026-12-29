@@ -52,6 +52,9 @@ var damp := 0.0                # how wet the road is here without rain
 var _wet := -1.0
 var _ctx_d := -1e9
 var _ctx := {}
+var _known: Variant = null     # while the scenery builds: what _at() has worked out, by metre (remember)
+var _by := {}                  # and what of the ramps, banks and levelled places is near (_things), round this metre
+var _by_at := INF
 var _looks := {}
 
 static var _pics := {}
@@ -215,23 +218,28 @@ func _land(look: String) -> Dictionary: return S.looks[look].get("land", {})
 # ---------- what one slice of it is like
 func _at(d: float) -> Dictionary:
     if absf(d - _ctx_d) < 0.001: return _ctx
+    if _known != null and _known.has(d):
+        _ctx_d = d
+        _ctx = _known[d]
+        return _ctx
     var m: Array = sc.mix_at(d / sc.metres_per_mile)
     var a := _land(m[0])
     var b := _land(m[1])
     var t := float(m[2])
     var c := {"m": m, "amp": lerpf(float(a.get("roll", [0, 1])[0]), float(b.get("roll", [0, 1])[0]), t), "wave": float((a if t < 0.5 else b).get("roll", [0, 90])[1]), "low": lerpf(_low(a), _low(b), t),
         "twin": lerpf(float(a.get("twin", 0.0)), float(b.get("twin", 0.0)), t), "right": FLAT, "left": FLAT, "walls": [], "pads": [], "river": 0.0, "water": -INF, "sea": 0.0}
-    for r in run.ramps.list:      # level ground round the ramps
+    var near := _things(d)
+    for r in near.ramps:      # level ground round the ramps
         var k := minf(smoothstep(float(r.from) - 60.0, float(r.from) - 5.0, d), 1.0 - smoothstep(float(r.to) + 5.0, float(r.to) + 60.0, d))
         if k <= 0.0: continue
         var e: Vector2 = run.ramps.edges(r, clampf(d, float(r.from), float(r.to)))
         c.right = maxf(float(c.right), lerpf(FLAT, maxf(e.y, 12.0) + 24.0, k))
     c.left = lerpf(FLAT, TWIN_OUT, smoothstep(0.0, 0.3, float(c.twin)))
-    c.over = over.filter(func(o): return absf(d - float(o.at)) < 34.0)
-    for w in walls:
+    c.over = near.over.filter(func(o): return absf(d - float(o.at)) < 34.0)
+    for w in near.walls:
         var k := minf(smoothstep(float(w.from), float(w.from) + 34.0, d), 1.0 - smoothstep(float(w.to) - 34.0, float(w.to), d))
         if k > 0.0: c.walls.append([w, k])
-    for p in pads:
+    for p in near.pads:
         if absf(d - float(p.d)) < float(p.rd) + 16.0: c.pads.append(p)
     for r in rivers:
         var off := absf(d - float(r.at)) - float(r.half)
@@ -256,7 +264,25 @@ func _at(d: float) -> Dictionary:
     c.river = clampf((float(c.river) - 0.12) / 0.88, 0.0, 1.0)      # the bank begins to drop only where there is deck over it
     _ctx_d = d
     _ctx = c
+    if _known != null: _known[d] = c
     return c
+
+# The scenery asks about the same metres again and again while it builds: a fence, its neighbour, the wires over both. Then each is worked out once. Only
+# for as long as it builds: afterwards the road may change (run_boss.gd moves it).
+func remember(on: bool) -> void:
+    _known = {} if on else null
+    _by_at = INF
+
+# What _at() has to look through. While the scenery builds, only what reaches the 60 m round the place: a long road has a hundred levelled places.
+func _things(d: float) -> Dictionary:
+    if _known == null: return {"ramps": run.ramps.list, "over": over, "walls": walls, "pads": pads}
+    if absf(d - _by_at) > 60.0:
+        _by_at = d
+        _by = {"ramps": run.ramps.list.filter(func(r): return d > float(r.from) - 120.0 and d < float(r.to) + 120.0),
+            "over": over.filter(func(o): return absf(d - float(o.at)) < 94.0),
+            "walls": walls.filter(func(w): return d > float(w.from) - 60.0 and d < float(w.to) + 60.0),
+            "pads": pads.filter(func(p): return absf(d - float(p.d)) < float(p.rd) + 76.0)}
+    return _by
 
 func _high(x: float, d: float, c: Dictionary) -> float:      # the bare ground, under any water
     var ax := absf(x)
@@ -386,6 +412,10 @@ func wet(x: float, d: float) -> bool:      # open water here
 
 func bridge(d: float) -> bool:      # no ground right beside the road
     return float(_at(d).river) > 0.0
+
+func decks(from: float, to: float) -> bool:      # is there a bridge anywhere near these metres? (up to 12 m before and after them)
+    if raised.any(func(r): return to > float(r.from) - 50.0 and from < float(r.to) + 50.0): return true
+    return rivers.any(func(r): return absf((from + to) / 2.0 - float(r.at)) < float(r.half) + (to - from) / 2.0 + 40.0)
 
 # ---------- the colours of a look, worked out once
 func _colors(look: String) -> Dictionary:

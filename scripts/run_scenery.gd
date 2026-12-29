@@ -39,6 +39,8 @@ var pools := {}                 # model -> {mm, node, until, top, cap, live_to, 
 var spots := []                 # the sites and landmarks of the trip, in driving order: {d, x, side, shape, ...}
 var spot_next := 0
 var big := []                   # the big single things that can reach into the row that is being laid
+var near_spots := []            # those round the place where it builds, and where that was (_near)
+var near_at := INF
 var parked := []                # what lies about on the last stretch and must not stand in one another: wrecked cars, rocks, billboards (_apart). Each as _mark() makes it
 var strung := []                # and what stands there in a row, a fence, a wall, lamps, poles: none of those lies in it
 var houses := []                # and its buildings, the same way: no tree grows in one, and none stands in another (S.buildings)
@@ -443,6 +445,8 @@ func _spot(c: Dictionary, d: float, side: float, sure := false, called := "") ->
     var clear: float = long + float(c.get("clear", 6.0))
     if land.busy(d - long, d + long) and not bool(c.get("on_water", false)): return false
     for q in spots:
+        var apart := absf(float(q.d) - d)
+        if apart >= clear + float(q.long) and apart >= long + RunLand.BANK: continue
         if called != "" and q.name == called: continue      # parts of one landmark may touch
         if (q.across and across) or signf(float(q.x)) == signf(x) or across or q.across:
             if q.across and not across and absf(mid) + deep > float(S.overpass_out[0]) and absf(float(q.d) - d) < long + RunLand.BANK: return false      # not on the bank of a road that crosses, however far out
@@ -547,7 +551,7 @@ func _in_big(here: PackedVector2Array) -> bool:      # does it reach into one of
     return big.any(func(q): return not Geometry2D.intersect_polygons(q.out, here).is_empty())
 
 func _under(x: float, d: float) -> bool:      # is this place under a road that crosses, or what else goes over ours
-    return spots.any(func(q): return bool(q.across) and absf(float(q.d) - d) < minf(float(q.long), 9.0) and absf(x) < float(q.deep) + 2.0)
+    return _near(d).any(func(q): return bool(q.across) and absf(float(q.d) - d) < minf(float(q.long), 9.0) and absf(x) < float(q.deep) + 2.0)
 
 func _in_house(x: float, d: float) -> bool:      # is this place inside a building
     var at := Vector2(x, d)
@@ -559,8 +563,15 @@ func _bounds(id: String) -> Array:
     var b := mesh(id).get_aabb()
     return [b.position, b.end]
 
+# The big single things round a metre of the road (90 m, or as far as they reach and 60 m), so that not all of the road's are gone through for every bush.
+func _near(d: float) -> Array:
+    if absf(d - near_at) > 60.0:
+        near_at = d
+        near_spots = spots.filter(func(q): return absf(float(q.d) - d) < maxf(float(q.long) + 60.0, 90.0) + 60.0)
+    return near_spots
+
 func _clear(x: float, d: float, room: float) -> bool:      # no big thing stands here
-    for q in spots:
+    for q in _near(d):
         if absf(float(q.d) - d) > 90.0: continue
         if bool(q.across): continue
         if absf(float(q.d) - d) < float(q.long) - 2.0 + room and absf(float(q.mid) - x) < float(q.deep) + 2.0 + room: return false
@@ -985,7 +996,7 @@ func _build_cell(li: int, d: float) -> void:
     var row := float(S.row)
     var m := mix_at((d + row / 2.0) / metres_per_mile)
     var s := set_at(d)
-    big = spots.filter(func(q): return not q.out.is_empty() and absf(float(q.d) - d) < float(q.long) + 60.0)
+    big = _near(d).filter(func(q): return not q.out.is_empty() and absf(float(q.d) - d) < float(q.long) + 60.0)
     var rough := 1.0 + (float(Game.danger_tier(run.run, maxf(0.0, d) / metres_per_mile)) - 1.0) * float(S.tier_wreckage)
     for which in range(2):      # 0 = the look being left, 1 = the look being entered
         var part := 1.0 - float(m[2]) if which == 0 else float(m[2])
@@ -1007,7 +1018,7 @@ func _build_cell(li: int, d: float) -> void:
             var off := float(p.get("shift", 0.0))
             for k in range(int(ceil((d - off) / every)), int(ceil((d + row - off) / every))): _row(p, k, look, part, which == 1)
     if li == 2:
-        _bridge_row(d, d + row)
+        if land.decks(d, d + row): _bridge_row(d, d + row)
         while spot_next < spots.size() and float(spots[spot_next].d) < d + row:
             var q: Dictionary = spots[spot_next]
             spot_next += 1
@@ -1015,11 +1026,18 @@ func _build_cell(li: int, d: float) -> void:
             var y: float = 0.0 if q.across else _seat(pools[q.shape], stand, float(q.x), float(q.d))
             _put(q.shape, Transform3D(stand, Vector3(float(q.x), y + float(q.lift), -float(q.d))), Color(q.tint), 1 + rng.randi() % int(pools[q.shape].variants), maxi(0, int(q.art)), float(q.d) + float(q.long), not q.across)
 
+# While it builds, the same few places are asked about hundreds of times: is there a ramp, how high is the land, what stands near. Each is worked out once then.
+func _remember(on: bool) -> void:
+    near_at = INF
+    land.remember(on)
+    run.ramps.remember(on)
+
 # ---------- every frame
 func tick(dt: float) -> void:
     var car := float(run.prog) * metres_per_mile      # how far down the road the car is, metres
     var behind := float(S.see_behind)
     var row := float(S.row)
+    _remember(true)
     land.tick(car)
     near.position.z = car
     for li in range(layers.size() - 1, -1, -1):      # (the furthest first: houses stand before the trees between them)
@@ -1028,6 +1046,7 @@ func tick(dt: float) -> void:
         while float(layer.to) < car + float(layer.ahead) + row * li / 4.0:      # (each layer at a frame of its own, and the land at another: no frame has to do it all)
             _build_cell(li, float(layer.to))
             layer.to = float(layer.to) + row
+    _remember(false)
     for list in [parked, strung, houses]: while not list.is_empty() and float(list[0][0]) < car - 60.0: list.pop_front()
     var gone := car - float(S.keep_behind)
     for shape in pools:      # a shape with nothing left in view is not drawn at all
@@ -1059,7 +1078,10 @@ func tick(dt: float) -> void:
 # Start again from where the car is now (the start of a run, or a test that jumps down the road).
 func jump() -> void:
     var car := float(run.prog) * metres_per_mile
-    if not planned: _plan()
+    if not planned:
+        run.ramps.remember(true)
+        _plan()
+        run.ramps.remember(false)
     run.bend.tick(car)
     land.jump()
     for p in pools.values() + [shade]:
