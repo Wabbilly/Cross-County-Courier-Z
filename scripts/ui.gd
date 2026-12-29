@@ -294,12 +294,14 @@ static func switch(sign_: String, name_: String, on: bool, act: Callable, words 
     b.draw.connect(func():
         var y := b.size.y / 2.0
         icon(b, sign_, Vector2(14, y - 10), 20, INK if on else MUT)
-        if words: b.draw_string(font("bold"), Vector2(46, y + 7), name_, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 116.0, 19, INK if on else MUT)
+        if words: b.draw_string(font("bold"), Vector2(46, y + 7), name_, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 116.0, switch_letters(name_, b.size.x), INK if on else MUT)
         var r := Rect2(b.size.x - 62.0, y - 12.0, 48, 24)
         b.draw_style_box(box(MARK if on else Color("0d0e0f"), 12, 0, LINE), r)
         b.draw_circle(Vector2(r.end.x - 12.0 if on else r.position.x + 12.0, y), 9.0, INK if on else MUT, true, -1.0, true))
     b.pressed.connect(act)
     return b
+
+static func switch_letters(name_: String, wide: float) -> int: return fit_size(name_, wide - 116.0, 19, 14, "bold")      # as large as the whole word fits beside the knob
 
 static func bar(value: float, color: Color, height: int = 8) -> ProgressBar:
     var p := ProgressBar.new()

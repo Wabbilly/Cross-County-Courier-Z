@@ -66,6 +66,11 @@ func _look(phone: String, store: String, place: String) -> String:
 
 func _links(sheet: Control) -> String:
     var found := []
+    for b in t._all_buttons(sheet, []):      # the word on a switch: all of it
+        var says: String = b.accessibility_name
+        if not (says.ends_with(": on") or says.ends_with(": off")): continue
+        says = says.get_slice(": ", 0)
+        if UI.text_width(says, UI.switch_letters(says, b.size.x), "bold") > b.size.x - 116.0: return "the word \"%s\" is cut off on its switch" % says
     for says in PAGES:
         var b: Array = t._all_buttons(sheet, []).filter(func(x): return x.text == says)
         if b.size() != 1: return "%d buttons \"%s\"" % [b.size(), says]
