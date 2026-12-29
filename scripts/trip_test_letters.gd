@@ -63,6 +63,10 @@ func run() -> String:
     run.prog = float(run.ramps.list.filter(func(r): return r.kind == "off" and r.depot)[-1].from) / run.ramps.mpm - 3.0
     for part in [run.scenery, run.signs, run.ramps, run.depots, run.exits]: part.jump()
     await t._frames(20)
+    run._swap_seat()      # the word under the gunner's sight
+    for i in range(90): if not run.shots.sight.visible: await t._frames(1)
+    run.cool = 0.5
+    await t._frames(5)
     var after := _count()
     for id in after: if after[id] != before.get(id, [1, 0]): return "letters of \"%s\" were made while the game ran: %s, before %s (sizes, letters)" % [id, after[id], before.get(id, [1, 0])]
     var error := late()
@@ -95,7 +99,7 @@ static func late() -> String:
                 if f.get_glyph_texture_idx(i, at, n) > 0: return "a letter had to be made for \"%s\" while the game ran: %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
     var l := RunPickups.word("X")      # only the words over the pickups are in Godot's own lettering. (And every label goes through it for a moment when it is put on a page, 16 large, but is never drawn so)
     for size in (ThemeDB.fallback_font as FontFile).get_size_cache_list(0):
-        if not size.x in [l.font_size, ThemeDB.fallback_font_size] and (ThemeDB.fallback_font as FontFile).get_glyph_list(0, size).size() > 0: return "something is written in Godot's own lettering, %d large, and has to make every letter of it. UI.font() has ready ones" % size.x
+        if not size in [Vector2i(l.font_size, 0), Vector2i(l.font_size, l.outline_size), Vector2i(ThemeDB.fallback_font_size, 0)] and (ThemeDB.fallback_font as FontFile).get_glyph_list(0, size).size() > 0: return "something is written in Godot's own lettering, %d large, and has to make every letter of it. UI.font() has ready ones" % size.x
     l.free()
     return ""
 

@@ -65,7 +65,9 @@ func _all() -> String:
     if d.told.things > 0 or not d.first.is_empty(): return "switched off (CFG.warm.draw.on), it draws all the same"
     if RunWarm.kept.size() < 60: return "switched off, only %d kinds of surface are ready after the title" % RunWarm.kept.size()
     var longest: float = Game.CFG.warm.draw.longest
-    Game.CFG.warm.draw.longest = 0.0      # as on a phone where every picture takes long
+    var hold: float = Game.CFG.warm.draw.hold
+    Game.CFG.warm.draw.longest = 0.0      # as on a phone where every picture takes long, but with all the time in the world, however busy this computer is
+    Game.CFG.warm.draw.hold = 1000.0
     await _open(true)
     var drive: Node = main.current.drive
     if drive == null: return "the title has no drive"
@@ -98,6 +100,7 @@ func _all() -> String:
         if d.worked and [drive.clock, drive.prog, drive.cam.global_transform] != before: return "the garage gets ready while the title's car drives"
         if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture on a slow phone"
     Game.CFG.warm.draw.longest = longest
+    Game.CFG.warm.draw.hold = hold
     if not g.done: return "the garage is not through after %d pictures" % PATIENCE
     if stood < 20: return "the garage was through after %d pictures, one part of it in each" % stood
     # then it gets going, and in the title nothing more is drawn: everybody would see a picture that takes long
