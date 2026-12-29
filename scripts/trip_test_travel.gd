@@ -206,9 +206,17 @@ func _free_travel() -> String:
     await t._frames(4)
     words = _words(t.main.current)
     var shut: bool = not is_finite(Game.after_detour(Game.plan_drive("ABQ"))[0].day)
+    if not shut or not words.contains("road closed") or words.contains("day -"): return "a load whose drop lies behind a closed road from there: %s" % words
     Game.state.gates = known
     Game._depot_dist = {}
-    if not shut or not words.contains("road closed") or words.contains("day -"): return "a load whose drop lies behind a closed road from there: %s" % words
+    # the longest words a drive button ever has, on the width of a phone (broke, out of Atlantic City): all of them are there
+    var go := UI.go_button("Drive to Oklahoma City", "on the AC Expressway and I-95 and more, gas $474 on the tab")
+    t.add_child(go)
+    go.size = Vector2(358, 62)
+    await t._frames(3)
+    var cut: Array = go.find_children("*", "Label", true, false).filter(func(l): return UI.text_width(l.text, l.get_theme_font_size("font_size"), "stencil" if l.text == l.text.to_upper() else "bold") > l.size.x)
+    go.queue_free()
+    if not cut.is_empty(): return "cut off on the drive button: %s" % cut[0].text
     # with a trailer on, the towing range counts
     Game.state.at = "FLG"
     Game.state.trip = ""

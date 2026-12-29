@@ -217,15 +217,17 @@ static func go_button(title: String, sub := "", on := true) -> Button:
     var v := vbox(-3)
     v.alignment = BoxContainer.ALIGNMENT_CENTER
     v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 0)
-    var a := line(title.to_upper(), 24, ink, "stencil", HORIZONTAL_ALIGNMENT_CENTER)
-    v.add_child(a)
-    a.resized.connect(func():
-        var s := fit_size(a.text, a.size.x - 24.0, 24, 15, "stencil")
-        if a.get_theme_font_size("font_size") != s: a.add_theme_font_size_override("font_size", s))
-    if sub != "":
-        v.add_child(line(sub, 18, ink, "bold", HORIZONTAL_ALIGNMENT_CENTER))
+    v.add_child(_shrinks(line(title.to_upper(), 24, ink, "stencil", HORIZONTAL_ALIGNMENT_CENTER), 24, 15, "stencil"))
+    if sub != "": v.add_child(_shrinks(line(sub, 18, ink, "bold", HORIZONTAL_ALIGNMENT_CENTER), 18, 14, "bold"))
     b.add_child(v)
     return b
+
+# A line on a button that gets as small as it has to be for all of it to fit.
+static func _shrinks(l: Label, most: int, least: int, face: String) -> Label:
+    l.resized.connect(func():
+        var s := fit_size(l.text, l.size.x - 24.0, most, least, face)
+        if l.get_theme_font_size("font_size") != s: l.add_theme_font_size_override("font_size", s))
+    return l
 
 # A line of small signs with a number each under a go button's title, in place of words: [[icon, text, color], ...].
 static func sub_line(b: Button, what: Array) -> void:
