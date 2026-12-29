@@ -17,6 +17,8 @@ All of them, the trip test too: `--drive=<id>` plays in another car (the ids are
   does that for every move and cuts the clips the Dev Tool's Enemies tab plays. Run it again and publish the file there after any change to
   how raiders move.
 - `proofs.tscn`: small staged situations that show whether a suspected rule problem is real.
+- `gun_hand.tscn`: for a new car: where the driver can hold his own handgun so that he sees it from his seat and neither it nor his arm goes through the car while he shoots. `--drive=<id>`, no screen needed. It prints lines ready for
+  `cabin` in the car's file; `--only=car_pistol --drive=<id>` in the trip test then looks at the one you take.
 - `same_car.sh <godot> <an older checkout>`: does the car still look the same? 350 fixed moments (every garage page, every part tried on, every camera, both gunner's views, every trailer and load; stock, half and finished, whole
   and badly damaged) on both builds, compared as pictures and as numbers. `--numbers` is a minute and needs no screen: run it after any change to the code of the car. `same_car.tscn` alone, with `--drive=<id>`, takes the same pictures of another car.
 

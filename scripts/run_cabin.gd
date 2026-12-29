@@ -12,11 +12,13 @@ var on := false
 var rng := RandomNumberGenerator.new()      # its own dice: looks never change how a run plays out
 var clock := 0.0
 var needles := {}               # dial -> where its needle is, 0..1
-# the head, in car space: how far it has moved from its place (along, up, across), how far it turns to look at something, and leans
+# the head, in car space: how far it has moved from its place (along, up, across), and leans
 var head := Vector3.ZERO
 var head_v := Vector3.ZERO
-var glance := 0.0
 var roll := 0.0
+var back := 0.0                 # 0 = at the wheel, 1 = sat back with his own gun out of the window, and how fast that changes
+var back_v := 0.0
+var back_by: Array              # metres he sits back then, along the car and up
 # the windscreen
 var glass: Transform3D          # its plane in car space: x along the bottom (driver's side to the gun side), y up the glass, z out of it
 var blood: MultiMeshInstance3D
@@ -41,6 +43,7 @@ func setup(r: Node) -> void:
     run = r
     rig = run.rig
     C = rig.car.cabin
+    back_by = C.get("back", K.head.back)
     rng.randomize()
     var n := rig.part("Cabin_Glass_ws") as MeshInstance3D
     if n == null: return
@@ -63,6 +66,10 @@ func setup(r: Node) -> void:
 # His eye as the car file was built for: at its place, looking straight ahead and down a little. Car space.
 static func still_eye(c: Dictionary) -> Transform3D:
     return Transform3D(Basis.looking_at(Vector3(1.0, tan(deg_to_rad(float(c.look))), 0.0)), Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2])))
+
+# Where his eye is for his place in the seat (the camera's "at"): at the wheel, or sat back to see his own gun. Car space.
+func place(at: Array) -> Vector3:
+    return Vector3(float(at[0]) + float(back_by[0]) * back, float(at[1]) + float(back_by[1]) * back, float(at[2]))
 
 # The mirror hangs close to him, so a head that moves a hand's width would see it swing across the screen. It keeps most of its place in his view instead.
 # Called by run.gd once the camera is where it will be drawn from, shake and all.
@@ -104,7 +111,10 @@ func show(yes: bool) -> void:
         wipe_t = 99.0
         head = Vector3.ZERO
         head_v = Vector3.ZERO
+        back = 0.0
+        back_v = 0.0
         return
+    back = 1.0 if shooting() and run.view <= 0.0 else 0.0      # (you switch to his eyes in the middle of it: he sits back already)
     var now := _readings()
     for k in now: needles[k] = now[k]
     parts()
@@ -168,6 +178,9 @@ func _dials(dt: float) -> void:
         var shiver: float = sin(clock * 47.0 + n.get_index()) * float(K.shiver) * clampf(run.speed + run.feel.trauma * 6.0, 0.0, 4.0)
         n.rotation.z = -deg_to_rad((-135.0 if big else -120.0) + (270.0 if big else 240.0) * needles[k] + shiver)
 
+# He has his own gun out, or is on his way to it.
+func shooting() -> bool: return rig.crew.dg > 0.0 and rig.crew.dg_want > 0.0
+
 # His head: thrown outward by a lane change and forward by the brakes, knocked about by hits, and never quite still.
 func _head(dt: float) -> void:
     var H: Dictionary = K.head
@@ -178,8 +191,12 @@ func _head(dt: float) -> void:
     head += head_v * dt
     var fast := clampf(run.road_v() / float(Game.CFG.world_speed), 0.0, 1.4)
     head.y = (f.noise.get_noise_1d(clock * float(H.quick)) + 0.5 * f.noise.get_noise_1d(clock * float(H.quick) * 2.7 + 30.0)) * float(H.bob) * fast
-    var gun: bool = rig.crew.dg > 0.0 and rig.crew.dg_want > 0.0
-    glance = lerpf(glance, deg_to_rad(float(H.glance)) if gun else 0.0, minf(1.0, dt * float(H.glance_quick)))
+    # With his own gun out he sits back until he sees it at the edge of his view, and keeps looking down the road. He used to turn his head to it, and the road
+    # went out of the middle of the picture just when he had to steer (Billy, Dec 28).
+    var quick := float(H.back_quick)
+    var step := minf(dt, 0.05)
+    back_v += (((1.0 if shooting() else 0.0) - back) * quick - back_v * 2.0) * quick * step      # (comes to rest without going past it, and turns round smoothly half way)
+    back += back_v * step
     roll = lerpf(roll, clampf(-run.car_vx * float(H.tilt), -0.06, 0.06), minf(1.0, dt * 6.0))
 
 func _tags(dt: float) -> void:

@@ -486,11 +486,11 @@ func _driver_pose(it: Dictionary, k: int, th: float) -> Vector3:
             put(it, DR.P, C.driver.holster[0], C.driver.holster[1])
             return Vector3(-0.25, 0.45, -1)
         3:
-            if from_seat:      # looking through his eyes: further up the window, where he can see his own gun
+            if from_seat:      # looking through his eyes: his hand stays inside, in the front corner of the window, where he sees his own gun without looking away from the road
                 var g: Array = rig.car.cabin.pistol
                 th = maxf(th, float(rig.car.cabin.pistol_ahead))
                 put(it, body, Vector3(float(g[0]), float(g[1]), float(g[2])), Vector3(sin(th), -0.03, -cos(th)))
-                return Vector3(-0.6, -0.6, -0.5)
+                return Vector3(-0.3, -1.0, -0.3)      # (his elbow hangs down between his leg and the door)
             var out: Array = C.driver.window
             put(it, body, Vector3(float(out[0]) + 0.1 * sin(th), float(out[1]), float(out[2])), Vector3(sin(th), -0.03, -cos(th)))
             return Vector3(-0.9, 0.25, -0.2)

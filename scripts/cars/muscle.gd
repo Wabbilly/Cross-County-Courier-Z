@@ -153,9 +153,11 @@ const CAR := {
         "Bumper": {"at": [2.52, 1.04, 0.0], "look": -12.0, "fov": 78.0},
         "Driver": {"at": [0.1, 1.255, -0.4], "look": -12.5}},
     # the cockpit from the driver's eyes (scripts/run_cabin.gd)
-    #   room = metres a hit can lift his head before it is in the roof; pistol = where he holds his handgun when you look through his eyes, and how far ahead he aims it at least; mirror_from = where the mirror looks back from (metres behind the middle of the car);
+    #   room = metres a hit can lift his head before it is in the roof; mirror_from = where the mirror looks back from (metres behind the middle of the car);
     #   mirror_back = the corners at the back of the mirror's shell; wiper = how far a blade sweeps (radians), its length; blood = the part of the windscreen it lands on: from and to along the bottom (from the driver's pillar), from and to up the glass
-    "cabin": {"room": 0.014, "pistol": [0.6, 1.03, -0.82], "pistol_ahead": 0.95, "mirror_from": 0.4, "mirror_back": Vector3(0.0483, 0.0143, -0.0125), "wiper": {"sweep": 1.5, "reach": 0.6}, "blood": [0.03, 0.8, 0.08, 0.72]},
+    #   pistol = where his hand is with his own handgun when you look through his eyes: inside, low in the front corner of his window, so that the barrel goes out over the door and under the pillar and touches neither; pistol_ahead = how far ahead he aims it at least
+    #   (radians from straight out). He sits back to see it: CFG.cabin.head.back, or a "back" here where there is less room behind his head. The trip test looks at the picture that makes (--only=car_pistol)
+    "cabin": {"room": 0.014, "pistol": [0.49, 1.01, -0.607], "pistol_ahead": 0.9, "mirror_from": 0.4, "mirror_back": Vector3(0.0483, 0.0143, -0.0125), "wiper": {"sweep": 1.5, "reach": 0.6}, "blood": [0.03, 0.8, 0.08, 0.72]},
 
     # ---------- the gunner's seat (scripts/run_gunview.gd)
     "gunner": {

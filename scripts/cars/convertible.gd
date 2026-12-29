@@ -121,7 +121,7 @@ const CAR := {
     "cams": {
         "Bumper": {"at": [2.02, 0.86, 0.0], "look": -10.0, "fov": 78.0},
         "Driver": {"at": [-0.535, 1.165, -0.385], "look": -9.0, "cabin": 0.25}},      # (cabin = how far the world outside is shut out: there is no roof)
-    "cabin": {"room": 0.08, "pistol": [0.12, 1.02, -0.86], "pistol_ahead": 0.95, "mirror_from": 0.9, "mirror_back": Vector3(0.1256, 0.0372, -0.0325), "wiper": {"sweep": 1.5, "reach": 0.68}, "blood": [0.03, 0.74, 0.06, 0.5]},
+    "cabin": {"room": 0.08, "pistol": [-0.145, 0.92, -0.592], "pistol_ahead": 0.95, "mirror_from": 0.9, "mirror_back": Vector3(0.1256, 0.0372, -0.0325), "wiper": {"sweep": 1.5, "reach": 0.68}, "blood": [0.03, 0.74, 0.06, 0.5]},
     # his two views go round with him: how far behind and over the rifle the camera is, seen from the rifle (back along the barrel, up, to his right), and how far down it looks
     "gunner": {
         "views": [

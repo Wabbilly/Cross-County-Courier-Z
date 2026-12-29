@@ -41,9 +41,10 @@ func ran_down(big: bool) -> void:
 # picture, so there he sees at least "tall" degrees from top to bottom.
 func fov() -> float:
     var c := current()
-    if not c.has("tall"): return float(c.fov)
+    var wide: float = float(cabin.K.head.wide) * cabin.back if on == "cabin" else 0.0      # (his own gun is out)
+    if not c.has("tall"): return float(c.fov) + wide
     var screen: Vector2 = run.get_viewport().get_visible_rect().size
-    return maxf(float(c.fov), rad_to_deg(2.0 * atan(tan(deg_to_rad(float(c.tall)) * 0.5) * screen.x / maxf(1.0, screen.y))))
+    return maxf(float(c.fov), rad_to_deg(2.0 * atan(tan(deg_to_rad(float(c.tall)) * 0.5) * screen.x / maxf(1.0, screen.y)))) + wide
 
 # Where the camera is and what it looks at, for the view that is picked: [place, aim, roll].
 func spot() -> Array:
@@ -51,7 +52,7 @@ func spot() -> Array:
     var b: Transform3D = run.rig.body.global_transform
     var inside: bool = on == "cabin"
     if inside: cabin.tick(run.get_process_delta_time())
-    var eye: Vector3 = b * (Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2])) + (cabin.head if inside else Vector3.ZERO))
+    var eye: Vector3 = b * (cabin.place(c.at) + cabin.head if inside else Vector3(float(c.at[0]), float(c.at[1]), float(c.at[2])))
     # it turns, dives and leans with the car, but less than the car does: a head steadies itself
     var ahead: Vector3 = b.basis.x.normalized()
     var sway: float = float(c.sway)
@@ -59,7 +60,5 @@ func spot() -> Array:
     var into: Vector3 = run.bend.at(-float(R.look_into)) / float(R.look_into) * float(c.into)      # and looks a little way into a bend and over a rise
     way += into
     var lean: float = b.basis.z.y * sway
-    if inside:
-        way = way.rotated(Vector3.UP, cabin.glance)
-        lean += cabin.roll
+    if inside: lean += cabin.roll
     return [eye, eye + way * 20.0, lean]

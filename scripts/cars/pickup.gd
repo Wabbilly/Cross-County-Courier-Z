@@ -116,7 +116,7 @@ const CAR := {
         "Close": {"y": 4.6, "back": 7.6, "look_y": -1.9},
         "Bumper": {"at": [2.14, 1.27, 0.0], "look": -12.0, "fov": 78.0},
         "Driver": {"at": [0.12, 1.495, -0.36], "look": -12.5}},
-    "cabin": {"room": 0.06, "pistol": [0.62, 1.27, -0.80], "pistol_ahead": 0.95, "mirror_from": 0.4, "mirror_back": Vector3(0.0488, 0.015, -0.0097), "wiper": {"sweep": 1.5, "reach": 0.55}, "blood": [0.05, 0.85, 0.06, 0.55]},
+    "cabin": {"room": 0.06, "pistol": [0.46, 1.24, -0.55], "pistol_ahead": 0.95, "mirror_from": 0.4, "mirror_back": Vector3(0.0488, 0.015, -0.0097), "wiper": {"sweep": 1.5, "reach": 0.55}, "blood": [0.05, 0.85, 0.06, 0.55]},
 
     # ---------- the gunner's seat (scripts/run_gunview.gd)
     # "at": where the camera is, from the middle of the ring: along the barrel, above the road (as the car stands in the middle stance) and to his left. It turns with him.

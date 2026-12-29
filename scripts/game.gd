@@ -559,7 +559,10 @@ var CFG := {
     # the cockpit from the driver's seat (scripts/run_cabin.gd); what is measured on the car is in its file ("cabin")
     "cabin": {
         "head": {"lean": 0.0042, "nod": 0.003, "most": Vector3(0.04, 0.0, 0.06), "stiff": 60.0, "damp": 11.0,      # metres his head is thrown per m/s2, and the limit
-            "bob": 0.007, "quick": 3.2, "tilt": 0.0028, "glance": 15.0, "glance_quick": 5.0},      # metres it rides up and down; tilt per m/s sideways; degrees he looks toward his own gun
+            "bob": 0.007, "quick": 3.2, "tilt": 0.0028,      # metres it rides up and down; tilt per m/s sideways
+            # with his own gun out he keeps looking down the road and sits back until he sees it: metres his head goes back and down (never aside: the road and the wheel stay in the middle), degrees more across the picture, and how
+            # quickly (6 = nearly there after 0.8 seconds). A car with less room behind his head has a "back" of its own in its file's "cabin"
+            "back": [-0.12, -0.025], "wide": 3.0, "back_quick": 6.0},
         "needle": 7.0, "shiver": 0.35, "temp": [0.4, 0.86], "oil": [0.66, 0.2],      # how quickly needles follow, degrees they tremble; temperature and oil: with a whole car and with a wreck
         "revs": {"idle": 0.12, "change_up": 0.66, "change_down": 0.38},      # shares of the tachometer
         # the mirror's picture, drawn every so many frames (0 = plain glass): pixels, degrees across, metres it sees, how far it looks down, how bright (over 1 makes up for

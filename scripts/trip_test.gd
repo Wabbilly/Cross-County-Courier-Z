@@ -725,6 +725,7 @@ func _check_people() -> String:
             if not run.zs.has(p.tg): return "the %s's %s is not a target of his own" % [kind, p.def.name]
         # from the gunner's seat a round goes where you aim: at a man it hits him, beside him it hits the vehicle
         if kind == "technical":
+            Game.state.ammo = Game.ammo_max()      # (with an empty belt the gunner in the pickup's bed holds his handgun up instead, and from up there the low round below goes in at the driver's window)
             run._swap_seat()
             await _frames(45)
             var man: RaiderPerson = r.people[0]

@@ -71,6 +71,8 @@ static func other(calm := false) -> Dictionary:
     K.gunner.brace = K.gunner.brace.map(func(p): return p - Vector3(BACK, 0, 0))
     K.armed.window[2] = -float(K.armed.window[2])
     car.cams.Driver.at[0] = float(car.cams.Driver.at[0]) - BACK
+    car.cabin.back = [-0.06, -0.025]      # (the seat did not move with him, so there is less room behind his head)
+    car.cabin.pistol[0] = float(car.cabin.pistol[0]) - BACK
     car.cams.Close = {"y": 3.9}      # (a tall car lifts a chase camera)
     return car
 
@@ -219,6 +221,10 @@ func _places_of(rig: CarRig) -> String:
     for who in ["driver", "armed"]:
         var hand: Array = car.crew[who].window
         if absf(float(hand[2])) < box.end.z - 0.45 or absf(float(hand[0])) > 2.0: return "the %s holds his handgun out at %s, and that is not out of a window" % [who, hand]
+    var own: Dictionary = car.cabin      # his own handgun, through his eyes (--only=car_pistol looks at the picture itself)
+    var by: Array = own.get("back", Game.CFG.cabin.head.back)
+    if by.size() != 2 or float(by[0]) > -0.05 or float(by[0]) < -0.3 or absf(float(by[1])) > 0.06: return "with his own gun out he moves his head by %s: it is along the car and up, a hand's width or so back and hardly down" % [by]
+    if float(own.pistol[2]) > float(car.cams.Driver.at[2]) - 0.1 or float(own.pistol[0]) < float(car.cams.Driver.at[0]): return "through his eyes he holds his handgun at %s, and that is not at his window in front of him" % [own.pistol]
     var K: Dictionary = car.rockets
     if float(K.tip) < box.end.x - 0.7 or float(K.tip) > box.end.x: return "the rockets start at %.2f, the car ends at %.2f" % [float(K.tip), box.end.x - 0.25]
     if float(K.long) < 0.66: return "the rockets' tubes are %.2f m long, and a big rocket is 0.62" % float(K.long)

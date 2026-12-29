@@ -9,7 +9,7 @@ func _init(test: Node) -> void:
     t = test
 
 func run(one := "") -> String:
-    for check in (["_mirror", "_extras", "_trailer", "_guns", "_swap", "_seat"] if one == "" else ["_" + one]):
+    for check in (["_mirror", "_extras", "_trailer", "_guns", "_swap", "_seat", "_pistol"] if one == "" else ["_" + one]):
         var before: Dictionary = Game.state.duplicate(true)
         Game.state.at = "FLG"
         var shape := t.get_window().content_scale_aspect
@@ -82,7 +82,7 @@ func _mirror() -> String:
         var r := C.glass_rect()
         most = maxf(most, absf(r.get_center().x - still.get_center().x))
         if r.position.x < -20.0 or r.end.x > screen.x + 34.0: return "the mirror leaves the screen when his head moves: %s (frame %d)" % [r, i]
-    if C.glance == 0.0: return "he never reached for his handgun, so the mirror was not tried with it"
+    if C.back < 0.9: return "he never sat back with his handgun out, so the mirror was not tried with it"
     run.zs.clear()
     # nothing reaches into it: every window guard, roof, engine, front end and state of the glass
     var tried := 0
@@ -152,8 +152,8 @@ func _edges(mi: MeshInstance3D) -> PackedVector3Array:
 
 var _solid := {}      # mesh -> its triangles, ready to be hit
 
-# How deep the edges of one mesh go into another, at the worst. [metres, where (in the first one's space)]
-func _into(edges: PackedVector3Array, mi: MeshInstance3D, other: MeshInstance3D) -> Array:
+# How deep the edges of one mesh go into another, at the worst. [metres, where (in the first one's space)]. With a camera only where that is in its picture.
+func _into(edges: PackedVector3Array, mi: MeshInstance3D, other: MeshInstance3D, seen_by: Camera3D = null) -> Array:
     var x := other.global_transform.affine_inverse() * mi.global_transform
     var box := other.get_aabb().grow(0.001)
     if not (x * mi.get_aabb()).intersects(box): return [0.0, Vector3.ZERO]
@@ -166,7 +166,7 @@ func _into(edges: PackedVector3Array, mi: MeshInstance3D, other: MeshInstance3D)
         var b := x * edges[i + 1]
         if not box.intersects_segment(a, b): continue
         var hit := tm.intersect_segment(a, b)
-        if hit.is_empty(): continue
+        if hit.is_empty() or (seen_by != null and not seen_by.is_position_in_frustum(other.global_transform * hit.position)): continue
         var deep := minf(absf((hit.position - a).dot(hit.normal)), absf((hit.position - b).dot(hit.normal)))      # the end that is less far through: a foot's edge that just dips in is shallow
         if deep > worst[0]: worst = [deep, edges[i]]
     return worst
@@ -453,21 +453,126 @@ func _seat() -> String:
         if h != "": return "driving about, the driver's view cuts into %s (picture %d)" % [h, i]
     var most: Vector3 = Game.CFG.cabin.head.most * 1.2      # (his head swings a little past its limit)
     var tried := 0
-    for fit in [{}, {"win": 3, "roof": 2}, {"win": 4, "roof": 4}]:
+    for at in [[{}, 0.0], [{"win": 3, "roof": 2}, 0.0], [{"win": 4, "roof": 4}, 0.0], [{}, 1.0], [{"win": 4, "roof": 4}, 1.0]]:      # what is on the car, and whether he sits back with his own gun out
+        var fit: Dictionary = at[0]
         _dress(run.rig, fit)
         for way in [Vector3.ZERO, Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
-            for i in range(300):
+            for i in range(300 if at[1] == 0.0 else 150):
                 run.feel.trauma = 1.0
                 run.feel.clock = i * 0.0371
                 run.cams.cabin.clock = i * 0.0917
                 run.cams.cabin.head = most * way
                 run.cams.cabin.head_v = Vector3.ZERO
+                run.cams.cabin.back = at[1]
+                run.cams.cabin.back_v = 0.0
                 run._camera(0.0)
                 var h := _in_the_lens(run)
-                if h != "": return "a hard hit throws the driver's view into %s (head %s, shake %d, %s)" % [h, way, i, fit]
+                if h != "": return "a hard hit throws the driver's view into %s (head %s, shake %d, %s%s)" % [h, way, i, fit, ", sat back" if at[1] > 0.0 else ""]
                 tried += 1
     print("TRIP driver's seat: his view stays clear of the car in %d places a hit can throw his head to" % tried)
     return ""
+
+# ---------- his own handgun, through his eyes (Billy, Dec 28). His view used to turn to the left when he shot, and that made it hard to drive. Now he sits back until he sees the gun: the road ahead and the
+# wheel stay in the middle all the way there and back, the gun is in the picture beside the road and not over it, and neither it nor his arm goes through anything while it kicks, whatever is fitted
+func _pistol() -> String:
+    var cabin: int = t._cam_named("cabin")
+    var run: Node = await t._stage()
+    run.cam_view = cabin
+    var rig: CarRig = run.rig
+    var crew: CrewRig = rig.crew
+    var C: RunCabin = run.cams.cabin
+    _dress(rig, {"handgun": 1})
+    await t._frames(40)
+    var screen: Vector2 = run.hud_ctl.size
+    var car := func() -> Transform3D: return rig.body.global_transform.affine_inverse()
+    var where := func() -> Array:      # on the screen: the road far ahead, and the wheel's hub
+        return [run.cam.unproject_position(run.cam.global_position + Vector3(0, 0, -400.0)), run.cam.unproject_position(rig.part("Steering_Wheel").global_position)]
+    var still: Array = where.call()
+    var eye: Vector3 = car.call() * run.cam.global_position
+    var was := eye
+    var strays := [0.0, 0.0]
+    var aimed := -1
+    for i in range(330):      # it comes out, he shoots, and once there is nothing left to shoot at it goes away again
+        if i < 100 and crew.driver_gun(rig.body.global_transform * Vector3(6.0 - i * 0.08, 1.0, -4.0)) and aimed < 0: aimed = i
+        if i in [60, 80]: crew.shot("driver")
+        await t._frames(1)
+        var now: Array = where.call()
+        for k in range(2):
+            strays[k] = maxf(strays[k], absf(now[k].x - screen.x * 0.5))
+            if absf(now[k].x - screen.x * 0.5) > [4.0, 8.0][k]: return "with his own gun out, %s is %.0f to the side of the middle of his view (picture %d)" % [["the road ahead", "the wheel"][k], now[k].x - screen.x * 0.5, i]
+        var at: Vector3 = car.call() * run.cam.global_position
+        if at.distance_to(was) > 0.02: return "his head jumps %.0f mm in one picture as he sits back (picture %d)" % [at.distance_to(was) * 1000.0, i]
+        was = at
+        if i == 99:
+            if aimed < 0 or C.back < 0.98: return "he does not sit back with his own gun out (%.2f, on aim: %d)" % [C.back, aimed]
+            if absf(now[0].y - still[0].y) > 10.0: return "sitting back moves the horizon by %.0f" % (now[0].y - still[0].y)
+            if at.x > eye.x - 0.05: return "he sits back only %.0f mm" % ((eye.x - at.x) * 1000.0)
+    if C.back > 0.02 or crew.dg > 0.0 or was.distance_to(eye) > 0.03: return "he does not sit up again when his gun is away (%.2f)" % C.back
+    # switching to his eyes in the middle of it: he sits back already. From outside the gun is out in the open, as ever
+    var side := func(n: int) -> void:
+        for i in range(n):
+            crew.driver_gun(rig.body.global_transform * Vector3(4.0, 1.0, -4.0))
+            await t._frames(1)
+    run.cam_view = 0
+    await side.call(60)
+    if (car.call() * rig.part("Driver_Handgun").global_position).z > -0.85: return "from behind the car his handgun is not out of the window"
+    run.cam_view = cabin
+    await side.call(2)
+    if C.back < 0.99: return "switching to his eyes while he shoots, he still has to sit back (%.2f)" % C.back
+    # the gun in the picture, and what it touches. The game stands still for it
+    await side.call(40)
+    var wide := 0.0      # how far into the picture it reaches, as a share of it
+    var tried := 0
+    for fit in [{}, {"gloves": 1}, {"win": 1}, {"win": 2}, {"win": 3, "roof": 3, "front": 3, "engine": 2}, {"win": 4, "roof": 4, "front": 4, "engine": 3, "gloves": 1}]:
+        _dress(rig, fit.merged({"handgun": 1}))
+        await side.call(3)
+        run.process_mode = Node.PROCESS_MODE_DISABLED
+        var gun: MeshInstance3D = crew.guns.driver.node
+        var arm: Dictionary = crew.DR.arms[0]
+        var mine := [gun]
+        for n in [arm.hand, arm.lo, arm.up]:
+            for m in ([n] if n is MeshInstance3D else []) + n.find_children("*", "MeshInstance3D", true, false): if m.is_visible_in_tree(): mine.append(m)
+        var others := []      # what he sees of the car. (Not the holster: it is on the hip his arm hangs beside)
+        for m in rig.find_children("*", "MeshInstance3D", true, false):
+            if m.is_visible_in_tree() and (m.layers & CarRig.SEEN.cabin & ~1) != 0 and not m in mine and not ["Glass", "Crack", "Shards", "Flash", "Driver_Holster"].any(func(w): return w in String(m.name)): others.append(m)
+        var edges := mine.map(func(m): return _edges(m))
+        for kick in [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]:
+            crew.dg_want = 1.0
+            crew.guns.driver.k = kick
+            crew.update(0.0001)
+            for i in range(mine.size()):
+                for o in others:
+                    var d := _into(edges[i], mine[i], o, run.cam if mine[i] == arm.up else null)      # (his upper arm is out of the picture beside him, and may lean on the seat there)
+                    if d[0] > SINK: return "%s goes %.0f mm into %s while he shoots, seen from his seat (kick %.2f, %s)" % [mine[i].name, d[0] * 1000.0, o.name, kick, fit]
+            var box := Rect2(run.cam.unproject_position(gun.global_position), Vector2.ZERO)
+            for i in range(8): box = box.expand(run.cam.unproject_position(gun.global_transform * gun.get_aabb().get_endpoint(i)))
+            var tip: Vector2 = run.cam.unproject_position(crew.muzzle("driver"))
+            if tip.x < 8.0 or box.get_center().x < 24.0: return "his own gun is at the very edge of his view: its muzzle at %s, the gun %s (kick %.2f, %s)" % [tip, box, kick, fit]
+            if box.end.x > screen.x * 0.3: return "his own gun reaches %.0f of %.0f across his view" % [box.end.x, screen.x]
+            if kick == 0.0 and box.position.y < where.call()[0].y + 30.0: return "his own gun stands up over the road: its top is at %.0f, the horizon at %.0f" % [box.position.y, where.call()[0].y]
+            wide = maxf(wide, box.end.x / screen.x)
+            tried += 1
+        # nothing of the car is in front of it
+        var from: Vector3 = run.cam.global_position
+        var free := 0
+        for i in range(0, edges[0].size(), 2):
+            if _clear(from, from.lerp(gun.global_transform * edges[0][i], 0.99), others): free += 1
+        if free < edges[0].size() * 0.3: return "only %d%% of his own gun can be seen from his seat with %s" % [free * 200 / edges[0].size(), fit]
+        run.process_mode = Node.PROCESS_MODE_INHERIT
+    run.cam_view = 0
+    await t._frames(3)
+    if C.back != 0.0: return "his head stays back when you leave his view"
+    print("TRIP own gun: he sits back %.0f mm to see it, the road stays within %.0f and the wheel within %.0f of the middle of the screen, there and back; it takes the left %d%% of the picture and touches nothing in %d looks, whatever is fitted" % [-float(C.back_by[0]) * 1000.0, ceilf(strays[0]), ceilf(strays[1]), ceili(wide * 100.0), tried])
+    return ""
+
+# Nothing of these stands between two places.
+func _clear(from: Vector3, to: Vector3, meshes: Array) -> bool:
+    for m in meshes:
+        var x: Transform3D = m.global_transform.affine_inverse()
+        if not m.get_aabb().intersects_segment(x * from, x * to): continue
+        if not _solid.has(m.mesh): _solid[m.mesh] = m.mesh.generate_triangle_mesh()
+        if _solid[m.mesh] != null and not (_solid[m.mesh] as TriangleMesh).intersect_segment(x * from, x * to).is_empty(): return false
+    return true
 
 # What of the car the driver's camera draws and cuts into: anything between its eye and the front of its picture ("" = nothing).
 func _in_the_lens(run: Node) -> String:
