@@ -109,6 +109,10 @@ reads "ready". The line in `CFG.boss.odds` was set with these: when a part, a gu
 The HUD: `hud.tscn` takes a picture of a run with everything on the glass in the same made-up moments every time (`--only=busy,hint,grab,roadblock,offer,race,exit,boss,pause --views=0,4,gun,seat --notch=55,30 --list`),
 with the draw calls. `hint` is the fullest: three messages, a hint, a raider bar and three badges. Run it before and after a change to the HUD, the hints or the messages.
 
+How the paint shines (note N54): `gloss.tscn` takes the same car from the same spots in every finish (`--looks=matte,gloss,high --shots=site,rear,paint,chase,driver,gunner,side,front,fight --paint=0,4 --state=new,bad
+--place=desert,snow,rain,city,swamp --out=`), and with `--cost=5` it takes no pictures but draws one frozen moment over and over and says what a frame costs in each finish, how much of the screen is paint, and what the
+scripts cost. `menus.tscn` takes `--finish=matte`. The numbers are `CFG.finishes`. The trip test: `--only=finish`.
+
 The music: `music.tscn` records the sound of the title, the garage, a run that turns into a fight and back, the radio's stations, the pause menu, the depot and a boss, as a film without
 pictures (`--only=screens,fight,radio,boss --mute --notes=`, command at the top of the file). It prints every change with its second and where each piece was, so the bar lines can be
 checked: `--mute` leaves out everything but the music. In `hud.tscn` the scene `radio` shows the button and the song's name.

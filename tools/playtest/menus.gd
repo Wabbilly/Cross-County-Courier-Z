@@ -2,7 +2,7 @@ extends Node
 # Takes a picture of every menu between two runs (arrive, service, jobs, customize, map, set off), each in the same made-up situation every
 # time, and counts the words on it. Run it before and after a change to the menus and lay the two folders side by side:
 #   XDG_DATA_HOME=$(mktemp -d) xvfb-run -s "-screen 0 800x1000x24" godot --path . --rendering-driver opengl3 --fixed-fps 30 --resolution 390x844 \
-#       res://tools/playtest/menus.tscn -- --out=/tmp/menus [--only=service,arrive] [--list] [--store=mock] [--film]
+#       res://tools/playtest/menus.tscn -- --out=/tmp/menus [--only=service,arrive] [--list] [--store=mock] [--film] [--finish=matte]
 # Words = everything a player can read in buttons and labels, without what is printed on the map and on the top plate.
 
 var main: Node
@@ -56,6 +56,7 @@ func _new(at := "ABQ", cash := 615.0) -> void:
     Game.state.cash = cash
     Game.state.day = 9.0
     for j in Game.state.board: j.due = float(j.due) + 8.0
+    for a in OS.get_cmdline_user_args(): if a.begins_with("--finish="): Game.state.finish = a.trim_prefix("--finish=")      # how the paint shines
 
 # Everything there is to read on the screen's own controls. A button that paints its own letters is counted by what a screen reader says of it.
 func _words(n: Node, got: Array) -> Array:
@@ -172,6 +173,19 @@ func at_14_livery() -> void:
     await _garage("custom", "paint")
     main.current.paint_page = "livery"
     main.current.refresh()
+
+func at_14b_finish() -> void:
+    await _garage("custom", "paint")
+    main.current.paint_page = "finish"
+    main.current.refresh()
+
+func at_14c_finish_high() -> void:
+    Game.state.finish = "high"
+    await at_14b_finish()
+
+func at_14d_finish_matte() -> void:
+    Game.state.finish = "matte"
+    await at_14b_finish()
 
 func at_15_exclusives() -> void: await _garage("custom", "extras")
 

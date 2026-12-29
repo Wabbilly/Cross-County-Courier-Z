@@ -24,6 +24,9 @@ builds anything. Put that file in a `data/` folder beside `page.html` before `ex
 The scripts follow the garage page as it changes: `mkpage.py` exposes the page's own tables and helpers by name, so if the
 page renames one (the crew solver went from `poseCrew` to `solveAll`), add the new name there.
 
+Matte, Gloss and High gloss on the pages (`finish.js`, note N54) only change how the page draws. The materials keep their values, so the export is the same whatever is picked there, and also
+without that file. The game puts its own paint on the car: `scripts/car_paint.gd`, numbers in `CFG.finishes`.
+
 ## What the export step does (`export_car.py`)
 - Resets the garage to a stock, undamaged car with the gun stowed.
 - Names everything the game shows, hides or moves: window guards (`Win_T2_5`), stripe sets, livery door panels,

@@ -177,6 +177,9 @@ static func paint(on: CanvasItem, r: Rect2, id: String, strong := 1.0) -> void:
     on.draw_texture_rect(pic, at, false, Color(strong, strong, strong))
     var coat := CarShop.picture(id, "card_paint")
     if coat: on.draw_texture_rect(coat, at, false, Color(color.r * strong, color.g * strong, color.b * strong))
+    var shine := CarShop.picture(id, "card_shine")      # as much of it as this finish has (note N54)
+    var much := float(CarPaint.of(String(Game.state.finish)).get("card", 0.0))
+    if shine and much > 0.0: on.draw_texture_rect(shine, at, false, Color(1, 1, 1, much * strong))
 
 static func color_of(id: String) -> Color: return Color(String(Game.look().paint if id == MyCars.driven() else MyCars.as_if(id, things(id), func(): return Game.look().paint)))
 

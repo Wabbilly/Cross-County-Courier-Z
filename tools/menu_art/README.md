@@ -12,8 +12,8 @@ How the pictures in `assets/ui` and the room in `assets/garage` were made. Every
 - `tiles.py` (with the materials in `maps.py`): the seamless metals of the first, steel map. Not used now.
 - `room.py bake`, then `compose.py`: the depot garage and its baked light. The muscle car's shadow is baked into the floor. `floor_bare.py` takes it out again and keeps it as a picture of its own, for the
   other cars and for one that is still rolling in (`scripts/garage_floor.gd`). Run it again after a new bake.
-- `car_card.tscn` (in Godot, not Blender): a car's four pictures for the shop, in the car's folder: `card.webp` from ahead, `top.webp` from above, and beside each one with `_paint` its painted panels
-  alone, in white, so that the game can put any paint on them. Run it for every new car and again after a car's model changes: `xvfb-run -a godot --path . --audio-driver Dummy
+- `car_card.tscn` (in Godot, not Blender): a car's five pictures for the shop, in the car's folder: `card.webp` from ahead, `top.webp` from above, and beside each one with `_paint` its painted panels
+  alone, in white, so that the game can put any paint on them. `card_shine.webp` is the light that lies on glossy paint, drawn over it as strongly as the finish of the paint says. Run it for every new car and again after a car's model changes: `xvfb-run -a godot --path . --audio-driver Dummy
   --rendering-driver opengl3 res://tools/menu_art/car_card.tscn -- --car=<id>`, then import.
 - `togame.py`: crops, calms the surfaces behind words, and writes the files the game loads.
 

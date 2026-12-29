@@ -194,6 +194,7 @@ func _ready() -> void:
     crowd.setup(self)
     RunWings.attend(self)          # something in the pines of New Jersey, rarely (scripts/run_wings.gd)
     add_child(RunSound.new())      # engine, wind, tires, the engines of others, the place (scripts/run_sound.gd)
+    CarPaint.follow(self)
     RunWarm.start(self)            # the phone gets every effect ready now, not when it is first seen (scripts/run_warm.gd)
 
 func _exit_tree() -> void:
@@ -577,6 +578,7 @@ func _damage(z: Dictionary, dmg: float) -> void:
     else: crowd.hit(z)
 
 func _process(dt: float) -> void:
+    CarPaint.follow(self)      # what shiny paint mirrors
     dt = boss.slow(raiders.slow(minf(dt, 0.05)))      # (a hit on a bike holds the picture for a blink)
     if over != "": rig.ready_wear()      # the car as the next screen shows it from close by, a panel a frame
     if ramp_drive.drive(dt): return      # coming down the on-ramp or up the exit: the run waits

@@ -65,7 +65,7 @@ static func takes(warm: RunWarm, run: Node, fresh: bool) -> bool:
 func _look_at(warm: RunWarm, run: Node, fresh: bool) -> void:
     car = run.rig.car.id
     # what a run shows first, first. What stands in the title's own picture has the right shaders already, so it can wait
-    _doors()
+    _doors(run.rig)
     for n in _panels(run.rig): _dent(run.rig, n)
     for n in [run.rig, run.feel, run.shots, run.guns, run.crowd, run.pickups, run.roadblock, run.race, run.raiders, run.hazards, run.blast, run.rockets]: if n is Node: _gather(n)
     if fresh:
@@ -158,10 +158,11 @@ func _add(mesh: Mesh, over: Material, worn: Array, copies: int, casts: int, laye
         simple.append(t)
 
 # A panel that a hit pushes in is made anew, and its corners are packed in another way then. The doors' dents are worked out beforehand and kept (CarRig.ready_doors).
-func _doors() -> void: for m in CarWear.made.values(): if m is Mesh: _add(m, null, [], 0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, CarRig.ON_CAR)
+func _doors(rig: CarRig) -> void:
+    for k in CarWear.made: if CarWear.made[k] is Mesh and String(k).begins_with(rig.car.id + " "): _add(CarWear.made[k], null, CarPaint.on(rig, CarWear.made[k]), 0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, CarRig.ON_CAR)
 
-# Of the others one of each kind as it would be, without a dent.
-func _dent(rig: CarRig, n: MeshInstance3D) -> void: _add(rig._dented(n.mesh, []), n.material_override, [], 0, n.cast_shadow, n.layers)
+# Of the others one of each kind as it would be, without a dent. (Shiny paint lies on the part, not in its mesh: scripts/car_paint.gd)
+func _dent(rig: CarRig, n: MeshInstance3D) -> void: _add(rig._dented(n.mesh, []), n.material_override, CarPaint.on(rig, n.mesh), 0, n.cast_shadow, n.layers)
 
 func _panels(rig: CarRig) -> Array:
     var out := []
@@ -233,7 +234,7 @@ func _car() -> void:      # another car than the title's, and then its dents, on
     _gather(rig)
     var dents := _panels(rig).map(func(n): return _dent.bind(rig, n))
     for zone in rig.car.zones: if rig.car.zones[zone].get("door", false): for state in [1, 2]: dents.append(rig._dent_door.bind(rig._zone_skin(zone), zone, state))
-    more = dents + [_doors, rig.queue_free] + more
+    more = dents + [_doors.bind(rig), rig.queue_free] + more
 
 # ---------- drawing it
 func _input(ev: InputEvent) -> void:

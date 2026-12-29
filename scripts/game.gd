@@ -557,6 +557,29 @@ var CFG := {
         {"id": "Nightrider", "name": "Nightrider stripe", "how": "sold", "need": 1, "cost": 380, "like": "Bumblebee", "stripe": "#a3161c", "hint": "Only sold in the Deep South"},
         {"id": "Midnight", "name": "Midnight stripes", "how": "sold", "need": 1, "cost": 450, "like": "Stripes", "stripe": "#c79a3a", "hint": "Only sold in the Northeast"},
         {"id": "Sunburst", "name": "Sunburst stripe", "how": "sold", "need": 1, "cost": 450, "like": "Bumblebee", "stripe": "#f2a51f", "hint": "Only sold in Florida"}],
+    # how the paint shines (note N54, scripts/car_paint.gd): one switch for every car and every color, free at any depot. "finish" is what a new save has, and an older one. Matte is
+    # the car's own materials and nothing else. For the others "paint" holds everywhere, "garage" also on the screens after a run, "road" in a run, where "country" makes what the
+    # paint mirrors out of the sky there; engine = how much of an engine that stands up through the hood shows in it; card = how much light lies on the car's picture in the shop; mats = material: [roughness]. What each number does is
+    # written beside it in car_paint.gdshaderinc. [color, 0.8] = how bright that color is. A car with flat sides can have less of it there: "sides" in the "parts" of its file.
+    "finish": "gloss",
+    "finishes": [{"id": "matte", "name": "Matte"},
+        {"id": "gloss", "name": "Gloss", "card": 0.55, "engine": 0.0,
+            "paint": {"deep_pale": 0.9, "rich": 1.2, "rough": 0.34, "coat": 0.5},
+            "garage": {"sky_high": "384a74", "sky_low": "d2c8d6", "land": "33271e", "under": "0c0a09", "bands": [0.1, 0.55, 0.25, 0.9], "line": ["fff2e2", 0.35], "deep": 0.95, "veil": 0.35, "tint": 0.6,
+                "streak": ["fff0ee", 0.8], "streak_way": [-0.92, 0.39], "streak_slim": 14.0, "dust": "a8866c", "dusty": 0.6, "uneven": 0.022},
+            "road": {"under": "0d0d10", "bands": [0.08, 0.5, 0.2, 0.9], "deep": 0.85, "graze": 0.75, "tint": 0.25, "streak_way": [0.06, -0.998], "streak_slim": 260.0, "dust": "7c6652", "dusty": 0.5, "uneven": 0.02},
+            "country": {"high": 0.6, "low": 0.9, "pale": 0.6, "land": 0.3, "line": 0.4, "streak": 0.7, "inside": 0.45},      # shares of the sky above, the sky low down and the ground; inside: what is left of it all from the driver's seat
+            "dust": {"garage": [0.05, 1.0], "road": [0.15, 1.3]},      # how dark the paint's own picture has to be to count as dust, and as all of it
+            "mats": {"chrome": [0.2], "chromeD": [0.22], "glass": [0.1], "lensD": [0.12], "flat_m90_r30": [0.2], "flat_m90_r30_2s": [0.22]}},
+        {"id": "high", "name": "High gloss", "card": 1.0, "engine": 0.85,
+            "paint": {"deep_pale": 0.8, "rich": 1.55, "rough": 0.25, "coat": 0.75},
+            "garage": {"sky_high": "3a4e94", "sky_low": "e6cfe0", "land": "3a281c", "under": "070605", "bands": [0.09, 0.45, 0.2, 1.4], "line": ["fff0e6", 0.65], "line_high": 0.12, "deep": 1.12, "veil": 0.8, "tint": 0.6,
+                "streak": ["ffe0ea", 3.0], "streak_way": [-0.95, 0.31], "streak_slim": 30.0, "dust": "a8866c", "dusty": 0.9, "uneven": 0.022},
+            "road": {"under": "0d0d10", "bands": [0.05, 0.45, 0.15, 1.0], "deep": 0.7, "graze": 0.75, "tint": 0.5, "streak_way": [0.06, -0.998], "streak_slim": 500.0, "dust": "7c6450", "dusty": 0.8, "uneven": 0.02},
+            "country": {"high": 0.6, "low": 1.0, "pale": 0.6, "land": 0.25, "line": 1.0, "streak": 1.6, "inside": 0.35},
+            "dust": {"garage": [0.03, 0.8], "road": [0.12, 1.15]},
+            "mats": {"chrome": [0.12], "chromeD": [0.14], "glass": [0.06], "lensD": [0.08], "amber": [0.2], "tail": [0.2], "tail2": [0.2], "grille": [0.42], "brushed": [0.46], "alloy": [0.3],
+                "flat_m90_r30": [0.12], "flat_m90_r30_2s": [0.14], "flat_m75_r50": [0.4], "flat_m75_r50_2s": [0.4], "flat_m50_r50": [0.42], "flat_m50_r50_2s": [0.42], "flat_m25_r50": [0.42], "flat_m25_r50_2s": [0.42], "flat_m25_r70": [0.55]}}],
     # stance is free to change. steer = lane-change speed, shoulder = how much speed you keep off the asphalt. How the car stands in each is in its file ("parts", "stand")
     "stances": [{"name": "Lowered", "steer": 1.08, "shoulder": 0.62, "note": "Quicker steering, slower on the shoulder"},
         {"name": "Stock", "steer": 1.0, "shoulder": 0.72, "note": "No trade-off"},
@@ -1235,7 +1258,7 @@ func look() -> Dictionary:
     for j in state.cargo: if j.slot != "trailer": load[j.slot] = "item" if j.person == "" else String(j.person)
     return {"front": fitted("front"), "plate": fitted("plate"), "win": fitted("win"), "roof": fitted("roof"), "engine": fitted("engine") + 1,
         "fuel": fitted("tank"), "rim": fitted("wheels"), "stance": int(state.stance),
-        "paint": paint().color, "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "load": load,
+        "paint": paint().color, "finish": String(state.finish), "livery": livery_look(String(state.livery))[0], "stripe": livery_look(String(state.livery))[1], "extras": state.extras_on.duplicate(), "load": load,
         "driver_handgun": bool(part("handgun").on), "gunner_handgun": false,
         "gloves": fitted("gloves") > 0, "shades": fitted("shades") > 0, "headgun": fitted("headgun"), "gun": fitted("gun") + 1, "rocket": fitted("rocket"), "warhead": fitted("warhead")}.merged(own_look())
 func own_look() -> Dictionary:      # the slots only this car has
@@ -1883,6 +1906,10 @@ func set_paint(i: int) -> void:
         state.paint = i
         save_game()
 
+func set_finish(id: String) -> void:      # matte, gloss or high gloss: free, and the same on every car
+    state.finish = String(CarPaint.of(id).id)
+    save_game()
+
 func set_nose(i: int) -> void:
     state.nose = i
     save_game()
@@ -2267,7 +2294,7 @@ func _blank_state(start: String) -> Dictionary:
         "car": Cars.FIRST, "parked": {},      # the car you drive, and the others you own (scripts/my_cars.gd)
         "shop": CarShop.fresh(), "waiting": [],      # are other cars on sale, and has he seen it (scripts/car_shop.gd); loads left at a depot (scripts/waiting.gd)
         "cargo": [], "board": [], "seq": 0, "runs": 0, "rockets": 0,
-        "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [], "nose": 0,
+        "paint": 0, "paints": [], "cans": {}, "livery": "", "liveries": [], "nose": 0, "finish": CFG.finish,
         "extras": [], "extras_on": [], "gates": [], "gates_known": [], "trip": "", "free_used": [], "auto": AutoPick.fresh(), "hints": [], "guide": "", "pin": {},      # (guide: the step of the guided start, "" = over, which is also what a save from before it gets, scripts/guide.gd; auto: what auto-pick did on this visit, scripts/auto_pick.gd; hints: the first-time hints seen, scripts/hints.gd; pin: what is being saved for, scripts/savings.gd) (free_used: what an ad has filled on this visit to the depot) bolt-on extras owned and fitted, regions whose boss is beaten, guarded regions this save has met (_gates_arrive), where the planned trip ends
         "stats": {"miles": 0.0, "races_won": 0, "races_lost": 0, "passengers": 0},
         "dmg": {}, "glass": {}, "holed": false,
@@ -2375,6 +2402,7 @@ func _repaired(data: Dictionary) -> Dictionary:
     data.extras_on = data.extras_on.filter(func(id): return data.extras.has(id))
     if data.trip != "" and not towns.has(data.trip): data.trip = ""
     if not data.guide in Guide.STEPS: data.guide = ""
+    data.finish = String(CarPaint.of(data.finish).id)      # (one this build does not know)
     if not data.auto.has_all(fresh.auto.keys()) or typeof(data.auto.picked) != TYPE_ARRAY: data.auto = fresh.auto
     for j in data.cargo + data.board + data.waiting:
         for key in ["trailer", "person", "from", "special"]:

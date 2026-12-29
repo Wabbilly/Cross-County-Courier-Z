@@ -263,7 +263,7 @@ func _show_car() -> void:
                 _:
                     if look.has(slot): look[slot] = i      # front, plate, win, roof
                     if slot == "warhead" and int(look.rocket) == 0: look.rocket = 1
-    elif sel == "paint" and trying:
+    elif sel == "paint" and trying and paint_page != "finish":
         if paint_page == "color":
             look.paint = String(Game.paint_def(_picked_paint()).color)
         elif paint_page == "nose": look.nose = GaragePaint.picked(self, "nose")
@@ -308,7 +308,7 @@ func _under_new_part() -> Array:
             if _picked(slot) != Game.fitted(slot): out = under.call(slot)
         "paint":
             if paint_page == "nose": out = under.call("nose") if GaragePaint.picked(self, "nose") != int(Game.state.nose) else []
-            elif paint_page != "color" and _picked_livery() != String(Game.state.livery): out = under.call("livery")
+            elif paint_page == "livery" and _picked_livery() != String(Game.state.livery): out = under.call("livery")
         "extras":
             var e := _picked_extra()
             if not e.is_empty() and not _extra_on("part", e[1]): out = [CarExtras.zone_of(rig.car, e[1])]

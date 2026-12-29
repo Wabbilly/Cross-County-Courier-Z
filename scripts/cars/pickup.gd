@@ -39,6 +39,7 @@ const CAR := {
         "stand": [[0.355, 0.25, -0.06], [0.385, 0.27, 0.0], [0.445, 0.31, 0.13]],
         "coats": {"paint2": "e4e1d8"},      # bone white below the crease, whatever is above it
         "bands": {"mat": "band", "livery": "Side stripes"},
+        "sides": 0.4,      # how much of the sky its flat sides mirror: all of it lay on them like a pale film (scripts/car_paint.gd)
         "under": {"Under_Front": ["bumpF"], "Nose_Beaten": ["bumpF"], "Under_Rear": ["bumpR"], "Under_Tail": ["lid"], "Under_Fender_FL": ["fenL"], "Under_Fender_FR": ["fenR"]},
         "over": {"Nose_Bars": ["bumpF"], "Nose_Lamp": ["bumpF"], "Fender_Back_L": ["fenL"], "Fender_Back_R": ["fenR"]},
         "shadows": ["Body_Shell", "Roof", "Bumper_Rear", "Tailgate_Skin", "Door_", "Fender_F", "Bed_Side_", "Hood_T", "Wheel_", "Front_", "RingFloor", "Ring_T"],

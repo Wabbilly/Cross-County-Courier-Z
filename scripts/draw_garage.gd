@@ -17,6 +17,8 @@ var rig: CarRig
 var towed: Node3D
 var todo: Array = []              # [part, the layers it is seen in], each brings a kind that was not there yet
 var out: Array = []               # what is in sight for this picture
+var parts: Array = []             # all that stands in there: [part, its kinds of surface, the layers it is seen in]
+var turned := false               # the car has had its turn in the other paint as well
 var done := false
 
 static func paths() -> Array:
@@ -67,10 +69,15 @@ func step(smooth: bool, many := 1) -> bool:
         add_child(lens)
         lens.look_at_from_position(Vector3(0, 3, 13), Vector3(0, 1.5, 0))
         lens.current = true
-        _order(_find(self, []))
+        parts = _find(self, [])
+        _order(parts)
         msaa_3d = Viewport.MSAA_2X if smooth else Viewport.MSAA_DISABLED
     for n in out: n.layers = 0
     out.clear()
+    if todo.is_empty() and not turned:      # then the car once more, matte if it shines and shiny if it is matte: the switch is in there (note N54)
+        turned = true
+        CarPaint.turn(rig)
+        _order(parts.filter(func(p): return rig.is_ancestor_of(p[0])).map(func(p): return [p[0], _kinds(p[0]), p[2]]), parts)
     if todo.is_empty():
         _through()
         return true
@@ -89,8 +96,9 @@ func _find(n: Node, all: Array) -> Array:      # everything in sight as the gara
     return all
 
 # Which of them, and in what order: always the one that brings the fewest new kinds, which is nearly always one. (The body alone has six surfaces. When its turn comes, others have shown most of them.)
-func _order(all: Array) -> void:
+func _order(all: Array, had := []) -> void:
     var seen := {}
+    for p in had: seen.merge(p[1])
     while true:
         var best := []
         var fewest := 1000

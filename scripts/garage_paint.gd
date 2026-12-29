@@ -2,11 +2,12 @@ class_name GaragePaint
 extends RefCounted
 # The paint page: every colour in one place, and every livery in one place (note N29). Yours first, however you came by them, then the ones to
 # find or to earn, then the ones only one region sells. A tap shows it on the car, the yellow button puts it on.
+# Its third page is how the paint shines (note N54): free, so a tap does it and there is nothing to confirm.
 # How a can, a livery or a bolt-on part looks on a tile is here too, for the region's own page and for the map's depot card.
 
 const ACROSS := {"color": 5, "livery": 4, "nose": 4}
 const TALL := {"color": 88.0, "livery": 86.0, "nose": 86.0}
-const LAMPS := ["Fixed", "Pop-up"]      # a car that comes with two noses (parts.noses in its file) has a third page for them: free, there and back as often as you like
+const LAMPS := ["Fixed", "Pop-up"]      # a car that comes with two noses (parts.noses in its file) has a fourth page for them: free, there and back as often as you like
 const HEAD := 25.0        # a group's heading
 const SHOWN := 312.0      # how much of the list shows at once
 
@@ -53,12 +54,13 @@ static func fill(g: Node) -> void:
     var noses: bool = Game.car().parts.has("noses")
     if g.paint_page == "nose" and not noses: g.paint_page = "color"
     var page: String = g.paint_page
-    g._chips([["color", "Colors"], ["livery", "Liveries"]] + ([["nose", "Headlights"]] if noses else []), page, func(id: String):
+    g._chips([["color", "Colors"], ["livery", "Liveries"], ["finish", "Finish"]] + ([["nose", "Headlights"]] if noses else []), page, func(id: String):
         g.paint_page = id
         g.paint_at = 0
         g.trying = true
         g._look_at_tab()
         g.refresh())
+    if page == "finish": return _finishes(g)
     var at = picked(g, page)
     var all := groups(page)
     var cur := {}
@@ -86,6 +88,17 @@ static func fill(g: Node) -> void:
             if cur.what == "paint": g._go("%s to go" % UI.count(int(Game.CFG.paint_cans_needed) - Game.cans_of(int(cur.key)), "can"), String(Game.CFG.region_names[cur.def.region]), func(): pass, false)
             else: g._go(String(cur.def.hint), progress(cur.def), func(): pass, false)
     if cur.st in ["buy", "short", "elsewhere"]: g.pin_beside(g.sheet.get_child(-1), {"extra": cur.what, "id": cur.id})
+
+static func _finishes(g: Node) -> void:
+    var tiles := []
+    for f in Game.CFG.finishes:
+        var on: bool = f.id == Game.state.finish
+        var note := "on the car" if on else "free"
+        tiles.append(g._tile("%s, %s" % [f.name, note], on, String(f.name), note, UI.GOOD, func():
+            Game.set_finish(String(f.id))
+            g.refresh(), func(b: Button, r: Rect2): finish(b, r, String(f.id))))
+    g._board(tiles, 3)
+    g._go("Back to the car", "", g._pick.bind(""))
 
 # The groups one under the other on one board that scrolls.
 static func _list(g: Node, all: Array, page: String, at) -> Control:
@@ -188,6 +201,26 @@ static func can(b: CanvasItem, r: Rect2, color: Color, locked: bool) -> void:   
     b.draw_rect(Rect2(at + Vector2(w * 0.34, 0), Vector2(w * 0.08, h)), Color(1, 1, 1, 0.16))
     b.draw_rect(Rect2(at + Vector2(-1.5, -2), Vector2(w + 3, 4)), Color("a9ada9") if not locked else Color("4a4641"))
     b.draw_rect(Rect2(at + Vector2(-1, h - 2), Vector2(w + 2, 3)), Color("6c706d") if not locked else Color("33302c"))
+
+static func finish(b: CanvasItem, r: Rect2, id: String) -> void:      # a hood panel in the car's own colour, with as much of the sky in it as this finish shows
+    var h := Rect2(r.position + Vector2(r.size.x / 2.0 - 40, 3), Vector2(80, r.size.y - 6))
+    b.draw_rect(Rect2(h.position + Vector2(4, 5), h.size), Color(0, 0, 0, 0.35))
+    b.draw_rect(h, Color(String(Game.paint().color)))
+    var fade := func(from: float, to: float, a: Color, z: Color):
+        var y := h.position.y + h.size.y * from
+        var y2 := h.position.y + h.size.y * to
+        b.draw_polygon([Vector2(h.position.x, y), Vector2(h.end.x, y), Vector2(h.end.x, y2), Vector2(h.position.x, y2)], [a, a, z, z])
+    match id:
+        "matte": fade.call(0.0, 1.0, Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.3))
+        "gloss":
+            fade.call(0.0, 0.46, Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.42))
+            fade.call(0.46, 0.6, Color(1, 1, 1, 0.42), Color(0, 0, 0, 0.22))
+            fade.call(0.6, 1.0, Color(0, 0, 0, 0.22), Color(0, 0, 0, 0.05))
+        _:
+            fade.call(0.0, 0.46, Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.85))
+            fade.call(0.46, 0.5, Color(1, 1, 1, 1.0), Color(0, 0, 0, 0.45))
+            fade.call(0.5, 1.0, Color(0, 0, 0, 0.45), Color(0, 0, 0, 0.1))
+    b.draw_rect(h, Color(0, 0, 0, 0.5), false, 1.5)
 
 static func lamps(b: CanvasItem, r: Rect2, up: bool) -> void:      # a low, wide nose from the front: its lamps under clear covers, or raised out of the hood
     var m := Vector2(r.get_center().x, r.end.y - 9.0)

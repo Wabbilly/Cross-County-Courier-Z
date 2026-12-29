@@ -48,6 +48,11 @@ var bolt_time := 0.0
 var landing := []        # the zones they belong to: what is behind a panel shows until it is on again
 var dirt := -1.0         # how much of it is on the car (CarWear.soil), and the picture that says so to every material
 var dirt_mask: ImageTexture
+var finish := ""         # how its paint shines now (CarPaint.wear), all that is painted as [its own material, the glossy one], and what it had on: [node, surface, material]
+var glossy: Array = []
+var matte: Array = []
+var mirrors := {}        # the engines whose hood mirrors them
+var country: Array = []  # in a run: the sky and the seat its paint was last told of
 var smoke: CPUParticles3D
 var lids := {}           # what open_part() has moved: id -> {"open": asked to be, "k": how far it is (1 = open), "from": where this move began, "t": seconds into it, "going"}
 var dome: SpotLight3D    # the cabin light that comes on with the back door
@@ -285,6 +290,7 @@ func _paint(c: Color) -> void:
     for id in STRIPE_MATS:
         if mats.has(id):
             mats[id].albedo_color = stripe
+    CarPaint.wear(self)
 
 func _stance(s: int, roof_tier: int) -> void:
     var st := stand(s)      # radius, width, how much higher the body sits

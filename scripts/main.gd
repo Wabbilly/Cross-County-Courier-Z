@@ -17,7 +17,8 @@ func _ready() -> void:
     for a in OS.get_cmdline_user_args():       # writes the parts catalogue as JSON, for the Dev Tool's copy:  -- --dump-parts=/tmp/parts.json
         if a.begins_with("--dump-parts="):
             var f := FileAccess.open(a.trim_prefix("--dump-parts="), FileAccess.WRITE)
-            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.groups(), "slots": Game.CFG.slots, "stances": _stances(), "region_goods": Game.region_goods()}))
+            f.store_string(JSON.stringify({"start_cash": Game.CFG.start_cash, "mpg": Game.CFG.mpg, "groups": Game.groups(), "slots": Game.CFG.slots, "stances": _stances(), "region_goods": Game.region_goods(),
+                "finish": {"standard": Game.CFG.finish, "list": Game.CFG.finishes, "sides": Cars.ids().reduce(func(d, id): return d.merged({id: Cars.of(id).parts.get("sides", 1.0)}), {})}}))      # (how the paint shines, note N54)
             f.close()
             get_tree().quit()
             return

@@ -106,6 +106,7 @@ func _go() -> void:
             elif name.begins_with("rockets_"): error = await _check_rockets(name.trim_prefix("rockets_"))
             elif name.begins_with("fight_"): error = await _check_fight(name.trim_prefix("fight_"))
             elif name.begins_with("shop_"): error = await _check_shop(name.trim_prefix("shop_"))
+            elif name.begins_with("finish_"): error = await _check_finish(name.trim_prefix("finish_"))
             elif has_method("_check_" + name): error = await call("_check_" + name)
             else: error = "there is no check called \"%s\"" % name
             if error != "": return _fail(error)
@@ -155,6 +156,7 @@ func _go() -> void:
     if error == "": error = await _check_pickup()
     if error == "": error = await _check_convertible()
     if error == "": error = await _check_shop()
+    if error == "": error = await _check_finish()
     if error == "": error = await _check_run_end()
     if error == "": error = await _check_hud()
     if error == "": error = await _check_push()
@@ -2150,6 +2152,8 @@ func _check_convertible(one := "") -> String: return await load("res://scripts/t
 func _check_pickup(one := "") -> String: return await load("res://scripts/trip_test_pickup.gd").new(self).run(one)      # the second car
 
 func _check_shop(one := "") -> String: return await load("res://scripts/trip_test_shop.gd").new(self).run(one)      # what upgrades and cars cost, buying a car and changing into it, loads that wait (notes N58, N59)
+
+func _check_finish(one := "") -> String: return await load("res://scripts/trip_test_finish.gd").new(self).run(one)      # how the paint shines (note N54)
 
 func _check_cabin() -> String:
     var cabin := _cam_named("cabin")
