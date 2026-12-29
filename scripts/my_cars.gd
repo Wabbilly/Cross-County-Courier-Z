@@ -158,6 +158,7 @@ static func mend(data: Dictionary, grown: float) -> void:
         elif Cars.has(id):
             data.parked[id] = whole(id, data.parked[id])
             data.parked[id].ammo = float(data.parked[id].ammo) * grown
+    if data.car != Cars.FIRST and not data.parked.has(Cars.FIRST): data.parked[Cars.FIRST] = stock(Cars.FIRST)      # (the first one is everybody's, and the shop counts on it)
 
 # One car's things with nothing missing: what is not there, or is not what it should be, is as on a new one.
 static func whole(id: String, its) -> Dictionary:
