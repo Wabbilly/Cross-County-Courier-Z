@@ -104,11 +104,14 @@ func _beside(what: Array, mpm: float) -> String:
             beside[1] = minf(beside[1], from)
         beside[0] += 1
         if n[0] != "dead_car": continue
-        for c in cars: if absf(c[0].y - out[0].y) < 14.0 and not Geometry2D.intersect_polygons(c, out).is_empty(): return "two wrecked cars stand in one another at mile %.1f" % [-out[0].y / mpm]
+        for c in cars:
+            if absf(c[0].y - out[0].y) > 14.0: continue
+            for bit in Geometry2D.intersect_polygons(c, out): if RunScenery._size(bit) > SLIVER: return "two wrecked cars stand in one another at mile %.1f" % [-out[0].y / mpm]
         cars.append(out)
     return ""
 
 # A rail, a wall or a fence does not run through a wreck, a rock or a building, a lamp does not stand in one, no building stands in another, and nothing stands there twice.
+const SLIVER := 0.15      # square metres. The outlines the game goes by have few corners (tools/scenery_pipeline/models.py), so two things can still touch by a hand's breadth
 const LINES := ["guardrail", "barrier", "soundwall", "fence", "chainfence", "dune_fence", "lamp"]
 const LIE := ["dead_car", "tractor_old", "rocks", "drums"]
 var lines := 0      # so many of them looked at
@@ -127,9 +130,9 @@ func _one_another(all: Array, mpm: float) -> String:
             if LINES.has(a) and LINES.has(b): continue
             if LIE.has(a) and LIE.has(b): continue      # (wrecked cars: _beside)
             if not line and (LIE.has(a) or LIE.has(b)): continue
-            var least := 0.0 if LIE.has(a) or LIE.has(b) else 0.12 * minf(RunScenery._size(on[i]), RunScenery._size(on[k]))
+            var least := SLIVER if LIE.has(a) or LIE.has(b) else 0.12 * minf(RunScenery._size(on[i]), RunScenery._size(on[k]))
             for bit in Geometry2D.intersect_polygons(on[i], on[k]):
-                if RunScenery._size(bit) > least + 0.01: return "a %s stands in a %s %s" % [a, b, where]
+                if RunScenery._size(bit) > least: return "a %s stands in a %s %s" % [a, b, where]
     return ""
 
 var _hulls := {}
@@ -146,10 +149,12 @@ func _round(n: Array) -> PackedVector2Array:      # what a piece takes up on the
 
 # No tree grows in a house, or through a road that crosses. (Not those in rows: an orchard, palms along a street.)
 func _trees(all: Array, over: Array, mpm: float) -> String:
-    var houses := all.filter(func(n): return n[0] == "houses" or n[0] == "rowhouses").map(_round)
+    var houses := all.filter(func(n): return n[0] == "houses" or n[0] == "rowhouses").map(func(n):
+        var less := Geometry2D.offset_polygon(_round(n), -0.2)      # (at the wall itself is all right)
+        return less[0] if not less.is_empty() else _round(n))
     for n in all:
         var m: Dictionary = RunScenery.models()[n[0]]
-        if not bool(m.leaf) or S.drape.has(n[0]) or S.level_rows.has(n[0]) or float(m.hi[1]) * n[2].basis.y.length() < 4.0: continue
+        if not bool(m.leaf) or S.drape.has(n[0]) or S.level_rows.has(n[0]) or float(m.hi[1]) * n[2].basis.y.length() < 5.0: continue      # (the bridge is 10 m up: a sapling may stand under it)
         var at := Vector2(n[2].origin.x, n[2].origin.z)
         for h in houses: if absf(h[0].y - at.y) < 45.0 and Geometry2D.is_point_in_polygon(at, h): return "a %s grows in a house at mile %.1f, %.0f m from the road" % [n[0], -at.y / mpm, at.x]
         for q in over: if String(q.shape) == "overpass" and absf(float(q.d) + at.y) < 5.5 and absf(at.x) < 40.0: return "a %s grows through the road that crosses at mile %.1f" % [n[0], -at.y / mpm]
