@@ -16,7 +16,7 @@ The menus (`scripts/ui.gd`) use three more families, Latin subset, all under the
 
 ## letters/
 
-`letters/<name>.res` is what the menus and the dash really draw with, one file for each of `UI.FONTS` in `scripts/ui.gd`. Every letter is in there once, as a picture that
+`letters/<name>.res` is what the menus and the dash really draw with, one file for each of `UI.FONTS` in `scripts/ui.gd`. Every letter is in there once, and every sign the font has for some that stand together (fi, fl, ffi, --), as a picture that
 says how far each point is from the letter's edge, and the graphics chip draws any size and any outline from it. They are made out of the files above:
 
     godot --headless --path . -s tools/fonts/letters.gd

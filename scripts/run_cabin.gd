@@ -386,7 +386,7 @@ func marks(hud: RunHud, list: Array) -> void:
         if e.get("lane", false):      # the lane it is coming down, along the top of the dash: in front of you means it is your lane
             var mid: float = hud.size.x * 0.5 + e.across * 46.0
             var y: float = r.end.y + 104.0
-            hud.draw_colored_polygon(PackedVector2Array([Vector2(mid - 78, y), Vector2(mid + 78, y), Vector2(mid + 92, y + 16), Vector2(mid - 92, y + 16)]), Color(RunHud.RED, 0.8 * blink))
+            hud.hard([Vector2(mid - 78, y), Vector2(mid + 78, y), Vector2(mid + 92, y + 16), Vector2(mid - 92, y + 16)], Color(RunHud.RED, 0.8 * blink))
         if n >= int(C.most): continue
         n += 1
         var at := in_glass(run.bend.point(Vector3(run.car_x + e.across, 1.0, maxf(float(e.along), eye_cam.global_position.z + 1.0))))
@@ -394,7 +394,7 @@ func marks(hud: RunHud, list: Array) -> void:
         var arrow := PackedVector2Array([c + Vector2(-6.5, -9), c + Vector2(6.5, -9), c])
         if at.x < 0.0: arrow = PackedVector2Array([c + Vector2(5, -11), c + Vector2(5, 1), c + Vector2(-6, -5)])      # it is beside the picture
         elif at.x > 1.0: arrow = PackedVector2Array([c + Vector2(-5, -11), c + Vector2(-5, 1), c + Vector2(6, -5)])
-        hud.draw_colored_polygon(arrow, Color(RunHud.RED, blink))
+        hud.hard(arrow, Color(RunHud.RED, blink))
     var b: float = 0.55 + 0.45 * absf(sin(hud.t * 10.0)) if first.hot else 1.0
     var at := Vector2(r.position.x - float(C.badge), r.get_center().y - 8.0)
     hud._threat_badge(at, first, b)

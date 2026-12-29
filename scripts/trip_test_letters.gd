@@ -10,15 +10,22 @@ var t: Node
 func _init(test: Node) -> void: t = test
 
 func run() -> String:
-    var used := _used()
-    if used.size() < 60: return "only %d different letters found in the scripts" % used.size()
+    var words := _words()
+    if words.size() < 1500: return "only %d words found in the scripts" % words.size()
+    var ts := TextServerManager.get_primary_interface()
     var ready := 0
     for id in UI.FONTS:
         var f := UI.font(id) as FontFile
         if f == null or not f.multichannel_signed_distance_field: return "the letters of \"%s\" are not the ready ones" % id
         var at := Vector2i(f.msdf_size, 0)
         var made := f.get_glyph_list(0, at)
-        for c in used: if f.has_char(c) and not made.has(f.get_glyph_index(f.msdf_size, c, 0)): return "\"%s\" is not among the ready letters of \"%s\" (tools/fonts/letters.gd, MORE)" % [char(c), id]
+        for word in words:      # written the way the menus write it: a font can have a sign of its own for fi, fl or --
+            var line := ts.create_shaped_text()
+            ts.shaped_text_add_string(line, word, f.get_rids(), f.msdf_size)
+            ts.shaped_text_shape(line)
+            for g in ts.shaped_text_get_glyphs(line):
+                if g.index != 0 and g.font_rid.is_valid() and not made.has(g.index): return "\"%s\" is written with a letter that is not among the ready ones of \"%s\", its sign %d (tools/fonts/letters.gd, MORE)" % [word, id, g.index]
+            ts.free_rid(line)
         if f.get_texture_count(0, at) != 1 or f.get_texture_image(0, at, 0).get_format() != Image.FORMAT_L8: return "the ready letters of \"%s\" are %d pages, or not plain distances" % [id, f.get_texture_count(0, at)]
         # as large and as wide as the font says. (Godot 4.6 draws such letters a fifteenth too large, and they are made smaller for it. If a later one does not any more, this is where it shows.)
         var plain := FontFile.new()
@@ -71,7 +78,16 @@ func run() -> String:
     room = t.main.current.room
     var made := (room.signs[0].font as FontFile).get_glyph_list(0, Vector2i(room.signs[0].font_size, 0))
     for c in "BCDFGHJKQVWXYZ": if not made.has(room.signs[0].font.get_glyph_index(room.signs[0].font_size, c.unicode_at(0), 0)): return "the garage has to make letters for the next town's sign (%s)" % c
-    print("TRIP smooth: %d ready letters in %d fonts, one page each, as large and as wide as the fonts say; none had to be made for %d pages of the menus, %d messages and an exit's card" % [ready, UI.FONTS.size(), ScreenFrame.TABS.size() + 2, speaks])
+    print("TRIP smooth: %d ready letters in %d fonts, one page each, as large and as wide as the fonts say, enough for %d words; none had to be made for %d pages of the menus, %d messages and an exit's card" % [ready, UI.FONTS.size(), words.size(), ScreenFrame.TABS.size() + 2, speaks])
+    return ""
+
+# At the end of the whole test: whatever was not among the ready letters stands on a page of its own.
+static func late() -> String:
+    for id in UI.FONTS:
+        var f := UI.font(id) as FontFile
+        var at := Vector2i(f.msdf_size, 0)
+        for n in f.get_glyph_list(0, at):
+            if f.get_glyph_texture_idx(0, at, n) > 0: return "somewhere in the whole test a letter had to be made for \"%s\": %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
     return ""
 
 # How many sizes and letters every one of them holds now.
@@ -86,14 +102,14 @@ static func _count() -> Dictionary:
         out[id] = n
     return out
 
-# Every letter that stands between quotes in a script, or in the names of the world.
-static func _used() -> Dictionary:
-    var out := {"…".unicode_at(0): true}      # (words that find no room end in it)
+# Everything that stands between quotes in a script, and in the names of the world.
+static func _words() -> Array:
+    var out := {"…": true}      # (words that find no room end in it)
     var between := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
-    for dir in ["res://scripts", "res://data"]:
+    for dir in ["res://scripts", "res://scripts/cars", "res://data"]:
         for file in DirAccess.get_files_at(dir):
             if not file.get_extension() in ["gd", "json"] or file.begins_with("trip_test"): continue
             for m in between.search_all(FileAccess.get_file_as_string(dir.path_join(file))):
                 var s := m.get_string(1)
-                for i in range(s.length()): if s.unicode_at(i) > 32: out[s.unicode_at(i)] = true
-    return out
+                if s.length() < 200 and not s.contains("://"): out[s] = true
+    return out.keys()

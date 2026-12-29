@@ -14,6 +14,7 @@ const SIZE := 70          # how large they are drawn, in pixels. Over 64 a page 
 const EDGE := 18          # how far the distance goes, half of it outwards: an outline of 7 round letters of 16 needs 16 of it (Godot counts an outline in quarters)
 const FINE := 6           # the ordinary drawing is so many times larger
 const MORE := "·×›‹…’‘“”–°"      # besides the ASCII letters. Whatever else turns up is made while the game runs, as before
+const JOIN := "fijlt1234567890/T"      # up to three of these in a row are tried as well as any two letters: many a font has a sign of its own for fi, fl, ffi or --
 const TO := "res://assets/fonts/letters"
 const ROUND: Array[Vector2] = [Vector2.ZERO, Vector2(0.9, 0.0), Vector2(-0.9, 0.0), Vector2(0.0, 0.9), Vector2(0.0, -0.9), Vector2(0.64, 0.64), Vector2(-0.64, 0.64), Vector2(0.64, -0.64), Vector2(-0.64, -0.64)]
 
@@ -29,7 +30,8 @@ func _initialize() -> void:
         f.msdf_pixel_range = EDGE
         f.set_transform(0, Transform2D(0.0, Vector2.ONE * 60.0 / 64.0, 0.0, Vector2.ZERO))
         var at := Vector2i(SIZE, 0)
-        for c in _letters(): f.render_range(0, at, c, c)
+        var signs := _signs(f)
+        for n in signs: f.render_glyph(0, at, n)
         if f.get_texture_count(0, at) != 1: bad = true
         var pages := []
         for i in range(f.get_texture_count(0, at)):
@@ -39,7 +41,7 @@ func _initialize() -> void:
             one.resize(all.size() / 4)
             for k in range(one.size()): one[k] = all[k * 4 + 3]
             pages.append([im.get_size(), one])
-        var mended := _mend(f, at, pages, file)
+        var mended := _mend(f, at, pages, file, signs)
         for i in range(pages.size()): f.set_texture_image(0, at, i, Image.create_from_data(pages[i][0].x, pages[i][0].y, false, Image.FORMAT_L8, pages[i][1]))
         var err := ResourceSaver.save(f, "%s/%s.res" % [TO, id], ResourceSaver.FLAG_COMPRESS)
         if err != OK: bad = true
@@ -53,25 +55,36 @@ static func _font(file: String) -> FontFile:
     f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
     return f
 
-static func _letters() -> Array:
-    var out: Array = range(32, 127)
-    for i in range(MORE.length()): out.append(MORE.unicode_at(i))
-    return out
+# The number of every sign that words are written with in this font: its letters, and what it puts for some of them that stand together.
+static func _signs(f: FontFile) -> Array:
+    var out := {}
+    for c in Array(range(32, 127)) + Array(range(MORE.length())).map(func(i): return MORE.unicode_at(i)): out[f.get_glyph_index(SIZE, c, 0)] = true
+    var ts := TextServerManager.get_primary_interface()
+    var words := []
+    for a in range(33, 127): for b in range(33, 127): words.append(char(a) + char(b))
+    for a in JOIN: for b in JOIN: for c in JOIN: words.append(a + b + c)
+    for word in words:
+        var w := ts.create_shaped_text()
+        ts.shaped_text_add_string(w, word, f.get_rids(), SIZE)
+        ts.shaped_text_shape(w)
+        for g in ts.shaped_text_get_glyphs(w): out[int(g.index)] = true
+        ts.free_rid(w)
+    out.erase(0)      # (the empty box for what a font does not have)
+    return out.keys()
 
 # Two things in one go for every letter. Returns which had something of the second kind.
 #   - how far it stands too high: its exact height, less the whole pixels that it got
 #   - inside or outside, asked of the same letter drawn the ordinary way and FINE times as large. Where that is sure for a whole pixel round about and the distance says otherwise, its sign is wrong
-func _mend(f: FontFile, at: Vector2i, pages: Array, file: String) -> String:
+func _mend(f: FontFile, at: Vector2i, pages: Array, file: String, signs: Array) -> String:
     var plain := _font(file)
     var big := Vector2i(SIZE * FINE, 0)
     var out := ""
-    for c in _letters():
-        var n := f.get_glyph_index(SIZE, c, 0)
-        if n == 0 or f.get_glyph_texture_idx(0, at, n) < 0: continue
+    for n in signs:
+        if f.get_glyph_texture_idx(0, at, n) < 0: continue
         var tall := _height(plain, n) * SIZE + 2.0 * EDGE      # (its picture has another pixel round it for safety)
         var here := f.get_glyph_offset(0, at, n) + Vector2(0.0, tall - (f.get_glyph_uv_rect(0, at, n).size.y - 2.0))
         f.set_glyph_offset(0, at, n, here)
-        plain.render_range(0, big, c, c)
+        plain.render_glyph(0, big, n)
         var ink := plain.get_texture_image(0, big, plain.get_glyph_texture_idx(0, big, n))
         var from := plain.get_glyph_uv_rect(0, big, n)
         var off := plain.get_glyph_offset(0, big, n)
@@ -91,7 +104,7 @@ func _mend(f: FontFile, at: Vector2i, pages: Array, file: String) -> String:
                 if (d > 128) == (inside > 0): continue
                 page[1][k] = clampi(256 - d, 0, 255)
                 wrong += 1
-        if wrong > 0: out += " %s %d" % [char(c), wrong]
+        if wrong > 0: out += " %s %d" % [char(f.get_char_from_glyph_index(SIZE, n)) if f.get_char_from_glyph_index(SIZE, n) > 0 else "#%d" % n, wrong]
     return out.strip_edges()
 
 # From its lowest to its highest point, along the curves of its outline, for a letter one pixel large. (Asked at a size where rounding does not count: Godot gives the outline as the font wants it on a
