@@ -7,7 +7,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["after", "paint", "tickets", "fill", "rough", "ads"]:
+    for check in ["after", "fits", "paint", "tickets", "fill", "rough", "ads"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         if error != "": return "depot, %s: %s" % [check, error]
@@ -55,6 +55,74 @@ func _end(kind: String, events := [], cash := 0.0) -> RunSummary:
     for c in run.hud.mid.get_parent().get_children():
         if c is RunSummary: return c
     return null
+
+# ---------- however much happened on the road, the whole board and every way on from it are on the screen: it cannot be scrolled
+const LINES := ["Wrecked a raider bike: +$40", "Shot a raider pillion: +$20", "Shot the driver of a raider bike: +$40", "Wrecked a raider technical: +$115", "Threw a raider off the trunk: +$25", "Shot a gunman off the trailer: +$30"]
+
+func _fits() -> String:
+    var kept: Vector2 = UI.pretend_edges
+    var mode: String = Store.mode
+    var seconds: float = Game.CFG.store.mock_seconds
+    UI.pretend_edges = Vector2(62, 34)      # the tallest notch there is
+    Store.mode = "mock"
+    Game.CFG.store.mock_seconds = 0.3
+    var bad := ""
+    var most := 0
+    for raiders in [2, 5, 9, 16]:
+        for kind in ["arrive", "wreck", "gas"]:
+            for full in [false, true]:
+                for boss in ([false, true] if raiders > 5 else [false]):
+                    if bad == "": bad = await _fit_one(kind, raiders, full, boss)
+                    most += 1
+    UI.pretend_edges = kept
+    Store.mode = mode
+    Game.CFG.store.mock_seconds = seconds
+    if bad == "": print("TRIP the board after a run: %d ends with up to 16 raiders, a race, a boss and a full car all fit under the tallest notch, with every button, and every board adds up" % most)
+    return bad
+
+func _fit_one(kind: String, raiders: int, full: bool, boss: bool) -> String:
+    _fresh("FLG", 6000.0)
+    Game.state.merge({"health": 30.0, "ammo": 100.0}, true)
+    if full:
+        for spot in t._spots():
+            var j: Dictionary = t._test_job(spot, "ABQ")
+            j.merge({"name": "Silver and turquoise", "cond": 58.0, "due": -1.0, "pay": 385.0}, true)      # late and battered: two reasons under its name
+            Game.state.cargo.append(j)
+    var lines := []
+    for i in range(raiders): lines.append(LINES[i % LINES.size()])
+    if boss: lines = ["Beat The Harvester: +$960", "Every road into Heartland is open"] + lines + ["Won the street race: +$80", "Blew a hole in a roadblock"]
+    var earned := 0.0
+    for l in lines: earned += float(String(l).get_slice(": +$", 1)) if String(l).contains(": +$") else 0.0
+    var s: RunSummary = await _end(kind, lines, earned)
+    var what := "%s with %d raiders%s%s" % [kind, raiders, ", a full car" if full else "", ", a boss" if boss else ""]
+    var bad := _on_screen(s, what)
+    if bad != "": return bad
+    if s.tight == 0 and _rows(s).filter(func(r): return r[0].begins_with("Wrecked") or r[0].begins_with("Shot") or r[0].begins_with("Threw")).size() != raiders: return "%s: a raider is missing on the board" % what
+    if raiders == 2 and not full and s.tight != 0: return "%s: the board is written shorter than it has to be" % what
+    if raiders == 16 and (s.tight == 0 or _rows(s).filter(func(r): return r[0] == "Raiders").size() != 1): return "%s: the raiders do not stand in one line" % what
+    if s.taking == null: return ""
+    await t._frames(45)      # the boost puts one more line on it
+    s.taking.pressed.emit()
+    await _watch()
+    if _rows(s).filter(func(r): return r[0] == s.more.get("name", "?")).size() != 1: return "%s: the boost is not one line on the board: %s" % [what, _rows(s)]
+    return _on_screen(s, what + ", boosted")
+
+func _rows(s: RunSummary) -> Array:      # [name, amount] of every line with money
+    return s.list.get_children().filter(func(r): return r is HBoxContainer and r.get_child_count() == 3).map(func(r): return [r.get_child(0).text, r.get_child(2).text])
+
+func _on_screen(s: RunSummary, what: String) -> String:
+    var high: Vector2 = s.get_viewport_rect().size
+    var up: float = s.board.get_global_rect().position.y
+    if up < UI.pretend_edges.x - 0.5: return "%s: the board begins at %d, under the notch" % [what, up]
+    if s.frame.rail.get_global_rect().end.y > high.y + 0.5: return "%s: the tabs end at %d, the screen at %d" % [what, s.frame.rail.get_global_rect().end.y, high.y]
+    for b in t._all_buttons(s, []):
+        if b.get_global_rect().end.y > high.y + 0.5: return "%s: \"%s\" is under the bottom of the screen" % [what, b.text + b.accessibility_name]
+    var sum := 0.0
+    for r in _rows(s):
+        if r[1].contains("$"): sum += float(r[1].replace("$", "").replace(",", ""))
+    if absf(sum - s.net) > 1.5: return "%s: the lines come to %.0f and the board says %.0f: %s" % [what, sum, s.net, _rows(s)]
+    if t._small_text(s) != "": return "%s: too small to read: %s" % [what, t._small_text(s)]
+    return ""
 
 # ---------- after a run Service comes first, whatever happened; one tag for what the rest of the cash buys
 func _after() -> String:

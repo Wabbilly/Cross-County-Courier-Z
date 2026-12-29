@@ -8,12 +8,16 @@ const CHALK := Color("f2f1e8")
 const DUST := Color("c3cbc2")
 const GOLD := Color("ffd45e")
 const SORE := Color("ff8f78")
+const SMALL := 4                # steps of making the board shorter (_fit): smaller chalk,
+const BARE := 5                 # and only what paid or cost something
+const RAIDERS := ["Wrecked a ", "Shot ", "Threw a raider "]      # how a line begins that a raider paid for (raider.gd, raider_boarder.gd, boss_gunman.gd)
 
 var run: Node3D
 var sum := {}
 var frame: ScreenFrame
 var room: GarageRoom
 var cam: Camera3D
+var board: Control
 var list: VBoxContainer
 var total: Label
 var cash_now: Label
@@ -24,10 +28,12 @@ var net := 0.0
 var haul := 0.0                # everything earned on this run: loads, bounties, races, the boss, and what was picked up at this depot's prices
 var taking: Button             # the boosted take, for an ad (note N41)
 var taken := false
+var more := {}                 # what it paid, once it was taken: a line of its own on the board
 var saving: Button             # after a wreck: the load back, for an ad (note N43, scripts/save_load.gd)
 var saved := []                # what it brought back
 var extras: HBoxContainer      # over the main button: the upgrade you can afford
 var below: HBoxContainer       # under it: going on without Service
+var tight := 0                 # how much shorter the board is written than it could be, so that everything fits the screen (_fit)
 
 func open(r: Node3D) -> void:
     run = r
@@ -102,7 +108,11 @@ func _board() -> void:
     var b := UI.skinned("chalkb")
     list = UI.vbox(1)
     b.add_child(list)
+    if is_instance_valid(board): UI.drop(board)      # (written again)
+    board = b
+    haul = 0.0
     frame.sheet.add_child(b)
+    frame.sheet.move_child(b, 0)
     b.resized.connect(queue_redraw)
     var town: String = Game.towns[sum.at].name
     var title: String = {"wreck": "Wrecked", "gas": "Out of gas", "turn": "Turned back", "quit": "Called off"}.get(sum.kind, town)
@@ -120,7 +130,7 @@ func _board() -> void:
         var beside := minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0 - UI.text_width(UI.money(d.net), 22, "chalkb") - UI.text_width(String(d.name), 22, "chalkb") - 26.0
         var fits: bool = cuts.size() == 1 and UI.text_width(cuts[0], 17, "chalk") <= beside
         _row(String(d.name), cuts[0] if fits else "", UI.money(d.net))
-        if not fits and not cuts.is_empty(): _words(", ".join(cuts), DUST)
+        if not fits and not cuts.is_empty() and tight < BARE: _words(", ".join(cuts), DUST)
         haul += float(d.net)
     if not sum.parts.is_empty():      # what longer loads paid on the way
         var amount := 0.0
@@ -140,18 +150,25 @@ func _board() -> void:
         _row(String(j.name), "saved", "%d%%" % int(round(float(j.cond))), GOLD)
     for g in sum.get("given_up", []): _row(String(g.name), "too late", UI.money(-float(g.fee)), SORE)      # left at a depot, and four days late by now (scripts/waiting.gd)
     var notes := []
+    var raid := 0.0      # what raiders paid, when that has to stand in one line
+    for e in sum.events: if _raider(e): raid += _paid(e)
+    var one: bool = tight > 0 and sum.events.filter(_raider).size() > 1
     for e in sum.events:      # "Won the street race: +$80" goes in the sum; anything else is a note
         var text := String(e)
         var amount := text.get_slice(": ", text.count(": ")) if text.contains(": ") else ""
         if amount.begins_with("+$") or amount.begins_with("-$"):
-            if amount.begins_with("+$"): haul += float(amount.trim_prefix("+$").replace(",", ""))
-            _row(text.trim_suffix(": " + amount), "", amount.trim_prefix("+"), SORE if amount.begins_with("-") else CHALK)
+            haul += _paid(text)
+            if one and _raider(text):
+                if raid > 0.0: _row("Raiders", "", UI.money(raid))
+                raid = 0.0
+            else: _row(text.trim_suffix(": " + amount), "", amount.trim_prefix("+"), SORE if amount.begins_with("-") else CHALK)
         elif text.begins_with("Paint can: "): notes.append(text.trim_prefix("Paint can: ").replace(" (", " paint, ").trim_suffix(")") + " cans")
         elif not text.begins_with("New livery") and text != "Roadblock ambush": notes.append(text)
     haul += float(run.taken.gas) * Game.gas_price() + float(run.taken.ammo) / 100.0 * float(Game.towns[sum.at].ammo)
     var gas: float = run.run.get("gas_paid", 0.0)
     if gas > 0.5: _row("Gas", "", UI.money(-gas), SORE)
     if sum.kind in ["wreck", "gas", "quit"]: _row("Tow", "", UI.money(-Game.tow_fee()), SORE)
+    if not more.is_empty(): _row(more.name, "", UI.money(more.plus), GOLD)
     rule = UI.space(0, 9)
     rule.draw.connect(func(): rule.draw_polyline(PackedVector2Array([Vector2(0, 5), Vector2(rule.size.x * 0.3, 3), Vector2(rule.size.x * 0.7, 5), Vector2(rule.size.x, 3)]), CHALK, 2.4, true))
     list.add_child(rule)
@@ -163,16 +180,22 @@ func _board() -> void:
     cash_now = UI.line("", 18, DUST, "chalk")
     left.add_child(cash_now)
     row.add_child(UI.middle(UI.grow(left)))
-    total = UI.line(UI.money(absf(net)), 46, GOLD, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
+    total = UI.line(UI.money(absf(net)), 46 if tight < SMALL else 36, GOLD, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
     row.add_child(total)
     _tally()
     list.add_child(row)
     for e in sum.earned: notes.push_front("New livery: %s" % e)
-    if not notes.is_empty():
+    if not notes.is_empty() and tight < BARE:
         _dashes()
         for n in notes.slice(0, 2): _words(n)
     _dashes()
     _car()
+
+func _raider(e: String) -> bool:
+    return RAIDERS.any(func(how): return e.begins_with(how)) and e.contains(": +$")
+
+func _paid(e: String) -> float:
+    return float(e.get_slice(": +$", 1).replace(",", "")) if e.contains(": +$") else 0.0
 
 # What was taken off a load's pay, and for what: ["2 days late -30%"]. Empty when it paid in full.
 func _cuts(d: Dictionary) -> Array:
@@ -196,21 +219,24 @@ func _signs(what: Array, fs: int, color: Color) -> Control:
 
 func _row(what: String, how: String, amount: String, color := CHALK) -> void:
     var h := UI.hbox(7)
-    h.custom_minimum_size.y = 30
-    var aw := UI.text_width(amount, 22, "chalkb") + 4.0
+    var big := 22 if tight < SMALL else 18
+    h.custom_minimum_size.y = 30 if tight < SMALL else 23
+    var aw := UI.text_width(amount, big, "chalkb") + 4.0
     var room_ := minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0 - aw - 14.0
-    var fs := UI.fit_size(what, room_, 22, 16, "chalkb")
+    var fs := UI.fit_size(what, room_, big, 16, "chalkb")
     var a := UI.line(what, fs, CHALK, "chalkb")
     a.custom_minimum_size.x = minf(room_, UI.text_width(what, fs, "chalkb") + 4.0)
     h.add_child(UI.middle(a))
-    h.add_child(UI.middle(UI.grow(UI.line(how, 17, DUST, "chalk"))))
-    var m := UI.line(amount, 22, color, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
+    h.add_child(UI.middle(UI.grow(UI.line(how, 17 if tight < SMALL else 15, DUST, "chalk"))))
+    var m := UI.line(amount, big, color, "chalkb", HORIZONTAL_ALIGNMENT_RIGHT)
     m.custom_minimum_size.x = aw
     h.add_child(UI.middle(m))
     list.add_child(h)
 
 func _words(text: String, color := CHALK) -> void:
-    list.add_child(UI.label(text, 18, color, "chalk"))
+    var l := UI.label(text, 18 if tight < SMALL else 16, color, "chalk")
+    l.size.x = minf(get_viewport_rect().size.x, UI.WIDE) - 24.0 - 52.0      # (so that it knows at once how many lines it takes)
+    list.add_child(l)
 
 func _dashes() -> void:
     var d := UI.space(0, 9)
@@ -220,7 +246,7 @@ func _dashes() -> void:
 func _tally() -> void:      # what the run came to, and what is in the pocket
     made.text = "You made" if net >= 0.0 else "It cost you"
     total.add_theme_color_override("font_color", GOLD if net >= 0.0 else SORE)
-    total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46, "chalkb") + 10.0, 54)
+    total.custom_minimum_size = Vector2(UI.text_width(UI.money(absf(net)), 46 if tight < SMALL else 36, "chalkb") + 10.0, 54 if tight < SMALL else 42)
     var due := 0.0      # and what is still on the car
     for j in Game.state.cargo: due += Early.owed(j)
     cash_now.text = "cash %s%s" % [UI.money(Game.state.cash), ", %s on board" % UI.money(due) if due > 0.0 else ""]
@@ -298,17 +324,24 @@ func _next() -> void:
     below.add_child(UI.grow(skip))
     _boost_button()
     frame.sheet.add_child(below)
-    if is_instance_valid(saving) and not saving.is_queued_for_deletion(): get_tree().process_frame.connect(_fit, CONNECT_ONE_SHOT)      # (once the board has its size)
+    _fit()
 
-# A full car and an eventful run fill the board. Then the tag makes room for the button that saves the load, and if that is not enough the button
-# goes beside the one that goes on, so the tabs stay on the screen.
+# Every load, race and raider is a line on the board, and it cannot be scrolled: after a run with ten raiders Service and "Next run" stood under the
+# bottom of the screen, and there was no way on. So it is written shorter, a step at a time, until the tabs are on the screen as well: what raiders
+# paid goes in one line, the tag makes room, the button that saves the load goes beside the one that goes on, the chalk gets smaller, and last the
+# lines without money go.
 func _fit() -> void:
-    if not is_instance_valid(saving) or saving.get_parent() != frame.sheet: return
-    var tall := func(): return frame.col.get_combined_minimum_size().y > get_viewport_rect().size.y - UI.safe_edges(self).x
-    if tall.call() and is_instance_valid(extras): extras.visible = false
-    if tall.call():
-        saving.reparent(below)
-        saving.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    for step in range(1, BARE + 1):
+        if step > tight and not too_tall(): return
+        tight = maxi(tight, step)
+        if step in [1, SMALL, BARE]: _board()
+        elif step == 2 and is_instance_valid(extras): extras.visible = false
+        elif step == 3 and is_instance_valid(saving) and saving.get_parent() == frame.sheet:
+            saving.reparent(below)
+            saving.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func too_tall() -> bool:
+    return frame.col.get_combined_minimum_size().y > get_viewport_rect().size.y - UI.safe_edges(self).x
 
 # After a wreck with a load on board, a row of its own over Service: all of it back for one ad. The screen has one ad button, so the boosted take stays
 # away. Like that one it only comes alive when the total has counted up. Not pressing it, or closing the game, leaves the load lost.
@@ -342,7 +375,7 @@ func _load_saved() -> void:      # the ad was watched: the car stands at the las
     frame.alert = ScreenFrame.needs_service()
     for c in frame.sheet.get_children():
         UI.drop(c)
-    haul = 0.0
+    tight = 0
     _board()
     _next()
     _count(net)
@@ -377,12 +410,13 @@ func _boosted(it: Dictionary) -> void:      # the ad was watched: paid at once, 
     taken = true
     Game.state.cash = float(Game.state.cash) + float(it.plus)
     Game.save_game()
-    _row(it.name, "", UI.money(it.plus), GOLD)
-    list.move_child(list.get_child(-1), rule.get_index())
-    create_tween().tween_method(_count, maxf(net, 0.0) if net + float(it.plus) >= 0.0 else net, net + float(it.plus), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-    net += float(it.plus)
-    _tally()
+    more = it
+    var from := net
+    _board()
     _next()
+    if net >= 0.0: from = maxf(from, 0.0)
+    _count(from)
+    create_tween().tween_method(_count, from, net, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 # One upgrade you can buy now: its picture, name and price. A tap opens it in Customize.
 func _tag(it: Dictionary, act: Callable) -> Button:
