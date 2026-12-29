@@ -204,11 +204,12 @@ func _go() -> void:
 func _trip() -> String:
     main.current._pick("")
     await _frames(2)
-    if Game.state.board.is_empty():
+    var board: Array = Game.state.board.filter(Boards.fits)      # (there can be a load or two on it that only another car of yours has the room for)
+    if board.is_empty():
         error = "the job board is empty"
         return ""
-    var job: Dictionary = Game.state.board[0]
-    for j in Game.state.board:              # the shortest haul keeps the test quick
+    var job: Dictionary = board[0]
+    for j in board:              # the shortest haul keeps the test quick
         if float(j.miles) < float(job.miles):
             job = j
     var slot: String = Spots.of(job)

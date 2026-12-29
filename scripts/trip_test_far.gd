@@ -6,6 +6,7 @@ const ROADS := [["CVF", "GJT"], ["GJT", "DEN"], ["GAL", "ABQ"], ["BNA", "TYS"], 
 const LAID := [["CLT", "CRW", 11], ["CLT", "CRW", 35], ["FLG", "GAL", 21], ["OKC", "LIT", 0]]      # and these as they are laid out on that run of a save: until Dec 28 walls of trees hung over the foot of a steep cut there, and a cliff over a slope
 const FLOATS := 0.5            # metres of daylight that may show under a corner of something big (the whole country, two layouts: 0.4 at most) ...
 const DRAPED := 0.5            # ... and under a wall of trees, between two of its corners
+const SOLID := ["dead_car", "semi", "rig_over", "car_pile", "bus", "tank", "chopper", "tractor_old", "rocks", "boulders", "lava", "litter"]      # what lies about beside the road
 const NEAR := {"Chase": 0.5, "Close": 0.4, "High": 0.5, "Bumper": 0.2, "Driver": 0.08}      # further out than this and something of the car is cut open (measured with every front end, engine and roof)
 
 var t: Node          # the trip test
@@ -78,12 +79,38 @@ func standing() -> String:
                     if float(w[0]) < d + float(S.swap[1]): return "a %s %d m off is still only there in its simple form (%s)" % [shape, int(float(w[0]) - d), where]
                 for w in pool.melt:
                     if float(w[0]) > d + float(S.swap[0]) and absf(pool.thin.until[w[1]] - float(w[0])) > 0.1: return "a %s changes over with nothing to change from (%s)" % [shape, where]
+            var why := _beside(sc.note.filter(func(n): return n[0] in SOLID and -n[2].origin.z < d + 230.0), sc.metres_per_mile)
+            if why != "": return "%s (%s)" % [why, where]
             sc.note = sc.note.filter(func(n): return -n[2].origin.z > d)
             d += 180.0
         left_out += sc.too_steep
+        if sc.crowded > 0: return "%d things that were still ahead had to give their place away, so they vanished in plain sight (%s to %s)" % [sc.crowded, ends[0], ends[1]]
     Game.state.runs = runs
     if left_out * 20 > walls: return "%d pieces of the walls of trees are left out for being too steep, of %d" % [left_out, walls]
-    print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees" % [seen, roads.size(), most, trees])
+    print("TRIP far: %d big things on %d roads looked at: at most %.2f m of daylight under a corner, %.2f m under a wall of trees; what lies about beside them stays %.1f m from the middle of the road" % [seen, roads.size(), most, trees, beside[1]])
+    return ""
+
+# What lies about beside the road stays off it (what is on it can be hit, this cannot), and no wrecked car stands in another one. By the models' own corners.
+var _hulls := {}
+var beside := [0, INF]      # so many looked at, the closest to the middle of the road
+func _beside(what: Array, mpm: float) -> String:
+    var cars := []
+    for n in what:
+        if not _hulls.has(n[0]):
+            var low := PackedVector2Array()
+            for v in RunScenery.mesh(n[0]).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if v.y < 4.5: low.append(Vector2(v.x, v.z))
+            _hulls[n[0]] = Geometry2D.convex_hull(low)
+        var out := PackedVector2Array()
+        for q in _hulls[n[0]]:
+            var w: Vector3 = n[2] * Vector3(q.x, 0.0, q.y)
+            out.append(Vector2(w.x, w.z))
+            var from := w.x * signf(n[2].origin.x)
+            if from < RunScenery.ROAD_HALF + 0.05: return "a %s beside the road reaches onto it, to %.1f m from its middle, at mile %.1f" % [n[0], from, -w.z / mpm]
+            beside[1] = minf(beside[1], from)
+        beside[0] += 1
+        if n[0] != "dead_car": continue
+        for c in cars: if absf(c[0].y - out[0].y) < 14.0 and not Geometry2D.intersect_polygons(c, out).is_empty(): return "two wrecked cars stand in one another at mile %.1f" % [-out[0].y / mpm]
+        cars.append(out)
     return ""
 
 # The land ends inside the haze, the sky has the haze's colour there, and the painted country stands on the end of the land and turns with the road.

@@ -78,11 +78,14 @@ static var DATA := {
     "most_drawn": 36,            # no more models than this are ever in view at once (the trip test checks it)
     "level_rows": ["orchard", "vines", "corn", "wheat_field", "houses", "rowhouses", "soundwall", "palm_fan", "palm"],      # rows of these are left out where the land is not level
     "row": 8.0,                  # the land is laid in rows this far apart
+    "places": 4.0,               # places kept ready for a kind of thing: as many as there are on average, and so many times more what the dice can swing. Too few, and one that is still in sight gives its place away
     "set_long": [230.0, 420.0],  # metres of road that one prop set lasts
     "site_gap": [90.0, 210.0],   # metres between two big things
     "tier_wreckage": 0.45,       # how much more wreckage each danger tier brings
     "relief": 2.2, "white": 2.6, "exposure": 1.0,
-    "shades": 420, "shade_dark": 0.42,
+    "off_road": [7.6, 8.7],      # nothing solid beside the road comes closer to its middle than this: flat things (litter), and all others. The asphalt ends at 7.4, and the car can use half of the gravel
+    "apart": ["dead_car", "tractor_old"],      # these never stand in one another, nor in a big thing
+    "shades": 800, "shade_dark": 0.42,      # the soft dark patches under things: at most 667 of them are needed at once, in the whole country
     # rain, snow, dust and mist: how many squares of each there are at most, how many metres a shower lasts, how much of it is left in a lull;
     # what rain does to the road, the haze and the sun (shares)
     "air": {"drops": 1100, "dust": 60, "mist": 30, "shower": 420.0, "lull": 0.45, "wets": 0.9, "haze": 0.35, "dims": 0.14},

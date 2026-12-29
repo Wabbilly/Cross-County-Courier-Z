@@ -3,7 +3,7 @@ Writes one <name>.bin per model and index.json; pack_models.gd turns them into t
 A model's front looks to -x (the road). Colours are what you see times the picture (mid grey leaves it alone) times the tint it is placed with;
 m.tinted = 0 keeps a part out of the tint. A model may hold several variants (m.variant = 1..); one of them shows per instance."""
 import sys, os, json, math, random, time
-import numpy as np
+import numpy as np, cv2
 from kit import *
 MODELS = {}
 def model(rays=40, far=None, ground=True, deep=1.0, **opt):      # opt goes into the index: rigid, lod ...
@@ -443,8 +443,12 @@ def overpass(m):      # a road over the road, high enough for the highest chase 
     for s in (-1, 1): m.box((s * 41.5, H - 4, 0), (1.6, 4, 10.6), "concrete", C); [m.rod((-33 + k * 6, H + 2.6, s * 5.35), (-33 + k * 6, H + 4.5, s * 5.35), .04, .04, 3, "rust", "8a8478") for k in range(12)]
 
 # ---------------------------------------------------------------- writing them out
+def outline(p):      # what a solid model takes up on the ground: the corners round everything on it that is lower than 4.5 m, seen from above (run_scenery.gd keeps the road clear with it)
+    low = p[p[:, 1] < 4.5][:, [0, 2]].astype(np.float32); h = cv2.approxPolyDP(cv2.convexHull(low), 0.1, True)[:, 0]
+    return [[round(float(x), 2), round(float(z), 2)] for x, z in h]
 def build(name):
     f, bake, opt = MODELS[name]; m = M(abs(hash(name)) % 1000 if False else sum(map(ord, name))); f(m); m.bake(**bake); a = m.arrays(); lo, hi = a["p"].min(0), a["p"].max(0)
+    if max(m.L) < 100: opt = dict(opt, out=outline(a["p"]))
     return a, dict(opt, tris=len(a["i"]), verts=len(a["p"]), variants=max(1, int((np.array(m.F) % 16).max())), art=bool((np.array(m.F) >= 16).any()), lo=[round(float(v), 2) for v in lo], hi=[round(float(v), 2) for v in hi], leaf=bool(max(m.L) >= 100))
 def write(args):
     out, name = args; t = time.time(); a, info = build(name)
