@@ -21,6 +21,7 @@ var was_ramp := ""
 var was_run: Node
 var been := {}                # region -> runs that ended there
 var nodes := []               # nodes in the tree after each run
+var memory := []              # and MB of memory. What a drive reads for the first time stays, so it settles after about ten (30 runs all over the country: 250, 261, 265)
 var count := 0
 
 func _go() -> void:
@@ -117,6 +118,8 @@ func _choose() -> Array:      # (before every run)
     been[here] = int(been.get(here, 0)) + 1
     nodes.append(get_tree().get_node_count())
     if nodes.size() > 6 and nodes[-1] > nodes[2] + 60: _find("the tree grows from run to run", ", %d nodes, it was %d" % [nodes[-1], nodes[2]])
+    memory.append(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
+    if memory.size() > 12 and memory[-1] > memory[10] + 25.0: _find("the memory grows from run to run", ", %d MB, it was %d" % [memory[-1], memory[10]])
     if arg.has("bad") and count % 3 == 0: _spoil(arg.bad)
     var out: Array = super()
     if Game.state.cargo.is_empty() and Game.drops().is_empty(): _find("nothing to load at all", ", %s" % Game.state.at)
