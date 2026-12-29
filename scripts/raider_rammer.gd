@@ -157,7 +157,7 @@ func _fall_back(how: String) -> void:
 
 func _after(dt: float, v: float) -> void:
     var clear: bool = absf(x - run.car_x) > float(c.width) + 0.35
-    steer_to(run.car_x + side * float(c.berth), float(c.lateral) * 1.3, dt)
+    _keep_to(float(c.lateral) * 1.3, dt)
     if not clear and z < -half: drive_to(minf(z, -half - half_car - 5.0), 12.0, 4.0, v + 8.0, dt, v)      # not out of the way yet: it holds its place in front
     else: drive_to(back_of_car() + half + float(c.station), 4.0, 13.0, v + 2.0, dt, v)
     if z > back_of_car() + half + 1.0 or at <= 0.0: _breathe()
@@ -165,9 +165,17 @@ func _after(dt: float, v: float) -> void:
 # Getting past the car: out to the side first, then forward.
 func _pull_alongside(want_z: float, close: float, dt: float, v: float, surge: float) -> void:
     var clear: bool = absf(x - run.car_x) > float(c.width) + 0.5 and signf(x - run.car_x) == side
-    steer_to(run.car_x + side * float(c.berth), float(c.lateral) * 1.5, dt)
     var tail: float = back_of_car() + half + 0.6
-    drive_to(want_z if clear or z < tail - 1.0 else maxf(want_z, tail), close, 10.0, surge, dt, v)
+    if _keep_to(float(c.lateral) * 1.5, dt): drive_to(want_z if clear or z < tail - 1.0 else maxf(want_z, tail), close, 10.0, surge, dt, v)
+    else: drive_to(tail + 1.0, close, 10.0, surge, dt, v)
+
+# Steers to its side of the car. Is it beside the car on the other one, it stays there and is told so (false): it has to drop behind and go round. Until Dec 28 it went straight across, and
+# because it is solid it pushed the car along in front of it, off the road and 14 metres into the country.
+func _keep_to(speed: float, dt: float) -> bool:
+    var here: float = signf(x - run.car_x)
+    var across: bool = here != side and here != 0.0 and _overlaps()
+    steer_to(run.car_x + (here if across else side) * float(c.berth), speed, dt)
+    return not across
 
 # ---------- 1. sideswipe and pin
 func _swipe(dt: float, v: float, surge: float, flat_out: float) -> void:
@@ -468,8 +476,10 @@ func _solid(was_z: float, was_dx: float, v: float) -> void:
             _land(float(c.bump) * clampf(hard / 12.0, 0.3, 1.0), "ram_big", 0.0, 2.0, "YOU HIT THE RAMMER")
             hurt_self(float(c.swipe_self))
         return
-    var away: float = signf(was_dx) if was_dx != 0.0 else 1.0      # side by side: the car is the one that moves
-    run.car_x = x - away * float(c.width)
+    var away: float = signf(was_dx) if was_dx != 0.0 else 1.0      # side by side: the car is the one that moves, as far as the edge of the shoulder
+    var edge: float = maxf(run.ROAD_HALF + 0.6, absf(run.car_x))
+    run.car_x = clampf(x - away * float(c.width), -edge, edge)
+    x = run.car_x + away * float(c.width)
     if (x - run.car_tx) * away < float(c.width): run.car_tx = run.car_x
     if swipe_t <= 0.0:
         swipe_t = 1.2

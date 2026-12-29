@@ -1,6 +1,6 @@
 extends RefCounted
 # The trip test's checks of what the chat "smooth-start" fixed or built (batch B14, Dec 28).
-#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle
+#   -- --trip-test --only=smooth      or one of them:  --only=smooth_bikes  _puffs  _bottle  _shove  _short  _ahead
 
 var t: Node
 
@@ -8,7 +8,7 @@ func _init(test: Node) -> void: t = test
 
 func run(one := "") -> String:
     var before: Dictionary = Game.state.duplicate(true)
-    for check in ["bikes", "puffs", "bottle"]:
+    for check in ["bikes", "puffs", "bottle", "shove", "short", "ahead"]:
         if one != "" and one != check: continue
         var error: String = await call("_" + check)
         Game.state = before.duplicate(true)
@@ -108,6 +108,100 @@ func _bottle() -> String:
                 if off < 1.4: return "a bottle burns %.1f m from the eyes of whoever is on the gun" % off
     print("TRIP smooth: a fire bottle burns on the side it came from, and not in the gunner's eyes")
     return ""
+
+# ----- the ram truck, beside the car on the side it does not want to be on: it goes round, and never pushes the car off the road in front of it
+func _shove() -> String:
+    var most := 0.0
+    for tow in [false, true]:
+        for side in [-1.0, 1.0]:      # the side it wants
+            for move in ["swipe", "block", "after"]:
+                for z in [-2.0, 0.0, 2.5]:
+                    var run: Node = await t._stage()
+                    if tow:
+                        t._rule_job(990030, "trailer", "", false)
+                        run = await _again(run)
+                    run.raiders.force("rammer")
+                    await t._frames(2)
+                    var e: RaiderRammer = run.raiders.first()
+                    e.node.visible = true
+                    e.move = move if move != "after" else "swipe"
+                    e.side = side
+                    e.x = run.car_x - side * 1.6
+                    e.z = z
+                    e.own = float(Game.CFG.world_speed) * run.speed
+                    e.go_to("line" if move != "after" else "after", 6.0)
+                    var from: float = run.car_x
+                    for i in range(200):
+                        Game.state.health = Game.max_health()
+                        e.tg.hp = 1000.0
+                        await t._frames(1)
+                        if run.raiders.first() != e or not e.st in ["line", "after"]: break
+                        most = maxf(most, absf(run.car_x - from))
+                        if absf(run.car_x - from) > 2.6 or absf(run.car_x) > run.ROAD_HALF + 0.7:
+                            return "the ram truck pushes the car %.1f m across the road, to %.1f m from its middle (%s, it wants to be on the %s, %.1f m behind the car's middle%s)" % [absf(run.car_x - from), run.car_x, move, "right" if side > 0.0 else "left", z, ", towing" if tow else ""]
+                    Game.state.cargo.clear()
+    # and at the very edge of the shoulder it is the truck that gives way
+    for side in [-1.0, 1.0]:
+        var run: Node = await t._stage()
+        run.raiders.force("rammer")
+        await t._frames(2)
+        var e: RaiderRammer = run.raiders.first()
+        e.node.visible = true
+        run.car_x = side * (run.ROAD_HALF + 0.5)
+        run.car_tx = run.car_x
+        e.z = 0.0
+        for i in range(30):
+            e.x = run.car_x - side * 0.9
+            e.go_to("station", 5.0)
+            Game.state.health = Game.max_health()
+            await t._frames(1)
+            if absf(run.car_x) > run.ROAD_HALF + 0.7: return "the ram truck pushes the car off the shoulder, to %.1f m from the middle of the road" % run.car_x
+    print("TRIP smooth: beside the car on the wrong side the ram truck drops back and goes round, it moves the car %.1f m at most" % most)
+    return ""
+
+func _again(run: Node) -> Node:      # the same quiet run, with what is on board now
+    var plan: Dictionary = run.run
+    Game.pending_run = plan
+    t.main.go("run")
+    await t._frames(3)
+    var r: Node = t.main.current
+    r.calm = true
+    r.race.at_miles = -1.0
+    r.roadblock.at_miles = -1.0
+    r.packs.at_miles = -1.0
+    r.raiders.plan.clear()
+    r.hazards.clear()
+    for k in r.pickups.timers: r.pickups.timers[k] = 1e9
+    r.speed = Game.top_speed()
+    r.cool = 1e9
+    r.bend.flat = true
+    return r
+
+# ----- a short stretch of country has what always stands in it, also when no set of things begins on it (a set lasts 230 to 420 m; until Dec 28 a mountain of 160 m came without a tree)
+func _short() -> String:
+    var roads := []
+    for r in Game.roads:
+        var least := INF
+        for q in Game.trip_track(Game.route(r.a, r.b)).looks: least = minf(least, float(q.to) - float(q.from))
+        roads.append([least, r.a, r.b])
+    roads.sort()
+    var without := 0
+    for r in roads.slice(0, 8):
+        Game.new_game(r[1])
+        t._open_gates()
+        Game.pending_run = Game.route(r[1], r[2])
+        t.main.go("run")
+        await t._frames(3)
+        var s: RunScenery = t.main.current.scenery
+        for q in s.track.looks:
+            if not s.sets.any(func(one): return one.look == q.look): without += 1
+            for p in s._props_of(q.look, "") + s._rows_of(q.look, ""): if not s.pools.has(p.shape): return "%s to %s: no %s in %.0f m of %s, though it always stands there" % [r[1], r[2], p.shape, (float(q.to) - float(q.from)) * s.metres_per_mile, q.look]
+    if without == 0: return "no stretch without a set of things among the eight roads with the shortest ones, so nothing was checked"
+    print("TRIP smooth: on the eight roads with the shortest stretches of country, %d without a set of things, everything stands that always does" % without)
+    return ""
+
+# ----- everything a first run shows was drawn beforehand (scripts/trip_test_ahead.gd)
+func _ahead() -> String: return await load("res://scripts/trip_test_ahead.gd").new(t).run()
 
 func _emitters(at: Node):      # how many there are, or what is wrong with one
     var n := 0

@@ -155,38 +155,51 @@ func _blend_num(m: Array, key: String, d := 0.0) -> float:
 
 # ---------- sky, fog and sun
 func _build_sky() -> void:
-    env = Environment.new()
-    env.background_mode = Environment.BG_SKY
-    sky = ShaderMaterial.new()
-    sky.shader = preload("res://scripts/scenery_sky.gdshader")
-    sky.set_shader_parameter("clouds", RunLand.pic("clouds"))
-    sky.set_shader_parameter("far_land", RunLand.pic("far"))
-    var s := Sky.new()
-    s.sky_material = sky
-    s.radiance_size = Sky.RADIANCE_SIZE_64      # small: the sky is repainted while the look changes
-    s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-    env.sky = s
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_white = float(S.white)
-    env.tonemap_exposure = float(S.exposure)
-    env.fog_enabled = true
-    env.fog_mode = Environment.FOG_MODE_DEPTH
-    env.fog_density = 1.0
-    env.fog_depth_begin = 0.0
-    env.fog_sky_affect = 0.0
+    env = new_air()
+    sky = env.sky.sky_material
     var we := WorldEnvironment.new()
     we.environment = env
     add_child(we)
-    sun = DirectionalLight3D.new()
-    sun.shadow_enabled = true
-    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one picture of all that throws a shadow: see _reach
-    sun.directional_shadow_fade_start = float(S.sun_shadow.fade)
-    sun.shadow_bias = float(S.sun_shadow.off)
-    sun.directional_shadow_max_distance = float(S.sun_shadow.behind[0])
-    sun.shadow_normal_bias = float(S.sun_shadow.behind[1])
+    sun = new_sun()
     add_child(sun)
+
+# The air and the sun of a run, without the colours of the place. The graphics chip has another version of every shader for other light, so whoever draws a run's
+# things somewhere else to have them ready takes these (scripts/draw_ahead.gd). No second light like the sun into a run: that alone makes every shader another one.
+static func new_air() -> Environment:
+    var S: Dictionary = Game.CFG.scenery
+    var air := Environment.new()
+    air.background_mode = Environment.BG_SKY
+    var paint := ShaderMaterial.new()
+    paint.shader = preload("res://scripts/scenery_sky.gdshader")
+    paint.set_shader_parameter("clouds", RunLand.pic("clouds"))
+    paint.set_shader_parameter("far_land", RunLand.pic("far"))
+    var s := Sky.new()
+    s.sky_material = paint
+    s.radiance_size = Sky.RADIANCE_SIZE_64      # small: the sky is repainted while the look changes
+    s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+    air.sky = s
+    air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    air.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+    air.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    air.tonemap_white = float(S.white)
+    air.tonemap_exposure = float(S.exposure)
+    air.fog_enabled = true
+    air.fog_mode = Environment.FOG_MODE_DEPTH
+    air.fog_density = 1.0
+    air.fog_depth_begin = 0.0
+    air.fog_sky_affect = 0.0
+    return air
+
+static func new_sun() -> DirectionalLight3D:
+    var S: Dictionary = Game.CFG.scenery
+    var l := DirectionalLight3D.new()
+    l.shadow_enabled = true
+    l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one picture of all that throws a shadow: see _reach
+    l.directional_shadow_fade_start = float(S.sun_shadow.fade)
+    l.shadow_bias = float(S.sun_shadow.off)
+    l.directional_shadow_max_distance = float(S.sun_shadow.behind[0])
+    l.shadow_normal_bias = float(S.sun_shadow.behind[1])
+    return l
 
 func _process(_dt: float) -> void: _reach()
 
@@ -470,7 +483,7 @@ func _need(most: Dictionary, shape: String, n: float, layer: int) -> void:
 func _build_pools() -> void:
     var most := {}
     var seen := {}
-    for s in sets:
+    for s in sets + track.looks.map(func(q): return {"look": q.look, "set": ""}):      # (a stretch so short that no set begins on it has what always stands in its country all the same)
         var key := "%s %s" % [s.look, s.set]
         if seen.has(key): continue
         seen[key] = true
