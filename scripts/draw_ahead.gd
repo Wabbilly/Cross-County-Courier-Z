@@ -18,6 +18,7 @@ extends Node
 # pictures. Then it gets going, and from there on nothing is drawn. The rest comes in the garage and on the map, whenever nothing moves there and no finger is on the screen: one thing after another,
 # a new kind of surface through the main picture, the shadow and the mirror's separately, because a finger that comes meanwhile has to wait for it. A run that starts before all this is through draws
 # the kinds that are missing while it loads. CFG.warm.draw.on = false switches it off.
+# And the cars he has not got: as soon as he is on Customize, where their files are read, they have their turn in the garage's light, before he taps the tile that shows them (_next_car).
 # How many shaders, pictures and meshes a first run shows that were never drawn before: tools/playtest/first_run/first_run.sh counts them.
 
 const SMALL := 0.001               # what stands on the stage is this much smaller than life, and so many metres before the lens
@@ -49,6 +50,8 @@ var usual := 0.0                   # how long a picture takes without that, ms
 var held := 0.0                    # how long the title's car has stood still for the garage, seconds
 var car := ""                      # whose parts are in
 var garage: DrawGarage             # the garage's surfaces, in its own light, while the title is up
+var shop: DrawGarage               # and those of a car he can look at in there
+var looked := {}                   # the cars that are through with that, or have stood in there for him to see
 
 func _ready() -> void:
     main = get_parent()
@@ -260,6 +263,10 @@ func _process(dt: float) -> void:
     if garage and (garage.over or main.screen == "run" or (main.screen != "title" and not garage.done)):      # (it has been built for real, in this very picture or before)
         garage.queue_free()
         garage = null
+    if shop and (shop.over or main.screen != "garage"):
+        if shop.over: looked[shop.of] = true
+        shop.queue_free()
+        shop = null
     var now := Time.get_ticks_usec()
     var ms := (now - last) / 1000.0 if last > 0 else 0.0      # the picture before this one. (Before the first there was none: until Dec 29 all the time since the start counted as one)
     last = now
@@ -276,6 +283,8 @@ func _process(dt: float) -> void:
     if hurry_to == 0 and not (_may(dt) and _still()): return
     worked = true
     if garage and garage.step(_smooth(), int(C.at_logo) if hurry_to != 0 else many): return      # that one opens next
+    if hurry_to == 0 and shop == null: _next_car()
+    if shop and shop.step(_smooth()): return      # (always one kind of surface at a time)
     if hurry_to == 0 and not first.is_empty(): return _one()
     for i in range(int(C.at_logo)): if not first.is_empty(): _put(first.pop_front())
     if on_stage.is_empty() and not soon.is_empty(): return soon.pop_front().call()
@@ -312,6 +321,17 @@ func _still() -> bool:
                 and absf(s.yaw - s.goal.yaw) + absf(s.pitch - s.goal.pitch) + absf(s.dist - s.goal.dist) + s.focus.distance_to(s.goal.focus) < float(C.still)
         "map": return s.aim.is_empty()
     return false
+
+func _next_car() -> void:
+    var g: Node = main.current
+    if main.screen != "garage" or g.tab != "custom" or g.arrival != null or not CarShop.up(): return
+    looked[g.rig.car.id] = true
+    for id in CarShop.all():
+        if looked.has(id) or not (CarRig.models.has(id) or ResourceLoader.load_threaded_get_status(Cars.of(id).model) == ResourceLoader.THREAD_LOAD_LOADED): continue
+        shop = DrawGarage.new()
+        shop.of = id
+        add_child(shop)
+        return
 
 func _learn(ms: float) -> void:      # nobody sees how long it took, but a finger that comes now has to wait for it
     told.ms += maxf(0.0, ms - usual)

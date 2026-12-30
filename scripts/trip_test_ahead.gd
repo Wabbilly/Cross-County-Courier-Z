@@ -146,6 +146,8 @@ func _all() -> String:
     # and now whatever a run can bring
     why = await _beaten()
     if why != "": return why
+    why = await _shop()
+    if why != "": return why
     for r in ROADS:
         why = await _drive(r)
         if why != "": return why
@@ -240,6 +242,42 @@ func _beaten() -> String:
     main.current.refresh()
     await t._frames(3)
     return _new_in(main.current, "the page with the rockets")
+
+# The first look at a car he has not got: it has had its turn while he was on Customize, one kind of surface in a picture, and not before he was there.
+func _shop() -> String:
+    main.go("garage")
+    for i in range(PATIENCE):      # (the checks before were on Customize as well)
+        if d.shop == null: break
+        await t._frames(1)
+    d.looked = {}
+    await t._frames(60)
+    var g: Node = main.current
+    var mine: String = g.rig.car.id
+    var others: Array = CarShop.all().filter(func(id): return id != mine)
+    if not CarShop.up() or others.is_empty(): return "there are no other cars to look at in the garage"
+    if d.shop != null or not d.looked.is_empty(): return "the cars in the shop are got ready before he is on Customize"
+    g.open_tab("custom")
+    var pictures := 0
+    for i in range(PATIENCE):
+        if others.all(func(id): return d.looked.has(id)): break
+        if others.any(func(id): return GarageCars.reading(id)): OS.delay_msec(3)      # (other threads read them)
+        await t._frames(1)
+        if d.shop == null: continue
+        pictures += int(not d.shop.out.is_empty())
+        if d.shop.out.size() > 1: return "more than one part of a car in the shop in one picture"
+    for id in others: if not d.looked.has(id): return "he is on Customize, and the %s is not got ready for him to look at" % String(Cars.of(id).name).to_lower()
+    if pictures < 4: return "the cars in the shop were through after %d pictures" % pictures
+    await t._frames(2)
+    if d.shop != null: return "the stage of the shop's cars stays when they are through"
+    for id in others:
+        GarageCars.open(g, id)
+        await t._frames(3)
+        if g.rig.car.id != id: return "the %s does not stand there when he looks at it" % String(Cars.of(id).name).to_lower()
+        var strange := _strange(g)
+        if not strange.is_empty(): return "the first look at the %s shows %d kinds of surface that were never drawn in the garage's light, so a phone stops for each: %s" % [String(Cars.of(id).name).to_lower(), strange.size(), ", ".join(strange.slice(0, 6))]
+    GarageCars.open(g, mine)
+    print("TRIP smooth: the first look at %s in the shop shows nothing new, it took %d pictures on Customize" % [" and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower())), pictures])
+    return ""
 
 func _new_in(room: Node, where: String) -> String:
     for l in room.find_children("*", "OmniLight3D", true, false): if l.is_visible_in_tree(): return "%s: a lamp of a kind the garage has not burns (%s), so a phone stops for every surface of the car" % [where, l.get_parent().name]

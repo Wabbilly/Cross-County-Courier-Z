@@ -13,7 +13,7 @@ for line in open(out + "/draws.log", errors="replace"):
     elif w[0] == "N": prog[w[1]] = " ".join(w[2:])
     elif w[0] in "PT" or (w[0] == "B" and not flat(w[2])): rows.append((int(w[1]), w[0], w[2:]))
 marks.sort(key=lambda m: m[0])
-road = next((i for i, m in enumerate(marks) if m[1].startswith("the road")), len(marks))
+road = next((i for i, m in enumerate(marks) if m[1].startswith(("the road", "the page Cars"))), len(marks))
 last = next((i for i, m in enumerate(marks) if m[1] in ("over", "the end")), len(marks))      # (after "the end" comes the page about the run, in the garage's light)
 begin = marks[road][0] if road < len(marks) else 1 << 60
 def when(frame):

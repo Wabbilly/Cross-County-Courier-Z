@@ -4,6 +4,7 @@ extends Node
 #   --play=once      a run in which every button, hit and effect happens once (phone_test/once.gd), and more besides (MORE)
 #   --play=drive     a run from the on-ramp to the depot, driven by the crew
 #   --play=new       a new player's first run, the guided one
+#   --play=shop      no run: the garage's page Cars, where he looks at the cars he has not got for the first time
 #   --beaten         with --play=drive: he only drives the first seconds and the last miles, and comes home with everything broken that can break. Then back into the garage
 #   --trip=PHX:TUS   which run. --secs=34 how long "once" takes. --names=/tmp/names.json where the names of meshes and pictures go
 #   --cfg=warm.ahead.draw.on:false      another number in CFG, as many as you like, to compare
@@ -101,6 +102,9 @@ func _go() -> void:
     mark("garage")
     main.current.start()
     await _wait(menus)
+    if play == "shop":
+        await _shop()
+        return
     mark("map")
     main.go("map")
     await _wait(menus * 0.4)
@@ -122,11 +126,31 @@ func _go() -> void:
     else: await _drive(run)
     mark("over")
     await _wait(0.2)
+    _bye()
+
+func _bye() -> void:
     if names_to != "":
         var f := FileAccess.open(names_to, FileAccess.WRITE)
         f.store_string(JSON.stringify({"sizes": sizes, "pics": pics}, " "))
         f.close()
     get_tree().quit()
+
+func _shop() -> void:      # everything is for sale: Customize, the tile with the cars, then one after the other
+    var g: Node = main.current
+    Game.state.shop.open = true
+    mark("Customize")
+    g.open_tab("custom")
+    await _wait(menus)
+    mark("the page Cars")
+    GarageCars.start(g)
+    await _wait(menus)
+    for id in CarShop.all():
+        mark("the page Cars, %s" % id)
+        GarageCars.look_at(g, id)
+        await _wait(menus)
+    mark("over")
+    await _wait(0.2)
+    _bye()
 
 func _fill() -> void:      # nothing ends this run
     Game.state.health = Game.max_health()

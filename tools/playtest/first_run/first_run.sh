@@ -1,6 +1,6 @@
 #!/bin/bash
 # What does a first run show that the graphics chip has never drawn before? Counted by the driver's own calls, under an iPhone's limits (P5, batch B14).
-#   tools/playtest/first_run/first_run.sh <path to godot> [--out=/tmp/first_run] [--menus=2] [--play=once|drive|new] [--beaten] [--trip=PHX:TUS] [--cfg=...] [--list] [--most=0]
+#   tools/playtest/first_run/first_run.sh <path to godot> [--out=/tmp/first_run] [--menus=2] [--play=once|drive|new|shop] [--beaten] [--trip=PHX:TUS] [--cfg=...] [--list] [--most=0]
 # It opens the game as a player does, goes through the title, the garage and the map, and plays a run. first_draws.c sits between Godot and the driver and writes down
 # everything a draw call uses for the first time: a shader for one kind of picture (that is what stops an iPhone), a picture, a mesh. first_run.py counts what of it came
 # after the road was on the screen, and on the page after it. --list names each. FAILS if there is more than --most shaders or pictures.

@@ -9,9 +9,13 @@ extends SubViewport
 # At last, when a run's own surfaces are through (more): what is not in sight on this car now. What he can bolt on, and what a hard run leaves, for the page about that run: cracks, holes,
 # scrapes, smoke, the bay under a lost hood. Until Dec 29 that page made 27 shaders new (20 of them because of the launcher's lamp, see scripts/rocket_rig.gd).
 # The files stay read until the garage has opened. Nobody keeps a list: a new lamp, wall or part in there is looked up like the rest.
+# With "of" it is another car's turn, one he can look at in the shop (scripts/garage_cars.gd): that one alone in the same light, and only what is new on it. Until Dec 29 the first look at the pickup after
+# an install stopped the picture for ten kinds of surface, 50 to 230 ms each on an iPhone in Low Power Mode, and that at the convertible for four.
 
 static var kept := {}             # kind of surface -> its material, for the whole session
 
+var of := ""                      # the car it is for, "" = the one you drive, with all that stands around it
+var known: Array = []             # the kinds that were there before it, as in "parts"
 var files: Array = []             # paths, then what was read
 var reading := false
 var room: GarageRoom
@@ -59,17 +63,23 @@ func step(smooth: bool, many := 1) -> bool:
     if rig == null:
         rig = CarRig.new()
         rig.close_up = true
-        add_child(rig)
+        if of == "": add_child(rig)
+        else:
+            rig.car = Cars.of(of)
+            MyCars.as_if(of, GarageCars.things(of), func(): add_child(rig))
         rig.set_process(false)
         for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]: if rig.part(id): rig.part(id).visible = false      # (parked: scripts/garage.gd)
         return true
-    if towed == null:      # (what is on it does not matter, they are all of one kind)
+    if towed == null and of == "":      # (what is on it does not matter, they are all of one kind)
         towed = RunTrailer.parked({"id": 0, "trailer": "Flatbed", "name": "Lumber"})
         towed.position.z = float(rig.car.size.ball)
         add_child(towed)
         return true
     if todo.is_empty() and out.is_empty():
-        room.place("jobs", Game.look())
+        if of == "": room.place("jobs", Game.look())
+        else:
+            GarageFloor.under(room, rig.car)
+            known = [[null, kept.duplicate()]]
         var lens := Camera3D.new()      # sees all of it
         lens.environment = room.env
         lens.fov = 80.0
@@ -77,14 +87,14 @@ func step(smooth: bool, many := 1) -> bool:
         lens.look_at_from_position(Vector3(0, 3, 13), Vector3(0, 1.5, 0))
         lens.current = true
         parts = _find(self, [])
-        _order(parts)
+        _order(parts, known)
         msaa_3d = Viewport.MSAA_2X if smooth else Viewport.MSAA_DISABLED
     for n in out: n.layers = 0
     out.clear()
     if todo.is_empty() and not turned:      # then the car once more, matte if it shines and shiny if it is matte: the switch is in there (note N54)
         turned = true
         CarPaint.turn(rig)
-        _order(parts.filter(func(p): return rig.is_ancestor_of(p[0])).map(func(p): return [p[0], _kinds(p[0]), p[2]]), parts)
+        _order(parts.filter(func(p): return rig.is_ancestor_of(p[0])).map(func(p): return [p[0], _kinds(p[0]), p[2]]), known + parts)
     if todo.is_empty():
         _through()
         return true
@@ -193,7 +203,7 @@ func _order(all: Array, had := []) -> void:
         if best.is_empty(): break
         for k in best[1]: seen[k] = true
         todo.append([best[0], best[2]])
-    for p in all: if room.walls.values().has(p[0]) and not todo.any(func(t): return t[0] == p[0]): todo.append([p[0], p[2]])      # (a lamp reaches one wall and not the other, and that makes two kinds of it)
+    if of == "": for p in all: if room.walls.values().has(p[0]) and not todo.any(func(t): return t[0] == p[0]): todo.append([p[0], p[2]])      # (a lamp reaches one wall and not the other, and that makes two kinds of it)
 
 func _kinds(n: GeometryInstance3D) -> Dictionary:
     var kinds := {}
@@ -215,4 +225,5 @@ func _exit_tree() -> void:      # he was faster: what the threads have read is a
 
 func _through() -> void:
     done = true
-    towed.queue_free()
+    over = of != ""
+    if towed: towed.queue_free()
