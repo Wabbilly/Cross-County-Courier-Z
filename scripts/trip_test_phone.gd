@@ -12,6 +12,7 @@ func run() -> String:
     var main: Node = t.main
     if not OS.has_feature("phonetest") and not OS.get_cmdline_user_args().has("--phone-test") and main.has_node("PhoneTest"): return "the frame-rate readout is in the normal game"
     if FrameRate.high_now() or FrameRate.high_next(): return "the game asks for 120 pictures a second without having been told to"
+    if ProjectSettings.get_setting("display/window/ios/hide_home_indicator", true) or not ProjectSettings.get_setting("display/window/ios/suppress_ui_gesture", true): return "one swipe from the lower edge throws you out of a run"
     FrameRate.ask(true)      # (counts from the next start on: the project names the file as its settings override)
     if not FrameRate.high_next() or ProjectSettings.get_setting("application/config/project_settings_override", "") != FrameRate.FILE: return "120 cannot be asked for"
     FrameRate.ask(false)

@@ -31,6 +31,9 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
 window/ios/allow_high_refresh_rate=false
+; On an iPhone the white bar at the lower edge stays, as a thin line. Only then does it take two swipes to leave the game (godot issue 104411): with it hidden, a thumb that
+; slides up from the edge throws you out of a run. Godot does what it says here since 4.6.2.
+window/ios/hide_home_indicator=false
 
 [input_devices]
 
