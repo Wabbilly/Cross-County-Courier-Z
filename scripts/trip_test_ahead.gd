@@ -71,6 +71,7 @@ func _all() -> String:
     await _open(true)
     var drive: Node = main.current.drive
     if drive == null: return "the title has no drive"
+    if d.held > 1.0: return "the title's car is there now, and %.1f seconds of its wait for the garage are gone already" % d.held
     if RunWarm.kept.size() > 0 and d.told.things == 0: return "the title's drive gets surfaces ready in its own light"
     var suns := drive.find_children("*", "DirectionalLight3D", true, false)
     if suns.size() != 1: return "the title's drive has %d lights like the sun: with a second one every shader is another one than a run's" % suns.size()
@@ -95,7 +96,7 @@ func _all() -> String:
     for i in range(PATIENCE):
         if g.done: break
         var before: Array = [drive.clock, drive.prog, drive.cam.global_transform]
-        if not g.reading: OS.delay_msec(3)      # (its files are read by other threads, and with the car standing still a picture is over in no time)
+        if not g.reading: OS.delay_msec(3)      # (its files are read by other threads, and with the car standing still a picture is over in no time here)
         await t._frames(1)
         if d.worked: stood += 1
         if d.worked and [drive.clock, drive.prog, drive.cam.global_transform] != before: return "the garage gets ready while the title's car drives"
@@ -306,7 +307,7 @@ func _patience() -> String:
     var g: DrawGarage = d.garage
     for i in range(200):
         await t._frames(1)
-        if d.held < 0.1: OS.delay_msec(5)      # (it counts the real time)
+        if d.held < 0.2: OS.delay_msec(20)      # (it counts the real time, and here a picture takes none)
     if g == null or g.done: return "the title's car had nothing to wait for, so its patience was not checked"
     if drive.pace < 1.0: return "the title's car waits for the garage for ever"
     return ""

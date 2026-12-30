@@ -261,7 +261,7 @@ func _process(dt: float) -> void:
         garage.queue_free()
         garage = null
     var now := Time.get_ticks_usec()
-    var ms := (now - last) / 1000.0      # the picture before this one
+    var ms := (now - last) / 1000.0 if last > 0 else 0.0      # the picture before this one. (Before the first there was none: until Dec 29 all the time since the start counted as one)
     last = now
     if worked: _learn(ms)
     else: usual = ms if usual == 0.0 else lerpf(usual, ms, 0.3)
@@ -272,7 +272,7 @@ func _process(dt: float) -> void:
         if hurry_to == -1: return
         hurry_to = now + int(minf(float(C.logo[0]), ms / 1000.0 * float(C.logo[1])) * 1e6)      # (ms: the title's own first picture. Short when the phone has kept its shaders, long after an install)
     elif hurry_to > 0 and (now > hurry_to or first.is_empty() or not is_instance_valid(main.intro)): hurry_to = 0
-    if main.screen == "title" and not is_instance_valid(main.intro): held += ms / 1000.0
+    if main.screen == "title" and not is_instance_valid(main.intro) and main.current is TitleScreen and main.current.ready_ms > 0: held += ms / 1000.0      # (from when the car can be seen)
     if hurry_to == 0 and not (_may(dt) and _still()): return
     worked = true
     if garage and garage.step(_smooth(), int(C.at_logo) if hurry_to != 0 else many): return      # that one opens next
