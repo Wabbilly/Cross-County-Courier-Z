@@ -23,6 +23,7 @@ const SPIKES_KEPT := 6            # the longest of a scene go into the table. Th
 const GOAL_FPS := 60.0            # normal driving
 const FLOOR_FPS := 45.0           # never under this in the worst fight
 const SLACK_MS := 1.5             # a frame may be this much late before it counts as a miss (the display's own jitter)
+const HELD_MS := 3.0              # drawing took so much longer than it does at its quickest: the phone waited for the chip or the screen in there
 
 const LOOK_NODES := 60            # nodes a frame while it looks for surfaces that were not got ready
 

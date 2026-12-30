@@ -102,6 +102,12 @@ func run() -> String:
         if r.own_ms < OWN_WORK * 2.0: return "the test ride's own work for %s is not counted (%d ms)" % [r.name, int(r.own_ms)]
         for k in ["load_ms", "wait_ms", "after_ms"]: if r[k] > OWN_WORK: return "the test ride's own work is in the loading times of %s (%s is %d ms)" % [r.name, k, int(r[k])]
     if not ride.results.any(func(r): return r.id == "press_boss" and r.wait_ms > 0.0): return "nobody pressed Challenge on the map"
+    var were: Array = ride.samples.draw      # what drawing takes by itself, and how often the phone had to wait in there (Dec 29: that wait made it look twice as slow from one second to the next)
+    ride.samples.draw = range(40).map(func(i): return 2.0 + 0.01 * i if i < 10 else 12.0)
+    var held: Dictionary = ride._sum("held", "Held")
+    ride.samples.draw = were
+    if held.quick > 2.5 or absf(held.held - 75.0) > 0.1: return "a wait for the chip is not told from the drawing itself (%.1f ms, held in %.0f%%)" % [held.quick, held.held]
+    if not ride.table().contains("held%"): return "the test ride's table does not say how often the phone waited for the chip"
     if not ride.table().contains("Boss fight"): return "the test ride's table is missing a scene"
     if not ride.table().contains("complained") or not ride.table().contains("Low Power Mode"): return "the test ride's table does not say what the engine complained about, or whether Low Power Mode was on"
     var c: Logger = phone.complaints

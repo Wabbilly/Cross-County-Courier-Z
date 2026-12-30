@@ -659,8 +659,10 @@ func _sum(id: String, title: String) -> Dictionary:
     var total: float = f.reduce(func(x, y): return x + y, 0.0)
     var late := f.filter(func(x): return x > 1000.0 / goal + CFG.SLACK_MS).size()
     var low := f.filter(func(x): return x > 1000.0 / CFG.FLOOR_FPS).size()
+    var quick := _mid(samples.draw, 0.1)
     return {"id": id, "name": title, "frames": f.size(), "fps": 1000.0 * f.size() / maxf(1.0, total), "ms": total / maxi(1, f.size()), "ms_mid": _mid(f), "ms_95": _mid(f, 0.95), "ms_99": _mid(f, 0.99), "ms_worst": _mid(f, 1.0),
         "late": 100.0 * late / maxi(1, f.size()), "under_45": 100.0 * low / maxi(1, f.size()), "game": _mean(samples.game), "game_95": _mid(samples.game, 0.95), "draw": _mean(samples.draw), "draw_95": _mid(samples.draw, 0.95),
+        "quick": quick, "held": 100.0 * samples.draw.filter(func(x): return x > quick + CFG.HELD_MS).size() / maxi(1, samples.draw.size()),
         "draws": int(_mid(samples.draws)), "draws_most": int(_mid(samples.draws, 1.0)), "tris": int(_mid(samples.tris)), "tris_most": int(_mid(samples.tris, 1.0)),
         "video_mb": phone.video_mb(), "memory_mb": phone.memory_mb(), "load_ms": times.get("build", 0.0), "wait_ms": times.get("wait", 0.0), "after_ms": times.get("after", 0.0), "own_ms": times.get("own", 0.0),
         "over": f.filter(func(x): return x > CFG.FIRST_MS).size(), "spikes": spikes.duplicate(), "spikes_n": spikes_n,
@@ -677,10 +679,10 @@ func table() -> String:
     if kind == "first": out += "start %d of %d: %s, %s\n" % [plan.done.size() + 1, plan.done.size() + plan.todo.size(), "emptied before" if plan.todo[0].fresh else "opened again", First.WAYS[plan.todo[0].way]]
     out += "picture level %d (%d%% of the screen's pixels each way)\n" % [Quality.level, roundi(100.0 * float(Game.CFG.quality.levels[Quality.level].scale))]
     out += "took %d s%s\n\n" % [(Time.get_ticks_msec() - started) / 1000, ", stopped early" if stopped else ""]
-    out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed %d a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture (with the wait for the screen, if there is one), ground = share of the picture that is ground, said = errors and warnings in that scene\n" % int(goal)
-    out += "%-28s %5s %6s %6s %6s %6s %6s %6s %6s %5s %5s %7s %5s\n" % ["scene", "fps", "ms", "ms99", "worst", "late%", "<45%", "game", "draw", "draws", "ktris", "ground", "said"]
+    out += "fps = average, ms = average frame, ms99 = 99 of 100 frames are faster, late = share that missed %d a second, <45 = share slower than 45, game = the scripts, draw = handing over the picture (with the wait for the screen or the chip, if there is one), quick = the same without that wait (one picture in ten takes less), so compare scenes by this one, held = share of pictures in which there was such a wait, ground = share of the picture that is ground, said = errors and warnings in that scene\n" % int(goal)
+    out += "%-28s %5s %6s %6s %6s %6s %6s %6s %6s %6s %6s %5s %5s %7s %5s\n" % ["scene", "fps", "ms", "ms99", "worst", "late%", "<45%", "game", "draw", "quick", "held%", "draws", "ktris", "ground", "said"]
     for r in results:
-        out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %5d %5d %7s %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.draws, r.tris / 1000, "%.0f%%" % (100.0 * r.ground) if r.get("ground", -1.0) >= 0.0 else "", r.get("said", 0)]
+        out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %6.1f %6.0f %5d %5d %7s %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.quick, r.held, r.draws, r.tris / 1000, "%.0f%%" % (100.0 * r.ground) if r.get("ground", -1.0) >= 0.0 else "", r.get("said", 0)]
     for r in results:
         if r.get("ground", -1.0) >= 0.0 and r.ground < CFG.NO_GROUND and not r.id.ends_with("_old") and not r.id.ends_with("_driver"): out += "NO GROUND in %s: the land is not drawn\n" % r.name
     out += "\n" + phone.complaints.told()

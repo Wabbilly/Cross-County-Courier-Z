@@ -269,10 +269,13 @@ func _wing() -> String:
         lane.append(n)
         r.car_tx = 0.0
         await t._frames(60)
-        # the tightest bend of the way, and nobody at the wheel
+        # the tightest bend of the way, and nobody at the wheel. Not where it steers itself into an exit: from Santa Fe, San Antonio or Minneapolis that is where the tightest one lies
         r.bend.flat = false
-        var tight: Dictionary = r.bend.bends[0]
-        for q in r.bend.bends: if float(q.from) > 250.0 and absf(float(q.r)) < absf(float(tight.r)): tight = q
+        var free := func(q): return float(q.from) > 250.0 and r.exits.depots.all(func(d): return absf(float(q.from) + 60.0 - float(d.at)) > float(Game.CFG.exits.pull_from) + 150.0)
+        var bends: Array = r.bend.bends.filter(free)
+        if bends.is_empty(): return "no bend between two exits on the way from %s" % Game.state.at
+        var tight: Dictionary = bends[0]
+        for q in bends: if absf(float(q.r)) < absf(float(tight.r)): tight = q
         r.prog = (float(tight.from) + 60.0) / r.scenery.metres_per_mile
         await t._frames(2)
         r.car_x = 0.0
