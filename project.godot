@@ -36,6 +36,11 @@ window/ios/allow_high_refresh_rate=false
 
 pointing/emulate_touch_from_mouse=true
 
+[internationalization]
+
+; the menus stay as they are on a phone that is set to Arabic or Hebrew. Godot would turn every row round there, and half of it was off the screen
+rendering/root_node_layout_direction=1
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

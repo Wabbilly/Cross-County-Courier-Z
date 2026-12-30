@@ -447,6 +447,8 @@ func _hand() -> String:
     await t._frames(6)
     var off := _clear(t.main.current, "map")
     if off != "": return off
+    off = await _tongues()
+    if off != "": return off
     var run: Node = await travel._set_out("FLG", "ABQ", ["ABQ"])
     var h: Control = run.hud_ctl
     if h._r_pause().position.y < NOTCH.x: return "the pause button is under the notch"
@@ -502,8 +504,26 @@ func _hand() -> String:
     if t.main.current.get("frame") == null: return "the garage does not open after the app was closed in a run"
     Game.state = before
     Game.save_game()
-    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe")
+    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe, and the pages look the same in every language of a phone")
     return ""
+
+# The game speaks English on every phone, and its pages look the same on every phone. On one that is set to Arabic or Hebrew Godot turned every row round: the tabs, the jobs, the town and
+# the cash were off the screen, and nobody could play (until Dec 30, project.godot, root_node_layout_direction).
+func _tongues() -> String:
+    var was := TranslationServer.get_locale()
+    var first := {}
+    var bad := ""
+    for tongue in ["en", "ar", "he", "tr"]:
+        TranslationServer.set_locale(tongue)
+        for page in ["jobs", "custom", "service", "map"]:
+            if page == "map": t.main.go("map")
+            else: t.main.go("garage", {"tab": page})
+            await t._frames(40)
+            var there: Array = t.main.current.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree()).map(func(b): return Rect2i(b.get_global_rect()))
+            if not first.has(page): first[page] = there
+            elif bad == "" and first[page] != there: bad = "on a phone that is set to \"%s\" the page %s looks different: %d buttons, %s, in English %d, %s" % [tongue, page, there.size(), there.slice(0, 4), first[page].size(), first[page].slice(0, 4)]
+    TranslationServer.set_locale(was)
+    return bad
 
 func _clear(screen: Node, name: String) -> String:      # no button and no words under the notch or on the home bar
     var tall: float = t.get_viewport().get_visible_rect().size.y
