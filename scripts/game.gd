@@ -321,7 +321,9 @@ var CFG := {
     # a try that failed 2, 4, wait_most) it goes a level up. grace: the first seconds of driving in a session do not count. settle: frames left out after a change.
     # v: raise it when a kept level says nothing any more, because a run costs something else than it did (2: the ground is drawn on phones since Dec 26)
     "quality": {"levels": [{"scale": 1.0, "smooth": true}, {"scale": 0.85, "smooth": true}, {"scale": 0.7, "smooth": true}, {"scale": 0.6, "smooth": true}, {"scale": 0.5, "smooth": true}, {"scale": 0.5, "smooth": false}],
-        "guess": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]], "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "grace": 20.0, "clean_share": 0.03, "enough": 900, "wait_most": 8, "v": 2},
+        "guess": {"iPhone": [[16, 0], [15, 1], [14, 2], [13, 3], [12, 3], [11, 4]],
+            # newest first: A17 Pro and M4 on, then A16, M3, M2, A15, the tenth iPad (A14), M1, A14, A13, A12, A12X. Before that it is an A10. (More picture to fill than on a phone with the same chip)
+            "iPad": [[16, 1, 0], [15, 7, 2], [15, 1, 0], [14, 3, 0], [14, 1, 2], [13, 18, 3], [13, 4, 1], [13, 1, 3], [12, 1, 4], [11, 1, 5], [8, 1, 3]]}, "window": 2.5, "windows": 2, "late_ms": 19.5, "late_share": 0.2, "ignore_ms": 250.0, "settle": 90, "grace": 20.0, "clean_share": 0.03, "enough": 900, "wait_most": 8, "v": 2},
     # getting every kind of surface ready while a run loads (scripts/run_warm.gd): frames they are drawn behind the cover, its colour, and files that only load when something happens
     "warm": {"frames": 3, "cover": "121315", "buzz": [1, 0.01],
         # read before the first run (scripts/read_ahead.gd). pics: at the launch. The rest in the menus: seconds until it starts, between two files, and after a finger was on the screen

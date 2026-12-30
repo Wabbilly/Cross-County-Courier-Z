@@ -50,12 +50,14 @@ func _ready() -> void:
     use()
     RenderingServer.frame_pre_draw.connect(_follow)      # after everything has moved
 
-static func guess(model: String) -> int:      # "iPhone17,2": the first number goes up with every generation
-    if not model.begins_with("iPhone"): return 0
-    var gen := int(model.trim_prefix("iPhone").get_slice(",", 0))
-    for pair in Game.CFG.quality.guess:
-        if gen >= int(pair[0]): return int(pair[1])
-    return Game.CFG.quality.levels.size() - 1
+static func guess(model: String) -> int:      # "iPhone17,2": the first number goes up with every generation. "iPad13,18": there the second one matters as well
+    for kind in ["iPhone", "iPad"]:
+        if not model.begins_with(kind): continue
+        var no := model.trim_prefix(kind).split(",")
+        for row in Game.CFG.quality.guess[kind]:
+            if int(no[0]) > int(row[0]) or (int(no[0]) == int(row[0]) and (row.size() < 3 or int(no[-1]) >= int(row[1]))): return int(row[-1])
+        return Game.CFG.quality.levels.size() - 1
+    return 0
 
 func _remembered() -> int:
     var kept = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null

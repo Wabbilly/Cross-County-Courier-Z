@@ -239,6 +239,9 @@ func _quality() -> String:
     var C: Dictionary = Game.CFG.quality
     if not t.main.get_children().any(func(c): return c is Quality): return "nothing looks after the picture level"
     if Quality.guess("iPhone17,2") != 0 or Quality.guess("iPhone11,8") <= Quality.guess("iPhone14,5") or Quality.guess("iPhone99,1") != 0: return "the first guess does not follow the phone's model"
+    # (an old iPad started at the finest picture until Dec 30: its first minute on the road was a slide show)
+    for pad in [["iPad7,11", 5], ["iPad8,9", 3], ["iPad11,6", 5], ["iPad12,1", 4], ["iPad13,2", 3], ["iPad13,8", 1], ["iPad13,18", 3], ["iPad14,2", 2], ["iPad14,8", 0], ["iPad15,3", 0], ["iPad15,8", 2], ["iPad16,3", 0], ["iPad99,1", 0], ["Mac", 0]]:
+        if Quality.guess(pad[0]) != pad[1]: return "the first guess for %s is %d, not %d" % [pad[0], Quality.guess(pad[0]), pad[1]]
     if Quality.level != 0 or Quality.fixed: return "the picture level is not left alone on a computer"
     var vp: Viewport = t.get_viewport()
     var before := vp.msaa_3d
