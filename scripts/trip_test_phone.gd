@@ -507,9 +507,11 @@ func _hand() -> String:
     if t.main.current.get("frame") == null: return "the garage does not open after the app was closed in a run"
     off = await _left(travel)
     if off != "": return off
+    off = await _dark(travel)
+    if off != "": return off
     Game.state = before
     Game.save_game()
-    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe, coming back to it opens the pause menu, and the pages look the same in every language of a phone")
+    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe, coming back to it opens the pause menu, a phone that was put down goes dark, and the pages look the same in every language of a phone")
     return ""
 
 # The player was in another app: an iPhone does not say so (scripts/was_away.gd). The clock is the test's own here, [its own, the time of day].
@@ -573,6 +575,43 @@ func _tongues() -> String:
             if not first.has(page): first[page] = there
             elif bad == "" and first[page] != there: bad = "on a phone that is set to \"%s\" the page %s looks different: %d buttons, %s, in English %d, %s" % [tongue, page, there.size(), there.slice(0, 4), first[page].size(), first[page].slice(0, 4)]
     TranslationServer.set_locale(was)
+    return bad
+
+# A phone that was put down goes dark, but not in the middle of a run (scripts/stay_awake.gd).
+func _dark(travel: RefCounted) -> String:
+    var it := StayAwake.new()
+    t.main.add_child(it)
+    it.set_process(false)
+    var bad := ""
+    var most := float(Game.CFG.awake)
+    t.main.go("garage")
+    await t._frames(4)
+    it.still = 0.0
+    it._process(most - 5.0)
+    if not it.lit: bad = "the phone goes dark while somebody reads the job board"
+    it._process(10.0)
+    if it.lit: bad = "a phone that was put down in the garage never goes dark"
+    var ev := InputEventScreenTouch.new()
+    ev.position = Vector2(4, 4)
+    ev.pressed = true
+    Input.parse_input_event(ev)
+    Input.flush_buffered_events()
+    it._process(0.1)
+    if bad == "" and not it.lit: bad = "a finger on the screen does not keep it lit"
+    ev.pressed = false
+    Input.parse_input_event(ev)
+    Input.flush_buffered_events()
+    var run: Node = await travel._set_out("FLG", "ABQ", ["ABQ"])
+    it._process(most * 3.0)
+    if bad == "" and not it.lit: bad = "the phone goes dark in the middle of a run"
+    run._pause()
+    await t._frames(2)
+    it._process(1.0)
+    if bad == "" and it.lit: bad = "a phone that was put down with the pause menu up never goes dark"
+    run._resume()
+    t.main.go("garage")
+    await t._frames(4)
+    it.free()
     return bad
 
 func _clear(screen: Node, name: String) -> String:      # no button and no words under the notch or on the home bar
