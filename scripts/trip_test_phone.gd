@@ -58,11 +58,13 @@ func run() -> String:
     var ride: Node = phone.ride
     ride.fast = 0.12
     ride.slow = {"city": OWN_WORK, "boss": OWN_WORK}
+    ride.every = true
     var want := {}
     for s in ride.CFG.SCENES: want[s.id] = true
     for p in ride.CFG.PARTS: want["part_" + p.id] = true
     var cut := false
     var hidden := 0
+    var back := false
     var ahead := DrawAhead.new()
     var was_at_work := DrawAhead.at_work
     for i in range(8000):
@@ -71,6 +73,10 @@ func run() -> String:
         if ride.taking and is_instance_valid(ride.run):
             if ride.scene.has("tows") and not ride.run.trailer: return "the test ride has no trailer in %s" % ride.scene.name
             if ride.scene.get("id", "") == "pack" and ride.run.raiders.cars.size() > 5: return "the test ride's pack of five bikes is %d" % ride.run.raiders.cars.size()
+            if not ride.results.is_empty() and ride.results[-1].id == "part_scale_130_no_msaa":      # (the last one that leaves something out)
+                back = true
+                for n in [["shadows", ride.run.scenery.sun.shadow_enabled], ["car", ride.run.rig.visible], ["zombies", ride.run.crowd.visible], ["dash", ride.run.hud_ctl.visible], ["scenery", ride.run.scenery.visible], ["ground", ride.run.scenery.land.ground.visible]]:
+                    if not n[1]: return "the test ride does not put back what it has left out (%s)" % n[0]
             if not ride.results.is_empty() and ride.results[-1].id == "part_paint_high" and (ride.run.takeover.is_valid() or ride.run.rig.finish != Game.state.finish): return "the test ride does not put the car and its camera back after it has measured the paint"
         if ride.taking and ride.scene.get("id", "") == "map" and hidden < 5:      # frames that take long while nothing on the screen moves, because the game gets a run ready: nobody sees those, and they count apart
             hidden += 1
@@ -90,6 +96,7 @@ func run() -> String:
         if ride.card: break
     if ride.card == null: return "the test ride did not finish (at %s)" % ride.what
     if not cut: return "the test ride was never interrupted"
+    if not back: return "nobody looked whether the test ride puts back what it leaves out"
     for r in ride.results:
         want.erase(r.id)
         if int(r.frames) == 0: return "the test ride counted no frames in %s" % r.name
@@ -112,6 +119,8 @@ func run() -> String:
     if not sizes.call(23.6, 33.0).contains("about 16 ms") or not sizes.call(23.6, 33.0).contains(" 13 at 85%") or not sizes.call(16.7, 16.7).contains("in time") or not sizes.call(23.0, 20.0).contains("nothing can be said"):
         return "what the graphics chip needs is worked out wrong (%s)" % sizes.call(23.6, 33.0)
     if not ride.table().contains("the graphics chip:"): return "the test ride's table does not say what the graphics chip needs"
+    var dear: String = ride.dear([{"id": "part_scale_130", "ms": 23.6}, {"id": "part_scale_130_no_shadow", "ms": 21.5}, {"id": "part_scale_130_no_scenery", "ms": 16.7}, {"id": "part_scale_130_no_hud", "ms": 23.9}])
+    if not dear.contains("scenery 6.9+, shadows 2.1, dash 0.0"): return "what costs the graphics chip is worked out wrong (%s)" % dear
     if not ride.table().contains("Boss fight"): return "the test ride's table is missing a scene"
     if not ride.table().contains("complained") or not ride.table().contains("Low Power Mode"): return "the test ride's table does not say what the engine complained about, or whether Low Power Mode was on"
     var c: Logger = phone.complaints

@@ -76,7 +76,7 @@ const SCENES := [
 const PARTS_ROAD := {"id": "parts", "name": "As it is", "road": "HOU:MSY@55", "play": "full"}
 const PARTS_SECS := 5.0
 const PARTS_SETTLE := 0.6
-const PARTS := [      # ground: the land taken away; scale: the 3D picture at another size
+const PARTS := [      # scale: the 3D picture at another size. but: and one of the others left out as well
     {"id": "as_is", "name": "As it is"},
     {"id": "no_shadow", "name": "No shadows"},
     {"id": "no_hud", "name": "No dash"},
@@ -93,7 +93,14 @@ const PARTS := [      # ground: the land taken away; scale: the 3D picture at an
     {"id": "scale_50", "name": "3D at 50% size", "scale": 0.5},
     {"id": "scale_130", "name": "3D at 130% size", "scale": 1.3},
     {"id": "scale_160", "name": "3D at 160% size", "scale": 1.6},      # too much for it in Low Power Mode, both of these: that says how long the chip needs for one at 100% (Ride.chip)
-    {"id": "scale_130_no_ground", "name": "130% size, no ground", "scale": 1.3, "bare": true},
+    # What costs the chip. At 100% it is done in time with or without most things, and then nothing shows. At a size that is too much for it every millisecond does. Only played where 130% is too much
+    {"id": "scale_130_no_ground", "name": "130% size, no ground", "scale": 1.3, "but": "no_ground"},
+    {"id": "scale_130_no_shadow", "name": "130% size, no shadows", "scale": 1.3, "but": "no_shadow"},
+    {"id": "scale_130_no_scenery", "name": "130% size, no scenery", "scale": 1.3, "but": "no_scenery"},
+    {"id": "scale_130_no_car", "name": "130% size, no car", "scale": 1.3, "but": "no_car"},
+    {"id": "scale_130_no_crowd", "name": "130% size, no zombies", "scale": 1.3, "but": "no_crowd"},
+    {"id": "scale_130_no_hud", "name": "130% size, no dash", "scale": 1.3, "but": "no_hud"},
+    {"id": "scale_130_no_msaa", "name": "130% size, rough edges", "scale": 1.3, "but": "no_msaa"},
     {"id": "no_picture", "name": "Nothing drawn at all"},
 ]
 

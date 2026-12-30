@@ -48,6 +48,7 @@ var finished := false
 var started := 0
 var when := ""                 # for the names of its files
 var bare: ImageTexture         # the old way: a picture of the land with nothing in it
+var every := false            # tests: the measurements at 130% size too, however quick this computer is
 var stripped := {}             # ... and which materials have been given it
 var said := 0                  # complaints before this scene
 var times := {}                # this scene's loading in ms: build = the game makes it, wait = until a player sees it, after = the longest frame right after that, own = the ride's own work
@@ -506,6 +507,7 @@ func _parts() -> void:
         for p in CFG.PARTS:
             if not whole: break
             if kind == "fast" and not p.id in CFG.FAST_PARTS: continue
+            if p.has("but") and not every and _big().get("ms", 0.0) < 1000.0 / goal + CFG.SLACK_MS: continue      # (even the larger picture came in time: nothing would show)
             var undo := _without(p)
             whole = await _wait(CFG.PARTS_SETTLE * minf(1.0, fast * 2.0))
             if whole:
@@ -525,9 +527,9 @@ func _parts() -> void:
 func _without(p: Dictionary) -> Callable:
     var eyes: Quality = main.get_children().filter(func(c): return c is Quality)[0]
     if p.has("scale"):
-        eyes.draw_at(p.scale)
-        if not p.get("bare", false): return eyes.use
-        var back := _hide(run.scenery.land.ground)
+        eyes.draw_at(p.scale, p.get("but", "") != "no_msaa")
+        if p.get("but", "no_msaa") == "no_msaa": return eyes.use
+        var back := _without({"id": p.but})
         return func():
             back.call()
             eyes.use()
@@ -563,6 +565,10 @@ func _without(p: Dictionary) -> Callable:
             RenderingServer.render_loop_enabled = false
             return func(): RenderingServer.render_loop_enabled = true
     return func(): pass
+
+func _big() -> Dictionary:      # the measurement with nothing left out, at the size of those with a "but"
+    for r in results: if r.id == "part_scale_130": return r
+    return {}
 
 func _hide(n: Node) -> Callable:
     n.visible = false
@@ -672,7 +678,7 @@ func _sum(id: String, title: String) -> Dictionary:
 # a picture takes so long for itself and so much for its number of points. "" = the larger ones were not played.
 static func chip(all: Array) -> String:
     var had := {}
-    for p in CFG.PARTS: if p.get("scale", 0.0) > 1.0 and not p.get("bare", false): for r in all: if r.id == "part_" + String(p.id): had[float(p.scale)] = float(r.ms)
+    for p in CFG.PARTS: if p.get("scale", 0.0) > 1.0 and not p.has("but"): for r in all: if r.id == "part_" + String(p.id): had[float(p.scale)] = float(r.ms)
     if had.size() < 2: return ""
     var a: float = had.keys().min()
     var b: float = had.keys().max()
@@ -681,6 +687,16 @@ static func chip(all: Array) -> String:
     var fixed: float = had[a] - each * a * a
     if each <= 0.0: return "the graphics chip: %d%% size came no later than %d%%, so nothing can be said\n" % [roundi(b * 100.0), roundi(a * 100.0)]
     return "the graphics chip: about %.0f ms for a picture at 100%% size, %.0f at 85%%, %.0f at 70%%. There are %.1f (worked out from %d%% and %d%%)\n" % [fixed + each, fixed + each * 0.7225, fixed + each * 0.49, 1000.0 / CFG.GOAL_FPS, roundi(a * 100.0), roundi(b * 100.0)]
+
+# And what of that goes into what: how much sooner the larger picture comes with one thing left out. "+" = then it is in time, so it may be more than that.
+static func dear(all: Array) -> String:
+    var base := 0.0
+    for r in all: if r.id == "part_scale_130": base = r.ms
+    var out := []
+    for p in CFG.PARTS: if p.has("but"): for r in all: if r.id == "part_" + String(p.id): out.append([base - float(r.ms), String(p.name).get_slice(", ", 1).trim_prefix("no ").replace("rough edges", "smooth edges"), float(r.ms) < 1000.0 / CFG.GOAL_FPS + 0.3])
+    if base <= 0.0 or out.is_empty(): return ""
+    out.sort_custom(func(a, b): return a[0] > b[0])
+    return "what costs it, in ms at 130%% size: %s\n" % ", ".join(out.map(func(q): return "%s %.1f%s" % [q[1], maxf(0.0, q[0]), "+" if q[2] else ""]))
 
 # The table, as text to read or paste.
 func _top(what_: String) -> String:
@@ -699,7 +715,7 @@ func table() -> String:
         out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %6.1f %6.0f %5d %5d %7s %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.quick, r.held, r.draws, r.tris / 1000, "%.0f%%" % (100.0 * r.ground) if r.get("ground", -1.0) >= 0.0 else "", r.get("said", 0)]
     for r in results:
         if r.get("ground", -1.0) >= 0.0 and r.ground < CFG.NO_GROUND and not r.id.ends_with("_old") and not r.id.ends_with("_driver"): out += "NO GROUND in %s: the land is not drawn\n" % r.name
-    out += chip(results)
+    out += chip(results) + dear(results)
     out += "\n" + phone.complaints.told()
     out += "\nloading, in ms: build = the game makes the screen, wait = from the button until you see it, after = the longest frame in the half second after that. own = the ride's own work (its car, its trip, the jump to a mile), which no player waits for and which is in none of the others.\n"
     out += "(Until build 2026-12-28.222545 there was no wait, and the longest frame held the ride's own work.)\n%-28s %6s %6s %6s %6s\n" % ["", "build", "wait", "after", "own"]
