@@ -502,10 +502,57 @@ func _hand() -> String:
     t.main.go("garage")
     await t._frames(4)
     if t.main.current.get("frame") == null: return "the garage does not open after the app was closed in a run"
+    off = await _left(travel)
+    if off != "": return off
     Game.state = before
     Game.save_game()
-    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe, and the pages look the same in every language of a phone")
+    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe, coming back to it opens the pause menu, and the pages look the same in every language of a phone")
     return ""
+
+# The player was in another app: an iPhone does not say so (scripts/was_away.gd). The clock is the test's own here, [its own, the time of day].
+func _left(travel: RefCounted) -> String:
+    var at := [100.0, 5000.0]
+    var away := WasAway.new()
+    t.main.add_child(away)
+    away.set_process(false)
+    var play := func(n: int, own: float, day := -1.0) -> int:      # n pictures, each so long after the one before. Returns how often it has spoken
+        var was: int = away.said
+        for i in range(n):
+            at[0] += own
+            at[1] += own if day < 0.0 else day
+            away.picture(at[0], at[1])
+            await t._frames(1)
+        return away.said - was
+    var bad := ""
+    var run: Node = await travel._set_out("FLG", "ABQ", ["ABQ"])
+    OS.set_environment(Music.YOURS, "0")
+    for how in [["he was in another app", 12.0, 12.0], ["his phone was locked", 0.05, 600.0], ["he looked at a message", 1.4, 1.4]]:
+        if await play.call(40, 1.0 / 60.0) != 0 or t.get_tree().paused: bad = "the pause menu opens by itself"
+        run.fire_held = true
+        var n: int = await play.call(1, how[1], how[2])
+        if bad == "" and (n != 1 or not t.get_tree().paused or run.paused_layer == null): bad = "%s, and the run goes on by itself when he is back" % how[0]
+        if bad == "" and run.fire_held: bad = "%s, and FIRE is still pressed" % how[0]
+        if bad == "" and not Music.away: bad = "%s, and the music does not hear of it" % how[0]
+        await play.call(1, 1.0 / 60.0)
+        if bad == "" and (Music.away or Music.back <= 0.0): bad = "%s, and the music does not come back" % how[0]
+        run._resume()
+        await t._frames(2)
+    OS.unset_environment(Music.YOURS)
+    if bad == "" and await play.call(60, 1.0 / 20.0) + await play.call(1, 0.7) + await play.call(5, 0.4) + await play.call(1, 3.0) + await play.call(10, 0.02) + await play.call(1, 2.0) != 0: bad = "a slow phone counts as one that was left"
+    if bad == "":      # where the system says it, once is enough
+        await play.call(40, 1.0 / 60.0)
+        var was: int = away.said
+        for what in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_FOCUS_IN, Node.NOTIFICATION_APPLICATION_RESUMED]: t.get_tree().root.propagate_notification(what)
+        await play.call(1, 30.0)
+        if away.said != was or not t.get_tree().paused: bad = "the phone says that it was left, and it is said again"
+        run._resume()
+    t.main.go("garage")
+    await t._frames(4)
+    if bad == "" and await play.call(40, 1.0 / 60.0) + await play.call(1, 1.6) != 0: bad = "a page that takes 1.6 seconds counts as being away"
+    if bad == "" and (await play.call(40, 1.0 / 60.0) + await play.call(1, 8.0) != 1 or t.get_tree().paused): bad = "being away while the garage is up is not noticed, or stops it"
+    await play.call(2, 1.0 / 60.0)
+    away.free()
+    return bad
 
 # The game speaks English on every phone, and its pages look the same on every phone. On one that is set to Arabic or Hebrew Godot turned every row round: the tabs, the jobs, the town and
 # the cash were off the screen, and nobody could play (until Dec 30, project.godot, root_node_layout_direction).

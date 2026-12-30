@@ -42,6 +42,7 @@ func _ready() -> void:
     add_child(Quality.new())      # a slower phone gets a less fine 3D picture, by itself (scripts/quality.gd)
     add_child(OneTap.new())      # two quick taps at the same place are one (scripts/one_tap.gd)
     if want == "title": add_child(DrawAhead.new())      # and everything it shows is drawn once beforehand, while nobody waits (scripts/draw_ahead.gd)
+    if want == "title": add_child(WasAway.new())      # an iPhone does not say that the player has been in another app, so it is worked out here (scripts/was_away.gd)
     if (OS.has_feature("phonetest") or OS.get_cmdline_user_args().has("--phone-test")) and ResourceLoader.exists("res://phone_test/phone_test.gd"):
         add_child(load("res://phone_test/phone_test.gd").new())      # frame-rate readout and test ride: only in the test app on the phone, see docs/ios-release.md
     if want == "title" and wants_intro(OS.get_cmdline_user_args()): _open_with_intro(ahead)

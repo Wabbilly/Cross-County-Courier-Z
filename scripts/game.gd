@@ -498,6 +498,7 @@ var CFG := {
     # A zone's damage runs 0..1: past dent_at it shows dented; at 1 a bolt-on part tears off and a welded panel is ripped (it never leaves the car).
     # Which zones and panes a car has, how much each takes and what it looks like is in the car's file (scripts/cars).
     "one_tap": {"secs": 0.3, "near": 48.0, "erase": 1.0},      # in the menus a second tap at the same place (layout units) within so many seconds does not count (scripts/one_tap.gd). erase: so long after the first tap on Start over the second one does nothing
+    "away": {"secs": [1.0, 2.5], "after": 20, "quick": 0.25},      # no picture for so many seconds (on the road, in the menus), after so many that each came within quick seconds: the player was in another app (scripts/was_away.gd)
     "lid_stays": 1.1,      # seconds the trunk or the back door stays open in the garage after you have loaded something into it, so you see it in there
     "damage": {
         "dent_at": 0.4, "tear_at": 1.0, "crack_at": 0.45,
