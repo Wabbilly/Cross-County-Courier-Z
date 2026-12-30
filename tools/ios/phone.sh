@@ -14,11 +14,11 @@ XCODE="${CCZ_XCODE:-/Applications/Xcode.app}"
 
 # Where Godot's iOS part sits inside the big download of export templates (1.2 GB for every system). Only that part is fetched.
 # For another Godot version: read the numbers with tools/ios/template_part.py and change them here.
-T_VERSION="4.6-stable"
-T_FROM=433971204
-T_SIZE=197669226
-T_CRC='\072\002\341\377\372\340\016\014'
-T_SHA="45b696076b5ca2e177419deb83c13f363a309d3e0bcf4bfdc72135f4d528016c"
+T_VERSION="4.6.3-stable"
+T_FROM=437978118
+T_SIZE=197728623
+T_CRC='\066\020\066\071\324\070\020\014'
+T_SHA="592423759481773552274d71c73c0ae6875799c31f93f28eb80fa6d63455ea85"
 
 say() { printf '%s\n' "$*"; }
 get() { curl -fL --retry 2 --connect-timeout 10 "$@"; }
