@@ -75,7 +75,7 @@ func run() -> String:
             if ride.scene.get("id", "") == "pack" and ride.run.raiders.cars.size() > 5: return "the test ride's pack of five bikes is %d" % ride.run.raiders.cars.size()
             if not ride.results.is_empty() and ride.results[-1].id == "part_scale_130_no_msaa":      # (the last one that leaves something out)
                 back = true
-                for n in [["shadows", ride.run.scenery.sun.shadow_enabled], ["car", ride.run.rig.visible], ["zombies", ride.run.crowd.visible], ["dash", ride.run.hud_ctl.visible], ["scenery", ride.run.scenery.visible], ["ground", ride.run.scenery.land.ground.visible]]:
+                for n in [["shadows", ride.run.scenery.sun.shadow_enabled], ["car", ride.run.rig.visible], ["zombies", ride.run.crowd.visible], ["dash", ride.run.hud_ctl.visible], ["scenery", ride.run.scenery.visible], ["ground", ride.run.scenery.land.ground.visible], ["sky", ride.run.scenery.env.background_mode == Environment.BG_SKY]]:
                     if not n[1]: return "the test ride does not put back what it has left out (%s)" % n[0]
             if not ride.results.is_empty() and ride.results[-1].id == "part_paint_high" and (ride.run.takeover.is_valid() or ride.run.rig.finish != Game.state.finish): return "the test ride does not put the car and its camera back after it has measured the paint"
         if ride.taking and ride.scene.get("id", "") == "map" and hidden < 5:      # frames that take long while nothing on the screen moves, because the game gets a run ready: nobody sees those, and they count apart

@@ -96,7 +96,9 @@ const PARTS := [      # scale: the 3D picture at another size. but: and one of t
     # What costs the chip. At 100% it is done in time with or without most things, and then nothing shows. At a size that is too much for it every millisecond does. Only played where 130% is too much
     {"id": "scale_130_no_ground", "name": "130% size, no ground", "scale": 1.3, "but": "no_ground"},
     {"id": "scale_130_no_shadow", "name": "130% size, no shadows", "scale": 1.3, "but": "no_shadow"},
-    {"id": "scale_130_no_scenery", "name": "130% size, no scenery", "scale": 1.3, "but": "no_scenery"},
+    {"id": "scale_130_no_scenery", "name": "130% size, no scenery", "scale": 1.3, "but": "no_scenery"},      # (the road and the land too)
+    {"id": "scale_130_no_road", "name": "130% size, no road", "scale": 1.3, "but": "no_road"},
+    {"id": "scale_130_no_sky", "name": "130% size, no sky", "scale": 1.3, "but": "no_sky"},
     {"id": "scale_130_no_car", "name": "130% size, no car", "scale": 1.3, "but": "no_car"},
     {"id": "scale_130_no_crowd", "name": "130% size, no zombies", "scale": 1.3, "but": "no_crowd"},
     {"id": "scale_130_no_hud", "name": "130% size, no dash", "scale": 1.3, "but": "no_hud"},

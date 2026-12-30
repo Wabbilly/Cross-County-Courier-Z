@@ -559,6 +559,10 @@ func _without(p: Dictionary) -> Callable:
         "no_hud": return _hide(run.hud_ctl)
         "no_scenery": return _hide(run.scenery)
         "no_ground": return _hide(run.scenery.land.ground)
+        "no_road": return _hide(run.scenery.land.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.material_override == run.scenery.land.road)[0])
+        "no_sky":
+            run.scenery.env.background_mode = Environment.BG_COLOR      # (neither the light nor what the paint mirrors comes from there: RunScenery.new_air)
+            return func(): if is_instance_valid(run): run.scenery.env.background_mode = Environment.BG_SKY
         "no_car": return _hide(run.rig)
         "no_crowd": return _hide(run.crowd)
         "no_picture":
