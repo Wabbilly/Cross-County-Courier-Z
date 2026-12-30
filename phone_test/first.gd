@@ -8,7 +8,7 @@ extends RefCounted
 const CFG := preload("res://phone_test/phone_cfg.gd")
 const FILE := "user://first.json"
 const WAYS := {"now": "as it is now", "old": "as until Dec 28"}
-const WAITS := [["title", "Title there after, ms"], ["garage", "Garage there after, ms"], ["run", "First run there after, ms"]]      # the title from the start of the app, the others from the button
+const WAITS := [["title", "Title there after, ms"], ["stood", "Its car stood still for, ms"], ["garage", "Garage there after, ms"], ["run", "First run there after, ms"]]      # the title from the start of the app, the others from the button
 
 static var stand_in := Callable()      # the trip test: called instead of closing the app
 
@@ -103,7 +103,7 @@ static func table(done: Array) -> String:
         out += "\n"
     for k in WAITS:
         out += "%-28s" % k[1]
-        for d in done: out += " %-17s" % str(roundi(d[k[0]]))
+        for d in done: out += " %-17s" % str(roundi(d.get(k[0], 0.0)))
         out += "\n"
     return out
 

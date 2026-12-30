@@ -29,6 +29,8 @@ var take := Callable()         # the ride listens to every frame here: func(ms)
 var t_begin := 0               # this frame: when the game began to work on it
 var t_game := 0                # ... when every script was done with it
 var game_ms := 0.0             # the last frame: the game's own work (scripts, positions, animation)
+var stood_said := false
+var stood := 0.0               # how long the car behind the title has stood still for the garage (scripts/draw_ahead.gd), ms
 var draw_ms := 0.0             # ... and handing the picture to the graphics chip. What is left of the frame is waiting, for the chip or for the display
 var happened := ""             # ... and what happened in it
 var skip := 2                  # frames not to count: after coming back from the background a "frame" is as long as the break was
@@ -165,6 +167,10 @@ func _process(_dt: float) -> void:
     t_begin = now
     happened = watch.told()
     _complaints(ms / 1000.0)
+    if DrawAhead.holds(): stood = DrawAhead.at_work.held * 1000.0      # (counts from when the car can be seen)
+    elif stood > 0.0 and not stood_said:
+        stood_said = true
+        note("# the car behind the title stood still for %.1f s while the garage got ready" % (stood / 1000.0))
     if his_music() != his:
         his = his_music()
         note("# your own music %s at %.1f s, %s" % [his, now / 1e6, where()])

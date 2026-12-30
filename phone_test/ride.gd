@@ -637,7 +637,7 @@ func _next_start() -> bool:
     var whole: bool = not (stopped or broken)
     var note := {}
     if whole:
-        note = {"power": phone.power(), "build": phone.build, "scenes": [], "title": title_ms, "garage": 0.0, "run": 0.0}
+        note = {"power": phone.power(), "build": phone.build, "scenes": [], "title": title_ms, "stood": phone.stood, "garage": 0.0, "run": 0.0}
         var still := {}      # what nobody sees, of all scenes together: how many pictures, and the longest
         for r in results:
             note.scenes.append({"id": r.id, "name": r.name, "worst": r.ms_worst, "over": r.over})
@@ -787,7 +787,7 @@ func _show() -> void:
             for q in row[1]: _cell(grid, "%d" % roundi(q.worst) if q else "", Color(0.7, 1.0, 0.65) if q and q.worst <= CFG.FIRST_MS else Color(1.0, 0.85, 0.4))
         for k in First.WAITS:
             _cell(grid, k[1], Color(0.6, 0.65, 0.7))
-            for d in plan.done: _cell(grid, str(roundi(d[k[0]])), Color(0.6, 0.65, 0.7))
+            for d in plan.done: _cell(grid, str(roundi(d.get(k[0], 0.0))), Color(0.6, 0.65, 0.7))
     else:
         for t in ["Scene", "fps", "worst ms", "late"]: _cell(grid, t, Color(0.6, 0.65, 0.7))
     for r in results if summed == "" else []:
