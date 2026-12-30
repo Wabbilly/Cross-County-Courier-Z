@@ -95,6 +95,7 @@ func _all() -> String:
     for i in range(PATIENCE):
         if g.done: break
         var before: Array = [drive.clock, drive.prog, drive.cam.global_transform]
+        if not g.reading: OS.delay_msec(3)      # (its files are read by other threads, and with the car standing still a picture is over in no time)
         await t._frames(1)
         if d.worked: stood += 1
         if d.worked and [drive.clock, drive.prog, drive.cam.global_transform] != before: return "the garage gets ready while the title's car drives"
