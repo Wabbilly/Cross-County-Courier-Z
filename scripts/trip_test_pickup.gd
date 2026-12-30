@@ -254,6 +254,17 @@ func _alone() -> String:
             await t._frames(1)
         run.fire_held = false
         var ahead: bool = absf(angle_difference(ring.swing, 0.0)) < 0.2
+        # nobody near, one far ahead (as a boss is): the main gun joins the headlight guns
+        run.zs.clear()
+        var far: Dictionary = t._put(run, true, "F", run.car_x, -40.0)
+        var rounds := 0.0
+        for f in range(90):
+            far.merge({"x": run.car_x, "z": -40.0, "st": "walk", "hp": 1e6}, true)
+            run.fire_held = true
+            await t._frames(1)
+            rounds = maxf(rounds, run.heat)
+        run.fire_held = false
+        if rounds < 8.0: return "with FIRE held and nobody near, the main gun leaves the front to the headlight guns (tier %d): %d rounds in 3 seconds" % [tier, int(rounds)]
         if float(front.hp) >= 1e6: return "FIRE from the wheel does not hit what is ahead (headlight guns %d)" % tier
         if ahead != (tier == 0) or (float(side.hp) < 1e6) != (tier > 0): return "FIRE from the wheel %s headlight guns: the gunner points %d degrees round, and the one beside him %s hit" % ["without" if tier == 0 else "with", int(rad_to_deg(ring.swing)), "is" if float(side.hp) < 1e6 else "is not"]
     print("TRIP pickup, alone: somebody on any side is hit %.1f s after he shows at the latest, he turns %.1f radians a second; FIRE from the wheel brings him to the front, with headlight guns he keeps to the sides" % [slow, top])

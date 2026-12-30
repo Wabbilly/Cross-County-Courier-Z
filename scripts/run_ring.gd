@@ -140,7 +140,7 @@ func tick(dt: float, firing: bool) -> void:
         elif (run.aim_down or firing) and guns.mg_ready(): guns.round_by_hand(from(), dir())
     elif out_of_ammo: up = _handgun(dt)
     elif firing and not guns.has_nose(): up = _to(_ahead(dt), dt)      # without headlight guns FIRE takes the main gun for the front, as in the first car
-    else: up = _to(_by_himself(dt), dt)
+    else: up = _to(_by_himself(dt, firing), dt)
     lifted = maxf(maxf(0.0, low_at(swing) - (run.aim.y if run.mode == "gun" else up)), lifted * exp(-FACE * dt))      # the cam: up at once, down again in its own time
     soft = lerpf(soft, lifted, 1.0 - exp(-SOFT * dt))
     run.rig.crew.tilt = drawn()
@@ -174,9 +174,11 @@ func pick(reach: float):
             tgt = z
     return tgt
 
-func _by_himself(dt: float) -> float:
+# firing: FIRE is held and the headlight guns have the front. So he looks everywhere, and joins in when he finds nobody, as in the other cars (note N8). Until Dec 30 he then did nothing, and with
+# headlight guns on it took twice as long to shoot down a boss as without.
+func _by_himself(dt: float, firing := false) -> float:
     var tgt = pick(Game.gun_range() * float(guns.R.ai_gunner_reach)) if run.over == "" else null
-    if tgt == null: return _nothing_to_do(dt)
+    if tgt == null: return _ahead(dt) if firing and run.over == "" else _nothing_to_do(dt)
     idle = 0.0
     var at: Vector3 = run.bend.point(guns._mid(tgt))
     var way := way_to(at)
