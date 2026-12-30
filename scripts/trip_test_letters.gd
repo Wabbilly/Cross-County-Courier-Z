@@ -99,7 +99,7 @@ static func late() -> String:
                 if f.get_glyph_texture_idx(i, at, n) > 0: return "a letter had to be made for \"%s\" while the game ran: %s, sign %d (tools/fonts/letters.gd)" % [id, char(maxi(32, f.get_char_from_glyph_index(f.msdf_size, n))), n]
     for r in ThemeDB.fallback_font.get_rids():      # (the words over the pickups are in Godot's own lettering too, but those are no part of a page)
         for i in TextServerManager.get_primary_interface().font_get_size_cache_info(r):
-            if i.has("viewport_oversampling") and int(i.glyphs) > 0: return "something is written in Godot's own lettering, which had to make %d letters for it. UI.font() has ready ones" % int(i.glyphs)
+            if i.has("viewport_oversampling") and int(i.glyphs) > 0: return "something is written in Godot's own lettering, %s high, which had to make %d letters for it. UI.font() has ready ones" % [str(i.get("size_px", "?")), int(i.glyphs)]
     return ""
 
 # How many sizes and letters every one of them holds now.

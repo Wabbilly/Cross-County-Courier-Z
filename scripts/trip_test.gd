@@ -191,9 +191,9 @@ func _go() -> void:
     if error == "": error = await _check_cargo_care()
     if error == "": error = await _check_screens()
     if error == "": error = await _check_sound()
+    if error == "": error = load("res://scripts/trip_test_letters.gd").late()      # (before the test app, whose own words are in Godot's lettering)
     if error == "": error = await _check_phone()
     if error == "": error = _check_save()
-    if error == "": error = load("res://scripts/trip_test_letters.gd").late()
     if error != "":
         return _fail(error)
     print("TRIP cash %d -> %d, %d runs, races won %d lost %d" % [int(cash0), int(Game.state.cash), runs, int(Game.state.stats.races_won), int(Game.state.stats.races_lost)])
