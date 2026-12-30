@@ -172,6 +172,7 @@ func _unseen() -> String:
         if k == "map":
             main.go("map")
             await t._frames(40)
+            if DrawAhead.map_ == null: return "the map's flat surfaces were not drawn before it was opened"
             for n in main.current.find_children("*", "CanvasItem", true, false):
                 if n.material is ShaderMaterial and not n.material.shader in [DrawAhead.map_.RANGE, DrawAhead.map_.PAPER]: return "the map has a surface that DrawAhead._flat() does not know: %s" % n.material.shader.resource_path
         var s: Node = main.current
