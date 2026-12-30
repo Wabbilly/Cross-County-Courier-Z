@@ -4,7 +4,8 @@ extends Node
 #   --play=once      a run in which every button, hit and effect happens once (phone_test/once.gd), and more besides (MORE)
 #   --play=drive     a run from the on-ramp to the depot, driven by the crew
 #   --play=new       a new player's first run, the guided one
-#   --play=shop      no run: the garage's page Cars, where he looks at the cars he has not got for the first time
+#   --play=shop      no run: the garage's page Cars, where he looks at the cars he has not got for the first time, and then buys them
+#   --play=garage    no run: he presses whatever there is in the garage, --steps=200 buttons, those first that he has not pressed yet. --wreck: with a car that has everything broken
 #   --beaten         with --play=drive: he only drives the first seconds and the last miles, and comes home with everything broken that can break. Then back into the garage
 #   --trip=PHX:TUS   which run. --secs=34 how long "once" takes. --names=/tmp/names.json where the names of meshes and pictures go
 #   --cfg=warm.ahead.draw.on:false      another number in CFG, as many as you like, to compare
@@ -19,6 +20,7 @@ var play := "once"
 var road := "PHX:TUS"
 var secs := 34.0
 var beaten := false
+var steps := 200
 var names_to := ""
 var mark_to := ""
 var said: Array = []
@@ -38,6 +40,7 @@ func _ready() -> void:
         if a.begins_with("--play="): play = a.trim_prefix("--play=")
         if a.begins_with("--trip="): road = a.trim_prefix("--trip=")      # (main.gd takes --road for itself)
         if a == "--beaten": beaten = true
+        if a.begins_with("--steps="): steps = int(a.trim_prefix("--steps="))
         if a.begins_with("--secs="): secs = float(a.trim_prefix("--secs="))
         if a.begins_with("--names="): names_to = a.trim_prefix("--names=")
         if a.begins_with("--cfg="):
@@ -102,8 +105,9 @@ func _go() -> void:
     mark("garage")
     main.current.start()
     await _wait(menus)
-    if play == "shop":
-        await _shop()
+    if play in ["shop", "garage"]:
+        if play == "shop": await _shop()
+        else: await _garage()
         return
     mark("map")
     main.go("map")
@@ -135,6 +139,38 @@ func _bye() -> void:
         f.close()
     get_tree().quit()
 
+const LEAVE := ["Privacy policy", "Help and contact", "Start over", "Restore", "Remove ads", "Privacy choices"]      # (they open a web page or end the game)
+func _garage() -> void:
+    var times := {}
+    var dice := RandomNumberGenerator.new()
+    dice.seed = 7
+    Game.state.shop.open = true
+    Game.state.cash = 1e6
+    if OS.get_cmdline_user_args().has("--wreck"):
+        for z in Game.car().zones: Game.state.dmg[z] = 1.0
+        for pane in Game.car().panes: Game.state.glass[pane] = 1.0
+        Game.state.health = 20.0
+        main.go("garage")
+        await _wait(menus)
+    for i in range(steps):
+        if main.screen != "garage": main.go("garage")
+        var all: Array = main.current.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and not LEAVE.any(func(w): return _called(b).contains(w)))
+        var least: int = all.map(func(b): return int(times.get(_called(b), 0))).min()
+        all = all.filter(func(b): return int(times.get(_called(b), 0)) == least)
+        var b: BaseButton = all[dice.randi() % all.size()]
+        times[_called(b)] = least + 1
+        mark("the page %s: %s" % [main.current.tab, _called(b)])
+        if b.toggle_mode: b.button_pressed = not b.button_pressed
+        b.pressed.emit()
+        await _wait(0.3)
+    mark("over")
+    await _wait(0.2)
+    _bye()
+
+func _called(b: BaseButton) -> String:
+    var words: String = b.text if b is Button and b.text.strip_edges() != "" else (b.accessibility_name if b.accessibility_name != "" else String(b.name).rstrip("0123456789"))
+    return words.replace("\n", " ").left(40)
+
 func _shop() -> void:      # everything is for sale: Customize, the tile with the cars, then one after the other
     var g: Node = main.current
     Game.state.shop.open = true
@@ -148,6 +184,19 @@ func _shop() -> void:      # everything is for sale: Customize, the tile with th
         mark("the page Cars, %s" % id)
         GarageCars.look_at(g, id)
         await _wait(menus)
+    for id in CarShop.all():
+        if MyCars.has(id): continue
+        GarageCars.look_at(g, id)      # (the one he buys is the one that stands there)
+        Game.state.cash = 1e6
+        await _wait(1.0)
+        CarShop.buy(id)
+        mark("the page Cars, %s rolls in" % id)
+        CarArrival.begin(g, id)
+        await _wait(4.0)
+        mark("the page Cars, %s is his" % id)
+        g.choice.erase("new")
+        GarageCars.look_at(g, id)
+        await _wait(1.0)
     mark("over")
     await _wait(0.2)
     _bye()

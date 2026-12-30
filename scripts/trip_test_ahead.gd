@@ -108,6 +108,7 @@ func _all() -> String:
         return "the garage is not through after %d pictures, %d of them for it (%s; to read %s, %d parts to go; a finger %s, %.1f s to wait, it holds %s, %.1f s so far, intro %s)" % [PATIENCE, stood,
             "read" if g.reading else "not read", str(stuck), g.todo.size(), Input.get_mouse_button_mask() != 0, d.quiet, DrawAhead.holds(), d.held, is_instance_valid(main.intro)]
     if stood < 20: return "the garage was through after %d pictures, one part of it in each" % stood
+    if not d.flat_done or d.flat != null: return "the map's own surfaces are not drawn beforehand, or their stage stays"
     # then it gets going, and in the title nothing more is drawn: everybody would see a picture that takes long
     await t._frames(2)
     var before: int = d.told.things
@@ -171,6 +172,8 @@ func _unseen() -> String:
         if k == "map":
             main.go("map")
             await t._frames(40)
+            for n in main.current.find_children("*", "CanvasItem", true, false):
+                if n.material is ShaderMaterial and not n.material.shader in [DrawAhead.map_.RANGE, DrawAhead.map_.PAPER]: return "the map has a surface that DrawAhead._flat() does not know: %s" % n.material.shader.resource_path
         var s: Node = main.current
         for i in range(400):      # (until it is at rest and at work again)
             if DrawAhead.unseen(): break
@@ -275,8 +278,36 @@ func _shop() -> String:
         if g.rig.car.id != id: return "the %s does not stand there when he looks at it" % String(Cars.of(id).name).to_lower()
         var strange := _strange(g)
         if not strange.is_empty(): return "the first look at the %s shows %d kinds of surface that were never drawn in the garage's light, so a phone stops for each: %s" % [String(Cars.of(id).name).to_lower(), strange.size(), ", ".join(strange.slice(0, 6))]
-    GarageCars.open(g, mine)
-    print("TRIP smooth: the first look at %s in the shop shows nothing new, it took %d pictures on Customize" % [" and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower())), pictures])
+    # and he buys them. A new one comes from outside, where no lamp of the garage reaches, and with other lamps on it every surface needs another shader. So all of it has to count as near them all the way in
+    var had: Dictionary = Game.state
+    Game.state = had.duplicate(true)
+    for id in others:
+        var name: String = String(Cars.of(id).name).to_lower()
+        GarageCars.open(g, id)
+        Game.state.shop.open = true
+        Game.state.cash = 1e6
+        if not MyCars.has(id) and not CarShop.buy(id): return "the %s cannot be bought, so nobody saw it roll in" % name
+        CarArrival.begin(g, id)
+        var lamps: Array = g.room.find_children("*", "SpotLight3D", true, false).filter(func(l): return l.is_visible_in_tree())
+        var looked_at := 0
+        while g.arrival.rolling and looked_at < 200:
+            await t._frames(1)
+            looked_at += 1
+            for n in g.rig.find_children("*", "GeometryInstance3D", true, false) + [g.arrival.under.dark, g.room.shade] + g.arrival.stage.find_children("*", "GeometryInstance3D", true, false):
+                if n.is_visible_in_tree(): for l in lamps: if not (n.global_transform * n.get_aabb().grow(n.extra_cull_margin)).intersects(l.global_transform * l.get_aabb()):
+                    return "the %s rolls in, and its %s is lit by another lamp or none, %.1f m away: a phone needs other shaders for that (CarArrival._by_the_lamps)" % [name, n.name, g.rig.position.z]
+            if looked_at == 1:
+                var why := _new_in(g, "the garage as the %s rolls in" % name)
+                if why != "": return why
+        if lamps.size() < 2 or looked_at < 30: return "the %s rolled in for %d pictures under %d lamps" % [name, looked_at, lamps.size()]
+        g.choice.erase("new")
+        GarageCars.look_at(g, id)
+        await t._frames(2)
+        if g.arrival != null or g.rig.find_children("*", "GeometryInstance3D", true, false).any(func(n): return n.extra_cull_margin > 0.0): return "after it has rolled in the %s still counts as near every lamp" % name
+    Game.state = had
+    main.go("garage")
+    await t._frames(4)
+    print("TRIP smooth: the first look at %s in the shop shows nothing new, nor does buying them, it took %d pictures on Customize" % [" and ".join(others.map(func(id): return "the %s" % String(Cars.of(id).name).to_lower())), pictures])
     return ""
 
 func _new_in(room: Node, where: String) -> String:

@@ -67,6 +67,8 @@ func step(smooth: bool, many := 1) -> bool:
         else:
             rig.car = Cars.of(of)
             MyCars.as_if(of, GarageCars.things(of), func(): add_child(rig))
+            for n in CarArrival.heads(rig.car): rig.add_child(n)      # and what there is to see only when it rolls in, once he has bought it
+            for n in CarArrival.yard(): add_child(n)
         rig.set_process(false)
         for id in ["Crew_Driver", "Crew_Gunner", "Crew_Driver_Arms", "Crew_Gunner_Arms"]: if rig.part(id): rig.part(id).visible = false      # (parked: scripts/garage.gd)
         return true

@@ -10,6 +10,7 @@ const WALL := -5.2                             # where that wall is
 const SLAT := [0.0325, 0.152]                  # the lowest edge of the first slat, and from one to the next
 const TOP := 3.62                              # above this a slat is behind the box over the door
 const KEY := "arrival"      # its engine among the loops that are playing (Sfx.loop)
+const LIT := 30.0                              # metres, see _by_the_lamps()
 const VIEW := [0.55, 0.115, 9.3, Vector3(-0.15, 1.12, -0.75)]      # the camera, as in a car's "views": from inside, looking at the door
 
 static var _cut := {}      # the pieces, kept for the next time: {"wall", "slats": [mesh, ...]}
@@ -49,9 +50,11 @@ func _ready() -> void:
     stage = Node3D.new()
     g.add_child(stage)
     _door()
-    _headlights()
+    lights = heads(rig.car)
+    for n in lights: rig.add_child(n)
     rig.rotation.y = PI      # nose to the camera
     under = GarageFloor.under(g.room, rig.car, true)
+    _by_the_lamps(true)
     was = -float(K().from) + WALL
     _pose(0.0)
     g.goal = {"yaw": VIEW[0], "pitch": VIEW[1], "dist": VIEW[2], "focus": VIEW[3]}
@@ -112,6 +115,7 @@ func done() -> void:
     rig.position = Vector3.ZERO
     rig.rotation.y = 0.0
     if rig.body: rig.body.rotation.z = 0.0
+    _by_the_lamps(false)
     for l in lights: l.queue_free()
     if old_wall: g.room.walls.north = old_wall
     var floor_: MeshInstance3D = g.room.walls.get("floor")
@@ -135,9 +139,16 @@ func _blink() -> void:      # the car stands the other way round now, and the ca
     g._look_at_tab()
     g._place_camera(1.0)
 
+# Outside the door no lamp of the garage reaches the car, and on its way in first one does and then the other. For a phone each of the three is another shader for every kind of surface the car has: until
+# Dec 29 a bought pickup stopped the picture 38 times while it rolled in. So all of it counts as near the lamps from the start, its shadow and what is outside as well. Nothing looks different: how bright
+# a point is goes by its own distance. The surfaces that only this has are drawn once beforehand, while he looks at the car (scripts/draw_garage.gd).
+func _by_the_lamps(on: bool) -> void:
+    for n in rig.find_children("*", "GeometryInstance3D", true, false) + [under.dark, g.room.shade]: n.extra_cull_margin = LIT if on else 0.0
+
 # ---------- its lights
-func _headlights() -> void:
-    var on: Dictionary = rig.car.title      # (where they are on this car: scripts/title_drive.gd shows them the same way)
+static func heads(of: Dictionary) -> Array:
+    var out := []
+    var on: Dictionary = of.title      # (where they are on this car: scripts/title_drive.gd shows them the same way)
     for x in on.heads:
         for k in [[0.42, Color(1.0, 0.93, 0.75, 0.75)], [1.7, Color(1.0, 0.76, 0.42, 0.16)]]:      # the lamp, and its glare
             var n := MeshInstance3D.new()
@@ -149,8 +160,8 @@ func _headlights() -> void:
             m.albedo_color = k[1]
             n.material_override = m
             n.position = Vector3(float(x), float(on.high), float(on.ahead))
-            rig.add_child(n)
-            lights.append(n)
+            out.append(n)
+    return out
 
 # ---------- the door
 func _door() -> void:
@@ -176,19 +187,26 @@ func _door() -> void:
         s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         wall.add_child(s)
         slats.append(s)
-    # what is outside: a hazy sky, bright at the bottom, a few flat hills, and the ground in the sun
-    wall.add_child(_plane(Vector3(0, 6.0, -34.0), Vector2(90, 30), false, [Color("a9c0c4"), Color("e6d8b4"), Color("fdf1d3"), Color("fdf1d3")], [0.0, 0.5, 0.7, 1.0]))
-    wall.add_child(_hills(-32.5))      # (the garage's camera sees no farther than 60 metres)
-    wall.add_child(_plane(Vector3(0, -0.02, WALL - 15.0), Vector2(90, 30), true, [Color("f3dcb0"), Color("e6bd86"), Color("d9a970")], [0.0, 0.55, 1.0]))
-    var pool := _plane(Vector3(0, 0.012, WALL + 3.1), Vector2(4.6, 6.2), true, [Color(1.0, 0.86, 0.6, 1.0), Color(1.0, 0.8, 0.5, 0.35), Color(1.0, 0.75, 0.45, 0.0)], [0.0, 0.45, 1.0])      # and what of it falls on the floor in here
-    beam = pool.material_override
-    beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-    beam.render_priority = -2      # (over the clean floor, under the car's shadow: scripts/garage_floor.gd)
+    var all := yard()
+    for n in all: wall.add_child(n)
+    beam = all[-1].material_override
     beam.albedo_color.a = 0.0
-    wall.add_child(pool)
 
-func _plane(at: Vector3, size_: Vector2, flat: bool, colors: Array, stops: Array) -> MeshInstance3D:      # a coloured sheet, lying or standing. Its colours run from the door outward, or from the top down
+# What is outside: a hazy sky, bright at the bottom, a few flat hills, and the ground in the sun. And, the last one, what of that light falls on the floor in here.
+static func yard() -> Array:
+    var out := [_plane(Vector3(0, 6.0, -34.0), Vector2(90, 30), false, [Color("a9c0c4"), Color("e6d8b4"), Color("fdf1d3"), Color("fdf1d3")], [0.0, 0.5, 0.7, 1.0])]
+    out.append(_hills(-32.5))      # (the garage's camera sees no farther than 60 metres)
+    out.append(_plane(Vector3(0, -0.02, WALL - 15.0), Vector2(90, 30), true, [Color("f3dcb0"), Color("e6bd86"), Color("d9a970")], [0.0, 0.55, 1.0]))
+    var pool := _plane(Vector3(0, 0.012, WALL + 3.1), Vector2(4.6, 6.2), true, [Color(1.0, 0.86, 0.6, 1.0), Color(1.0, 0.8, 0.5, 0.35), Color(1.0, 0.75, 0.45, 0.0)], [0.0, 0.45, 1.0])
+    var m: StandardMaterial3D = pool.material_override
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    m.render_priority = -2      # (over the clean floor, under the car's shadow: scripts/garage_floor.gd)
+    out.append(pool)
+    for n in out: n.extra_cull_margin = LIT
+    return out
+
+static func _plane(at: Vector3, size_: Vector2, flat: bool, colors: Array, stops: Array) -> MeshInstance3D:      # a coloured sheet, lying or standing. Its colours run from the door outward, or from the top down
     var n := MeshInstance3D.new()
     var q := PlaneMesh.new()
     q.size = size_
@@ -212,7 +230,7 @@ func _plane(at: Vector3, size_: Vector2, flat: bool, colors: Array, stops: Array
     n.position = at
     return n
 
-func _hills(z: float) -> MeshInstance3D:
+static func _hills(z: float) -> MeshInstance3D:
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     for h in [[-24.0, 12.0, 2.6], [-11.0, 7.0, 1.6], [2.0, 9.0, 2.0], [14.0, 6.0, 1.3], [24.0, 11.0, 2.7]]:      # where, how wide, how high: steep sides and a flat top

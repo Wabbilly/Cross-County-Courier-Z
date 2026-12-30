@@ -10,6 +10,7 @@
 //   U frame bytes                           everything sent to the graphics chip in that frame
 //   M frame text                            whatever the game wrote into the mark file meanwhile
 // target is the kind of picture that is drawn into: its colour and depth formats, xN if it has N samples a pixel.
+// P, B and T end with "stage" when that picture is the small one of scripts/draw_ahead.gd and draw_garage.gd, which nobody sees (64 pixels wide, CFG.warm.draw.size).
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <stdint.h>
@@ -71,7 +72,7 @@ REAL(void, glCompressedTexImage2D, (u32, int, u32, int, int, int, int, const voi
 REAL(void, glBindFramebuffer, (u32, u32)); REAL(void, glDeleteFramebuffers, (int, const u32 *)); REAL(void, glFramebufferTexture2D, (u32, u32, u32, u32, int)); REAL(void, glFramebufferTextureLayer, (u32, u32, u32, int, int)); REAL(void, glFramebufferRenderbuffer, (u32, u32, u32, u32));
 REAL(void, glFramebufferTexture2DMultisampleEXT, (u32, u32, u32, u32, int, int)); REAL(void, glBindRenderbuffer, (u32, u32)); REAL(void, glRenderbufferStorage, (u32, u32, int, int)); REAL(void, glRenderbufferStorageMultisample, (u32, int, u32, int, int)); REAL(void, glRenderbufferStorageMultisampleEXT, (u32, int, u32, int, int));
 REAL(void, glEnable, (u32)); REAL(void, glDisable, (u32)); REAL(void, glBlendFunc, (u32, u32)); REAL(void, glBlendFuncSeparate, (u32, u32, u32, u32)); REAL(void, glBlendEquation, (u32)); REAL(void, glColorMask, (u8, u8, u8, u8));
-REAL(void, glDrawArrays, (u32, int, int)); REAL(void, glDrawElements, (u32, int, u32, const void *)); REAL(void, glDrawArraysInstanced, (u32, int, int, int)); REAL(void, glDrawElementsInstanced, (u32, int, u32, const void *, int)); REAL(void, glDrawRangeElements, (u32, u32, u32, int, u32, const void *));
+REAL(void, glViewport, (int, int, int, int)); REAL(void, glDrawArrays, (u32, int, int)); REAL(void, glDrawElements, (u32, int, u32, const void *)); REAL(void, glDrawArraysInstanced, (u32, int, int, int)); REAL(void, glDrawElementsInstanced, (u32, int, u32, const void *, int)); REAL(void, glDrawRangeElements, (u32, u32, u32, int, u32, const void *));
 REAL(u32, eglSwapBuffers, (void *, void *)); REAL(void, glXSwapBuffers, (void *, unsigned long));
 
 static u32 *which(u32 target) { return target == 0x8892 ? &cur_ab : target == 0x8893 ? &vao[cur_vao % MAXV].ibo : &cur_ub; }
@@ -143,6 +144,10 @@ static void w_glBlendFuncSeparate(u32 s, u32 d, u32 sa, u32 da) { bs_rgb = s; bd
 static void w_glBlendEquation(u32 e) { beq = e; r_glBlendEquation(e); }
 static void w_glColorMask(u8 r, u8 g, u8 b, u8 a) { mask[0] = r; mask[1] = g; mask[2] = b; mask[3] = a; r_glColorMask(r, g, b, a); }
 
+static int wide = 9999;
+static void w_glViewport(int x, int y, int w, int h) { wide = w; r_glViewport(x, y, w, h); }
+#define ON (wide <= 64 ? " stage" : "")
+
 static void draw(int indexed) {
     draws++;
     Prog *p = &prog[cur_prog % MAXP]; Vao *v = &vao[cur_vao % MAXV]; char where[64];
@@ -157,15 +162,15 @@ static void draw(int indexed) {
     uint64_t b = blend ? mix(mix(mix(bs_rgb, bd_rgb), mix(bs_a, bd_a)), beq) : 3; b = mix(b, mask[0] | mask[1] << 1 | mask[2] << 2 | mask[3] << 3);
     if (unseen) b = 5;
     if (!p->named && cur_prog) { p->named = 1; fprintf(out, "N %u.%u %s\n", cur_prog, p->again, p->sig ? p->sig : "?"); }
-    if (first(mix(mix(mix(mix(h, cur_prog), p->again), l), b))) fprintf(out, "P %ld %s %u.%u %llx %s\n", frame, where, cur_prog, p->again, (unsigned long long)(l & 0xffffff), blend ? "blend" : "solid");
+    if (first(mix(mix(mix(mix(h, cur_prog), p->again), l), b))) fprintf(out, "P %ld %s %u.%u %llx %s%s\n", frame, where, cur_prog, p->again, (unsigned long long)(l & 0xffffff), blend ? "blend" : "solid", ON);
     isz fresh = 0; long born = 0; int corners = 0; isz list = 0;
     for (int i = 0; i < ATTR; i++) if (v->a[i].on && v->a[i].vbo) { Buf *x = &buf[v->a[i].vbo % MAXB]; if (x->used) continue; x->used = 1;
-        if (v->a[i].div || x->usage != 0x88E4) fprintf(out, "B %ld %s %ld %c %ld 0\n", frame, where, x->size, v->a[i].div ? 'i' : 'd', x->born);
+        if (v->a[i].div || x->usage != 0x88E4) fprintf(out, "B %ld %s %ld %c %ld 0%s\n", frame, where, x->size, v->a[i].div ? 'i' : 'd', x->born, ON);
         else { fresh += x->size; corners = 1; if (x->born > born) born = x->born; } }
     if (indexed && v->ibo) { Buf *x = &buf[v->ibo % MAXB]; if (!x->used) { x->used = 1; if (x->usage == 0x88E4) { fresh += x->size; list = x->size; if (x->born > born) born = x->born; } } }
-    if (fresh) fprintf(out, "B %ld %s %ld %c %ld %ld\n", frame, where, fresh, corners ? 's' : 'l', born, list);
+    if (fresh) fprintf(out, "B %ld %s %ld %c %ld %ld%s\n", frame, where, fresh, corners ? 's' : 'l', born, list, ON);
     for (int i = 0; i < p->n; i++) if (p->unit[i] < UNITS) { u32 id = bound[p->unit[i]][st(p->type[i])]; Tex *x = &tex[id % MAXT]; if (!id) continue;
-        if (!x->used) { x->used = 1; x->sent = 0; if (x->own) fprintf(out, "T %ld %s %ld %dx%dx%d %ld\n", frame, where, x->bytes, x->w, x->h, x->d, x->born); }
+        if (!x->used) { x->used = 1; x->sent = 0; if (x->own) fprintf(out, "T %ld %s %ld %dx%dx%d %ld%s\n", frame, where, x->bytes, x->w, x->h, x->d, x->born, ON); }
         else if (x->sent) { x->sent = 0; fprintf(out, "R %ld %ld %dx%dx%d\n", frame, x->bytes, x->w, x->h, x->d); } }
 }
 static void w_glDrawArrays(u32 m, int f, int n) { draw(0); r_glDrawArrays(m, f, n); }
@@ -193,7 +198,7 @@ typedef struct { const char *name; void *mine; void **real; } Hook;
 static Hook hooks[] = {H(glBindBuffer), H(glBufferData), H(glBufferSubData), H(glMapBufferRange), H(glDeleteBuffers), H(glBindVertexArray), H(glDeleteVertexArrays), H(glVertexAttribPointer), H(glVertexAttribIPointer), H(glEnableVertexAttribArray), H(glDisableVertexAttribArray), H(glVertexAttribDivisor),
     H(glUseProgram), H(glLinkProgram), H(glDeleteProgram), K(glGetProgramiv), K(glGetActiveUniform), K(glGetUniformLocation), K(glGetUniformiv), H(glShaderSource), H(glAttachShader), H(glActiveTexture), H(glBindTexture), H(glDeleteTextures), H(glTexImage2D), H(glTexImage3D), H(glTexSubImage2D), H(glTexSubImage3D), H(glTexStorage2D), H(glTexStorage3D),
     H(glCompressedTexImage2D), H(glCompressedTexImage3D), H(glCompressedTexSubImage2D), H(glCompressedTexSubImage3D), H(glBindFramebuffer), H(glDeleteFramebuffers), H(glFramebufferTexture2D), H(glFramebufferTexture2DMultisampleEXT), H(glFramebufferTextureLayer), H(glFramebufferRenderbuffer), H(glBindRenderbuffer), H(glRenderbufferStorage), H(glRenderbufferStorageMultisample), H(glRenderbufferStorageMultisampleEXT),
-    H(glEnable), H(glDisable), H(glBlendFunc), H(glBlendFuncSeparate), H(glBlendEquation), H(glColorMask), H(glDrawArrays), H(glDrawElements), H(glDrawArraysInstanced), H(glDrawElementsInstanced), H(glDrawRangeElements), H(eglSwapBuffers), H(glXSwapBuffers), {NULL, NULL, NULL}};
+    H(glEnable), H(glDisable), H(glBlendFunc), H(glBlendFuncSeparate), H(glBlendEquation), H(glColorMask), H(glViewport), H(glDrawArrays), H(glDrawElements), H(glDrawArraysInstanced), H(glDrawElementsInstanced), H(glDrawRangeElements), H(eglSwapBuffers), H(glXSwapBuffers), {NULL, NULL, NULL}};
 static void *swap(const char *name, void *p) {
     if (!p || !name) return p;
     for (Hook *h = hooks; h->name; h++) if (!strcmp(h->name, name)) { start(); *h->real = p; return h->mine ? h->mine : p; }

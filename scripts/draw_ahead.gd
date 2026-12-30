@@ -6,7 +6,7 @@ extends Node
 # (scripts/run_warm.gd), but it had a second sun, a lamp on the car, and with that every shader is another one: not one of its 77 was ever used by a run.
 # How: a stage of its own that nobody sees, 64 pixels wide, with a run's own air and sun (RunScenery.new_air, new_sun) and the same kinds of picture: the main one, the
 # shadows, and the driver's mirror where that is not like the main one. Things stand on it for one picture each, tiny, right before its camera.
-# What: the garage in its own light, because it opens next (scripts/draw_garage.gd). Then for a run: first one of each kind of surface, then every single mesh with its pictures, at last the
+# What: the map's flat surfaces, all three at once (_flat). The garage in its own light, because it opens next (scripts/draw_garage.gd). Then for a run: first one of each kind of surface, then every single mesh with its pictures, at last the
 # simpler versions a mesh has for further off. In between, when no kind of surface is missing for a run any more: what he can bolt on in the garage, and a beaten car in its light, for the page
 # after the run. Nobody keeps a list, they are looked up:
 #   - everything that hangs in the title's drive, which is a real run with the car you drive, down to the parts that are hidden (dents, flashes, the cockpit)
@@ -27,6 +27,7 @@ const AWAY := 4.0
 static var at_work: DrawAhead      # the one there is (scripts/main.gd), or null
 static var seen := {}              # what was put on the list: a mesh with its materials, one or many of it -> true. For the whole session
 static var diary = null            # tests: an array here gets everything that is put on the list, as [mesh, material over it, materials on its surfaces]
+static var map_: GDScript          # the map's script, once it is read
 static var told := {"things": 0, "pictures": 0, "ms": 0}      # tests, and the phone test's log: what was drawn, in how many pictures, and how much later those came
 
 var C: Dictionary = Game.CFG.warm.draw
@@ -34,6 +35,8 @@ var main: Node
 var stage: SubViewport
 var glass: SubViewport             # the mirror's kind of picture, when the main one is of another
 var on_stage: Array = []           # what stands there for this picture
+var flat: SubViewport              # the map's, there for one picture only
+var flat_done := false
 var first: Array = []              # things with a kind of surface that nobody has drawn yet, what a run shows first at the front
 var rest: Array = []               # all the others
 var soon: Array = []               # what has to be read or made before it can be looked at, as things to call, one at a time: with kinds of surface of its own (raiders) ...
@@ -282,6 +285,7 @@ func _process(dt: float) -> void:
     if main.screen == "title" and not is_instance_valid(main.intro) and main.current is TitleScreen and main.current.ready_ms > 0: held += ms / 1000.0      # (from when the car can be seen)
     if hurry_to == 0 and not (_may(dt) and _still()): return
     worked = true
+    if not flat_done: return _flat()
     if garage and garage.step(_smooth(), int(C.at_logo) if hurry_to != 0 else many): return      # that one opens next
     if hurry_to == 0 and shop == null: _next_car()
     if shop and shop.step(_smooth()): return      # (always one kind of surface at a time)
@@ -451,6 +455,29 @@ func _build() -> void:
 func _clear() -> void:
     for n in on_stage: n.free()
     on_stage.clear()
+    if flat: flat.queue_free()
+    flat = null
+
+# What the map is made of and no other page: its paper, the marker along the roads in reach, and small pieces that are kept (scripts/hud_pen.gd). Until Dec 29 it was new when it was opened.
+func _flat() -> void:
+    flat_done = true
+    flat = SubViewport.new()
+    flat.disable_3d = true
+    flat.size = Vector2i.ONE * int(C.size)
+    flat.render_target_update_mode = SubViewport.UPDATE_ONCE
+    map_ = load("res://scripts/map_screen.gd")      # (whoever has it keeps its shaders)
+    for s in [map_.RANGE, map_.PAPER, null]:
+        var n := Node2D.new()
+        var pen := HudPen.new()
+        pen.disc(Vector2(9, 9), 9.0, Color.WHITE)
+        var piece := pen.done()
+        if s:
+            n.material = ShaderMaterial.new()
+            n.material.shader = s
+            n.draw.connect(func(): n.draw_rect(Rect2(0, 0, 64, 64), Color.WHITE))
+        else: n.draw.connect(func(): n.draw_mesh(piece, null))
+        flat.add_child(n)
+    add_child(flat)
 
 func _rest() -> void:      # everything is through: the stage goes. (It comes back for another car)
     if stage == null: return
