@@ -13,7 +13,7 @@ varying vec4 misty;
 float haze_at(float dist) { return pow(smoothstep(0.0, fog_ends.x, dist), fog_ends.y); }      // the same as the engine's (RunScenery.haze_of)
 
 vec4 haze(float h, vec3 paint) {
-    float left = 1.0 - h;
+    float left = max(1.0 - h, 0.0);      // (a hair under 0 would be no number at all on some graphics chips)
     float k = pow(left, 1.0 / SEEN);
     vec3 both = pow(pow(max(paint, vec3(0.0)), vec3(SEEN)) * haze_sky * left + haze_air * h, vec3(1.0 / SEEN));
     return vec4(max(both - paint * haze_under * k, vec3(0.0)) / max(1.0 - k, 0.0001), 1.0 - k);
