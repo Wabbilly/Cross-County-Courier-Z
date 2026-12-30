@@ -137,24 +137,33 @@ func _input(ev: InputEvent) -> void:
     if ev is InputEventScreenTouch:
         var p: Vector2 = make_input_local(ev).position
         if ev.pressed:
+            var lost := touches.has(ev.index)      # (this finger counts as down already: the phone took the glass away for a moment and never said that it was lifted)
+            if lost: _let_go(ev.index, "")
             var w := widget_at(p)
             if w != "":
                 touches[ev.index] = {"w": w, "p0": p, "p": p}
                 press(w, true)
-            elif not touches.is_empty():      # with a thumb on the wheel only that one works the engine's own buttons, so a second finger on a road event's is passed on here
+            elif lost or not touches.is_empty():      # with a thumb on the wheel only that one works the engine's own buttons, so a second finger on a road event's is passed on here
                 for b in run.hud.event_slot.find_children("*", "BaseButton", true, false):
                     if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(ev.position):
                         b.pressed.emit()
                         return
-        elif touches.has(ev.index):
-            var held: Dictionary = touches[ev.index]
-            touches.erase(ev.index)
-            press(held.w, false, widget_at(p) == held.w)
+        elif touches.has(ev.index): _let_go(ev.index, widget_at(p))
     elif ev is InputEventScreenDrag and touches.has(ev.index):
         var held: Dictionary = touches[ev.index]
         var p: Vector2 = make_input_local(ev).position
         drag(held, p - held.p)
         held.p = p
+
+# This finger is off the glass, over what: with another one still on the same button that one stays down.
+func _let_go(i: int, over: String) -> void:
+    var held: Dictionary = touches[i]
+    touches.erase(i)
+    for q in touches.values():
+        if q.w != held.w: continue
+        if q.w == "wheel": _lean(q.p.y - q.p0.y)
+        return
+    press(held.w, false, over == held.w)
 
 # A widget goes down or comes up. inside = the finger was still on it when it lifted.
 func press(w: String, on: bool, inside := true) -> void:

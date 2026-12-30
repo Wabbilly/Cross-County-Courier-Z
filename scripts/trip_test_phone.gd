@@ -469,6 +469,15 @@ func _hand() -> String:
     run._resume()
     await t._frames(2)
     if run.fire_held or not h.touches.is_empty(): return "FIRE stays pressed after a pause"
+    # two fingers on one button: it stays down until the second is up. And a finger the phone never said was lifted lets go as soon as that one is heard of again
+    touch.call(0, h._c_fire(), true)
+    touch.call(1, h._c_fire() + Vector2(9, 0), true)
+    touch.call(1, h._c_fire() + Vector2(9, 0), false)
+    if not run.fire_held: return "FIRE lets go when the second of two fingers on it is lifted"
+    touch.call(0, h._c_wheel(), true)      # (no word of its going up before)
+    if run.fire_held or h.touches.size() != 1: return "FIRE goes on by itself when the phone forgets to say that the finger was lifted"
+    touch.call(0, h._c_wheel(), false)
+    if not h.touches.is_empty(): return "a finger stays on the wheel after it was lifted"
     var card := Button.new()
     card.custom_minimum_size = Vector2(200, 60)
     run.hud.event_slot.add_child(card)
@@ -493,7 +502,7 @@ func _hand() -> String:
     if t.main.current.get("frame") == null: return "the garage does not open after the app was closed in a run"
     Game.state = before
     Game.save_game()
-    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause, closing the app in a run is safe")
+    print("TRIP phone: clear of the notch and the home bar, two thumbs work, nothing stays pressed after a pause or a lost finger, closing the app in a run is safe")
     return ""
 
 func _clear(screen: Node, name: String) -> String:      # no button and no words under the notch or on the home bar

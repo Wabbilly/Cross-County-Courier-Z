@@ -1052,6 +1052,7 @@ func _keep_in() -> void:      # the country never leaves the screen
 func _unhandled_input(ev: InputEvent) -> void:
     if ev is InputEventScreenTouch:
         if ev.pressed:
+            if touches.has(ev.index): touches.clear()      # (the phone took the glass away and never said that they were lifted: one finger would zoom from now on)
             touches[ev.index] = ev.position
             if touches.size() == 1: travel = 0.0
         else:
