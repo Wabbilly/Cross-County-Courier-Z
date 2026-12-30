@@ -2332,17 +2332,23 @@ func new_game(start: String = "FLG", keep_settings := false, player := false) ->
     save_game()
 
 # Written to a temporary file first and swapped in, with the save before it kept as a backup,
-# so a crash or a kill half way through a write can never leave the player without a save.
+# so a crash or a kill half way through a write can never leave the player without a save. On a phone with no room left the new file comes out short: then the save before stays.
+# (Until Dec 30 two saves on a full phone replaced both, and the game began anew.)
+var test_room := -1      # tests: so many letters still fit on the phone
 var hold_saves := false      # the phone's test ride plays on a car of its own (phone_test/ride.gd): nothing is written until it has put the player's game back
 func save_game() -> void:
     if hold_saves: return
+    var text := JSON.stringify(state)
     var f := FileAccess.open(SAVE_TEMP, FileAccess.WRITE)
     if f == null:
         return
-    f.store_string(JSON.stringify(state))
+    f.store_string(text if test_room < 0 else text.left(test_room))
     f.close()
     var dir := DirAccess.open("user://")
     if dir == null:
+        return
+    if FileAccess.get_file_as_bytes(SAVE_TEMP).size() != text.to_utf8_buffer().size():
+        dir.remove(SAVE_TEMP)
         return
     if dir.file_exists(SAVE_PATH):
         if dir.file_exists(SAVE_BACKUP):

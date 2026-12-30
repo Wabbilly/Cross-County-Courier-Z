@@ -28,11 +28,32 @@ func run() -> String:
             var what := "a save with %s %s" % ["/".join(at.map(func(x): return str(x))), how]
             if not Game.load_game() or Game.state.is_empty(): bad = "%s does not load" % what
             else: bad = _whole(what)
+    if bad == "": bad = _no_room()
     Game.state = before
     Game.save_game()
     if bad == "" and tried < 500: bad = "only %d damaged saves tried" % tried
-    if bad == "": print("TRIP damaged saves: %d of them, a full save with one thing gone, none or unknown at a time; every one loads and is whole again" % tried)
+    if bad == "": print("TRIP damaged saves: %d of them, a full save with one thing gone, none or unknown at a time; every one loads and is whole again; on a phone with no room left the save before stays" % tried)
     return bad
+
+# A phone with no room left: the new file comes out short, or empty. However often that happens, the save before stays, and the first one that fits again is whole.
+func _no_room() -> String:
+    Game.state = _full()
+    Game.state.crew_name = "Ümit"      # (a letter that takes two places in the file)
+    Game.save_game()
+    var good := FileAccess.get_file_as_string(Game.SAVE_PATH)
+    for room in [0, 1, good.length() / 2, good.length() - 1]:
+        Game.test_room = room
+        for i in range(3):
+            Game.state.cash = float(Game.state.cash) + 1.0
+            Game.save_game()
+        Game.test_room = -1
+        if FileAccess.get_file_as_string(Game.SAVE_PATH) != good: return "three saves on a phone with room for %d letters replaced the one before them" % room
+        if FileAccess.file_exists(Game.SAVE_TEMP): return "the short file of a phone without room stays"
+    var cash := float(Game.state.cash)
+    Game.save_game()
+    Game.state = {}
+    if not Game.load_game() or float(Game.state.cash) != cash: return "with room again the game is not saved"
+    return ""
 
 # As much in it as a save can hold: two cars, loads on board and waiting, parts, damage, paint, something pinned.
 func _full() -> Dictionary:
