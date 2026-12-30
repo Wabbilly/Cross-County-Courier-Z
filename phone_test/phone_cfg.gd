@@ -92,6 +92,7 @@ const PARTS := [      # ground: the land taken away; scale: the 3D picture at an
     {"id": "scale_70", "name": "3D at 70% size", "scale": 0.7},
     {"id": "scale_50", "name": "3D at 50% size", "scale": 0.5},
     {"id": "scale_130", "name": "3D at 130% size", "scale": 1.3},
+    {"id": "scale_160", "name": "3D at 160% size", "scale": 1.6},      # too much for it in Low Power Mode, both of these: that says how long the chip needs for one at 100% (Ride.chip)
     {"id": "scale_130_no_ground", "name": "130% size, no ground", "scale": 1.3, "bare": true},
     {"id": "no_picture", "name": "Nothing drawn at all"},
 ]

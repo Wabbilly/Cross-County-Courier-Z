@@ -108,6 +108,10 @@ func run() -> String:
     ride.samples.draw = were
     if held.quick > 2.5 or absf(held.held - 75.0) > 0.1: return "a wait for the chip is not told from the drawing itself (%.1f ms, held in %.0f%%)" % [held.quick, held.held]
     if not ride.table().contains("held%"): return "the test ride's table does not say how often the phone waited for the chip"
+    var sizes := func(a: float, b: float) -> String: return ride.chip([{"id": "part_scale_130", "ms": a}, {"id": "part_scale_160", "ms": b}, {"id": "part_scale_130_no_ground", "ms": 99.0}])
+    if not sizes.call(23.6, 33.0).contains("about 16 ms") or not sizes.call(23.6, 33.0).contains(" 13 at 85%") or not sizes.call(16.7, 16.7).contains("in time") or not sizes.call(23.0, 20.0).contains("nothing can be said"):
+        return "what the graphics chip needs is worked out wrong (%s)" % sizes.call(23.6, 33.0)
+    if not ride.table().contains("the graphics chip:"): return "the test ride's table does not say what the graphics chip needs"
     if not ride.table().contains("Boss fight"): return "the test ride's table is missing a scene"
     if not ride.table().contains("complained") or not ride.table().contains("Low Power Mode"): return "the test ride's table does not say what the engine complained about, or whether Low Power Mode was on"
     var c: Logger = phone.complaints

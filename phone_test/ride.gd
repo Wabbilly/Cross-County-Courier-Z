@@ -668,6 +668,20 @@ func _sum(id: String, title: String) -> Dictionary:
         "over": f.filter(func(x): return x > CFG.FIRST_MS).size(), "spikes": spikes.duplicate(), "spikes_n": spikes_n,
         "ahead": ahead.size(), "ahead_ms": ahead.reduce(func(x, y): return x + y, 0.0), "ahead_worst": _mid(ahead, 1.0)}
 
+# How long the graphics chip needs for one picture at the screen's own size, by itself. The phone does not say so, and at 60 a second it does not show either, but two larger ones that it cannot do in time do:
+# a picture takes so long for itself and so much for its number of points. "" = the larger ones were not played.
+static func chip(all: Array) -> String:
+    var had := {}
+    for p in CFG.PARTS: if p.get("scale", 0.0) > 1.0 and not p.get("bare", false): for r in all: if r.id == "part_" + String(p.id): had[float(p.scale)] = float(r.ms)
+    if had.size() < 2: return ""
+    var a: float = had.keys().min()
+    var b: float = had.keys().max()
+    if had[a] < 1000.0 / CFG.GOAL_FPS + CFG.SLACK_MS: return "the graphics chip: even %d%% size comes in time\n" % roundi(a * 100.0)
+    var each: float = (had[b] - had[a]) / (b * b - a * a)
+    var fixed: float = had[a] - each * a * a
+    if each <= 0.0: return "the graphics chip: %d%% size came no later than %d%%, so nothing can be said\n" % [roundi(b * 100.0), roundi(a * 100.0)]
+    return "the graphics chip: about %.0f ms for a picture at 100%% size, %.0f at 85%%, %.0f at 70%%. There are %.1f (worked out from %d%% and %d%%)\n" % [fixed + each, fixed + each * 0.7225, fixed + each * 0.49, 1000.0 / CFG.GOAL_FPS, roundi(a * 100.0), roundi(b * 100.0)]
+
 # The table, as text to read or paste.
 func _top(what_: String) -> String:
     var out := "Cross Country Courier: Z, %s, build %s\n" % [what_, phone.build]
@@ -685,6 +699,7 @@ func table() -> String:
         out += "%-28s %5.1f %6.1f %6.1f %6.0f %6.1f %6.1f %6.1f %6.1f %6.1f %6.0f %5d %5d %7s %5d\n" % [r.name, r.fps, r.ms, r.ms_99, r.ms_worst, r.late, r.under_45, r.game, r.draw, r.quick, r.held, r.draws, r.tris / 1000, "%.0f%%" % (100.0 * r.ground) if r.get("ground", -1.0) >= 0.0 else "", r.get("said", 0)]
     for r in results:
         if r.get("ground", -1.0) >= 0.0 and r.ground < CFG.NO_GROUND and not r.id.ends_with("_old") and not r.id.ends_with("_driver"): out += "NO GROUND in %s: the land is not drawn\n" % r.name
+    out += chip(results)
     out += "\n" + phone.complaints.told()
     out += "\nloading, in ms: build = the game makes the screen, wait = from the button until you see it, after = the longest frame in the half second after that. own = the ride's own work (its car, its trip, the jump to a mile), which no player waits for and which is in none of the others.\n"
     out += "(Until build 2026-12-28.222545 there was no wait, and the longest frame held the ride's own work.)\n%-28s %6s %6s %6s %6s\n" % ["", "build", "wait", "after", "own"]
