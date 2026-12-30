@@ -29,7 +29,8 @@ func run() -> String:
         if f.get_texture_count(0, at) != 1 or f.get_texture_image(0, at, 0).get_format() != Image.FORMAT_L8: return "the ready letters of \"%s\" are %d pages, or not plain distances" % [id, f.get_texture_count(0, at)]
         # as large and as wide as the font says. (Godot 4.6 draws such letters a fifteenth too large, and they are made smaller for it. If a later one does not any more, this is where it shows.)
         var plain := FontFile.new()
-        plain.data = FileAccess.get_file_as_bytes("res://assets/fonts/" + String(UI.FONTS[id]))
+        var from: FontFile = load("res://assets/fonts/" + String(UI.FONTS[id]))      # (in the finished app only Godot's own copy of the file is left)
+        if from: plain.data = from.data
         if plain.data.is_empty(): return "the font \"%s\" is made from is not there" % id
         plain.hinting = TextServer.HINTING_NONE
         plain.render_range(0, Vector2i(700, 0), 72, 72)
