@@ -101,7 +101,10 @@ func _all() -> String:
         if g.out.size() > 1 or (not g.out.is_empty() and g.find_children("*", "GeometryInstance3D", true, false).filter(func(q): return q.layers != 0 and q.is_visible_in_tree()) != g.out): return "more than one part of the garage in one picture on a slow phone"
     Game.CFG.warm.draw.longest = longest
     Game.CFG.warm.draw.hold = hold
-    if not g.done: return "the garage is not through after %d pictures" % PATIENCE
+    if not g.done:
+        var stuck: Array = g.files.filter(func(f): return f is String and ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+        return "the garage is not through after %d pictures, %d of them for it (%s; to read %s, %d parts to go; a finger %s, %.1f s to wait, it holds %s, %.1f s so far, intro %s)" % [PATIENCE, stood,
+            "read" if g.reading else "not read", str(stuck), g.todo.size(), Input.get_mouse_button_mask() != 0, d.quiet, DrawAhead.holds(), d.held, is_instance_valid(main.intro)]
     if stood < 20: return "the garage was through after %d pictures, one part of it in each" % stood
     # then it gets going, and in the title nothing more is drawn: everybody would see a picture that takes long
     await t._frames(2)
