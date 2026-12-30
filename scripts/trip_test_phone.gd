@@ -63,6 +63,7 @@ func run() -> String:
     for s in ride.CFG.SCENES: want[s.id] = true
     for p in ride.CFG.PARTS: want["part_" + p.id] = true
     var cut := false
+    var touched := false
     var hidden := 0
     var back := false
     var ahead := DrawAhead.new()
@@ -88,6 +89,19 @@ func run() -> String:
             if hidden == 5:
                 DrawAhead.at_work = was_at_work
                 ahead.free()
+        if not touched and ride.taking and is_instance_valid(ride.run) and ride.scene.get("id", "") == "plains":      # his hand comes near: the dash must not notice
+            touched = true
+            var h: RunHud = ride.run.hud_ctl
+            var view: int = ride.run.cam_view
+            for at in [h._c_fire(), h._c_wheel(), h._c_eye()]:
+                for on in [true, false]:
+                    var ev := InputEventScreenTouch.new()
+                    ev.position = vp.get_final_transform() * (h.get_global_transform_with_canvas() * at)
+                    ev.pressed = on
+                    Input.parse_input_event(ev)
+                    Input.flush_buffered_events()
+                    if not h.touches.is_empty() or ride.run.fire_held: return "a finger on the glass works the dash while a test ride plays"
+            if ride.run.cam_view != view: return "a finger on the glass changes the camera while a test ride plays"
         if not cut and ride.scene.get("id", "") == "woods" and is_instance_valid(ride.run) and ride.taking:      # a call comes in: that scene is played again
             cut = true
             phone._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -97,6 +111,7 @@ func run() -> String:
         if ride.card: break
     if ride.card == null: return "the test ride did not finish (at %s)" % ride.what
     if not cut: return "the test ride was never interrupted"
+    if not touched: return "nobody touched the glass while the test ride played"
     if not back: return "nobody looked whether the test ride puts back what it leaves out"
     for r in ride.results:
         want.erase(r.id)

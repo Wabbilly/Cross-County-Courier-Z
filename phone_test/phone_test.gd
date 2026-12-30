@@ -43,6 +43,7 @@ var buttons: HBoxContainer
 var check: Button
 var before_after: Button
 var launch: Button
+var glove: Node
 var first := {}                # what this start of the app is for in the first launch check, or {}
 
 func _ready() -> void:
@@ -70,6 +71,10 @@ func _ready() -> void:
     end.process_mode = Node.PROCESS_MODE_ALWAYS
     end.process_priority = 100000
     add_child(end)
+    glove = Glove.new()
+    glove.phone = self
+    glove.process_mode = Node.PROCESS_MODE_ALWAYS
+    get_tree().root.add_child.call_deferred(glove)
     watch.start(main)
     var runs: Node = load("res://phone_test/run_log.gd").new()      # the road director's notes about the runs Billy drives himself
     runs.phone = self
@@ -152,6 +157,7 @@ func why(ms: float) -> String:      # the last frame: who took the time, and wha
             ", %d new letters" % letters if letters > 0 else ""]
 
 func _exit_tree() -> void:
+    glove.queue_free()
     watch.stop()
     OS.remove_logger(complaints)
 
@@ -279,9 +285,12 @@ func button(words: String, what: Callable) -> Button:
     return b
 
 # While a ride plays, a finger on the glass does nothing to the game (Dec 19: taps opened the map and changed cameras in the middle of it).
-func _input(ev: InputEvent) -> void:
-    if ride == null or ride.card: return
-    if ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse or ev is InputEventKey: get_viewport().set_input_as_handled()
+# Godot asks the last node of the tree first, and every screen comes in behind this one. So the one that listens hangs behind the whole game (until Dec 29 it did not, and the dash still answered).
+class Glove extends Node:
+    var phone
+    func _input(ev: InputEvent) -> void:
+        if phone.ride == null or phone.ride.card: return
+        if ev is InputEventScreenTouch or ev is InputEventScreenDrag or ev is InputEventMouse or ev is InputEventKey: get_viewport().set_input_as_handled()
 
 func hide_it(on: bool) -> void:
     panel.visible = not on
