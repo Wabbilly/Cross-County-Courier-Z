@@ -12,6 +12,7 @@ const Pictures := preload("res://phone_test/pictures.gd")
 const SPOTS := [
     {"id": "redrock", "road": "FLG:GAL@95", "view": "chase", "ground": 0.05},      # with an exit ramp
     {"id": "redrock_gun", "road": "FLG:GAL@95", "view": "gunner", "ground": 0.05},
+    {"id": "mesas", "road": "FLG:ABQ@143", "view": "chase", "ground": 0.05},      # red ones, a quarter of the way into the haze: they shone white until Dec 29
     {"id": "rockies", "road": "GJT:DEN@120", "view": "chase", "ground": 0.05},
     {"id": "rockies_high", "road": "GJT:DEN@120", "view": "high", "ground": 0.05},
     {"id": "swamp", "road": "HOU:MSY@200", "view": "chase", "ground": 0.05},
@@ -110,6 +111,7 @@ func _spot(s: Dictionary) -> void:
         got.ground = await Pictures.ground(get_viewport(), run)
         got.wants = float(s.ground) * (0.6 if s.view in ["gunner", "seat"] and not run.guns.one_side else 1.0)      # (a gunner in the open looks down on his own car)
         got.coal = await _coal(run)
+        got.glow = await _glow(run)
         if s.get("even", false): got.even = await _even(run)
     seen[s.id] = got
 
@@ -164,6 +166,35 @@ func _road(s: Dictionary) -> Node:
             run.zs[-1].x = run.car_x
             run.zs[-1].z = -9.0 - 7.0 * i
     return run
+
+# How much of the picture the haze makes brighter than the things there are and than the haze itself is, 0 to 1 (scripts/haze.gdshaderinc). The same moment three times: without any, as it is, and
+# with nothing else.
+const BRIGHTER := 20      # by so much (of 255) in one of its colours
+func _glow(run: Node) -> float:
+    var env: Environment = run.scenery.env
+    var was := Haze.air.duplicate()
+    var ends := env.fog_depth_end
+    get_tree().paused = true
+    var three := []
+    for far in [1e9, 0.0, 0.01]:
+        if far > 0.0:
+            env.fog_depth_end = far
+            Haze.pass_on(was.merged({"fog_ends": Vector3(far, was.fog_ends.y, 0.0 if far > 1.0 else 1e4)}, true))
+        else:
+            env.fog_depth_end = ends
+            Haze.pass_on(was)
+        await get_tree().process_frame
+        three.append((await Pictures.now(get_viewport())).get_data())
+    env.fog_depth_end = ends
+    Haze.pass_on(was)
+    get_tree().paused = false
+    var n := 0
+    for i in range(0, three[1].size(), 3):
+        for c in range(i, i + 3):
+            if three[1][c] - maxi(three[0][c], three[2][c]) > BRIGHTER:
+                n += 1
+                break
+    return float(n) / (three[1].size() / 3)
 
 # How much of the picture is black only because of smoke, dust and fire, 0 to 1: the same moment with them and without. The darkest smoke in the game is a dark grey.
 func _coal(run: Node) -> float:

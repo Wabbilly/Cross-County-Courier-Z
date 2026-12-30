@@ -11,6 +11,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 render_mode world_vertex_coords, specular_disabled;
 #endif
 #include "res://scripts/road_bend.gdshaderinc"
+#include "res://scripts/haze.gdshaderinc"
 
 uniform sampler2DArray solid : filter_linear_mipmap, repeat_enable;
 #ifdef LEAF
@@ -57,11 +58,8 @@ uniform float sway = 0.0;
 #ifdef FAR
 // Tall far things have a haze of their own. The land goes into the haze altogether where it ends; a tower that did the same would stand as a pale shape before the
 // darker mountains painted behind it. So only its foot is in that haze, higher up the air is as clear as it is for the mountains, and at the end it dissolves.
-uniform vec3 air : source_color = vec3(0.7);
-uniform vec3 fog_ends = vec3(690.0, 1.5, 0.001);      // where the haze of the land is complete, its curve, and how thick plain air is
 uniform vec2 gone = vec2(560.0, 685.0);               // it dissolves between these two distances
 uniform float clear = 16.0;                           // metres over its foot where the haze of the land ends
-varying float hazy;
 varying flat float left;
 #endif
 
@@ -97,16 +95,19 @@ void vertex() {
     VERTEX.x += b.x * (1.0 - smoothstep(220.0, 440.0, abs(at.x)));
 #ifdef FAR
     float dist = length(vec3(VERTEX.x, VERTEX.y + b.y, VERTEX.z) - CAMERA_POSITION_WORLD);
-    hazy = mix(pow(smoothstep(0.0, fog_ends.x, dist), fog_ends.y), 1.0 - exp(-dist * fog_ends.z), smoothstep(0.0, clear, VERTEX.y - foot.y));
+    float hazy = mix(haze_at(dist), 1.0 - exp(-dist * fog_ends.z), smoothstep(0.0, clear, VERTEX.y - foot.y));
     left = 1.0 - smoothstep(gone.x, gone.y, -foot.z);
 #endif
     VERTEX.y += rigid > 0.5 ? road_bend(VERTEX.z).y : b.y;      // up and down it always follows the ground under it, so a long rock never leaves a dip
+#ifndef FAR
+    float hazy = haze_at(length(VERTEX - CAMERA_POSITION_WORLD));
+#endif
+    misty = haze(hazy, tone * 0.5);      // (its picture is half bright on the whole)
 }
 
 void fragment() {
 #ifdef FAR
     if (left < 0.999 && fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) >= left) discard;
-    FOG = vec4(air, hazy);
 #endif
 #ifdef LEAF
     vec4 t;
@@ -128,5 +129,6 @@ void fragment() {
     if (!FRONT_FACING) NORMAL = -NORMAL;      // leaves are lit by the way the whole plant bulges, whichever side is seen
 #endif
     ALBEDO = clamp(tone * t.rgb, 0.0, 1.0);
+    FOG = misty;
     ROUGHNESS = 1.0;
 }

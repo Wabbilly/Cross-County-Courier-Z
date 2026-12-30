@@ -15,7 +15,7 @@ func _init(test: Node) -> void: t = test
 
 func run() -> String:
     var at: String = Game.state.at
-    for check in [standing, horizon, lenses]:
+    for check in [standing, horizon, haze, lenses]:
         var why: String = await check.call()
         if why != "": return why
     Game.state.at = at
@@ -191,6 +191,58 @@ func horizon() -> String:
     if tipped < 1.0 or turned < 0.1: return "the road hardly tipped (%.1f degrees) or turned (%.2f): nothing was tested" % [tipped, turned]
     print("TRIP horizon: the painted country stands on the end of the land, tipped by up to %.1f degrees and turned by up to %.2f, and the land ends inside the haze" % [tipped, turned])
     return ""
+
+# This renderer adds the sun on top of all the rest, so in the engine's own haze things got brighter than they are and than the haze is: red mesas shone white until Dec 29. The country has sums of its
+# own (scripts/haze.gdshaderinc). Whether a picture is right, tools/playtest/phone_view.sh measures. Here: whatever stands in the country goes by them and knows the air of the moment, and
+# with every look's light they come out right.
+const NEAR_ONES := ["zombie", "scenery_shade", "scenery_weather", "exit_lamps"]      # never far off, or not lit
+func haze() -> String:
+    if not load("res://scripts/haze.gdshaderinc").code.contains("const float SEEN = %s;" % str(Haze.SEEN)): return "scripts/haze.gd and its shader do not bend light the same way"
+    var kinds := {}
+    for f in DirAccess.get_files_at("res://scripts"):      # (in the finished app they stand there too, under the name they had)
+        if not f.trim_suffix(".remap").ends_with(".gdshader"): continue
+        var sh: String = load("res://scripts/" + f.trim_suffix(".remap")).code
+        if not sh.contains("road_bend.gdshaderinc") or NEAR_ONES.has(f.get_basename().get_basename()): continue
+        if not sh.contains("    FOG = misty;") or not sh.contains("    misty = haze("): return "%s follows the road, but goes into the haze the engine's way: in the sun it gets too bright there" % f
+        kinds[f] = true
+    if kinds.size() < 5: return "only %d shaders of the country were looked at" % kinds.size()
+    var worst := [0.0, 0.0]
+    for id in S.looks:
+        var L: Dictionary = S.looks[id]
+        var air := Color(String(L.fog)).srgb_to_linear()
+        var under: Color = Color(String(L.get("shade", L.sky_top))).srgb_to_linear() * float(L.ambient)
+        var sun: Color = Color(String(L.sun)).srgb_to_linear() * float(L.sun_energy)
+        for paint in [Color(0.1, 0.15, 0.05), Color(0.35, 0.4, 0.2), Color(0.69, 0.46, 0.35), Color(0.8, 0.72, 0.5), Color(0.33, 0.33, 0.33)]:
+            for c in range(3):
+                for lit in [0.0, 0.3, 0.55]:
+                    var itself := _shown(paint[c] * under[c]) + _shown(paint[c] * sun[c] * lit)
+                    if itself > 1.0: continue
+                    for h in [0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 0.9]:
+                        var k := pow(1.0 - h, 1.0 / Haze.SEEN)      # as in the shader: what is left of the thing, and light of the haze's own
+                        var both := pow(pow(paint[c] * under[c], Haze.SEEN) * (1.0 - h) + pow(air[c], Haze.SEEN) * h, 1.0 / Haze.SEEN)
+                        var off := _shown(both) + _shown(paint[c] * sun[c] * lit * k) - lerpf(itself, _shown(air[c]), h)
+                        worst = [minf(worst[0], off), maxf(worst[1], off)]
+                        if absf(off) > 0.1: return "in the light of %s something of the colour %s is %.2f too bright, %d%% of the way into the haze" % [id, paint.to_html(false), off, int(h * 100.0)]
+    var n := 0
+    var run: Node = await _start("FLG", "ABQ")
+    for part in [0.12, 0.45, 0.8]:
+        _to(run, run.miles * run.scenery.metres_per_mile * part)
+        var env: Environment = run.scenery.env
+        if not Haze.seen(env.fog_light_color.srgb_to_linear()).is_equal_approx(Haze.air.haze_air): return "the haze has another colour than the air at mile %d" % int(run.prog)
+        for g in run.find_children("*", "GeometryInstance3D", true, false):
+            var mesh: Mesh = g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else (g.mesh if g is MeshInstance3D else null)
+            var worn := [g.material_override] if g.material_override else (range(mesh.get_surface_count()).map(func(i): return mesh.surface_get_material(i)) if mesh else [])
+            for m in worn:
+                if not (m is ShaderMaterial and m.shader.code.contains("    FOG = misty;")): continue
+                n += 1
+                for k in Haze.air: if m.get_shader_parameter(k) != Haze.air[k]: return "%s does not know what the air is like at mile %d (%s)" % [g.get_path(), int(run.prog), k]
+    if n < 60: return "only %d things of a road stood in the haze" % n
+    print("TRIP haze: %d kinds of material and %d things on a road go into it by sums of their own; in the light of %d looks nothing comes out more than %.2f too dark or %.2f too bright" % [kinds.size(), n, S.looks.size(), -worst[0], worst[1]])
+    return ""
+
+func _shown(light: float) -> float:      # how bright the screen shows it: Godot's filmic curve, then the screen's own
+    var curve := func(x: float) -> float: return (x * (0.88 * x + 0.06) + 0.002) / (x * (0.88 * x + 0.6) + 0.06) - 0.01 / 0.3
+    return Color(maxf(0.0, curve.call(light * float(S.exposure)) / curve.call(float(S.white) * float(S.exposure))), 0, 0).linear_to_srgb().r
 
 # Every view begins as far out as it can and no further, and sees as far as the haze.
 func lenses() -> String:

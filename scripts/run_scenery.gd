@@ -64,7 +64,6 @@ var weather: RunWeather
 
 static var _index := {}         # data/scenery_models.json
 static var _mats := {}
-static var _far: Array = []     # the materials of tall far things: the air of the moment goes to them too
 static var _meshes := {}
 
 static func models() -> Dictionary:
@@ -101,8 +100,7 @@ static func material(leaf: bool, rigid: bool, ahead: float, rise := 45.0, swap :
         if far:
             m.set_shader_parameter("gone", Vector2(ahead - float(Game.CFG.scenery.dissolve[0]), ahead - float(Game.CFG.scenery.dissolve[1])))
             m.set_shader_parameter("clear", float(Game.CFG.scenery.clear))
-            _far.append(m)
-        _mats[key] = m
+        _mats[key] = Haze.add(m)
     return _mats[key]
 
 func setup(r: Node) -> void:
@@ -274,11 +272,9 @@ func _light(m: Array, wet: float) -> void:
     var haze := haze_of(density)
     env.fog_depth_end = haze.x
     env.fog_depth_curve = haze.y
-    for f in _far:
-        f.set_shader_parameter("air", env.fog_light_color)
-        f.set_shader_parameter("fog_ends", Vector3(haze.x, haze.y, density))
     env.ambient_light_color = _blend(m, "shade", "sky_top")
     env.ambient_light_energy = _blend_num(m, "ambient")
+    Haze.tell(env.fog_light_color, env.ambient_light_color, env.ambient_light_energy, Vector3(haze.x, haze.y, density))
     sun.rotation.x = -_blend_num(m, "sun_high", -float(S.sun_angle[0])) * float(hour.sun)
     sun.light_color = _blend(m, "sun").lerp(hour_tone, float(hour.warm) * 0.6)
     sun.light_energy = _blend_num(m, "sun_energy") * (1.0 - wet * float(S.air.dims))

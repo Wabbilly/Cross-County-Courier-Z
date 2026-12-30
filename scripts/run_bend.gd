@@ -50,7 +50,8 @@ static func paint(color := Color.WHITE, see_through := false, glow := false, sid
         if not _mats.has(kind):
             var sh := Shader.new()
             var code: String = load("res://scripts/road.gdshader").code
-            if glow: code = code.replace("render_mode world_vertex_coords", "render_mode unshaded, world_vertex_coords")
+            if glow:      # (no sun on it, so the engine's own haze is right)
+                code = code.replace("render_mode world_vertex_coords", "render_mode unshaded, world_vertex_coords").replace("    FOG = misty;\n", "")
             if see_through: code = code.replace("    ROUGHNESS = roughness;", "    ROUGHNESS = roughness;\n    ALPHA = albedo.a;")
             sh.code = code
             _mats[kind] = sh
@@ -65,7 +66,7 @@ static func paint(color := Color.WHITE, see_through := false, glow := false, sid
             m.set_shader_parameter("tarmac", RunLand.pic("road"))
             m.set_shader_parameter("detail", RunLand.pic("ground"))
             _grainy.append(m)
-        _mats[key] = m
+        _mats[key] = m if glow else Haze.add(m)
     return _mats[key]
 
 # A flat strip that can follow a bend: it has an edge every few metres. long runs away from the camera.

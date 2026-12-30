@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode world_vertex_coords;
 #include "res://scripts/road_bend.gdshaderinc"
+#include "res://scripts/haze.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness = 0.95;
@@ -23,6 +24,7 @@ void vertex() {
     VERTEX.x += b.x * sideways * (1.0 - smoothstep(220.0, 440.0, abs(VERTEX.x)));      // the outer edge of the land stays put, so it never slides into view
     VERTEX.y += b.y;
     NORMAL = normalize(NORMAL + vec3(0.0, 0.0, b.z * relief * NORMAL.y));
+    misty = haze(haze_at(length(VERTEX - CAMERA_POSITION_WORLD)), albedo.rgb * COLOR.rgb);
 }
 
 void fragment() {
@@ -37,4 +39,5 @@ void fragment() {
         }
     }
     ROUGHNESS = roughness;
+    FOG = misty;
 }

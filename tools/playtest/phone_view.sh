@@ -6,6 +6,7 @@
 #   - any error of the engine or the scripts, and any "not supported by hardware" (the phone would quietly turn something into something else)
 #   - missing ground: it is measured, by drawing each moment with the land and without it
 #   - a black shape made by smoke or dust, measured the same way
+#   - haze that makes something far off brighter than it is itself and than the haze is
 #   - a picture that is not the computer's, and a road whose surface runs in jerks
 #   - a map whose glow goes to the graphics chip in thousands of pieces (it took a fifth of a second to open)
 # --ride plays the test app's whole ride under the phone's limits as well and fails on the same messages (about ten minutes more).

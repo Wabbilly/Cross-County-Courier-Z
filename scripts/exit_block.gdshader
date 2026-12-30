@@ -9,6 +9,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 render_mode world_vertex_coords, specular_disabled;
 #endif
 #include "res://scripts/road_bend.gdshaderinc"
+#include "res://scripts/haze.gdshaderinc"
 
 uniform sampler2DArray solid : filter_linear_mipmap_anisotropic, repeat_enable;
 #ifdef LEAF
@@ -25,6 +26,7 @@ void vertex() {
     vec3 b = road_bend(VERTEX.z);
     VERTEX.x += b.x;
     VERTEX.y += b.y;
+    misty = haze(haze_at(length(VERTEX - CAMERA_POSITION_WORLD)), tone * 0.5);
 }
 
 void fragment() {
@@ -44,4 +46,5 @@ void fragment() {
 #endif
     ALBEDO = clamp(tone * t, 0.0, 1.0);
     ROUGHNESS = 1.0;
+    FOG = misty;
 }

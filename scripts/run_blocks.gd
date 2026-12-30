@@ -172,7 +172,7 @@ static func material(leaf: bool, tint: Color) -> ShaderMaterial:
         m.set_shader_parameter("solid", RunLand.pic("solid"))
         if leaf: m.set_shader_parameter("leaf", RunLand.pic("leaf"))
         m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
-        _mats[key] = m
+        _mats[key] = Haze.add(m)
     return _mats[key]
 
 # ---------- the lamps of an exit that is open

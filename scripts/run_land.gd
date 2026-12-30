@@ -88,12 +88,14 @@ func setup(r: Node, s: Node) -> void:
     var set_up := {"bend_map": RunBend.texture(), "shape": shape_t, "paint": paint_t, "kinds": kinds_t, "detail": pic("ground"), "tarmac": pic("road"), "rows": rows, "tall": tall, "row": row,
         "relief": float(S.relief), "twin": Vector4(TWIN, TWIN_HALF, 0, 0)}
     for k in set_up: mat.set_shader_parameter(k, set_up[k])
+    Haze.add(mat)
     ground = _show(_grid(), mat)
     road = ShaderMaterial.new()
     road.shader = preload("res://scripts/scenery_road.gdshader")
     road.set_shader_parameter("bend_map", RunBend.texture())
     road.set_shader_parameter("tarmac", pic("road"))
     road.set_shader_parameter("relief", float(S.relief))
+    Haze.add(road)
     run.bend.grainy.append(road)
     var strip := _show(RunBend.strip(RunScenery.ROAD_HALF * 2.0, RunBend.STEP * (RunBend.N - 1)), road)      # its edges fall exactly on the points the bend is known at, so nothing painted on it sinks in
     strip.position = Vector3(0, 0, RunBend.BACK - RunBend.STEP * (RunBend.N - 1) / 2.0)

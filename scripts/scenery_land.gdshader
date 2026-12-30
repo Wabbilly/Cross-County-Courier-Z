@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode specular_disabled, cull_back;
 #include "res://scripts/road_bend.gdshaderinc"
+#include "res://scripts/haze.gdshaderinc"
 
 uniform sampler2D shape : filter_nearest, repeat_disable;       // x across, y up, how much of the other roadway is here, water 0..1
 uniform sampler2D paint : filter_nearest, repeat_disable;       // colour; alpha unused
@@ -48,6 +49,7 @@ void vertex() {
     tone = texelFetch(paint, at, 0).rgb * 2.0;
     kind = texelFetch(kinds, at, 0);
     extra = s.zw;
+    misty = haze(haze_at(length((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD)), tone * 0.5);
 }
 
 float band(float x, float at, float half_w, float soft) { return 1.0 - smoothstep(half_w - soft, half_w + soft, abs(x - at)); }
@@ -88,4 +90,5 @@ void fragment() {
     }
     ALBEDO = clamp(c, 0.0, 1.0);      // (this renderer works in the colours as seen; no conversion)
     ROUGHNESS = rough;
+    FOG = misty;
 }

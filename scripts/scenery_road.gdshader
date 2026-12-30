@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, specular_disabled;
 #include "res://scripts/road_bend.gdshaderinc"
+#include "res://scripts/haze.gdshaderinc"
 
 uniform sampler2D tarmac : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tone = vec3(0.33);            // these follow the country (CFG.scenery, "road" of each look)
@@ -28,6 +29,7 @@ void vertex() {
     VERTEX.x += b.x;
     VERTEX.y += b.y;
     NORMAL = normalize(NORMAL + vec3(0.0, 0.0, b.z * relief * NORMAL.y));
+    misty = haze(haze_at(length(VERTEX - CAMERA_POSITION_WORLD)), tone);
 }
 
 float band(float x, float half_w, float soft) { return 1.0 - smoothstep(half_w - soft, half_w + soft, abs(x)); }
@@ -63,4 +65,5 @@ void fragment() {
     }
     ALBEDO = clamp(t, 0.0, 1.0);
     ROUGHNESS = 1.0;
+    FOG = misty;
 }
