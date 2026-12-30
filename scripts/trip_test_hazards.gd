@@ -201,17 +201,18 @@ func _crash() -> String:
     # braking softens it, and one crash is one crash however many pieces there are
     var hard := []
     for braking in [false, true]:
-        var all := 0.0
-        for off in [0.0, 0.4, 0.8]:      # (three of them: how much of a wreck stands before the nose when it is met hangs on where the car is in that frame)
+        var each := []
+        for off in range(8):      # a little further on each time, so every one is met in another moment of its frame: the same crash has to cost the same
             _clear(r)
             _at_wheel(r, 0)
-            var g := h.put(_one("car", 4001), -70.0 - off, {"row": [0], "barrel": false, "crowd": false})
+            var g := h.put(_one("car", 4001), -70.0 - off * 0.19, {"row": [0], "barrel": false, "crowd": false})
             await _past(r, g, func():
                 r.car_tx = r.LANES[0]
                 r.brake = 1.0 if braking else 0.0)
-            all += (Game.max_health() - float(Game.state.health)) / 3.0
+            each.append(Game.max_health() - float(Game.state.health))
             r.brake = 0.0
-        hard.append(all)
+        if not braking and each.max() > each.min() * 1.15: return "the same crash costs %.1f or %.1f, whichever moment its first picture catches" % [each.min(), each.max()]
+        hard.append(each.reduce(func(a, b): return a + b) / each.size())
     if hard[1] >= hard[0] * 0.95: return "braking before a wreck saves nothing (%.1f and %.1f)" % hard
     # along the side of one, in a new car and in a finished one: it stays outside, it costs little, and it wipes off who hangs there
     var rubbed := []

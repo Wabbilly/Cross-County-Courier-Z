@@ -446,7 +446,7 @@ func _touch(g: Dictionary, p: Dictionary, v: float) -> void:
         return
     if not p.big: _bump(p, s, v)
     elif p.beside and _before(p) < float(C.hit.glance): _scrape(p, s, over, v)
-    else: _crash(g, p, over, v)
+    else: _crash(g, p, maxf(over, _before(p)), v)      # (the first picture of a crash may catch only the tip of what lies turned: the same crash cost 13 or 4.5 then)
 
 func _before(p: Dictionary) -> float:      # how much of it stands right before the car's nose, metres across
     var s := span(p.corners, -S.solid - p.z - 1.2, -S.solid - p.z + 0.4)
