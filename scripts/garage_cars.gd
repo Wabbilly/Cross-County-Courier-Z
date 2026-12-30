@@ -82,7 +82,7 @@ static func read_ahead() -> void:
     for id in CarShop.all():
         var car: Dictionary = Cars.of(id)
         if CarRig.models.has(id): continue
-        if ResourceLoader.load_threaded_get_status(car.model) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(car.model)
+        if ResourceLoader.load_threaded_get_status(car.model) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ReadAhead.in_a_thread(car.model)
 
 static func reading(id: String) -> bool: return not CarRig.models.has(id) and ResourceLoader.load_threaded_get_status(Cars.of(id).model) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 

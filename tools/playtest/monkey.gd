@@ -246,6 +246,7 @@ func _on_the_road() -> void:
         _do("a finger somewhere")
         await _tap(_somewhere(), dice.randi() % 3)
     elif way < 0.37: await _away()
+    elif way < 0.42: await _many(run)
     for i in range(frames):
         if not is_instance_valid(run) or main.current != run or run.over != "" or get_tree().paused: break
         _bot(run)
@@ -256,6 +257,41 @@ func _on_the_road() -> void:
         _do("the run is over: %s" % run.over)
         await _frames(40)
     _words(get_tree().root)
+
+# Two to five fingers at once, lifted in any order. Now and then the phone takes the glass away and never says that one was lifted: then the same number comes down again.
+func _many(run: Node) -> void:
+    _do("several fingers")
+    run.brake = 0.0      # (what the driver of this test held)
+    run.push = 0.0
+    var at := {}
+    for i in range(2 + dice.randi() % 4):
+        at[i] = _somewhere()
+        _touch(at[i], true, i)
+        await _frames(1 + dice.randi() % 3)
+    for k in range(4 + dice.randi() % 12):
+        var i: int = at.keys()[dice.randi() % at.size()]
+        if dice.randf() < 0.1:
+            at[i] = _somewhere()
+            _touch(at[i], true, i)
+        else:
+            var ev := InputEventScreenDrag.new()
+            ev.index = i
+            ev.relative = Vector2(dice.randf_range(-90.0, 90.0), dice.randf_range(-90.0, 90.0))
+            at[i] += ev.relative
+            ev.position = at[i]
+            Input.parse_input_event(ev)
+        await _frames(1)
+    while not at.is_empty():
+        var i: int = at.keys()[dice.randi() % at.size()]
+        _touch(at[i], false, i)
+        at.erase(i)
+        await _frames(1)
+    if is_instance_valid(run) and main.current == run and run.over == "" and not get_tree().paused:
+        if not run.hud_ctl.touches.is_empty(): _find("the dash still knows a finger on %s with all of them up" % ", ".join(run.hud_ctl.touches.values().map(func(q): return q.w)))
+        elif run.brake > 0.0 or run.push > 0.0: _find("the wheel leans with all fingers up")
+    if is_instance_valid(run):
+        was_prog = run.prog
+        was_ramp = run.ramp_drive.doing
 
 # ---------- words
 func _words(n: Node) -> void:

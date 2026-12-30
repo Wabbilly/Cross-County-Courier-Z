@@ -2068,6 +2068,9 @@ func _check_headguns() -> String:
         await _frames(1)
     if run.guns.nose_shots != before:
         return "the AI driver fired the headlight guns with the ammo low"
+    Game.state.ammo = 0.4      # (a round of theirs is less than one of the main gun's)
+    run.guns.mg_shot()
+    if float(Game.state.ammo) != 0.0: return "the last part of a round leaves %.2f rounds" % float(Game.state.ammo)
     # a save from before they existed loads with the slot empty
     var keep: Dictionary = Game.state.duplicate(true)
     var old: Dictionary = keep.duplicate(true)

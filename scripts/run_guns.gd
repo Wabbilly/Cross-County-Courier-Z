@@ -143,7 +143,7 @@ func mg_ready() -> bool:
     return run.cool <= 0.0 and gun_t <= 0.0 and float(Game.state.ammo) > 0.0 and run.over == ""
 
 func mg_shot() -> void:
-    Game.state.ammo = float(Game.state.ammo) - 1.0
+    Game.state.ammo = maxf(0.0, float(Game.state.ammo) - 1.0)      # (the headlight guns and a depot's price leave a part of a round)
     run.heat += 1.0
     gun_t = 1.0 / float(Game.CFG.gun_rate)
     run.rig.crew.mg_shot(float(Game.part("gun").kick))

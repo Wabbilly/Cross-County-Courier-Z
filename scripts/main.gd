@@ -67,7 +67,7 @@ func _open_with_intro(ahead: ReadAhead, up := StudioIntro.new()) -> void:      #
         Store.in_run = false
         if Store.ads: Store.ads.free_now())      # one that came meanwhile shows now
     add_child(intro)
-    for path in Game.CFG.title.early + RunWarm.paths(): ResourceLoader.load_threaded_request(path)
+    for path in Game.CFG.title.early + RunWarm.paths(): ReadAhead.in_a_thread(path)
 
 func _stances() -> Array:      # with how the first car stands in each: that is the one the Dev Tool's garage shows
     var out := []

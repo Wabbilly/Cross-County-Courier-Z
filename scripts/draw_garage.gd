@@ -45,7 +45,7 @@ func _ready() -> void:
     positional_shadow_atlas_size = get_tree().root.positional_shadow_atlas_size      # (one of the lamps throws a shadow)
     for q in range(4): set_positional_shadow_atlas_quadrant_subdiv(q, get_tree().root.get_positional_shadow_atlas_quadrant_subdiv(q))
     files = paths()
-    for p in files: ResourceLoader.load_threaded_request(p)      # in threads of their own
+    for p in files: ReadAhead.in_a_thread(p)
 
 # The next thing to do, with so many parts in one picture. False = there was nothing to do in this one.
 func step(smooth: bool, many := 1) -> bool:

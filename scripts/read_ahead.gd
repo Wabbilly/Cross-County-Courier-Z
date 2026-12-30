@@ -22,6 +22,14 @@ func _ready() -> void:
         RunBlocks.picks()
         todo = steps()
 
+# Asks for a file that is read in a thread of its own. Without a screen (the trip test) it waits until it is there: Godot's stand-in for a renderer keeps its list of meshes without
+# a lock, and two threads that add to it at the same time break the memory. A test then died now and then, each time somewhere else (found Dec 30; 2,100 files read at once: 1 to 17
+# errors, one after the other: none). A real renderer has the lock: 4,200 files without an error.
+static func in_a_thread(path: String) -> void:
+    ResourceLoader.load_threaded_request(path)
+    if DisplayServer.get_name() != "headless": return
+    while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: OS.delay_usec(100)
+
 static func steps() -> Array:
     var out: Array = []
     for path in RunWarm.paths(): out.append(func(): kept.append(load(path)))

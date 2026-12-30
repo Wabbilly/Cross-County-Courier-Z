@@ -86,7 +86,7 @@ func _load() -> void:
         intro.leave()
     else:
         create_tween().tween_property(back, "modulate:a", 0.0, float(Game.CFG.title.fade))
-    for path in Game.CFG.title.fetch: ResourceLoader.load_threaded_request(path)      # the garage's own pictures, while you look
+    for path in Game.CFG.title.fetch: ReadAhead.in_a_thread(path)      # the garage's own pictures, while you look
 
 func start() -> void: get_parent().go("garage")
 
