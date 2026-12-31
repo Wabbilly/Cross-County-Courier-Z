@@ -2,16 +2,16 @@
 # Takes the App Store pictures from the real game, with nothing drawn on top: tools/ios/store_shots.sh <godot> <folder>
 # Sizes from App Store Connect's list (Dec 2026): iPhone 1320x2868 (large) and 1206x2622 (medium, required), iPad 2064x2752 (required). PNG without transparency.
 # Needs a display: on a server it runs under xvfb-run. Look at every picture before it goes up: a scene may play out a little differently after a change to the game.
-GODOT="${1:?path to godot}"; OUT="${2:?folder for the pictures}"
+GODOT="${1:?path to godot}"; OUT="$2"
 cd "$(dirname "$0")/../.."
 FIT="--fit=front:3,plate:3,win:2,roof:3,gun:3,engine:3,headgun:2,wheels:2,boost:3,handgun:1,sight:3,belt:3"
 TMP="$(mktemp -d)"
 play() {      # size, notch, scene file, then its switches
   XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a -s "-screen 0 2100x2900x24" "$GODOT" --path . --rendering-driver opengl3 --fixed-fps 30 --resolution "$1" "res://tools/playtest/$3.tscn" -- "--notch=$2" "${@:4}" >"$TMP/log" 2>&1
-  grep -E "SCRIPT ERROR|Parse Error" "$TMP/log" && exit 1
+  grep -A3 -E "SCRIPT ERROR|Parse Error" "$TMP/log" && exit 1
 }
 road() { play "$1" "$2" film --quiet --out="$TMP/$3" "--keep=$4" "$FIT" "${@:5}"; mv "$TMP/$3"/*.png "$OUT/$DEV/$3.png"; }
-for DEV in iphone-6.9 ipad-13; do
+for DEV in ${DEVS:-iphone-6.9 ipad-13}; do
   [ $DEV = ipad-13 ] && { S=2064x2752; N=24,20; } || { S=1320x2868; N=59,34; }
   mkdir -p "$OUT/$DEV"
   road $S $N 1-zombies 84 --scene=crowd "--paint=Taxi yellow" --livery=Bumblebee --view=1 --road=GJT:DEN --frames=130

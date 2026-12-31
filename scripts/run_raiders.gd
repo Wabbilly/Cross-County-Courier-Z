@@ -278,7 +278,7 @@ func on_kill(tg: Dictionary) -> void:
 # Called by run._damage for a round (or anything else) that hits an entry of a raider.
 func on_hit(tg: Dictionary, amount: float) -> void:
     if tg.has("boss"):      # a part of the boss's rig
-        tg.boss.hauler.shot(tg, amount)
+        if tg.boss.hauler: tg.boss.hauler.shot(tg, amount)      # (a last round can land as he is taken off the road)
         return
     if tg.has("prop"):      # fuel in front of a wreck (scripts/run_hazards.gd)
         tg.prop.shot(tg, amount)
