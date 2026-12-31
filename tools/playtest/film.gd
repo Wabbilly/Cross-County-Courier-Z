@@ -38,6 +38,8 @@ var quiet := false             # --quiet  no first-time hints
 var body := ""                 # --body=van  what the raiders' gun truck looks like: technical (when it is recorded), buggy, van or boat
 var paint := ""                # --paint="Sunset orange"  --livery=Stripes  --extras=horns,sidepipes  how the car looks
 var livery := ""
+var fire_from := 1000000       # --fire=120  the pack scenes: the crew holds its fire up to this frame (without it to the end)
+var finish := ""               # --finish=high  how the paint shines (CFG.finishes)
 var extras := []
 var what := "pile"             # the hazard scene: --what=heli  what lies in the road (CFG.hazards.kinds or .bits), --row=1 its first lane, --die=3 which one of its kind, --fuel with fuel in front of it, --off=170 metres ahead
 var row := 0
@@ -99,6 +101,8 @@ func _ready() -> void:
         if a.begins_with("--body="): body = a.trim_prefix("--body=")
         if a.begins_with("--paint="): paint = a.trim_prefix("--paint=")
         if a.begins_with("--livery="): livery = a.trim_prefix("--livery=")
+        if a.begins_with("--fire="): fire_from = int(a.trim_prefix("--fire="))
+        if a.begins_with("--finish="): finish = a.trim_prefix("--finish=")
         if a.begins_with("--extras="): extras = Array(a.trim_prefix("--extras=").split(","))
     DirAccess.make_dir_recursive_absolute(out)
     _go.call_deferred()
@@ -132,12 +136,14 @@ func _go() -> void:
     if quiet: Game.state.settings.hints = false
     if paint != "": Game.state.paint = Game.paint_named(paint)
     if livery != "": Game.state.livery = livery
+    if finish != "": Game.state.finish = finish
     for x in extras:
         Game.state.extras.append(x)
         Game.state.extras_on.append(x)
     Game.state.cash = 500.0
     Game.state.health = Game.max_health()
     Game.state.gas = Game.tank_gal()
+    if car > 0.0: Game.state.ammo = Game.ammo_max()
     var ends := road.split(":")
     if scene == "lookchange": ends = "ABQ:AMA".split(":")
     if ends.size() < 2: ends = ["FLG", "ABQ"]
@@ -511,7 +517,8 @@ func _hands(i: int) -> void:
                 for p in r.people:
                     if p.is_driver() == (scene in ["technical_driver", "bike_rider"]): r.person_down(p, "shot"); break
         "pack_bats", "pack_pincer", "pack_leap", "pack_hit_run", "pack_smg", "pack_ahead_caltrops", "pack_ahead_oil", "pack_ahead_bottle":
-            run.cool = 1e9
+            if i < fire_from: run.cool = 1e9
+            elif run.cool > 1e6: run.cool = 0.0
             Game.state.ammo = maxf(1.0, float(Game.state.ammo))
             var k: String = "harass" if scene in ["pack_bats", "pack_smg"] else ("ahead" if scene.begins_with("pack_ahead") else scene.trim_prefix("pack_"))
             if i == 75 and not run.raiders.packs.is_empty():

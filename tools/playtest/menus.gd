@@ -570,6 +570,23 @@ func at_80_store_garage() -> void:
     _built("DEN", "Sunset orange", "Stripes")
     await _garage("custom")
 
+func at_80b_store_pickup() -> void:      # another car of his in there, for the App Store
+    _built("DFW", "Barn red")
+    MyCars.add("pickup")
+    MyCars.add("convertible")
+    CarChange.into("pickup")
+    for slot in Game.slots():
+        for k in range(1, mini(4, (Game.CFG.slots[slot].parts as Array).size())):
+            Game.state.cash = 99999.0
+            Game.buy_part(slot, k)
+    Game.state.livery = "Side stripes"
+    Game.state.finish = "high"
+    Game.state.cash = 6140.0
+    Game.state.health = Game.max_health()
+    Game.state.gas = Game.tank_gal()
+    Game.state.ammo = Game.ammo_max()
+    await _garage("custom")
+
 func at_81_store_armor() -> void:
     _built("DEN", "Sunset orange", "Stripes")
     await _garage("custom", "armor")
