@@ -91,14 +91,17 @@ func _files() -> String:
 func _places() -> String:
     t.main.go("title")
     if await _until("title", 3.0) < 0.0: return "the title has %s" % _on()
-    t.main.go("garage")
-    if await _until("garage", 3.0) < 0.0: return "the garage has \"%s\"" % _on()
+    # one song from the start screen on: the same player, never begun again, never quieter
     await t._frames(60)
-    if Music.decks.size() != 1: return "%s still sounds in the garage" % str(Music.decks.keys())
-    var at: float = Music.decks.garage.t
-    t.main.go("map")
-    await t._frames(5)
-    if _on() != "garage" or Music.decks.garage.t < at or Music.decks.garage.t > at + 1.0: return "the garage's piece does not play on while the map is up"
+    var song: Music.Deck = Music.decks.title
+    for screen in ["garage", "map", "garage"]:
+        var at := song.t
+        t.main.go(screen)
+        for i in range(90):
+            await t._frames(1)
+            if _on() != "title" or Music.decks.get("title") != song or song.t < at or song.goal < 1.0 or song.gain < 1.0: return "the title's song does not play on in the %s (\"%s\", at %.1f s after %.1f, loudness %.2f)" % [screen, _on(), song.t, at, song.gain]
+            at = song.t
+        if Music.decks.size() != 1: return "%s sounds beside the title's song in the %s" % [str(Music.decks.keys()), screen]
     var r: Node = await _road()
     var secs := await _until("drive", 6.0)
     if secs < 0.0: return "no driving music (\"%s\")" % _on()
@@ -117,9 +120,17 @@ func _places() -> String:
     var next: float = Music.kept.drive
     if next < 8.0 or absf(fposmod(next / bar + 0.5, 1.0) - 0.5) > 0.001: return "the next run goes on at %.2f seconds, which is not the start of a phrase" % next
     if await _until("garage", 6.0) < 0.0: return "nothing plays with the summary (\"%s\")" % _on()
+    t.main.go("garage")
+    if await _until("garage", 6.0) < 0.0: return "the garage after a run has \"%s\"" % _on()
+    await t._frames(60)
+    if _on() != "garage" or Music.decks.keys() != ["garage"]: return "%s in the garage after a run" % str(Music.decks.keys())
+    var there: float = Music.decks.garage.t
+    t.main.go("map")
+    await t._frames(5)
+    if _on() != "garage" or Music.decks.garage.t < there or Music.decks.garage.t > there + 1.0: return "the garage's piece does not play on while the map is up"
     r = await _road()
     if await _until("drive", 6.0) < 0.0 or absf(Music.decks.drive.t - next) > 0.3: return "the next run does not go on where the last one stopped"
-    print("TRIP music places: title, garage and map, road, summary; driving starts after %.1f s, the next run went on at %.1f s of it" % [secs, next])
+    print("TRIP music places: the title's song on through garage and map, road, summary, garage; driving starts after %.1f s, the next run went on at %.1f s of it" % [secs, next])
     return ""
 
 # ----- driving into a fight and back: on the bar line, both ways

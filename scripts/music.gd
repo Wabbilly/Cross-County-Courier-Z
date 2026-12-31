@@ -1,6 +1,7 @@
 extends Node
 # Music. Autoloaded as "Music" (note N64). Nobody starts a song by name: it works out for itself what belongs where the player is.
-#   the title   Theme.   the garage and the map   October.
+#   the title   Theme, and it plays on through the garage and the map until the first run starts (Billy, Dec 30: one song from the start screen on).
+#   the garage and the map after a run   October.
 #   the road    Dust Devil without its voices. It comes and goes: a rest after every time through, and the next run goes on where the last one stopped.
 #   a fight     (raiders, a pack, a roadblock, a street race) the same song hard, changed over on the bar line, and back when it has been quiet for a moment.
 #   a boss      Moneyball, from the moment he shows up. It is the only thing that cuts in on the radio.
@@ -23,6 +24,7 @@ var fetching := {}             # path -> true: being read in a thread
 var kept := {"drive": 0.0, "garage": 0.0}      # where these go on the next time
 var rest := {"drive": 0.0, "garage": 0.0}      # seconds of quiet left until these come round again
 var hot := 0.0                 # above 0: a fight is on, or was a moment ago
+var carry := false             # the title's song plays on in the garage and on the map
 var up := 0.0                  # seconds this screen has been up (a run: since the car is on the road)
 var tuning := 0.0              # seconds until the radio's song may come in
 var on_air := ""               # the radio's song
@@ -230,6 +232,8 @@ func _run_decks(dt: float) -> void:
 # ---------- what is on
 func at(screen: String, node: Node) -> void:      # main.gd has put up another screen
     if where == "run" and screen != "run": _keep_road()
+    if screen in ["title", "run"]: carry = false
+    elif where == "title": carry = _title_on()
     where = screen
     it = node
     up = 0.0
@@ -258,8 +262,12 @@ func _process(dt: float) -> void:
     if yours or not is_instance_valid(it): return
     match where:
         "title": if not is_instance_valid(it.get("intro")): _screen("title", dt)      # (the studio's intro has a sound of its own)
-        "garage", "map": _screen("garage", dt)
+        "garage", "map":
+            carry = carry and _title_on()      # (switched off, or his own music came: after that it is October)
+            _screen("title" if carry else "garage", dt)
         "run": _road(dt)
+
+func _title_on() -> bool: return decks.has("title") and decks.title.goal > 0.0
 
 # One piece for as long as a screen is up.
 func _screen(piece: String, dt: float) -> void:
