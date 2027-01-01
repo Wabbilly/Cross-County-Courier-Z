@@ -61,6 +61,7 @@ func _go_live() -> void:
         note = "live mode only runs on a phone; using mock ads on this machine"
         mode = "mock"
         return
+    print("store: %s ads" % ("real" if unit_ids(OS.get_name()) != Game.CFG.store.ios.test else "test"))
     ads = admob.new()
     ads.changed.connect(func(): changed.emit())
     ads.start(unit_ids(OS.get_name()), func(): return not in_run and not showing)

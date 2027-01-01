@@ -11,6 +11,8 @@ func _init(test: Node) -> void:
 func run() -> String:
     var C: Dictionary = Game.CFG.store
     var kept: Dictionary = C.duplicate(true)
+    var had: Dictionary = Game.state.settings.duplicate()
+    Game.state.settings["no_ads"] = false      # (a check before this one may have bought Remove ads in its mock store)
     var error := _which_build()
     if error == "": error = _units()
     C.merge({"retry_first": 0.05, "retry_most": 0.1}, true)
@@ -18,6 +20,7 @@ func run() -> String:
     if error == "": error = await _ads()
     if error == "": error = await _purchase()
     C.merge(kept, true)
+    Game.state.settings = had
     Store.ADMOB.stand_ins = {}
     if error == "": print("TRIP live store: only the App Store build on a phone goes live, on test ads; no ad before consent, no form in a run, ads that fail come again, rewards only for a whole ad; purchase, approval, refund, restore and no internet (with stand-ins for the plugins)")
     return error
@@ -93,12 +96,11 @@ func _consent() -> String:
     return ""
 
 func _ads() -> String:
-    var had: bool = Store.no_ads()      # whoever bought Remove ads: no full-screen ad is even asked for, the reward ads are
-    Game.state.settings["no_ads"] = true
+    Game.state.settings["no_ads"] = true      # whoever bought Remove ads: no full-screen ad is even asked for, the reward ads are
     var bought = _fresh(1)
     bought.start({"interstitial": "I", "rewarded": "R"}, func(): return true)
     await _wait(0.05)
-    Game.state.settings["no_ads"] = had
+    Game.state.settings["no_ads"] = false
     if Fake.asked != ["R"]: return "after Remove ads the game asked for these ads: %s" % [Fake.asked]
     var ads := _fresh(1)
     Fake.no_ad = 3      # Google has no ad three times running

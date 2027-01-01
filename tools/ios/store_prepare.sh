@@ -2,7 +2,8 @@
 # Makes the Xcode project of the App Store build (preset "iOS") with the two add-ons in it: ads and the Remove ads purchase.
 #   store_prepare.sh <copy of the project> <folder for the add-ons' files> <godot> <Godot's iPhone part> <folder for the Xcode project> [test]
 # The copy is changed (add-ons put in, project.godot, export_presets.cfg), so never give it the repo or the game Billy plays.
-# "test" writes the game's messages to Documents/logs on the phone, for tools/ios/store.sh to fetch. Runs on a Mac (old bash 3.2) and on Linux.
+# "test" writes the game's messages to Documents/logs on the phone, for tools/ios/store.sh to fetch. Without it, it is the version for players (store_release.sh).
+# Runs on a Mac (old bash 3.2) and on Linux.
 
 PROJECT="$1"; FILES="$2"; GODOT="$3"; TEMPLATE="$4"; OUT="$5"; KIND="$6"
 APP="CrossCountryCourierZ"
@@ -70,6 +71,8 @@ else
   cat "$PROJECT/project.new" > "$PROJECT/project.godot"
 fi
 rm -f "$PROJECT/project.new"
+NAME="Courier Z"      # under the icon on the home screen, where the whole title would be cut off. The save's folder has a name of its own (custom_user_dir_name)
+sed -e "s|^config/name=.*|config/name=\"$NAME\"|" "$PROJECT/project.godot" > "$PROJECT/project.new" && cat "$PROJECT/project.new" > "$PROJECT/project.godot" && rm -f "$PROJECT/project.new"
 NOT_IN="addons/admob/assets/*, addons/admob/android/*, addons/admob/internal/editor/*, addons/admob/internal/exporters/*, addons/admob/internal/handlers/*, addons/godot-iap/android/*"      # only the Godot window needs these
 sed -e "s|^custom_template/release=.*|custom_template/release=\"$TEMPLATE\"|" -e "s|^exclude_filter=\"|exclude_filter=\"$NOT_IN, |" "$PROJECT/export_presets.cfg" > "$PROJECT/presets.new" && mv "$PROJECT/presets.new" "$PROJECT/export_presets.cfg"
 

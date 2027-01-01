@@ -179,7 +179,7 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
 
 ## What is already in the repo
 
-- `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone and iPad (since Dec 25), minimum iOS 17.0, version 0.1.0 build 1.
+- `export_presets.cfg`: an iOS export preset named `iOS`. Portrait, iPhone and iPad (since Dec 25), minimum iOS 17.0, version 1.0.
   The bundle identifier is set to `com.wabbilly.crosscountrycourierz`. `application/app_store_team_id` has
   Billy's Team ID since Dec 24. In `iOS Test` it stays empty: the double-click file fills that one in on the Mac.
 - `assets/app/`: the real app icon and launch image since Dec 24 (Billy's pick: the game's own car on a sunburst). `icon_1024.png`,
@@ -218,7 +218,7 @@ Not checked: Apple's own check after an upload, because nothing has been uploade
 - `scripts/store_admob.gd` and `scripts/store_iap.gd`: the wiring to the two plugins. They look the plugins up by name
   when the store goes live, so the game runs the same with or without them installed.
 - Ad unit IDs: `CFG.store.ios` has two sets, `test` (Google's public ones, they always serve test ads) and `real` (from Billy's AdMob account, in
-  since Dec 23). `CFG.store.ids` says which is used and stays `"test"` until Billy says "release". If a real one is missing the test ones are used.
+  since Dec 23). `CFG.store.ids` says which is used. It stays `"test"` in the code; only `store_release.sh` changes it, in its own copy. If a real one is missing the test ones are used.
 - What the live wiring does since Dec 23, checked by the trip test (`--only=store_live`) with stand-ins for the two plugins:
   - no ad is asked for before consent is settled (given, or not needed there). Without internet it is looked up again later
   - the consent form never comes up during a run: it waits for the depot
@@ -306,13 +306,19 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 2. On the phone, normal and in Low Power Mode: the consent words on the first start; a test ad at a depot after a few runs and never during one; the three reward ads give
    what they say; Remove ads with the sandbox tester stops the forced ads only; Restore Purchases brings it back after deleting the app.
 
-### 5. Release (yours alone; I stop before this)
-1. In Xcode: Product, Archive, then Distribute App to App Store Connect. That uploads a build for TestFlight.
-2. (account) In App Store Connect: answer App Privacy (AdMob collects identifiers, usage data and diagnostics; Google
-   publishes the exact answers for its SDK), the age rating questions (zombies and guns), and export compliance.
-3. (account) Add screenshots, description, keywords, support link, privacy policy link, and category.
-4. (account) In App Store Connect, on the version's page under App Review Information, Notes: tell Apple's reviewer where the two links are. Ready to paste:
-   "The privacy policy and the support page are inside the app: tap the gear at the top right of the title screen, or the gear in the garage. The buttons are
-   called Privacy policy and Help and contact. No account or sign-in is needed." Before that, press both once on the phone: each has to open its page in Safari.
-5. (account) Swap the test ad IDs for the real ones, upload that build, attach the in-app purchase to the version, and
-   press Submit for Review.
+### 5. Release
+1. Double-click `Send the game to Apple` (since Jan 1, 2027; `tools/ios/store_release.sh`). It makes the version for players in a folder of its own, `Game/release`, looks it over
+   (app, version, build number, AdMob app, encryption, name) and sends it to App Store Connect after Billy has typed UPLOAD. It never submits for review. The iPhone is not needed.
+   - **Real ads only there.** In the code `CFG.store.ids` stays `"test"` for good (the trip test checks it). The script changes its own copy to `"real"`. So the version on the cable and
+     the one at Apple are the same game with the same build stamp, and only the ads differ.
+   - `test_devices` stays empty: Google's id for a phone changes when the app is deleted and put back (seen on Billy's iPhone on Jan 1), so it cannot be relied on. In the version from
+     TestFlight or the store Billy must not tap ads. For trying ads there is the version on the cable.
+   - Version 1.0 in both presets (`application/short_version`, the same as on Apple's page). The build number comes from `build.txt`: 2027-01-01.175417 is 20270101.175417, so a later build is always
+     higher. To send something twice, push a new stamp first.
+   - On the home screen it is called Courier Z (`store_prepare.sh`), because the whole title is cut off there.
+   - Apple's question about encryption is answered in the app (`ITSAppUsesNonExemptEncryption` false): the game's own code encrypts nothing and opens no connection. Google's kit uses what iOS has.
+   - Rehearsed on Linux: `tools/ios/test_store_sh.sh` (`ONLY=release` for this part alone). Not shown by that: Xcode's archive, Apple's signing and the upload.
+2. Done on Jan 1, 2027: App Privacy (published by Billy), age rating 13+, text, pictures, trailer, and the note for Apple's reviewer. What was entered: claude/app-store-listing.md in the project.
+3. On the version's page: pick the build, and add the purchase `remove_ads` under In-App Purchases.
+4. (account) Submit for Review.
+5. Once the game is out: link it in AdMob to its App Store page. Until then Google serves few real ads or none.

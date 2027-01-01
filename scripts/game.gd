@@ -613,7 +613,7 @@ var CFG := {
     # "live" = real AdMob and StoreKit on a phone (needs the two plugins, see docs/ios-release.md).
     "store": {"mode": "off",                 # everywhere but in the App Store build: the Mac, the trip test, the test app
         "phone_mode": "live",                # the App Store build on an iPhone or iPad (Store.mode_for)
-        "ids": "test",                       # which ad units it asks for: "test" is Google's stand-in ads, "real" earns money. Stays "test" until Billy says "release"
+        "ids": "test",                       # which ad units it asks for: "test" is Google's stand-in ads, "real" earns money. Stays "test" here for good: tools/ios/store_release.sh makes it "real" in the build that goes to Apple, and only there
         "ad_rating": "T",                    # the roughest ads Google may send: G, PG, T (teens) or MA
         "test_devices": [],                  # phones that get test ads even with the real units: the id AdMob prints in the phone's log
         "ad_keeps": 3300.0,                  # seconds a loaded ad is good for (Google's limit is an hour)

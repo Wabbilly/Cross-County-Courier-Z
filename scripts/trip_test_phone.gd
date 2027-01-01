@@ -231,6 +231,8 @@ func _presets() -> String:
             if int(f.get_value(p + ".options", "privacy/%s_access_reasons" % api, 0)) == 0: return "the privacy entry %s is missing in the preset %s" % [api, name]
         if name == "iOS" and int(f.get_value(p + ".options", "application/targeted_device_family", 0)) != 2: return "the App Store build is not for iPhone and iPad"
         if name == "iOS" and not String(f.get_value(p + ".options", "application/additional_plist_content", "")).contains("NSUserTrackingUsageDescription"): return "the App Store build has no words for Apple's tracking question"
+        if name == "iOS" and not String(f.get_value(p + ".options", "application/additional_plist_content", "")).contains("<key>ITSAppUsesNonExemptEncryption</key>"): return "the App Store build does not answer Apple's question about encryption"
+        if name == "iOS" and Game.CFG.store.ids != "test": return "the code asks for real ads: only tools/ios/store_release.sh may switch to them, in its own copy"
         if name == "iOS" and (features.contains("phonetest") or not out or id.ends_with(".test")): return "the release export carries the phone test"
         if name == "iOS Test" and (not features.contains("phonetest") or out or not id.ends_with(".test")): return "the test export is missing the phone test or its own app ID"
     return "" if seen.has("iOS") and seen.has("iOS Test") else "an iOS export preset is missing"
