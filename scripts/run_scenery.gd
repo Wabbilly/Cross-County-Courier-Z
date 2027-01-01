@@ -647,6 +647,7 @@ func _build_pools() -> void:
     sm.shader = preload("res://scripts/scenery_shade.gdshader")
     sm.set_shader_parameter("bend_map", RunBend.texture())
     sm.set_shader_parameter("dark", float(S.shade_dark))
+    sm.set_shader_parameter("dark_boxy", float(S.shade_boxy_dark))
     shade.node.material_override = sm
     shade.node.layers = NOT_MIRROR
 
@@ -757,10 +758,11 @@ func _put(shape: String, at: Transform3D, tint: Color, variant: int, art: int, d
     if patch and maxf(r.x, r.y) > 0.45 and minf(r.x, r.y) < 14.0:
         var k := _slot(shade, d)
         shade.live_to = maxf(float(shade.live_to), d)
+        shade.mm.set_instance_custom_data(k, Color(1.0 if S.shade_boxy.has(shape) else 0.0, 0, 0, 0))
         var mid := at * Vector3((p.box[0].x + p.box[1].x) / 2.0, 0, (p.box[0].z + p.box[1].z) / 2.0)
         var b := at.basis.orthonormalized()
+        if not land.bridge(-mid.z): mid.y = land.drawn(mid.x, -mid.z)      # on the ground that is seen: the thing itself may be let into it (_seat), and its patch lay under the grass
         if absf(mid.x) > RunLand.FLAT and not land.bridge(-mid.z):      # it lies on the slope that is there
-            mid.y = land.drawn(mid.x, -mid.z)
             b = _slope(mid.x, -mid.z, maxf(1.0, minf(r.x, r.y))) * Basis(Vector3.UP, atan2(-b.x.z, b.x.x))
         var tall := minf(6.0, (p.box[1].y) * 0.25)
         shade.mm.set_instance_transform(k, Transform3D(Basis(b.x * (r.x * 1.25 + 0.35), b.y, b.z * (r.y * 1.25 + 0.35)), mid + Vector3(-0.25 * tall, 0.05, -0.2 * tall)))

@@ -87,7 +87,7 @@ static var DATA := {
     "apart": ["dead_car", "tractor_old", "rocks", "boulders", "lava", "bales", "drums", "turbine", "billboard", "billboard_old"],      # these never stand in one another, nor in a big thing. A rail, a fence or a lamp gives way to them
     "buildings": ["houses", "rowhouses", "midrise", "towers", "casino_back"],      # nor do these, and no wall or fence runs through one
     "railway": ["track", "boxcar", "hopper"],      # and this has no gaps
-    "shades": 800, "shade_dark": 0.42,      # the soft dark patches under things: at most 667 of them are needed at once, in the whole country
+    "shades": 800, "shade_dark": 0.42, "shade_boxy": ["dead_car", "bus", "semi", "rig_over", "car_pile", "tank"], "shade_boxy_dark": 0.82,      # the soft dark patches under things: at most 667 of them are needed at once, in the whole country
     # rain, snow, dust and mist: how many squares of each there are at most, how many metres a shower lasts, how much of it is left in a lull;
     # what rain does to the road, the haze and the sun (shares)
     "air": {"drops": 1100, "dust": 60, "mist": 30, "shower": 420.0, "lull": 0.45, "wets": 0.9, "haze": 0.35, "dims": 0.14},
