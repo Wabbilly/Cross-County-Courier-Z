@@ -428,6 +428,7 @@ func _scene() -> int:
             return 60
         "start": return 120
         "crowd", "crowd_gun":      # the most zombies a run can put on screen: 8 hanging on, 18 more round the car and up the road
+            if OS.get_cmdline_user_args().has("--no-ring"): run.rockets.ring.layers = 0      # (a still without the rockets' yellow ring)
             run.cool = 1e9
             Game.state.health = 1e6
             if scene == "crowd_gun": run._swap_seat()

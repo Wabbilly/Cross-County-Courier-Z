@@ -14,7 +14,7 @@ road() { play "$1" "$2" film --quiet --finish=high --out="$TMP/$3" "--keep=$4" "
 for DEV in ${DEVS:-iphone-6.9 ipad-13}; do
   [ $DEV = ipad-13 ] && { S=2064x2752; N=24,20; R=165; A=30; } || { S=1320x2868; N=59,34; R=180; A=60; }
   mkdir -p "$OUT/$DEV"
-  road $S $N 1-zombies 84 --drive=pickup --car=0.8 --scene=crowd "--paint=Tractor green" "--livery=Side stripes" --view=1 --road=GJT:DEN --at=170 --frames=90
+  road $S $N 1-zombies 84 --no-ring --drive=pickup --car=0.8 --scene=crowd "--paint=Tractor green" "--livery=Side stripes" --view=1 --road=GJT:DEN --at=170 --frames=90
   # Apple, 2.3.8: store pictures have to suit 4+, so no gun aimed at anybody and no blood. 178: the fireball, before the wrecks are in the air (they look like floating bits in a still)
   road $S $N 2-race $R --drive=convertible --car=0.8 --scene=race "--paint=Turquoise" --view=1 --road=FLG:GAL --at=60
   road $S $N 3-gunner 178 "$FIT" --scene=roadblock_gun --near=27 --gun "--paint=Oxidized red" --road=FLG:GAL --at=60
