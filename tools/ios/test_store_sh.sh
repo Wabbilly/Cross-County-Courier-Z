@@ -70,15 +70,17 @@ send() {      # name, words that must be there, exit code, what Billy types
   code=$?
   if printf '%s' "$out" | grep -qF "$2" && [ $code -eq "$3" ]; then echo "ok    $1"; else bad=1; echo "WRONG $1 (exit $code)"; printf '%s\n' "$out" | tail -25; fi
 }
-send "release: anything but UPLOAD sends nothing" "Not sent." 0 "yes"
+send "release: anything but the word sends nothing and is asked again" "That was not the word." 0 "yes\\nstop"
 ! grep -q exportArchive "$S/calls"; ok $? "and nothing went to Apple"
 printf '%s' "$out" | grep -q "Version: 1.0" && printf '%s' "$out" | grep -q "Encryption of its own: false" && printf '%s' "$out" | grep -q "Name on the home screen: Courier Z"; ok $? "version, encryption and the name are in the app"
 grep -q '"ids": "real"' "$P/scripts/game.gd" && grep -q '"ids": "test"' "$HERE/scripts/game.gd"; ok $? "real ads in the copy only"
 ! grep -q "file_logging/enable_file_logging=true" "$P/project.godot"; ok $? "a player's game writes no log"
-send "release: UPLOAD sends it" "SENT. Version 1.0" 0 "UPLOAD"
+printf '%s' "$out" | grep -q "NOT SENT"; ok $? "and it says so"
+send "release: the word sends it, made already, in any spelling" "SENT. Version 1.0" 0 "no\\n Upload "
+printf '%s' "$out" | grep -q "This build is made already" && ! grep -q " archive$" "$S/calls"; ok $? "without making it again"
 grep -q "<string>upload</string>" "$S/send.plist" && grep -q "app-store-connect" "$S/send.plist" && grep -q 7DJ29R83T7 "$S/send.plist"; ok $? "to App Store Connect, for his team"
 touch "$S/refused"; send "release: Apple says no" "Apple did not take it" 1 "UPLOAD"; rm "$S/refused"
-touch "$S/noteam"; send "release: not signed in" "sign in to your Apple account in Xcode" 2 "UPLOAD"; rm "$S/noteam"
+rm -f "$R/made.txt"; touch "$S/noteam"; send "release: not signed in" "sign in to your Apple account in Xcode" 2 "UPLOAD"; rm "$S/noteam"
 rm -rf "$W"
 [ $bad = 0 ] && echo "STORE SCRIPT PASS" || echo "STORE SCRIPT FAIL"
 exit $bad

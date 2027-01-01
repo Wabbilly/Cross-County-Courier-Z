@@ -1,6 +1,6 @@
 #!/bin/bash
 # Cross Country Courier: Z, the version for players, with REAL ads, to App Store Connect.
-# It fetches the newest build, makes the app in a folder of its own, looks it over, and asks you to type UPLOAD before anything is sent.
+# It fetches the newest build, makes the app in a folder of its own, looks it over, and asks you to type upload before anything is sent.
 # It never submits the game for review. The iPhone is not needed. The game on the Mac and its save are not touched.
 # Everything it does is written to "Phone logs/release.log" next to the game, so Claude can read it.
 

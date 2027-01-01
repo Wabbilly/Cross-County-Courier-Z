@@ -1,6 +1,6 @@
 #!/bin/bash
-# Makes the version for players (preset "iOS", REAL ads), looks it over and, after Billy has typed UPLOAD, sends it to App Store Connect.
-# Started by "Send the game to Apple.command". Runs with the old bash of macOS (3.2). It never submits the game for review: that is a button on Apple's page.
+# Makes the version for players (preset "iOS", REAL ads), looks it over and, after Billy has typed upload, sends it to App Store Connect.
+# Started by "Send the game to Apple.command". (Jan 1: an answer that is not the word is asked for again. Billy took "Not sent." for sent.) Runs with the old bash of macOS (3.2). It never submits the game for review: that is a button on Apple's page.
 # The code says "test" ads everywhere. Only the copy this script works in is changed to "real" (CFG.store.ids), so no other build can show real ads by mistake.
 
 BASE="${CCZ_BASE:?start the .command file instead}"
@@ -60,7 +60,12 @@ sed -e "s|^application/version=.*|application/version=\"$NUMBER\"|" "$PROJECT/ex
 
 # ---------- 3. The app
 ARCHIVE="$REL/$APP.xcarchive"
-rm -rf "$REL/xcode" "$ARCHIVE" "$REL/sent"
+rm -rf "$REL/sent"
+if [ -d "$ARCHIVE" ] && [ "$(cat "$REL/made.txt" 2>/dev/null)" = "$build" ]; then
+say "This build is made already."
+else
+rm -rf "$REL/xcode" "$ARCHIVE"
+rm -f "$REL/made.txt"
 say "Preparing the game with the ads and purchase add-ons (a minute or two) ..."
 /bin/bash "$PROJECT/tools/ios/store_prepare.sh" "$PROJECT" "$STORE/files" "$GODOT" "$TEMPLATE" "$REL/xcode" || stop "the Xcode project could not be made."
 say "Building it with Xcode (several minutes) ..."
@@ -73,6 +78,9 @@ if [ $? -ne 0 ]; then
   grep -E "error:|is not installed|requires a" "$L" | sort -u | head -20
   grep -qiE "No Accounts|no account for team|session has expired|Unable to log in|PLA Update available|license agreement" "$L" && account_step
   stop "Xcode could not build the app."
+fi
+
+printf '%s\n' "$build" > "$REL/made.txt"
 fi
 
 # ---------- 4. Is it the right thing?
@@ -96,9 +104,15 @@ say "  Ads: real"
 say ""
 say "Ready. This sends version $VERSION, build $NUMBER, to App Store Connect, where only you can see it."
 say "It does NOT submit the game for review and does not put it in the store."
-printf 'Type UPLOAD and press Return to send it. Anything else stops here: '
-read -r answer
-[ "$answer" = UPLOAD ] || { say "Not sent."; exit 0; }
+while true; do
+  printf 'Type the word  upload  and press Return to send it (or  stop  to leave it): '
+  read -r answer || { say ""; say "NOT SENT. The game is still only on this Mac."; exit 0; }
+  case "$(printf '%s' "$answer" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
+    upload) break ;;
+    stop) say "NOT SENT. The game is still only on this Mac. Start the file again when you want to send it."; exit 0 ;;
+    *) say "That was not the word. Nothing is sent yet." ;;
+  esac
+done
 cat > "$REL/send.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

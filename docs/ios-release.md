@@ -308,7 +308,7 @@ In order. Steps marked (decision) are choices only you can make. Steps marked (a
 
 ### 5. Release
 1. Double-click `Send the game to Apple` (since Jan 1, 2027; `tools/ios/store_release.sh`). It makes the version for players in a folder of its own, `Game/release`, looks it over
-   (app, version, build number, AdMob app, encryption, name) and sends it to App Store Connect after Billy has typed UPLOAD. It never submits for review. The iPhone is not needed.
+   (app, version, build number, AdMob app, encryption, name) and sends it to App Store Connect after Billy has typed upload (anything else is asked again, `stop` leaves it). Started again with the same build it does not make it anew. It never submits for review. The iPhone is not needed.
    - **Real ads only there.** In the code `CFG.store.ids` stays `"test"` for good (the trip test checks it). The script changes its own copy to `"real"`. So the version on the cable and
      the one at Apple are the same game with the same build stamp, and only the ads differ.
    - `test_devices` stays empty: Google's id for a phone changes when the app is deleted and put back (seen on Billy's iPhone on Jan 1), so it cannot be relied on. In the version from
