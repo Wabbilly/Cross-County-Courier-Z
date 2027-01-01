@@ -38,6 +38,7 @@ var quiet := false             # --quiet  no first-time hints
 var body := ""                 # --body=van  what the raiders' gun truck looks like: technical (when it is recorded), buggy, van or boat
 var paint := ""                # --paint="Sunset orange"  --livery=Stripes  --extras=horns,sidepipes  how the car looks
 var livery := ""
+var near := 44.0               # --near=26  roadblock_fuel and roadblock_gun: shoot the drums from this many metres, with no zombies at the block and no brass (for a still)
 var fire_from := 1000000       # --fire=120  the pack scenes: the crew holds its fire up to this frame (without it to the end)
 var finish := ""               # --finish=high  how the paint shines (CFG.finishes)
 var extras := []
@@ -102,6 +103,7 @@ func _ready() -> void:
         if a.begins_with("--paint="): paint = a.trim_prefix("--paint=")
         if a.begins_with("--livery="): livery = a.trim_prefix("--livery=")
         if a.begins_with("--fire="): fire_from = int(a.trim_prefix("--fire="))
+        if a.begins_with("--near="): near = float(a.trim_prefix("--near="))
         if a.begins_with("--finish="): finish = a.trim_prefix("--finish=")
         if a.begins_with("--extras="): extras = Array(a.trim_prefix("--extras=").split(","))
     DirAccess.make_dir_recursive_absolute(out)
@@ -408,6 +410,9 @@ func _scene() -> int:
         "roadblock", "roadblock_hit", "roadblock_fuel", "roadblock_gun":
             run.roadblock.C = Game.CFG.roadblock.duplicate(true)
             run.roadblock.C.fuel.chance = 0.0 if scene == "roadblock_hit" else 1.0
+            if near != 44.0:
+                run.roadblock.C.zombies = [0, 0]
+                run.shots.brass.layers = 0      # no shells in the air either
             run.roadblock.at_miles = run.prog
             return 300
         "pickups":
@@ -621,7 +626,7 @@ func _hands(i: int) -> void:
                     var d: Vector3 = run.bend.point(b.drums.position + Vector3(0, 0.8, 0)) - Vector3(run.car_x + 1.12, 1.18, 0.0)
                     if not run.guns.one_side: run.aim = run.guns.aim_at(run.bend.point(b.drums.position + Vector3(0, 0.8, 0)))
                     else: run.aim = Vector2(clampf(atan2(-d.z, d.x), float(run.rig.car.gun.swing[0]), float(run.rig.car.gun.swing[1])), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.25, 0.3))
-                run.fire_held = b.drums != null and b.drums.position.z > -44.0
+                run.fire_held = b.drums != null and b.drums.position.z > -near
             else: run.fire_held = false
         "roadblock": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[run.roadblock.open_lanes[0]]
         "roadblock_hit": if not run.roadblock.open_lanes.is_empty(): run.car_tx = run.LANES[(run.roadblock.open_lanes[0] + 2) % 4]
