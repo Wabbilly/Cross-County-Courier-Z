@@ -98,6 +98,7 @@ func _settle() -> void:
 # ---------- loading
 func _load(kind: String) -> void:
     if not started or loading[kind] or ads[kind] != null: return
+    if kind == "interstitial" and Store.no_ads(): return      # he bought Remove ads, so none is asked for
     loading[kind] = true
     var name: String = {"interstitial": "Interstitial", "rewarded": "Rewarded"}[kind]
     var cb = _class(name + "AdLoadCallback").new()

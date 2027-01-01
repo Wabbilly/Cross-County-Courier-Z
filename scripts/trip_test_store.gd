@@ -93,6 +93,13 @@ func _consent() -> String:
     return ""
 
 func _ads() -> String:
+    var had: bool = Store.no_ads()      # whoever bought Remove ads: no full-screen ad is even asked for, the reward ads are
+    Game.state.settings["no_ads"] = true
+    var bought = _fresh(1)
+    bought.start({"interstitial": "I", "rewarded": "R"}, func(): return true)
+    await _wait(0.05)
+    Game.state.settings["no_ads"] = had
+    if Fake.asked != ["R"]: return "after Remove ads the game asked for these ads: %s" % [Fake.asked]
     var ads := _fresh(1)
     Fake.no_ad = 3      # Google has no ad three times running
     ads.start({"interstitial": "I", "rewarded": "R"}, func(): return true)
