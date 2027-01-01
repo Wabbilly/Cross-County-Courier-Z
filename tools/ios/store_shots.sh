@@ -19,7 +19,7 @@ for DEV in ${DEVS:-iphone-6.9 ipad-13}; do
   road $S $N 2-race $R --drive=convertible --car=0.8 --scene=race "--paint=Turquoise" --view=1 --road=FLG:GAL --at=60
   road $S $N 3-gunner 178 "$FIT" --scene=roadblock_gun --near=27 --gun "--paint=Oxidized red" --road=FLG:GAL --at=60
   road $S $N 9-atlantic-city $A --drive=convertible --car=0.8 --scene=drive "--paint=Turquoise" --view=1 --road=PHL:ACY --at=51
-  road $S $N 7-boss 199 "$FIT" --scene=boss_crash "--paint=Surf blue" --livery=Stripes --region=south
+  road $S $N 7-boss 193 "$FIT" --scene=boss_crash "--paint=Surf blue" --livery=Stripes --region=south
   road $S $N 8-trailer 144 "$FIT" --scene=trailer_grab "--paint=Seafoam" --view=0 --road=DEN:SLC
   play $S $N menus --out="$TMP/m" --only=94_cars_convertible,80b_store_pickup,83_store_map
   mv "$TMP/m/94_cars_convertible.png" "$OUT/$DEV/4-cars.png"; mv "$TMP/m/80b_store_pickup.png" "$OUT/$DEV/5-garage.png"; mv "$TMP/m/83_store_map.png" "$OUT/$DEV/6-map.png"
